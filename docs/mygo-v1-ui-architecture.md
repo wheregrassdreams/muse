@@ -699,3 +699,165 @@ panel closed 时：
 | 垂直居中 | `Tabs.Y == (BandHeight-TabHeight)/2` |
 | 窄窗口 | Tabs.W 不小于最小宽度；tab 横向滚动；caption 仍完整 |
 | panel open 0/50/100% | brand/tabs 连续移动，不跳 |
+
+## 12. 组件拆分与解耦
+
+目标：改 `LayoutModel` / `ComputeChrome` 时，brand、toggle、tabs、page body、sidebar 内容都不需要改。
+
+### 12.1 包边界
+
+```
+internal/shell/layout         纯几何：LayoutModel、ComputeChrome、TitleZones
+internal/ui/pageshell         已有的 page frame/slots，复用，不重写
+internal/shell/chrome/titlebar 渲染 title band 和 slots，不知道 slot 内容
+internal/shell/page            PageShell 组合：page card + header + body
+internal/shell/features/tabs   只接收 TabStripModel + ui.Rect
+internal/shell/features/sidebar 只接收 PanelFrame + ui.Reader[float32]
+internal/shell/workbench       唯一同时 import layout 和 features 的包
+internal/shell/app             动作/状态装配
+```
+
+依赖方向：
+
+```
+layout  <- workbench -> features
+   ^          |
+   |          v
+  app      pageshell
+```
+
+- `layout` 不 import 任何 feature / editor / image；
+- feature 不 import `layout`；
+- feature 不读 `App` 全局状态；
+- 只有 workbench 做“几何 -> 组件”的接线。
+
+### 12.2 组件只接收矩形/读者
+
+title bar：
+
+```go
+type Slot struct {
+    // Width 的约束由 layout 决定；View 只负责在给定矩形里画。
+    Width SlotWidth
+    View  func(rect ui.Rect)
+}
+
+type SlotWidth struct {
+    Fixed float32
+    Min   float32
+    Max   float32
+    Flex  bool
+}
+
+type TitleSlots struct {
+    Leading  []Slot
+    Trailing []Slot
+    Tabs     func(rect ui.Rect)
+}
+```
+
+- `BrandSlot`、`PanelToggleSlot`、`InspectorToggleSlot` 都是 `Slot`；
+- layout 改变时只改 `rect`，`View` 不变；
+- slot 内部需要宽度做截断时，用 `rect.W` 或 `ui.Reader[float32]`，不读 panel/window 全局值。
+
+page：
+
+```go
+type PageContent struct {
+    Header func()
+    Body   func()
+}
+```
+
+- `PageShell` 只负责 PageCard、Header 高度、Body Fill；
+- note/image 只提供 `Body`，不提供 header；
+- 改 page 布局只改 PageShell 的 frame，不改 note/image。
+
+panel：
+
+```go
+type PanelFrame struct {
+    Width   ui.Reader[float32]
+    Leading float32
+}
+
+type PanelContent struct {
+    View     func()
+    OnResize func(delta float32)
+}
+```
+
+- sidebar/search/outline/agent 只实现 `View`；
+- panel 宽度由 workbench 传入；
+- feature 不读 `panelState`。
+
+tabs：
+
+```go
+type TabStripFrame struct {
+    Rect ui.Rect
+}
+```
+
+- tabs 只拿 Rect、Tab 列表、active/drag signals；
+- 不知道 panel/page/table。
+
+### 12.3 为什么改 LayoutModel 不影响填充组件
+
+例如把 `PageLeading` 从 `nativeLeading` 改成 `nativeLeading + 8`：
+
+- `ComputeChrome` 输出新 `TitleZones`；
+- `TitleBar` 把新的 `rect` 传给 `BrandSlot.View` / `PanelToggleSlot.View`；
+- slot 内部仍然只是 `ui.Box().Style(s.Width(rect.W), ...)`；
+- 不读 `panelWidth`、不读 `bar.Left`，所以不用改。
+
+同理：
+
+- tab strip 从 268 改到 280：tabs 只收到新 `Rect`；
+- page header 高度改：PageShell 自己改，note/image body 不变；
+- sidebar 宽度改：PanelFrame.Width reader 变，sidebar 内部不读全局。
+
+### 12.4 动作向上，不向下
+
+组件只发意图：
+
+```go
+type TitleAction int
+const (
+    ToggleLeftPanel TitleAction = iota
+    ToggleRightPanel
+    OpenWindowMenu
+)
+```
+
+- slot 的 `View` 调 `onAction(ToggleLeftPanel)`；
+- App 改 `PanelOpen/Pinned` signal；
+- layout 重算矩形；
+- 组件不直接改 `LayoutModel`。
+
+### 12.5 共享 pageshell
+
+现有 `internal/ui/pageshell` 已经有 `Frame` / `Slots` / `Render`，应该复用：
+
+- note 和 image 都 mount 同一个 `pageshell.Render`；
+- header 作为 `Slots.Chrome` 或 in-flow header；
+- body 由 owner 提供；
+- 不再新增第二套 page shell。
+
+### 12.6 测试隔离
+
+- `layout`：纯函数表驱动，mac/windows/fullscreen/panel 状态；
+- `titlebar`：固定 Rect 的 slot 渲染测试，不依赖 App；
+- `page`：固定 frame 的 header/body 几何测试；
+- `sidebar`：给定 PanelFrame 的行/展开/选中测试；
+- `tabs`：给定 Rect 的点击/拖拽/滚动测试；
+- e2e 只验证组合，不替代组件测试。
+
+### 12.7 禁止事项
+
+- feature 里出现 `a.panelState` / `a.window...` / `ui.Current().TitleBar()`；
+- slot 内部重新算 panel 宽度；
+- page body 自己画 header；
+- tabs 自己算 title band 的 y；
+- 用 `ui.Box + Translate` 承担布局高度；
+- 在 View 构建中写 signal。
