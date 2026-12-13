@@ -981,13 +981,20 @@ func (a *App) renderEditorHeaderOverlay(pane ui.Rect) {
 	// the header one rung above the edge it sits on. It gets a page box of
 	// its own, clipped to the canvas, so the clip is the same one the page
 	// gives its blocks and no block rung can paint over the header.
-	zlayers.OpenPage(pane, appearance.ConcentricRadius(appearance.CardRadius, appearance.CardBorderWidth))
+	// The canvas pane is the previous frame's, and a first frame reports Y=0
+	// (the window top) with the full window height. The page starts below the
+	// tab band, so the header must not ride the window's top edge.
+	page := pane
+	if page.Y <= 0 {
+		page.Y = titleBand
+		if page.H > page.Y {
+			page.H -= page.Y
+		}
+	}
+	zlayers.OpenPage(page, appearance.ConcentricRadius(appearance.CardRadius, appearance.CardBorderWidth))
 	defer zlayers.ClosePage()
 	zlayers.Build(zlayers.PageChrome, func() {
-		// TODO(mygo 1.0): .Left(pane.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Top(pane.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Width(pane.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		bar := ui.Box().Style(s.Position(s.Absolute), s.Left(pane.X), s.Top(pane.Y), s.Width(pane.W), s.Height(editorHeaderH))
+		bar := ui.Box().Style(s.Position(s.Absolute), s.Left(page.X), s.Top(page.Y), s.Width(page.W), s.Height(editorHeaderH))
 		bar.Children(func() { a.renderEditorHeader(false) })
 	})
 }
