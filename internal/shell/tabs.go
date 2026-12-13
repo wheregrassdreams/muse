@@ -3,7 +3,6 @@ package shell
 import (
 	"errors"
 	"fmt"
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/i18n"
@@ -11,7 +10,6 @@ import (
 	imagepageui "github.com/wheregrassdreams/tarn/internal/shell/features/imagepage"
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/tabs"
-	"github.com/wheregrassdreams/tarn/internal/shell/features/tabstrip"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
 	hostingui "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
@@ -1085,58 +1083,4 @@ func (a *App) pruneEmptyTabs() {
 	if changed {
 		a.workspace.state = a.workspace.session.Snapshot()
 	}
-}
-
-// renderThinTabs is the Phase 5 strip: one row of pills, no legacy Reflow or
-// join geometry. It is behind TARN_THIN_TABS until parity screenshots pass.
-func (a *App) renderThinTabs() {
-	if a == nil {
-		return
-	}
-	state := a.workspace.state
-	if a.tabsView != nil {
-		state = a.tabsView.Snapshot()
-	}
-	active := state.ActiveTab
-	dirty := active != "" && a.documentSnapshotFor(nil).Dirty
-	if a.tabs.strip == nil {
-		a.tabs.strip = tabstrip.NewState()
-	}
-	model := tabstrip.Model{
-		ShowHistory: a.panelState.flat && a.panelState.tabsInside,
-		State:       a.tabs.strip,
-		CanBack:     false, CanForward: false,
-		Dispatch: func(action tabstrip.Action) {
-			switch action.Kind {
-			case tabstrip.Activate:
-				a.activateTab(workspace.TabID(action.TabID))
-			case tabstrip.Close:
-				a.closeTab(workspace.TabID(action.TabID))
-			case tabstrip.Move:
-				if a.workspace.session != nil {
-					_ = a.workspace.session.MoveTab(workspace.TabID(action.TabID), action.Index)
-					a.refreshWorkspace()
-					a.refreshTabs()
-				}
-			case tabstrip.Back:
-				a.navigateDocumentHistory(-1)
-			case tabstrip.Forward:
-				a.navigateDocumentHistory(1)
-			case tabstrip.New:
-				if a.root != "" {
-					a.newFileIn(a.activeDirectory())
-				} else {
-					a.newDoc()
-				}
-			}
-		},
-	}
-	for _, tab := range state.Tabs {
-		model.Tabs = append(model.Tabs, tabstrip.Tab{
-			ID: string(tab.ID), Title: a.tabTitle(tab),
-			Active: tab.ID == active, Dirty: dirty && tab.ID == active,
-		})
-	}
-	ui.Box().Style(s.Height(48), s.Width(s.Fill), s.Align(s.Center), s.Padding(0, 8, 0, 8)).
-		Children(func() { tabstrip.Render(model) })
 }
