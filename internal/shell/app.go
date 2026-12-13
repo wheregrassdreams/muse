@@ -88,6 +88,8 @@ var openDialog = mygo.Dialog.Open
 
 // App is the window's state: everything the view reads and the actions write.
 type App struct {
+	// sidebarRev rebuilds only the sidebar when its model changes.
+	sidebarRev                *ui.Signal[uint64]
 	assistantSettingsLocation string
 	newWatcher                func(root string) (applicationvault.WatcherPort, error)
 	// documents owns the document ports, application service and dispatcher.
@@ -321,6 +323,7 @@ func (a *App) applyDependencies(deps Dependencies, replace bool) {
 // or workspace restoration lifecycle is created.
 func NewWithDependencies(deps Dependencies) *App {
 	a := &App{
+		sidebarRev: ui.NewSignal(uint64(0)),
 		agentState: agentState{events: events.New[applicationagent.WorkspaceMutation]()},
 		sidebar:    sidebarState{scroll: ui.NewScrollState()},
 		panelState: panelState{
@@ -1039,6 +1042,13 @@ func (a *App) setWorkspace(root string) {
 	if a == nil || a.workspace.lifecycle == nil {
 		return
 	}
+	if a.workspace.vault != nil && a.workspace.vaultSnapshot.Ready &&
+		filepath.Clean(a.workspace.vaultSnapshot.Root) == filepath.Clean(root) {
+		a.root = root
+		a.refreshSidebar()
+		a.invalidate()
+		return
+	}
 	if err := a.workspace.lifecycle.SwitchVault(root); err != nil {
 		a.notice(err.Error())
 		return
@@ -1537,6 +1547,16 @@ func (a *App) invalidate() {
 			windowInvalidate(session.win)
 		}
 	}
+}
+
+// refreshSidebar rebuilds only the sidebar's retained subtree after a model
+// change. Call it from callbacks or handlers, never from the sidebar's own
+// build.
+func (a *App) refreshSidebar() {
+	if a == nil || a.sidebarRev == nil {
+		return
+	}
+	a.sidebarRev.Update(func(v uint64) uint64 { return v + 1 })
 }
 
 // onMain executes root-owned UI state changes on MyGo's owner thread. Headless

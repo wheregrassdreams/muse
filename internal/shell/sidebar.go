@@ -23,6 +23,17 @@ import (
 // renderSidebar projects the collection model and the vault's tree onto the
 // redesigned sidebar.
 func (a *App) renderSidebar() {
+	if a == nil || a.sidebarRev == nil {
+		a.renderSidebarNow()
+		return
+	}
+	ui.Dynamic(func() {
+		a.sidebarRev.Get()
+		a.renderSidebarNow()
+	})
+}
+
+func (a *App) renderSidebarNow() {
 	c := ui.Current()
 	if a == nil || c == nil {
 		return

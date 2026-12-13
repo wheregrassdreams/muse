@@ -409,6 +409,7 @@ func (a *App) pollVault() {
 func (a *App) applyVaultResult(result applicationvault.Result) bool {
 	indexChanged := a.workspace.vaultSnapshot.IndexRevision != result.Snapshot.IndexRevision
 	a.workspace.vaultSnapshot = result.Snapshot
+	a.refreshSidebar()
 	refresh := len(result.Changed) > 0 || result.Full
 	if refresh {
 		// A picture may have been replaced or a symlink retargeted; the
@@ -622,6 +623,17 @@ func (a *App) ensureVaultSession() {
 	}
 	a.workspace.vault = session
 	a.workspace.vaultSnapshot = session.Snapshot()
+	go func() {
+		<-session.Ready()
+		a.onMain(func() {
+			if a.workspace.vault != session {
+				return
+			}
+			a.workspace.vaultSnapshot = session.Snapshot()
+			a.refreshSidebar()
+			a.invalidate()
+		})
+	}()
 	if a.storage.directoryCatalog != nil {
 		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 		a.storage.directoryCatalog.Invalidate()
