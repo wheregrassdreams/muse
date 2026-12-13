@@ -99,6 +99,10 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 				return
 			}
 			ui.DynamicOn(func() uint64 { return a.tabsRev.Get() }, func(uint64) {
+				if os.Getenv("TARN_THIN_TABS") == "1" {
+					a.renderThinTabs()
+					return
+				}
 				a.renderTabsBarFor(session)
 			})
 		},

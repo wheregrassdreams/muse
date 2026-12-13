@@ -120,7 +120,7 @@ func Render(m Model) {
 				navButton("›", "前进", m.CanForward, func() { emit(m.Dispatch, Action{Kind: Forward}) })
 			}
 			for i, tab := range m.Tabs {
-				renderPill(m, tab, i)
+				renderPill(m, tab, i, root)
 			}
 			plus := ui.ButtonBase().Key("tabstrip-new").Label("新建文档").Tooltip("新建文档").
 				Style(s.Width(32), s.Height(pillH), s.Padding(0), s.Radius(6),
@@ -136,7 +136,7 @@ func Render(m Model) {
 	})
 }
 
-func renderPill(m Model, tab Tab, index int) {
+func renderPill(m Model, tab Tab, index int, root ui.Element) {
 	dark := ui.Current().Theme().Dark
 	active := tab.Active
 	ink := theme.SidebarText(dark)
@@ -156,15 +156,10 @@ func renderPill(m Model, tab Tab, index int) {
 	)
 	if m.State != nil {
 		pill.Style(
-			s.Width(func() float32 {
-				if m.State.Dragging.Get() == tab.ID {
-					return 0
-				}
-				return pillW
-			}),
+			s.Width(pillW),
 			s.Opacity(func() float32 {
 				if m.State.Dragging.Get() == tab.ID {
-					return 0
+					return 0.35
 				}
 				return 1
 			}),
@@ -192,6 +187,23 @@ func renderPill(m Model, tab Tab, index int) {
 		}
 	})
 	pill = dnd.Carries(pill, dnd.Item{Tab: tab.ID}, dnd.FromTabs)
+	if m.State != nil {
+		pill.OnDragging(func(on bool) {
+			if on {
+				m.State.Dragging.Set(tab.ID)
+				m.State.From.Set(index)
+				m.State.Target.Set(index)
+			} else {
+				m.State.Dragging.Set("")
+			}
+		})
+		pill.OnDragMove(func(_ dnd.Carried, at ui.Point) {
+			if x, y, ok := root.WindowToLocal(at.X, at.Y); ok {
+				m.State.Dragging.Set(tab.ID)
+				m.State.Pointer.Set(ui.Point{X: x, Y: y})
+			}
+		})
+	}
 	pill.Children(func() {
 		ui.Text(tab.Title).Style(
 			s.FontSize(13), s.SingleLine(true), s.Ellipsis("…"),
