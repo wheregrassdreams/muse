@@ -54,7 +54,7 @@ func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 	e.preparePaint(p, r)
 	vis := p.Visible()
 	top, bottom := vis.Y-r.Y-40, vis.Y-r.Y+vis.H+40
-	frame, resources := e.buildPageFrame(p, r, top, bottom, r, false)
+	frame, resources := e.buildFrame(p, r, top, bottom, r, false)
 	render.Paint(p, frame, resources)
 	if e.scrollbarShown && e.viewH > 0 {
 		// The bar is page chrome: it stays on the viewport while the content
@@ -106,12 +106,12 @@ func (e *Editor) preparePaint(p *ui.Painter, r ui.Rect) {
 	e.layoutIfNeeded()
 }
 
-// buildPageFrame builds one detached frame of the page's visible blocks. It is
+// buildFrame builds one detached frame of the page's visible blocks. It is
 // the page's own render path: the live page paints the frame it returns, and a
 // preview paints the same frame into a canvas. preview leaves out what is the
 // editor's chrome rather than the page: caret, selection, search and vim marks,
 // fold affordances, block grips and scrollbars.
-func (e *Editor) buildPageFrame(p *ui.Painter, r ui.Rect, top, bottom float32, viewport ui.Rect, preview bool) (render.Frame, render.Resources) {
+func (e *Editor) buildFrame(p *ui.Painter, r ui.Rect, top, bottom float32, viewport ui.Rect, preview bool) (render.Frame, render.Resources) {
 	scratch := &e.renderScratch
 	scratch.reset()
 	e.imageHits = e.imageHits[:0]

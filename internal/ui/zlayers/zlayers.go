@@ -26,7 +26,7 @@
 // document. Overlay projects a rung into that child, below the ui package's
 // own overlays at the default 0.
 //
-// The page is a viewport, so the window layer is not enough: OpenPage gives
+// The page is a viewport, so the window layer is not enough: OpenMain gives
 // one page rect its own clipped box, and Build puts every rung of that page
 // inside it. The page's own scroll edge is the top rung of the document's
 // content; the page's heading rail is the rung above it, and the page's
@@ -144,7 +144,7 @@ func End() {
 	mainBoxes, mainRungs = nil, nil
 }
 
-// OpenPage gives the page viewport page its own clip box in the window layer.
+// OpenMain gives the page viewport page its own clip box in the window layer.
 // Everything the document's blocks contribute is built inside it (Build), so
 // nothing can paint past page's rect — not a handle above the page's top
 // edge, not a toolbar in the tab strip. radius is the page card's corner
@@ -153,7 +153,7 @@ func End() {
 // The box is full-window and clips by inset, so children keep using window
 // coordinates. A page with no rect (the first frame, before layout) opens
 // nothing: Build falls back to the window layer for that frame.
-func OpenPage(page ui.Rect, radius float32) {
+func OpenMain(page ui.Rect, radius float32) {
 	c := ui.Current()
 	mainRoot, mainKeyAt = ui.Element{}, mainKey{}
 	if c == nil || root == (ui.Element{}) || page.W <= 0 || page.H <= 0 {
@@ -197,9 +197,9 @@ func OpenPage(page ui.Rect, radius float32) {
 	mainRoot = box
 }
 
-// ClosePage ends the page viewport opened last. The window layer stays open
+// CloseMain ends the page viewport opened last. The window layer stays open
 // for the page's header, which is its own clipped box above it.
-func ClosePage() { mainRoot, mainKeyAt = ui.Element{}, mainKey{} }
+func CloseMain() { mainRoot, mainKeyAt = ui.Element{}, mainKey{} }
 
 // Build builds the elements of one rung. Inside a window it appends them to
 // that rung's pass-through box, whose z-index orders it in the document-chrome

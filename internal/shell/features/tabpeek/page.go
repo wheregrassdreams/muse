@@ -9,7 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// Page is one tab's page as the card can paint it: the state a snapshot
+// Source is one tab's page as the card can paint it: the state a snapshot
 // depends on, and the way to paint a frame of it.
 //
 // The component never parses or reads a note. The host resolves the page — a
@@ -17,7 +17,7 @@ import (
 // file — and hands it over as this value. Revision must change exactly when
 // the page's text does; Scroll is the pane's own offset in DIPs and Column the
 // measure it lays out, so the card breaks lines where the page does.
-type Page struct {
+type Source struct {
 	Path     string
 	Revision string
 	Scroll   float32

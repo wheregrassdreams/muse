@@ -16,7 +16,7 @@ func TestChromeHostIsTheBandGeometry(t *testing.T) {
 		Sidebar: testSidebar(true, 268),
 		Frame: func() Frame {
 			return Frame{
-				Page:        MainSurface{Kind: Document},
+				Main:        MainSurface{Kind: Document},
 				TabsOutside: true,
 				Surface:     SurfaceFiles,
 			}

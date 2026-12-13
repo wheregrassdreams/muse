@@ -102,8 +102,8 @@ func (a *App) renderEditorHeaderOverlay(pane ui.Rect) {
 	if page.Y <= 0 {
 		page.Y = titleBand
 	}
-	zlayers.OpenPage(page, appearance.ConcentricRadius(appearance.CardRadius, appearance.CardBorderWidth))
-	defer zlayers.ClosePage()
+	zlayers.OpenMain(page, appearance.ConcentricRadius(appearance.CardRadius, appearance.CardBorderWidth))
+	defer zlayers.CloseMain()
 	if a.panelState.editorEdgeValid {
 		if edge, ok := a.editorScrollEdge(a.panelState.editorEdgeScroll); ok {
 			zlayers.Build(zlayers.MainScrollEdge, func() { edge.PaintBand(page) })

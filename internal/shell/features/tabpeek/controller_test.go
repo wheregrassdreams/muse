@@ -8,8 +8,8 @@ import (
 )
 
 func TestControllerDwellOpensAndCapturesThePage(t *testing.T) {
-	page := &fakePage{revision: "r1", column: 700, fill: testInk}
-	h := newHarness(t, Ports{LivePage: func(string) (Page, bool) { return page.page(), true }})
+	source := &fakeSource{revision: "r1", column: 700, fill: testInk}
+	h := newHarness(t, Ports{LiveSource: func(string) (Source, bool) { return source.source(), true }})
 	alpha := testHover("alpha", "alpha.md", 20, 20, 100, 30)
 
 	h.hover(alpha)
@@ -17,16 +17,16 @@ func TestControllerDwellOpensAndCapturesThePage(t *testing.T) {
 	if h.card.Showing() {
 		t.Fatal("the card opened before the dwell")
 	}
-	if page.draws != 0 {
-		t.Fatalf("the waiting card painted the page %d times", page.draws)
+	if source.draws != 0 {
+		t.Fatalf("the waiting card painted the page %d times", source.draws)
 	}
 
 	h.advance(600 * time.Millisecond)
 	if !h.card.Showing() {
 		t.Fatalf("the card did not open after the dwell, phase %v", h.card.state.phase)
 	}
-	if page.draws != 1 {
-		t.Fatalf("the opening card painted the page %d times, want 1", page.draws)
+	if source.draws != 1 {
+		t.Fatalf("the opening card painted the page %d times, want 1", source.draws)
 	}
 	snapshot := h.card.Snapshot()
 	if snapshot.Canvas == nil {
@@ -51,14 +51,14 @@ func TestControllerDwellOpensAndCapturesThePage(t *testing.T) {
 
 	// A hit never paints the page again, however many frames pass.
 	h.advance(500 * time.Millisecond)
-	if page.draws != 1 {
-		t.Fatalf("a settled card repainted the page: %d draws", page.draws)
+	if source.draws != 1 {
+		t.Fatalf("a settled card repainted the page: %d draws", source.draws)
 	}
 }
 
 func TestControllerOneCardTravels(t *testing.T) {
-	page := &fakePage{revision: "r1", column: 700, fill: testInk}
-	h := newHarness(t, Ports{LivePage: func(string) (Page, bool) { return page.page(), true }})
+	source := &fakeSource{revision: "r1", column: 700, fill: testInk}
+	h := newHarness(t, Ports{LiveSource: func(string) (Source, bool) { return source.source(), true }})
 	alpha := testHover("alpha", "alpha.md", 20, 20, 100, 30)
 	beta := testHover("beta", "beta.md", 300, 20, 100, 30)
 
@@ -92,8 +92,8 @@ func TestControllerOneCardTravels(t *testing.T) {
 		t.Fatalf("the card settled at %.1f, want exactly %.1f", got, target)
 	}
 	// The new tab's page was captured after the move.
-	if page.draws != 2 {
-		t.Fatalf("the travelling card painted %d pages, want 2", page.draws)
+	if source.draws != 2 {
+		t.Fatalf("the travelling card painted %d pages, want 2", source.draws)
 	}
 	if got := h.card.Snapshot().Path; got != "beta.md" {
 		t.Fatalf("the sample belongs to %q, want beta.md", got)
@@ -101,8 +101,8 @@ func TestControllerOneCardTravels(t *testing.T) {
 }
 
 func TestControllerEntranceAndExit(t *testing.T) {
-	page := &fakePage{revision: "r1", column: 700, fill: testInk}
-	h := newHarness(t, Ports{LivePage: func(string) (Page, bool) { return page.page(), true }})
+	source := &fakeSource{revision: "r1", column: 700, fill: testInk}
+	h := newHarness(t, Ports{LiveSource: func(string) (Source, bool) { return source.source(), true }})
 	alpha := testHover("alpha", "alpha.md", 20, 20, 100, 30)
 
 	h.hover(alpha)
@@ -156,8 +156,8 @@ func TestControllerEntranceAndExit(t *testing.T) {
 }
 
 func TestControllerMuteAfterClick(t *testing.T) {
-	page := &fakePage{revision: "r1", column: 700, fill: testInk}
-	h := newHarness(t, Ports{LivePage: func(string) (Page, bool) { return page.page(), true }})
+	source := &fakeSource{revision: "r1", column: 700, fill: testInk}
+	h := newHarness(t, Ports{LiveSource: func(string) (Source, bool) { return source.source(), true }})
 	alpha := testHover("alpha", "alpha.md", 20, 20, 100, 30)
 
 	h.card.Mute("alpha")
@@ -185,8 +185,8 @@ func TestControllerMuteAfterClick(t *testing.T) {
 }
 
 func TestControllerDisabledClosesAndReopens(t *testing.T) {
-	page := &fakePage{revision: "r1", column: 700, fill: testInk}
-	h := newHarness(t, Ports{LivePage: func(string) (Page, bool) { return page.page(), true }})
+	source := &fakeSource{revision: "r1", column: 700, fill: testInk}
+	h := newHarness(t, Ports{LiveSource: func(string) (Source, bool) { return source.source(), true }})
 	alpha := testHover("alpha", "alpha.md", 20, 20, 100, 30)
 
 	h.hover(alpha)
@@ -222,35 +222,35 @@ func TestControllerDisabledClosesAndReopens(t *testing.T) {
 }
 
 func TestControllerSnapshotCacheAcrossTabs(t *testing.T) {
-	page := &fakePage{revision: "r1", column: 700, fill: testInk}
-	h := newHarness(t, Ports{LivePage: func(string) (Page, bool) { return page.page(), true }})
+	source := &fakeSource{revision: "r1", column: 700, fill: testInk}
+	h := newHarness(t, Ports{LiveSource: func(string) (Source, bool) { return source.source(), true }})
 	alpha := testHover("alpha", "alpha.md", 20, 20, 100, 30)
 	beta := testHover("beta", "beta.md", 300, 20, 100, 30)
 	gamma := testHover("gamma", "gamma.md", 30, 200, 100, 30)
 
 	h.hover(alpha)
 	h.advance(Dwell + 100*time.Millisecond)
-	if page.draws != 1 {
-		t.Fatalf("the first card painted %d pages, want 1", page.draws)
+	if source.draws != 1 {
+		t.Fatalf("the first card painted %d pages, want 1", source.draws)
 	}
 	// Returning to a tab the cache holds paints nothing.
 	h.hide()
 	h.advance(LeaveGrace + ExitDuration + 50*time.Millisecond)
 	h.hover(alpha)
 	h.advance(Dwell + 100*time.Millisecond)
-	if page.draws != 1 {
-		t.Fatalf("returning to a cached tab painted the page again: %d draws", page.draws)
+	if source.draws != 1 {
+		t.Fatalf("returning to a cached tab painted the page again: %d draws", source.draws)
 	}
 	// Another tab is a miss, and going back keeps both entries.
 	h.hover(beta)
 	h.frame()
-	if page.draws != 2 {
-		t.Fatalf("the second tab painted %d pages, want 2", page.draws)
+	if source.draws != 2 {
+		t.Fatalf("the second tab painted %d pages, want 2", source.draws)
 	}
 	h.hover(alpha)
 	h.frame()
-	if page.draws != 2 {
-		t.Fatalf("a cached tab painted again: %d draws", page.draws)
+	if source.draws != 2 {
+		t.Fatalf("a cached tab painted again: %d draws", source.draws)
 	}
 	// The cache is bounded per window: visiting more tabs than the bound
 	// evicts the least recently used, never grows the cache.
@@ -270,22 +270,22 @@ func TestControllerSnapshotCacheAcrossTabs(t *testing.T) {
 }
 
 func TestControllerFollowsThePagesRevision(t *testing.T) {
-	page := &fakePage{revision: "r1", column: 700, fill: testInk}
-	h := newHarness(t, Ports{LivePage: func(string) (Page, bool) { return page.page(), true }})
+	source := &fakeSource{revision: "r1", column: 700, fill: testInk}
+	h := newHarness(t, Ports{LiveSource: func(string) (Source, bool) { return source.source(), true }})
 	alpha := testHover("alpha", "alpha.md", 20, 20, 100, 30)
 
 	h.hover(alpha)
 	h.advance(Dwell + 100*time.Millisecond)
-	if page.draws != 1 {
-		t.Fatalf("the card painted %d pages, want 1", page.draws)
+	if source.draws != 1 {
+		t.Fatalf("the card painted %d pages, want 1", source.draws)
 	}
 	// A new revision with no explicit refresh: the next build the host asks
 	// for repaints the page.
-	page.revision = "r2"
+	source.revision = "r2"
 	h.card.Refresh()
 	h.frame()
-	if page.draws != 2 {
-		t.Fatalf("a new revision painted %d times, want 2", page.draws)
+	if source.draws != 2 {
+		t.Fatalf("a new revision painted %d times, want 2", source.draws)
 	}
 	if got := h.card.Snapshot().Revision; got != "r2" {
 		t.Fatalf("sample revision = %q, want r2", got)
@@ -293,24 +293,24 @@ func TestControllerFollowsThePagesRevision(t *testing.T) {
 	// An unchanged revision is a hit.
 	h.card.Refresh()
 	h.frame()
-	if page.draws != 2 {
-		t.Fatalf("an unchanged revision repainted the page: %d draws", page.draws)
+	if source.draws != 2 {
+		t.Fatalf("an unchanged revision repainted the page: %d draws", source.draws)
 	}
 }
 
 func TestControllerLivePaneFallsBackToTheFilePage(t *testing.T) {
-	live := &fakePage{revision: "live", column: 700, fill: testInk}
-	file := &fakePage{revision: "file", column: 640, fill: testInk}
+	live := &fakeSource{revision: "live", column: 700, fill: testInk}
+	file := &fakeSource{revision: "file", column: 640, fill: testInk}
 	liveOK := false
 	opened := 0
 	h := newHarness(t, Ports{
-		LivePage: func(string) (Page, bool) { return live.page(), liveOK },
-		OpenPage: func(path string) (Page, bool) {
+		LiveSource: func(string) (Source, bool) { return live.source(), liveOK },
+		OpenSource: func(path string) (Source, bool) {
 			opened++
 			if path != "ghost.md" {
-				t.Errorf("OpenPage path = %q", path)
+				t.Errorf("OpenSource path = %q", path)
 			}
-			return file.page(), true
+			return file.source(), true
 		},
 	})
 	ghost := testHover("ghost", "ghost.md", 20, 20, 100, 30)
@@ -341,9 +341,9 @@ func TestControllerPictureCard(t *testing.T) {
 	}
 	loaded := 0
 	h := newHarness(t, Ports{
-		LivePage: func(string) (Page, bool) {
+		LiveSource: func(string) (Source, bool) {
 			t.Error("an image tab asked for a page")
-			return Page{}, false
+			return Source{}, false
 		},
 		LoadPicture: func(path string, width float32) Picture {
 			loaded++
@@ -413,8 +413,8 @@ func TestControllerPictureStillLoadingAsksAgain(t *testing.T) {
 }
 
 func TestControllerWindowClampsTheCard(t *testing.T) {
-	page := &fakePage{revision: "r1", column: 700, fill: testInk}
-	h := newHarness(t, Ports{LivePage: func(string) (Page, bool) { return page.page(), true }})
+	source := &fakeSource{revision: "r1", column: 700, fill: testInk}
+	h := newHarness(t, Ports{LiveSource: func(string) (Source, bool) { return source.source(), true }})
 	alpha := testHover("alpha", "alpha.md", 600, 20, 30, 30)
 
 	h.hover(alpha)
@@ -432,10 +432,10 @@ func TestControllerWindowClampsTheCard(t *testing.T) {
 }
 
 func TestControllersAreIsolatedWindows(t *testing.T) {
-	alphaPage := &fakePage{revision: "a", column: 700, fill: testInk}
-	betaPage := &fakePage{revision: "b", column: 700, fill: testInk}
-	one := newHarness(t, Ports{LivePage: func(string) (Page, bool) { return alphaPage.page(), true }})
-	two := newHarness(t, Ports{LivePage: func(string) (Page, bool) { return betaPage.page(), true }})
+	alphaSource := &fakeSource{revision: "a", column: 700, fill: testInk}
+	betaSource := &fakeSource{revision: "b", column: 700, fill: testInk}
+	one := newHarness(t, Ports{LiveSource: func(string) (Source, bool) { return alphaSource.source(), true }})
+	two := newHarness(t, Ports{LiveSource: func(string) (Source, bool) { return betaSource.source(), true }})
 
 	one.hover(testHover("alpha", "alpha.md", 20, 20, 100, 30))
 	one.advance(Dwell + 100*time.Millisecond)
@@ -474,32 +474,32 @@ func TestControllersAreIsolatedWindows(t *testing.T) {
 }
 
 func TestControllerSnapshotRecapturesAtNewDisplayScale(t *testing.T) {
-	page := &fakePage{revision: "r1", column: 700, fill: testInk}
-	h := newHarness(t, Ports{LivePage: func(string) (Page, bool) { return page.page(), true }})
+	source := &fakeSource{revision: "r1", column: 700, fill: testInk}
+	h := newHarness(t, Ports{LiveSource: func(string) (Source, bool) { return source.source(), true }})
 	h.hover(testHover("alpha", "alpha.md", 20, 20, 100, 30))
 	h.advance(Dwell + 100*time.Millisecond)
 	h.advance(200 * time.Millisecond) // let the entrance settle
-	if page.draws != 1 {
-		t.Fatalf("the first capture painted %d pages", page.draws)
+	if source.draws != 1 {
+		t.Fatalf("the first capture painted %d pages", source.draws)
 	}
 	h.tt.SetScale(2)
 	h.frame()
-	if page.draws != 2 {
-		t.Fatalf("a display-scale change painted %d pages, want 2", page.draws)
+	if source.draws != 2 {
+		t.Fatalf("a display-scale change painted %d pages, want 2", source.draws)
 	}
 	if w, hgt := h.card.Snapshot().Canvas.Size(); w != 534 || hgt != 424 {
 		t.Fatalf("2x canvas = %dx%d, want 534x424", w, hgt)
 	}
 	// A hit at the new scale paints nothing.
 	h.advance(100 * time.Millisecond)
-	if page.draws != 2 {
-		t.Fatalf("the 2x hit repainted the page: %d draws", page.draws)
+	if source.draws != 2 {
+		t.Fatalf("the 2x hit repainted the page: %d draws", source.draws)
 	}
 }
 
 func TestControllerArmsExactDeadlinesNotFramePolls(t *testing.T) {
-	page := &fakePage{revision: "r1", column: 700, fill: testInk}
-	h := newHarness(t, Ports{LivePage: func(string) (Page, bool) { return page.page(), true }})
+	source := &fakeSource{revision: "r1", column: 700, fill: testInk}
+	h := newHarness(t, Ports{LiveSource: func(string) (Source, bool) { return source.source(), true }})
 	alpha := testHover("alpha", "alpha.md", 20, 20, 100, 30)
 
 	h.hover(alpha)
@@ -531,11 +531,11 @@ func TestControllerArmsExactDeadlinesNotFramePolls(t *testing.T) {
 }
 
 func TestControllerFollowsABoundHover(t *testing.T) {
-	page := &fakePage{revision: "r1", column: 700, fill: testInk}
+	pageSource := &fakeSource{revision: "r1", column: 700, fill: testInk}
 	source := ui.NewSignal(Hover{})
 	clock := &fakeClock{t: time.Unix(1_700_000_000, 0)}
 	card := NewController(Options{
-		Ports: Ports{LivePage: func(string) (Page, bool) { return page.page(), true }},
+		Ports: Ports{LiveSource: func(string) (Source, bool) { return pageSource.source(), true }},
 		Now:   clock.now,
 	})
 	tt := ui.NewTester(func() {

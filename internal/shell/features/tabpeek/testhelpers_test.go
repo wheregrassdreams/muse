@@ -70,9 +70,9 @@ func (h *harness) hide() {
 
 // ---- Fake pages ----
 
-// fakePage is one page behind a port. Draw fills the canvas with fill, so a
+// fakeSource is one page behind a port. Draw fills the canvas with fill, so a
 // pixel test can tell a captured page from the mat.
-type fakePage struct {
+type fakeSource struct {
 	revision string
 	scroll   float32
 	column   float32
@@ -81,8 +81,8 @@ type fakePage struct {
 	lastAt   float32
 }
 
-func (f *fakePage) page() Page {
-	return Page{
+func (f *fakeSource) source() Source {
+	return Source{
 		Revision: f.revision,
 		Scroll:   f.scroll,
 		Column:   f.column,

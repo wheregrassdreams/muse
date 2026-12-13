@@ -281,8 +281,8 @@ func railScopeScene(t *testing.T, headerH float32) (*Editor, *ui.Tester, func(x,
 		if headerH > 0 {
 			// The floating header, built in MainHeader after the rail, in
 			// the same page box Render reopened for the rail.
-			zlayers.OpenPage(page, value.opts.MainRadius)
-			defer zlayers.ClosePage()
+			zlayers.OpenMain(page, value.opts.MainRadius)
+			defer zlayers.CloseMain()
 			zlayers.Build(zlayers.MainHeader, func() {
 				snap := value.rail.Snapshot()
 				if len(snap.Ys) == 0 {

@@ -84,9 +84,9 @@ func zorderScene(t *testing.T, bounds, page ui.Rect, header *ui.Rect, mainScope 
 		zlayers.Begin()
 		defer zlayers.End()
 		if mainScope {
-			zlayers.OpenPage(page, 12)
+			zlayers.OpenMain(page, 12)
 			handle.Draw(bounds, frame, Panel{}, nil, nil)
-			zlayers.ClosePage()
+			zlayers.CloseMain()
 		} else {
 			handle.Draw(bounds, frame, Panel{}, nil, nil)
 		}
@@ -94,8 +94,8 @@ func zorderScene(t *testing.T, bounds, page ui.Rect, header *ui.Rect, mainScope 
 		if header != nil {
 			// The header gets its own page box, opened after the content's,
 			// exactly as renderEditorHeaderOverlay builds it.
-			zlayers.OpenPage(page, 12)
-			defer zlayers.ClosePage()
+			zlayers.OpenMain(page, 12)
+			defer zlayers.CloseMain()
 			zlayers.Build(zlayers.MainHeader, func() {
 				// TODO(mygo 1.0): .Left(header.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				// TODO(mygo 1.0): .Top(header.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -180,8 +180,8 @@ func TestTheRailIsAbovePageContentAndClippedToThePage(t *testing.T) {
 		ui.Box().Style(s.Position(s.Absolute), s.Left(page.X), s.Top(page.Y), s.Width(page.W), s.Height(page.H), s.Radius(12), s.Overflow(s.Clip), s.Background(s.RGB(zorderPaper.R, zorderPaper.G, zorderPaper.B)))
 		zlayers.Begin()
 		defer zlayers.End()
-		zlayers.OpenPage(page, 12)
-		defer zlayers.ClosePage()
+		zlayers.OpenMain(page, 12)
+		defer zlayers.CloseMain()
 		// The page's content: a band the teeth cross. It is built at the
 		// content rung, inside the page's box, as the editor builds it.
 		zlayers.Build(zlayers.Content, func() {
@@ -228,8 +228,8 @@ func TestTheRailStillTakesThePointerInThePageRung(t *testing.T) {
 		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(zorderPaper.R, zorderPaper.G, zorderPaper.B)))
 		zlayers.Begin()
 		defer zlayers.End()
-		zlayers.OpenPage(page, 12)
-		defer zlayers.ClosePage()
+		zlayers.OpenMain(page, 12)
+		defer zlayers.CloseMain()
 		handle.Draw(bounds, frame, Panel{Titles: func() []string { return []string{"Heading 0", "Heading 1", "Heading 2"} }}, preview,
 			func(_ uint64, offset int) { jumped = append(jumped, offset) })
 	}, zorderW, zorderH)

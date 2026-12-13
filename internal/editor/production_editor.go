@@ -1862,17 +1862,17 @@ func (e *Editor) Render() {
 	}
 	// The rail is page chrome, so it is drawn in the page's own clip box, not
 	// in the window's overlay. View has just closed that box (it defers its
-	// ClosePage), so reopen it for the rail with the same rect and radius:
-	// OpenPage keys its boxes by rect+radius and hands back the box View
+	// CloseMain), so reopen it for the rail with the same rect and radius:
+	// OpenMain keys its boxes by rect+radius and hands back the box View
 	// built, so the rail's rung lands under this page's header and is cut by
 	// the card. The rail draws nothing outside the window layer's frame (a
-	// component's own test), where OpenPage finds no root and Build falls
+	// component's own test), where OpenMain finds no root and Build falls
 	// back to the single ui.Overlay it replaced.
-	zlayers.OpenPage(bounds, e.opts.MainRadius)
+	zlayers.OpenMain(bounds, e.opts.MainRadius)
 	e.rail.Draw(bounds, frame, panel, e.HeadingRailPreview, func(revision uint64, offset int) {
 		e.JumpToHeading(revision, offset)
 	})
-	zlayers.ClosePage()
+	zlayers.CloseMain()
 	if frame, ok := e.InlineMathPreview(); ok {
 		media.DrawInlineMathPreview(frame)
 	}

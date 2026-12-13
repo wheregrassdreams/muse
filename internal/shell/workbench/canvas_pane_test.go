@@ -31,7 +31,7 @@ func TestCanvasIsLaidOutAgainstTheContentPane(t *testing.T) {
 					if tc.home {
 						page.Kind = Overview
 					}
-					return Frame{Page: page}
+					return Frame{Main: page}
 				},
 				RenderCanvas: func(pane ui.Rect, _ MainSurface) {
 					canvasRects = append(canvasRects, pane)

@@ -109,7 +109,7 @@ const (
 // collection overview. It is decided once, by the application, from the same
 // state that decides the content, and handed to the shell; the shell only
 // dresses it. There is deliberately no second predicate for the chrome to
-// drift away from: the shell reads Page for the layout, and passes that same
+// drift away from: the shell reads Main for the layout, and passes that same
 // value to the canvas renderer, which switches on it instead of re-reading
 // home.visible, root or the image document.
 type Mode uint8
@@ -139,9 +139,9 @@ type MainSurface struct {
 }
 
 type Frame struct {
-	// Page is the one value the chrome and the content share. See MainSurface:
+	// Main is the one value the chrome and the content share. See MainSurface:
 	// the shell must not derive a canvas kind of its own.
-	Page MainSurface
+	Main MainSurface
 	// TabsOutside draws the tab strip as separate chrome above the editor
 	// instead of keeping it on the editor surface/card.
 	TabsOutside      bool
@@ -569,7 +569,7 @@ func (l *Layout) contentPane(frame Frame, out layout.Output) ui.Rect {
 		}
 	}
 	canvas := l.canvas
-	if frame.Page.Kind == Overview {
+	if frame.Main.Kind == Overview {
 		canvas = l.homeCanvas
 	}
 	var pane ui.Rect
@@ -728,9 +728,9 @@ func (l *Layout) renderCanvas(frame Frame, panelWidth float32, pane ui.Rect, she
 		sheetWidth: sheetWidth, sheetSpan: sheetSpan,
 	}
 	switch {
-	case frame.Page.Kind == Overview:
+	case frame.Main.Kind == Overview:
 		l.renderHomeCanvas(scaffold)
-	case frame.Page.Flat:
+	case frame.Main.Flat:
 		l.renderFlatCanvas(scaffold)
 	default:
 		l.renderCardCanvas(scaffold)
@@ -757,7 +757,7 @@ func (l *Layout) renderHomeCanvas(s canvasScaffold) {
 		switch {
 		case s.stripInBand:
 			s.bandSpacer()
-		case frame.Page.Flat:
+		case frame.Main.Flat:
 			// The flat sheet is the window's own material and reaches its
 			// edge; its strip is the page's own row at the top.
 			s.stripRow(style.Color{}, 0, trafficInset)
@@ -768,7 +768,7 @@ func (l *Layout) renderHomeCanvas(s canvasScaffold) {
 		underBand(0, func() {
 			ui.Column().Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0), s.seamPadding()).
 				Ref(l.homeCanvas).Children(func() {
-				l.ports.RenderCanvas(pane, frame.Page)
+				l.ports.RenderCanvas(pane, frame.Main)
 			})
 		})
 	})
@@ -800,7 +800,7 @@ func (l *Layout) renderFlatCanvas(s canvasScaffold) {
 							}
 						})
 						ui.Column().Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0)).Ref(l.canvas).Children(func() {
-							l.ports.RenderCanvas(pane, frame.Page)
+							l.ports.RenderCanvas(pane, frame.Main)
 						})
 					})
 				})
@@ -826,7 +826,7 @@ func (l *Layout) renderFlatCanvas(s canvasScaffold) {
 					}
 				})
 				ui.Column().Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0)).Ref(l.canvas).Children(func() {
-					l.ports.RenderCanvas(pane, frame.Page)
+					l.ports.RenderCanvas(pane, frame.Main)
 				})
 			})
 		})
@@ -890,7 +890,7 @@ func (l *Layout) renderCardCanvas(s canvasScaffold) {
 							})
 						}
 						ui.Column().Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0)).Ref(l.canvas).Children(func() {
-							l.ports.RenderCanvas(pane, frame.Page)
+							l.ports.RenderCanvas(pane, frame.Main)
 						})
 					})
 				})

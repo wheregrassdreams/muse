@@ -115,17 +115,17 @@ func TestBuildOrdersTheRungs(t *testing.T) {
 	}
 }
 
-// TestOpenPageClipsEveryRung: a rung built into a page is cut at the page's
+// TestOpenMainClipsEveryRung: a rung built into a page is cut at the page's
 // rect, rounded by its radius, while the same rung inside the page paints.
-func TestOpenPageClipsEveryRung(t *testing.T) {
+func TestOpenMainClipsEveryRung(t *testing.T) {
 	canvas := color.RGBA{210, 214, 220, 255}
 	page := ui.Rect{X: 40, Y: 40, W: 100, H: 100}
 	tt := ui.NewTester(func() {
 		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(canvas.R, canvas.G, canvas.B)))
 		Begin()
 		defer End()
-		OpenPage(page, 11)
-		defer ClosePage()
+		OpenMain(page, 11)
+		defer CloseMain()
 		Build(BlockDecoration, func() {
 			ui.Box().Style(s.Position(s.Absolute), s.Left(10), s.Top(10), s.Width(40), s.Height(40), s.Background(s.RGB(40, 80, 220)))
 		})
@@ -157,13 +157,13 @@ func TestPageChromeIsSiblingAboveThePageEdge(t *testing.T) {
 		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(canvas.R, canvas.G, canvas.B)))
 		Begin()
 		defer End()
-		OpenPage(page, 11)
+		OpenMain(page, 11)
 		Build(MainScrollEdge, func() {
 			ui.Box().Style(s.Position(s.Absolute), s.Left(50), s.Top(50), s.Width(60), s.Height(60), s.Background(s.RGB(220, 40, 40)))
 		})
-		ClosePage()
-		OpenPage(page, 11)
-		defer ClosePage()
+		CloseMain()
+		OpenMain(page, 11)
+		defer CloseMain()
 		Build(MainHeader, func() {
 			ui.Box().Style(s.Position(s.Absolute), s.Left(60), s.Top(60), s.Width(40), s.Height(40), s.Background(s.RGB(40, 190, 80)))
 		})

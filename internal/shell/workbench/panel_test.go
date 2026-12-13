@@ -278,7 +278,7 @@ func TestPanelResizeCanStartBesideVisibleGrip(t *testing.T) {
 func TestFlatResizeHandleAnchorsToEditorEdge(t *testing.T) {
 	layout := NewLayout(LayoutPorts{
 		Sidebar:      testSidebar(true, 248),
-		Frame:        func() Frame { return Frame{Page: MainSurface{Flat: true}} },
+		Frame:        func() Frame { return Frame{Main: MainSurface{Flat: true}} },
 		RenderCanvas: func(ui.Rect, MainSurface) {},
 	})
 	tester := ui.NewTester(layout.Render, 1000, 700)
@@ -307,7 +307,7 @@ func TestFlatPanelContinuousDragTracksEachMove(t *testing.T) {
 		Sidebar: testSidebarLimits(true, 248, sidebarhost.Limits{
 			Min: 220, Max: 560, FoldAt: 120, OpenAt: 36, Default: 268,
 		}),
-		Frame:        func() Frame { return Frame{Page: MainSurface{Flat: true}} },
+		Frame:        func() Frame { return Frame{Main: MainSurface{Flat: true}} },
 		RenderCanvas: func(ui.Rect, MainSurface) {},
 		// The layout dispatches one geometry action per completed gesture.
 		Dispatch: func(action Action) { changes = append(changes, action) },
@@ -342,7 +342,7 @@ func TestFlatPanelSlowLeftDragTracksBeforeFoldThreshold(t *testing.T) {
 		Sidebar: testSidebarLimits(true, 248, sidebarhost.Limits{
 			Min: 224, Max: 440, FoldAt: 200, OpenAt: 36, Default: 268,
 		}),
-		Frame:        func() Frame { return Frame{Page: MainSurface{Flat: true}} },
+		Frame:        func() Frame { return Frame{Main: MainSurface{Flat: true}} },
 		RenderCanvas: func(ui.Rect, MainSurface) {},
 	})
 	tester := ui.NewTester(layout.Render, 1200, 800)
@@ -377,7 +377,7 @@ func TestFlatPanelSlowDragReopensAtMinAndResumesOneForOne(t *testing.T) {
 		Sidebar: testSidebarLimits(true, 248, sidebarhost.Limits{
 			Min: 224, Max: 440, FoldAt: 200, OpenAt: 36, Default: 268,
 		}),
-		Frame:        func() Frame { return Frame{Page: MainSurface{Flat: true}} },
+		Frame:        func() Frame { return Frame{Main: MainSurface{Flat: true}} },
 		RenderCanvas: func(ui.Rect, MainSurface) {},
 	})
 	tester := ui.NewTester(layout.Render, 1200, 800)
@@ -697,7 +697,7 @@ func TestPanelResizeClampsWidthToLimits(t *testing.T) {
 func TestCollapsedPanelReopensAfterPullingPastThreshold(t *testing.T) {
 	layout := NewLayout(LayoutPorts{
 		Sidebar:      testSidebar(false, 248),
-		Frame:        func() Frame { return Frame{Page: MainSurface{Flat: true}} },
+		Frame:        func() Frame { return Frame{Main: MainSurface{Flat: true}} },
 		RenderCanvas: func(ui.Rect, MainSurface) {},
 	})
 	tester := ui.NewTester(layout.Render, 1000, 700)
@@ -725,7 +725,7 @@ func TestCollapsedPanelReopensAfterPullingPastThreshold(t *testing.T) {
 func TestCollapsedDragOpensAtMinWithoutWaitingForTheEdge(t *testing.T) {
 	layout := NewLayout(LayoutPorts{
 		Sidebar:      testSidebar(false, 248),
-		Frame:        func() Frame { return Frame{Page: MainSurface{Flat: true}} },
+		Frame:        func() Frame { return Frame{Main: MainSurface{Flat: true}} },
 		RenderCanvas: func(ui.Rect, MainSurface) {},
 	})
 	tester := ui.NewTester(layout.Render, 1000, 700)
@@ -777,7 +777,7 @@ func TestTabStripKeepsItsLineAcrossHomeAndCard(t *testing.T) {
 			if home {
 				page.Kind = Overview
 			}
-			return Frame{Page: page, TabsOutside: true}
+			return Frame{Main: page, TabsOutside: true}
 		},
 		RenderTabs: func() {
 			ui.Box().Key("tabs-marker").Label("tabs-marker").Style(s.Width(1), s.Height(1))
@@ -826,7 +826,7 @@ func TestTabStripKeepsItsBoxAcrossEveryCanvasStyle(t *testing.T) {
 					if home {
 						page.Kind = Overview
 					}
-					return Frame{Page: page, TabsOutside: tc.outside}
+					return Frame{Main: page, TabsOutside: tc.outside}
 				},
 				RenderTabs: func() {
 					ui.Box().Key("tabs-marker").Label("tabs-marker").Style(s.Width(2), s.Height(2))

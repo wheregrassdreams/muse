@@ -18,17 +18,17 @@ import (
 // Ports are the host capabilities the card cannot own itself. None is
 // required: a missing port draws the card's placeholder instead of content.
 type Ports struct {
-	// LivePage resolves the page a tab's own pane is showing, unsaved edits
+	// LiveSource resolves the page a tab's own pane is showing, unsaved edits
 	// included: its revision, scroll and column, and how to paint it. Called
 	// on every build while that tab is under the pointer, so it must be cheap
 	// — read the pane, do not lay it out.
-	LivePage func(tabID string) (Page, bool)
-	// OpenPage resolves a page whose pane was never built (or is gone): the
+	LiveSource func(tabID string) (Source, bool)
+	// OpenSource resolves a page whose pane was never built (or is gone): the
 	// host reads the file and builds the same page a pane would. It is called
 	// only when no live page answers, and may be called on every build of a
-	// hover; a host caches by the file's stat and returns the same Page while
+	// hover; a host caches by the file's stat and returns the same Source while
 	// nothing changed.
-	OpenPage func(path string) (Page, bool)
+	OpenSource func(path string) (Source, bool)
 	// LoadPicture decodes an image tab's picture at the card's width in DIPs.
 	// A picture still decoding returns Loading true with no bitmap; the card
 	// asks for another build shortly.
@@ -70,7 +70,7 @@ type Controller struct {
 	state   state
 	samples samples
 	sample  MainSample
-	page    Page
+	source  Source
 	picture Picture
 	motion  *cardMotion
 
@@ -264,7 +264,7 @@ func (c *Controller) build() {
 		// capture if the page, its place or the card changed.
 		c.sample = c.samples.get(c.state.tabID)
 		c.picture = Picture{}
-		c.page = Page{}
+		c.source = Source{}
 	}
 
 	var due time.Time
@@ -283,13 +283,13 @@ func (c *Controller) build() {
 			}
 		} else {
 			c.picture = Picture{}
-			if page, ok := c.resolvePage(c.state.tabID, c.state.path); ok {
-				c.page = page
-				c.state.scroll = max(page.Scroll, 0)
+			if source, ok := c.resolveSource(c.state.tabID, c.state.path); ok {
+				c.source = source
+				c.state.scroll = max(source.Scroll, 0)
 				key := sampleKey{
-					tabID: c.state.tabID, path: c.state.path, revision: page.Revision,
+					tabID: c.state.tabID, path: c.state.path, revision: source.Revision,
 					scroll: c.state.scroll, width: innerW, height: innerH,
-					column: page.Column, dark: dark, font: ctx.Theme().Font,
+					column: source.Column, dark: dark, font: ctx.Theme().Font,
 				}
 				if c.sample.Canvas == nil || !c.sample.match(key) {
 					// Keep the previous canvas on screen while the new key waits
@@ -339,18 +339,18 @@ func (c *Controller) applyMotion(ch change) {
 	}
 }
 
-// resolvePage follows the tab's page: the live pane's buffer first, and the
+// resolveSource follows the tab's page: the live pane's buffer first, and the
 // file below only for a tab whose pane was never built.
-func (c *Controller) resolvePage(tabID, path string) (Page, bool) {
-	if c.opts.Ports.LivePage != nil {
-		if page, ok := c.opts.Ports.LivePage(tabID); ok && page.Draw != nil {
-			return page, true
+func (c *Controller) resolveSource(tabID, path string) (Source, bool) {
+	if c.opts.Ports.LiveSource != nil {
+		if source, ok := c.opts.Ports.LiveSource(tabID); ok && source.Draw != nil {
+			return source, true
 		}
 	}
-	if c.opts.Ports.OpenPage != nil {
-		return c.opts.Ports.OpenPage(path)
+	if c.opts.Ports.OpenSource != nil {
+		return c.opts.Ports.OpenSource(path)
 	}
-	return Page{}, false
+	return Source{}, false
 }
 
 // refreshPicture starts one decode per hovered picture and reuses it while the
@@ -442,8 +442,8 @@ func (c *Controller) capture(p *ui.Painter) {
 
 	start := time.Now()
 	drawn := false
-	if c.page.Draw != nil {
-		drawn = c.page.Draw(p, p.Theme(), key.scroll, key.column, s.Canvas)
+	if c.source.Draw != nil {
+		drawn = c.source.Draw(p, p.Theme(), key.scroll, key.column, s.Canvas)
 	}
 	s.LastCapture = time.Since(start)
 	if !drawn {

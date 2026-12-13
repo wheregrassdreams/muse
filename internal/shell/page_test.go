@@ -476,7 +476,7 @@ func TestHeaderFadeReduceTransparency(t *testing.T) {
 func TestHeaderFadeSetting(t *testing.T) {
 	a := New()
 	a.openSettings()
-	a.features.settings.SetPage(AppearancePage)
+	a.features.settings.SetSection(AppearanceSection)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	fadeShot(t, tt.Image(), "header-fade-setting")
@@ -1231,14 +1231,14 @@ func TestChromeAndContentAgreeOnEveryMainSurface(t *testing.T) {
 			a := mainSurfaceState(t, tc.state)
 			_, img := mainSurfaceRender(t, a, true)
 			frame := a.workbenchFrame(nil)
-			if frame.Page.Kind != tc.kind {
-				t.Fatalf("chrome page = %+v, want kind %v", frame.Page, tc.kind)
+			if frame.Main.Kind != tc.kind {
+				t.Fatalf("chrome page = %+v, want kind %v", frame.Main, tc.kind)
 			}
-			if frame.Page.Flat {
-				t.Fatalf("chrome page = %+v, want the card style (the fixture is not flat)", frame.Page)
+			if frame.Main.Flat {
+				t.Fatalf("chrome page = %+v, want the card style (the fixture is not flat)", frame.Main)
 			}
-			if a.panelState.drawn != frame.Page {
-				t.Fatalf("chrome page = %+v, content page = %+v", frame.Page, a.panelState.drawn)
+			if a.panelState.drawn != frame.Main {
+				t.Fatalf("chrome page = %+v, content page = %+v", frame.Main, a.panelState.drawn)
 			}
 			if tc.kind == shellui.Document {
 				assertPageIsACard(t, a, img)

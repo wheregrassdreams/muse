@@ -74,9 +74,9 @@ func NewNativeHost(ports NativePorts) *Controller {
 	return NewController(Ports{Native: NewNativeAdapter(ports)})
 }
 
-func (h *Controller) OpenAt(page Page) {
+func (h *Controller) OpenAt(section Section) {
 	if h != nil {
-		h.ensureController().OpenAt(page)
+		h.ensureController().OpenAt(section)
 	}
 }
 
@@ -90,16 +90,16 @@ func (h *Controller) IsOpen() bool {
 	return h != nil && h.controller != nil && h.controller.IsOpen()
 }
 
-func (h *Controller) Page() Page {
+func (h *Controller) Section() Section {
 	if h == nil || h.controller == nil {
-		return AppearancePage
+		return AppearanceSection
 	}
-	return h.controller.Page()
+	return h.controller.Section()
 }
 
-func (h *Controller) SetPage(page Page) {
+func (h *Controller) SetSection(section Section) {
 	if h != nil {
-		h.ensureController().SetPage(page)
+		h.ensureController().SetSection(section)
 	}
 }
 
@@ -124,8 +124,8 @@ func (h *Controller) Dispatch(action Action) {
 	}
 	controller := h.ensureController()
 	controller.Apply(action)
-	if action.Kind == SelectPage || action.Kind == Close {
-		if action.Kind == SelectPage {
+	if action.Kind == SelectSection || action.Kind == Close {
+		if action.Kind == SelectSection {
 			controller.bump()
 		}
 		return
@@ -228,7 +228,7 @@ func (h *Controller) ensureController() *controller {
 type state struct {
 	open      bool
 	openSig   *ui.Signal[bool]
-	page      Page
+	section   Section
 	drag      *ui.Signal[ui.Point]
 	scroll    *ui.ScrollState
 	offset    float32
@@ -245,11 +245,11 @@ type controller struct {
 	model ViewModel
 }
 
-func newController() *controller { return &controller{state: newState(AppearancePage)} }
+func newController() *controller { return &controller{state: newState(AppearanceSection)} }
 
-func newState(page Page) *state {
+func newState(section Section) *state {
 	return &state{
-		page:    page,
+		section: section,
 		openSig: ui.NewSignal(false),
 		drag:    ui.NewSignal(ui.Point{}),
 		scroll:  ui.NewScrollState(),
@@ -276,7 +276,7 @@ func (s *state) ensureSignals() {
 
 func (h *controller) ensureState() *state {
 	if h.state == nil {
-		h.state = newState(AppearancePage)
+		h.state = newState(AppearanceSection)
 	}
 	h.state.ensureSignals()
 	return h.state
@@ -312,10 +312,10 @@ func contentFollows(kind ActionKind) bool {
 	return false
 }
 
-func (h *controller) OpenAt(page Page) {
+func (h *controller) OpenAt(section Section) {
 	s := h.ensureState()
 	s.open = true
-	s.page = page
+	s.section = section
 	s.drag.Set(ui.Point{})
 	s.openSig.Set(true)
 	s.rev.Set(s.rev.Peek() + 1)
@@ -340,19 +340,19 @@ func (h *controller) IsOpen() bool {
 	return true
 }
 
-func (h *controller) Page() Page {
+func (h *controller) Section() Section {
 	if h.state == nil {
-		return AppearancePage
+		return AppearanceSection
 	}
-	return h.state.page
+	return h.state.section
 }
 
-func (h *controller) SetPage(page Page) {
+func (h *controller) SetSection(section Section) {
 	s := h.ensureState()
-	if s.page == page {
+	if s.section == section {
 		return
 	}
-	s.page = page
+	s.section = section
 	s.rev.Set(s.rev.Peek() + 1)
 }
 
@@ -377,8 +377,8 @@ func (h *controller) ScrollOffset() float32 {
 func (h *controller) Apply(action Action) {
 	s := h.ensureState()
 	switch action.Kind {
-	case SelectPage:
-		s.page = action.Page
+	case SelectSection:
+		s.section = action.Section
 	case Close:
 		s.open = false
 		s.openSig.Set(false)
@@ -473,12 +473,12 @@ func dialogSurface() []style.Attr {
 // snapshot and returns typed changes; persistence and applying preferences
 // to running services remain application responsibilities.
 
-type Page uint8
+type Section uint8
 
 const (
-	AppearancePage Page = iota
-	EditorPage
-	AssistantPage
+	AppearanceSection Section = iota
+	EditorSection
+	AssistantSection
 )
 
 // The block-navigation setting's persisted spellings. They match the editor's
@@ -565,7 +565,7 @@ type ViewModel struct {
 type ActionKind uint8
 
 const (
-	SelectPage ActionKind = iota + 1
+	SelectSection ActionKind = iota + 1
 	ThemeChanged
 	AccentChanged
 	LocaleChanged
@@ -609,11 +609,11 @@ const (
 )
 
 // Action carries values for exactly one ActionKind. Text and Enabled are
-// used only by the corresponding field/toggle actions; Page/Theme/Capability
+// used only by the corresponding field/toggle actions; Section/Theme/Capability
 // carry their own closed enums.
 type Action struct {
 	Kind       ActionKind
-	Page       Page
+	Section    Section
 	Theme      ThemeMode
 	Capability Capability
 	AccentID   string
@@ -635,12 +635,12 @@ func render(controller *controller, model ViewModel, dispatch func(Action)) ui.E
 	var body ui.Element
 	ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Stretch)).Children(func() {
 		ui.Column().Style(style.Width(164), style.NoShrink(true), style.Padding(8, 8, 8, 10), style.Gap(3)).Children(func() {
-			mainButton(i18n.SettingsAppearance(), AppearancePage, state.page, dispatch)
-			mainButton(i18n.SettingsEditor(), EditorPage, state.page, dispatch)
-			mainButton(i18n.SettingsAI(), AssistantPage, state.page, dispatch)
+			mainButton(i18n.SettingsAppearance(), AppearanceSection, state.section, dispatch)
+			mainButton(i18n.SettingsEditor(), EditorSection, state.section, dispatch)
+			mainButton(i18n.SettingsAI(), AssistantSection, state.section, dispatch)
 		})
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(style.Palette.Border)).Children(func() {
-			title := mainTitle(state.page)
+			title := mainTitle(state.section)
 			ui.Row().Style(style.Height(42), style.NoShrink(true), style.Padding(0, 16), style.Align(style.Center), style.BorderColor(style.Palette.
 				Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 				ui.Text(title).Style(style.FontSize(14), style.FontWeight(650))
@@ -649,10 +649,10 @@ func render(controller *controller, model ViewModel, dispatch func(Action)) ui.E
 			})
 			content := func() {
 				ui.Column().Style(style.Width(style.Fill), style.Padding(16), style.Gap(16)).Children(func() {
-					switch state.page {
-					case EditorPage:
+					switch state.section {
+					case EditorSection:
 						renderEditor(model.Editor, dispatch)
-					case AssistantPage:
+					case AssistantSection:
 						renderAssistant(model.Assistant, dispatch)
 					default:
 						renderAppearance(model.Appearance, dispatch)
@@ -666,31 +666,31 @@ func render(controller *controller, model ViewModel, dispatch func(Action)) ui.E
 	return body
 }
 
-func mainTitle(page Page) string {
-	switch page {
-	case EditorPage:
+func mainTitle(section Section) string {
+	switch section {
+	case EditorSection:
 		return i18n.SettingsEditor()
-	case AssistantPage:
+	case AssistantSection:
 		return i18n.SettingsAI()
 	default:
 		return i18n.SettingsAppearance()
 	}
 }
 
-func mainButton(label string, page, selected Page, dispatch func(Action)) {
+func mainButton(label string, section, selected Section, dispatch func(Action)) {
 	c := ui.Current()
 	t := c.Theme()
 	attrs := []style.Attr{style.Height(32), style.Padding(0, 10), style.Radius(7)}
 	switch {
-	case page == selected && t.Dark:
+	case section == selected && t.Dark:
 		attrs = append(attrs, style.Background(style.RGBA(255, 255, 255, 0.08)))
-	case page == selected:
+	case section == selected:
 		attrs = append(attrs, style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(style.Palette.Border))
 	default:
 		attrs = append(attrs, style.Hover(style.Background(style.Palette.SurfaceHover)))
 	}
 	b := ui.ButtonBase().Style(style.Of(attrs...)).Label(label)
-	b.OnClick(func() { emit(dispatch, Action{Kind: SelectPage, Page: page}) }).Children(func() {
+	b.OnClick(func() { emit(dispatch, Action{Kind: SelectSection, Section: section}) }).Children(func() {
 		ui.Text(label).Style(style.FontSize(12.5), style.TextColor(style.Palette.Text))
 	})
 }

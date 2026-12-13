@@ -365,7 +365,7 @@ func TestTheSheetIsDrawnInEveryCanvasStyle(t *testing.T) {
 			layout := NewLayout(LayoutPorts{
 				Sidebar: testSidebar(true, 248),
 				Frame: func() Frame {
-					return Frame{TabsOutside: tc.outside, Page: MainSurface{Flat: tc.flat}}
+					return Frame{TabsOutside: tc.outside, Main: MainSurface{Flat: tc.flat}}
 				},
 				InspectorOpen: func() bool { return open },
 				RenderCanvas:  func(ui.Rect, MainSurface) {},

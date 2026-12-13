@@ -63,7 +63,7 @@ func newTestWindow(t *testing.T, opts ui.TesterOptions) (*testWindow, *ui.Tester
 		// every move and the release while a pill is carried. It is the branch
 		// holding the band and the target row, as a workbench holds a strip and
 		// the rows it drops on.
-		page := ui.Box().Label("Page").Style(
+		page := ui.Box().Label("Main").Style(
 			s.Position(s.Absolute),
 			s.Left(0), s.Top(0), s.Right(0), s.Bottom(0),
 			s.Background(s.RGB(30, 60, 120)),

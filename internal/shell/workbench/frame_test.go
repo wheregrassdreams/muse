@@ -21,7 +21,7 @@ func TestLayoutAppliesShellCursorPolicy(t *testing.T) {
 
 func TestFlatWindowBackdropDoesNotDimEditorContent(t *testing.T) {
 	layout := NewLayout(LayoutPorts{
-		Frame: func() Frame { return Frame{Page: MainSurface{Flat: true}, WindowBlur: true, WindowOpacity: 0.7} },
+		Frame: func() Frame { return Frame{Main: MainSurface{Flat: true}, WindowBlur: true, WindowOpacity: 0.7} },
 		RenderCanvas: func(_ ui.Rect, _ MainSurface) {
 			ui.Text("X").Style(s.Position(s.Absolute), s.Left(100), s.Top(100), s.FontSize(42), s.TextColor(s.Hex("#ffffff")))
 		},

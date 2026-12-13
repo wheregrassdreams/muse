@@ -513,7 +513,7 @@ func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 		// One value, dressed by the shell and switched on by the canvas: the
 		// overview is the only cardless kind, and it still draws the strip on
 		// the editor's line because the flat dressing travels with it.
-		Page:        page,
+		Main:        page,
 		TabsOutside: page.Kind == shellui.Document || !a.panelState.tabsInside,
 		Surface:     a.shellSurface(),
 		Window:      a.windowOf(session), HideMouseCursor: a.cursor.hidden,

@@ -96,10 +96,10 @@ func TestHostKeepsNavigationLocalAndRoutesTypedPreferenceRequests(t *testing.T) 
 		Snapshot: func() ViewModel { return ViewModel{} },
 		Dispatch: func(action Action) { received = append(received, action) },
 	})
-	host.OpenAt(AppearancePage)
-	host.Dispatch(Action{Kind: SelectPage, Page: AssistantPage})
-	if host.Page() != AssistantPage || len(received) != 0 {
-		t.Fatalf("local page transition = %v, forwarded=%+v", host.Page(), received)
+	host.OpenAt(AppearanceSection)
+	host.Dispatch(Action{Kind: SelectSection, Section: AssistantSection})
+	if host.Section() != AssistantSection || len(received) != 0 {
+		t.Fatalf("local page transition = %v, forwarded=%+v", host.Section(), received)
 	}
 	host.Dispatch(Action{Kind: ThemeChanged, Theme: ThemeDark})
 	if len(received) != 1 || received[0].Kind != ThemeChanged || received[0].Theme != ThemeDark {
@@ -119,7 +119,7 @@ func TestHostRendersSnapshotAndRoutesViewActionsThroughPorts(t *testing.T) {
 		},
 		Dispatch: func(action Action) { received = append(received, action) },
 	})
-	host.OpenAt(AppearancePage)
+	host.OpenAt(AppearanceSection)
 	tester := ui.NewTester(func() { host.RenderDialog() }, 820, 620)
 	tester.Frame()
 	if !tester.HasText(i18n.SettingsAppearance()) {
@@ -307,7 +307,7 @@ func TestAISettingClickPersistsAcrossAppRestart(t *testing.T) {
 	t.Setenv("TARN_CONFIG_DIR", configDir)
 	a := newConfigTestApp()
 	a.openSettings()
-	a.features.settings.SetPage(AssistantPage)
+	a.features.settings.SetSection(AssistantSection)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	if a.aiEnabled() {
@@ -415,7 +415,7 @@ func TestSettingsPersistenceFailureIsVisible(t *testing.T) {
 func TestSettingsBarOnlyWhileScrolling(t *testing.T) {
 	const w, h = 900, 520
 	controller := newController()
-	controller.OpenAt(EditorPage)
+	controller.OpenAt(EditorSection)
 	tt := ui.NewTester(func() {
 		render(controller, ViewModel{}, nil)
 	}, w, h)
@@ -432,19 +432,19 @@ func TestSettingsBarOnlyWhileScrolling(t *testing.T) {
 
 func TestControllerOwnsTransientPageAndScrollState(t *testing.T) {
 	controller := newController()
-	if controller.IsOpen() || controller.Page() != AppearancePage || controller.ScrollOffset() != 0 {
-		t.Fatalf("new controller = open:%v page:%v scroll:%v", controller.IsOpen(), controller.Page(), controller.ScrollOffset())
+	if controller.IsOpen() || controller.Section() != AppearanceSection || controller.ScrollOffset() != 0 {
+		t.Fatalf("new controller = open:%v page:%v scroll:%v", controller.IsOpen(), controller.Section(), controller.ScrollOffset())
 	}
 
-	controller.OpenAt(AssistantPage)
+	controller.OpenAt(AssistantSection)
 	controller.SetScrollOffset(84)
-	if !controller.IsOpen() || controller.Page() != AssistantPage || controller.ScrollOffset() != 84 {
-		t.Fatalf("opened controller = open:%v page:%v scroll:%v", controller.IsOpen(), controller.Page(), controller.ScrollOffset())
+	if !controller.IsOpen() || controller.Section() != AssistantSection || controller.ScrollOffset() != 84 {
+		t.Fatalf("opened controller = open:%v page:%v scroll:%v", controller.IsOpen(), controller.Section(), controller.ScrollOffset())
 	}
 
-	controller.Apply(Action{Kind: SelectPage, Page: EditorPage})
-	if controller.Page() != EditorPage {
-		t.Fatalf("page after typed action = %v, want %v", controller.Page(), EditorPage)
+	controller.Apply(Action{Kind: SelectSection, Section: EditorSection})
+	if controller.Section() != EditorSection {
+		t.Fatalf("page after typed action = %v, want %v", controller.Section(), EditorSection)
 	}
 	controller.Apply(Action{Kind: Close})
 	if controller.IsOpen() {
@@ -454,10 +454,10 @@ func TestControllerOwnsTransientPageAndScrollState(t *testing.T) {
 
 func TestZeroControllerCanOpenAndApplyActions(t *testing.T) {
 	var controller controller
-	controller.OpenAt(EditorPage)
+	controller.OpenAt(EditorSection)
 	controller.Apply(Action{Kind: Close})
-	if controller.IsOpen() || controller.Page() != EditorPage {
-		t.Fatalf("zero controller = open:%v page:%v", controller.IsOpen(), controller.Page())
+	if controller.IsOpen() || controller.Section() != EditorSection {
+		t.Fatalf("zero controller = open:%v page:%v", controller.IsOpen(), controller.Section())
 	}
 }
 
@@ -508,7 +508,7 @@ func TestPageNavigationEmitsTypedPage(t *testing.T) {
 	if err := tester.Click(i18n.SettingsEditor()); err != nil {
 		t.Fatal(err)
 	}
-	if len(actions) != 1 || actions[0].Kind != SelectPage || actions[0].Page != EditorPage {
+	if len(actions) != 1 || actions[0].Kind != SelectSection || actions[0].Section != EditorSection {
 		t.Fatalf("actions = %+v, want editor-page selection", actions)
 	}
 }
@@ -516,7 +516,7 @@ func TestPageNavigationEmitsTypedPage(t *testing.T) {
 func TestAssistantSaveAndCapabilityActions(t *testing.T) {
 	var actions []Action
 	state := newController()
-	state.SetPage(AssistantPage)
+	state.SetSection(AssistantSection)
 	tester := ui.NewTester(func() {
 		render(state, ViewModel{}, func(action Action) { actions = append(actions, action) })
 	}, 820, 620)
@@ -558,7 +558,7 @@ func TestLayoutTogglesEmitTypedActions(t *testing.T) {
 func TestWheelOverTheSettingsDialogStaysInTheDialog(t *testing.T) {
 	const w, h = 900, 520
 	controller := newController()
-	controller.OpenAt(EditorPage)
+	controller.OpenAt(EditorSection)
 	page := ui.NewScrollState()
 	tt := ui.NewTester(func() {
 		ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).TrackScroll(page).Children(func() {

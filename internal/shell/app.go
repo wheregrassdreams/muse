@@ -1716,7 +1716,7 @@ func (a *App) notice(message string) {
 
 func (a *App) openSettings() {
 	if a != nil && a.features.settings != nil {
-		a.features.settings.OpenAt(AppearancePage)
+		a.features.settings.OpenAt(AppearanceSection)
 		// The overlay scope reads this revision; without it the dialog would
 		// only appear when something else happened to rebuild the pass.
 		a.refreshOverlays()
@@ -2038,7 +2038,7 @@ func newAssistantHost(app *App) *agentui.Panel {
 				markdownui.BlocksView(doc.Blocks, assistantMarkdownOptions(app, width))
 			},
 			OpenSettings: func() {
-				app.features.settings.OpenAt(AssistantPage)
+				app.features.settings.OpenAt(AssistantSection)
 				// The dialog is a host entry now: its opener must ask the
 				// overlay scope for the pass that mounts it.
 				app.refreshOverlays()

@@ -30,7 +30,7 @@ func newChromeBandProbe(t *testing.T, width float32, tabsOutside bool) chromeBan
 		Sidebar: testSidebar(true, 248),
 		Frame: func() Frame {
 			return Frame{
-				Page:                     MainSurface{Kind: Document},
+				Main:                     MainSurface{Kind: Document},
 				TabsOutside:              tabsOutside,
 				Surface:                  SurfaceFiles,
 				PanelToggleLabel:         "sidebar",

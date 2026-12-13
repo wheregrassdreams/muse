@@ -197,27 +197,27 @@ func tabTestInkLines(img *image.RGBA, x0, x1, y0, y1 int, paper color.RGBA) []ta
 	return lines
 }
 
-// tabTestPageColumn is the page column the preview lays out: the editor's
+// tabTestMainColumn is the page column the preview lays out: the editor's
 // own reading measure, not a second miniature width.
-const tabTestPageColumn float32 = 700
+const tabTestMainColumn float32 = 700
 
 // tabTestMainEditor is the page the card snapshots: the real editor at the
 // page's own type.
 func tabTestMainEditor(src string) *editorui.Editor {
 	return editorui.New(src, editorui.Options{
 		FontSize: 16, LineHeight: 1.62,
-		MaxWidth: tabTestPageColumn, PadX: 10,
+		MaxWidth: tabTestMainColumn, PadX: 10,
 	})
 }
 
-// tabTestPageCanvas paints the page's preview frame into a canvas, the way the
+// tabTestMainCanvas paints the page's preview frame into a canvas, the way the
 // card does on a cache miss.
-func tabTestPageCanvas(t *testing.T, e *editorui.Editor, w, h int, scroll float32, dark bool) *ui.Canvas {
+func tabTestMainCanvas(t *testing.T, e *editorui.Editor, w, h int, scroll float32, dark bool) *ui.Canvas {
 	t.Helper()
 	cv := ui.NewCanvas(w, h)
 	tt := ui.NewTester(func() {
 		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Paper(dark))).Draw(func(p *ui.Painter, r ui.Rect) {
-			if !e.DrawPreview(p, p.Theme(), scroll, tabTestPageColumn, cv) {
+			if !e.DrawPreview(p, p.Theme(), scroll, tabTestMainColumn, cv) {
 				t.Error("DrawPreview drew nothing")
 			}
 		})
@@ -231,10 +231,10 @@ func tabTestPageCanvas(t *testing.T, e *editorui.Editor, w, h int, scroll float3
 // capture leaves behind.
 func tabTestSnapshot(t *testing.T, src string, w, h int, scroll float32, dark bool) *tabPreviewState {
 	t.Helper()
-	cv := tabTestPageCanvas(t, tabTestMainEditor(src), w, h, scroll, dark)
+	cv := tabTestMainCanvas(t, tabTestMainEditor(src), w, h, scroll, dark)
 	st := &tabPreviewState{scroll: scroll, dark: dark}
 	st.snapshot = tabPreviewSnapshot{
-		canvas: cv, mainW: tabTestPageColumn,
+		canvas: cv, mainW: tabTestMainColumn,
 		key: tabPreviewSnapshotKey{
 			scroll: scroll, width: float32(w), height: float32(h), dark: dark,
 		},
@@ -1576,7 +1576,7 @@ func writePageAndCard(t *testing.T, path, src string, scroll float32, base strin
 	st := &tabPreviewState{}
 	e := editorui.New(src, editorui.Options{
 		FontSize: 16, LineHeight: 1.62,
-		MaxWidth: tabTestPageColumn, PadX: 10,
+		MaxWidth: tabTestMainColumn, PadX: 10,
 		BaseDir: base, AssetRoot: base, ImageLocalFiles: captureFiles{},
 	})
 	// Warm the page so an asynchronous picture decode has landed before the
@@ -1608,17 +1608,17 @@ func writePageAndCard(t *testing.T, path, src string, scroll float32, base strin
 					if st.snapshot.pending == nil && st.snapshot.canvas == nil {
 						st.snapshot.pending = &tabPreviewSnapshotKey{
 							width: innerW, height: innerH, scroll: scroll,
-							dark: dark, column: tabTestPageColumn, rev: "capture",
+							dark: dark, column: tabTestMainColumn, rev: "capture",
 						}
 					}
 					if st.snapshot.canvas == nil {
 						st.snapshot.canvas = cv
-						if !e.DrawPreview(p, p.Theme(), scroll, tabTestPageColumn, cv) {
+						if !e.DrawPreview(p, p.Theme(), scroll, tabTestMainColumn, cv) {
 							t.Error("DrawPreview drew nothing")
 						}
 						st.snapshot.key = *st.snapshot.pending
 						st.snapshot.key.scale = p.Scale()
-						st.snapshot.mainW = tabTestPageColumn
+						st.snapshot.mainW = tabTestMainColumn
 						st.snapshot.pending = nil
 					}
 				})

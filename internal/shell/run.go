@@ -150,7 +150,7 @@ func (a *App) startupFromEnvironment() {
 		a.library.activeCollection, a.home.visible = name, true
 	}
 	if os.Getenv("TARN_SETTINGS") == "1" && a.features.settings != nil {
-		a.features.settings.OpenAt(AppearancePage)
+		a.features.settings.OpenAt(AppearanceSection)
 	}
 	if offset, err := strconv.Atoi(os.Getenv("TARN_SCROLL")); err == nil && offset >= 0 {
 		if commands := a.noteEditor(); commands != nil {

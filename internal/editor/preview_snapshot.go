@@ -94,7 +94,7 @@ func (e *Editor) DrawPreview(p *ui.Painter, theme *ui.Theme, scroll float32, wid
 	// scroll, so document y becomes the snapshot's y.
 	r := ui.Rect{X: -e.colX, Y: -scroll, W: mainW, H: mainH}
 	viewport := ui.Rect{W: mainW, H: mainH}
-	frame, resources := e.buildPageFrame(p, r, scroll, scroll+mainH, viewport, true)
+	frame, resources := e.buildFrame(p, r, scroll, scroll+mainH, viewport, true)
 	canvas.Draw(p, func(cp *ui.Painter) {
 		cp.Transform(ui.Scaling(scale, scale).Around(0, 0), func() {
 			render.Paint(cp, frame, resources)

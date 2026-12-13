@@ -883,8 +883,8 @@ func zScene(edge edgefade.ScrollEdge, ladder bool) {
 	zlayers.Begin()
 	defer zlayers.End()
 	if ladder {
-		zlayers.OpenPage(zScenePage, 12)
-		defer zlayers.ClosePage()
+		zlayers.OpenMain(zScenePage, 12)
+		defer zlayers.CloseMain()
 	}
 	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(210, 214, 220)))
 	// TODO(mygo 1.0): .Left(zScenePage.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -1035,8 +1035,8 @@ func zClipScene(edge edgefade.ScrollEdge, clipped bool) {
 	zlayers.Begin()
 	defer zlayers.End()
 	if clipped {
-		zlayers.OpenPage(zClipPage, 12)
-		defer zlayers.ClosePage()
+		zlayers.OpenMain(zClipPage, 12)
+		defer zlayers.CloseMain()
 	}
 	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(210, 214, 220)))
 	// TODO(mygo 1.0): .Left(zClipPage.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})

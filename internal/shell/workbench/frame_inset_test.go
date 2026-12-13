@@ -74,7 +74,7 @@ func probeFrame(t *testing.T, w, h float32, home, inspector bool) frameProbe {
 				page.Kind = Overview
 			}
 			return Frame{
-				Page: page, TabsOutside: true,
+				Main: page, TabsOutside: true,
 				PanelToggleLabel: "frame-probe-toggle",
 				PanelToggleIcon:  ui.MustParseSVG([]byte(`<svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 8h12"/></svg>`)),
 			}

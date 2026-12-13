@@ -57,7 +57,7 @@ func TestSamplesReplaceOneTabInPlace(t *testing.T) {
 	}
 }
 
-func TestPageSampleKeyIgnoresDisplayScaleOnly(t *testing.T) {
+func TestMainSampleKeyIgnoresDisplayScaleOnly(t *testing.T) {
 	base := MainSample{
 		TabID: "alpha", Path: "alpha.md", Revision: "r1", Scroll: 120,
 		Width: 267, Height: 212, Column: 700, Dark: false, Font: "sans-serif",
