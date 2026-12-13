@@ -125,3 +125,12 @@ go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.12 migrate-ui -write internal
 `TestMarkdownColorsExposeSemanticPaletteWithoutToolkitTypes` 在 `reorg/tarn` 上同样失败（测试基线过期），
 不属于 v1 回归。其余集中在 editor textlayout 行高/换行、selection 像素、table drag-hover、sidebar/tabs
 retained 行为与 markdown 图片/滚动。
+
+## 8. editor 测试收敛（2026-12-13）
+
+- `Editor.SetOptions` 现在会按 `MaxWidth` 重算列宽；`colW` 的兜底从固定 720 改为
+  `min(columnMaxWidth(), 720)`。修复 `TestPolishAcceptancePlaygroundGeometry`（430 宽、8 行）。
+- editor 测试 harness 改为 `ui.Dynamic` + 每帧 bump：v1 的 tester 只挂载一次，旧测试的
+  `h.frame()` 不再重建 View，导致 223 个失败。修复后 `internal/editor` 失败降到 5 个。
+- 全量失败包从 34 降到 19；其中 platform/theme 为 `reorg/tarn` 上同样存在的基线失败。
+- `go build`/`go vet`/e2e 5 条保持全绿。
