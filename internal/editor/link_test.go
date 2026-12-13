@@ -22,7 +22,7 @@ func TestTheBlockDropPreviewPaintsTheInsertionBar(t *testing.T) {
 	h := newDropHarness(t, proseDoc, Options{FontSize: 16, Wikilinks: true})
 	x, y := h.gutter(len("first paragraph"))
 	h.dragTo(x, y)
-	h.tt.Frame()
+	h.frame()
 
 	preview := h.e.linkPreview
 	if !preview.block {
@@ -35,7 +35,7 @@ func TestTheBlockDropPreviewPaintsTheInsertionBar(t *testing.T) {
 	h.tt.Advance(linkDropDwell + linkDropOpenFor)
 	// Advance stops at the last display refresh before its end; the frame
 	// that lands on the deadline is the one that shows the gap fully open.
-	h.tt.Frame()
+	h.frame()
 	if open := h.e.linkPreview.open; open != 1 {
 		t.Fatalf("the bar opened to %v, want 1", open)
 	}
@@ -66,7 +66,7 @@ func TestTheInlineDropPreviewKeepsItsCaretAndGap(t *testing.T) {
 	h := newDropHarness(t, tableDoc, Options{FontSize: 16, Wikilinks: true})
 	x, y := h.point(cellEnd)
 	h.dragTo(x, y)
-	h.tt.Frame()
+	h.frame()
 
 	preview := h.e.linkPreview
 	if preview.block {
@@ -87,7 +87,7 @@ func TestTheInlineDropPreviewKeepsItsCaretAndGap(t *testing.T) {
 	h.tt.Advance(linkDropDwell + linkDropOpenFor)
 	// Advance stops at the last display refresh before its end; the frame
 	// that lands on the deadline is the one that shows the gap fully open.
-	h.tt.Frame()
+	h.frame()
 	if open := h.e.linkPreview.open; open != 1 {
 		t.Fatalf("the gap opened to %v, want 1", open)
 	}
@@ -105,7 +105,7 @@ func TestTheInlineDropPreviewKeepsItsCaretAndGap(t *testing.T) {
 func settleDrop(t *testing.T, h *dropHarness) {
 	t.Helper()
 	h.tt.Advance(linkDropDwell + linkDropOpenFor)
-	h.tt.Frame()
+	h.frame()
 	if open := h.e.linkPreview.open; open != 1 {
 		t.Fatalf("the gap opened to %v, want 1", open)
 	}
@@ -117,7 +117,7 @@ func withdrawDrop(t *testing.T, h *dropHarness, x float32) {
 	t.Helper()
 	h.tt.MoveTo(ui.Point{X: x, Y: 10})
 	h.tt.Advance(16 * time.Millisecond)
-	h.tt.Frame()
+	h.frame()
 	if h.e.linkPreview.offset >= 0 {
 		t.Fatalf("the preview survived the pointer leaving the page: %+v", h.e.linkPreview)
 	}
@@ -163,7 +163,7 @@ func TestASettledDropPlaceholderMovesTheTextAfterIt(t *testing.T) {
 
 	x, y := h.point(at)
 	h.dragTo(x, y)
-	h.tt.Frame()
+	h.frame()
 	// The hover stage is still only paint: the line has not moved yet.
 	if h.e.dropInline() != (inlineDrop{}) {
 		t.Fatalf("the line was laid out for a gap before the pointer rested: %+v", h.e.dropInline())
@@ -211,7 +211,7 @@ func TestASettledDropPlaceholderWrapsTheParagraphAndPushesWhatFollows(t *testing
 	at := len("alpha ")
 	x, y := h.point(at)
 	h.dragTo(x, y)
-	h.tt.Frame()
+	h.frame()
 	settleDrop(t, h)
 
 	l = h.e.unitAt(at)
@@ -248,7 +248,7 @@ func TestReleasingTheDropLeavesThePlaceholdersLayout(t *testing.T) {
 	at := strings.Index(source, "beta")
 	x, y := h.point(at)
 	h.dragTo(x, y)
-	h.tt.Frame()
+	h.frame()
 	settleDrop(t, h)
 
 	preview := h.e.linkPreview
@@ -263,9 +263,9 @@ func TestReleasingTheDropLeavesThePlaceholdersLayout(t *testing.T) {
 	linesBefore := placeholder.view.layout.Lines()
 
 	h.tt.Release(ui.Point{X: x, Y: y})
-	h.tt.Frame()
+	h.frame()
 	h.tt.Advance(16 * time.Millisecond)
-	h.tt.Frame()
+	h.frame()
 
 	link := "[[Projects/Atlas/Overview|Atlas Overview]]"
 	written := h.e.Source()
@@ -324,7 +324,7 @@ func TestTheDropPlaceholderDoesNotEnterTheDocument(t *testing.T) {
 	at := strings.Index(source, "beta")
 	x, y := h.point(at)
 	h.dragTo(x, y)
-	h.tt.Frame()
+	h.frame()
 	settleDrop(t, h)
 
 	if got := h.e.Source(); got != source {
@@ -360,10 +360,10 @@ func TestTheDropPlaceholderDoesNotEnterTheDocument(t *testing.T) {
 	// for a view to show a composition, as a text field is when it is typed
 	// into.
 	h.e.Focus()
-	h.tt.Frame()
+	h.frame()
 	h.e.setCaret(at, false)
 	h.e.imeClient.SetMarkedText(nil, "qq", ui.TextInputRange{Start: 2, End: 2})
-	h.tt.Frame()
+	h.frame()
 	if got := h.e.Source(); got != source {
 		t.Fatalf("the composition changed the source: %q", got)
 	}
@@ -385,7 +385,7 @@ func TestTheDropPlaceholderDoesNotEnterTheDocument(t *testing.T) {
 		t.Fatalf("the composition is drawn %d times, want once", drawn)
 	}
 	h.e.clearComposition()
-	h.tt.Frame()
+	h.frame()
 	if got := h.e.Source(); got != source {
 		t.Fatalf("clearing the composition changed the source: %q", got)
 	}
@@ -393,9 +393,10 @@ func TestTheDropPlaceholderDoesNotEnterTheDocument(t *testing.T) {
 
 // dropHarness is an editor with somewhere to drag a note from.
 type dropHarness struct {
-	t  *testing.T
-	e  *Editor
-	tt *ui.Tester
+	t   *testing.T
+	e   *Editor
+	tt  *ui.Tester
+	rev *ui.Signal[uint64]
 }
 
 func newDropHarness(t *testing.T, src string, opts Options) *dropHarness {
@@ -410,15 +411,30 @@ func newDropHarnessFrom(t *testing.T, src string, opts Options, item dnd.Item, f
 	t.Helper()
 	h := &dropHarness{t: t}
 	h.e = New(src, editorTestOptions(opts))
-	h.tt = ui.NewTester(func() {
+	h.tt = h.tester(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			dnd.Carries(ui.Box().Style(s.Height(24), s.Width(s.Fill)).Label("dragger"), item, from)
 			h.e.View().Style(s.Grow(1))
 		})
 	}, 900, 600)
-	h.tt.Frame()
-	h.tt.Frame()
+	h.frame()
+	h.frame()
 	return h
+}
+
+func (h *dropHarness) tester(view func(), width, height float32) *ui.Tester {
+	h.rev = ui.NewSignal(uint64(0))
+	return ui.NewTester(func() {
+		ui.Dynamic(func() {
+			h.rev.Get()
+			view()
+		})
+	}, width, height)
+}
+
+func (h *dropHarness) frame() {
+	h.rev.Update(func(v uint64) uint64 { return v + 1 })
+	h.frame()
 }
 
 func (h *dropHarness) source() string { return h.e.Source() }
@@ -476,7 +492,7 @@ func TestDroppingANoteWritesALinkInACell(t *testing.T) {
 	}
 	x, y := h.point(cellEnd)
 	h.dragTo(x, y)
-	h.tt.Frame()
+	h.frame()
 
 	if h.e.linkPreview.offset < 0 {
 		t.Fatalf("no drop preview at %v,%v, a cell ends at offset %d", x, y, cellEnd)
@@ -486,7 +502,7 @@ func TestDroppingANoteWritesALinkInACell(t *testing.T) {
 	}
 
 	h.tt.Release(ui.Point{X: x, Y: y})
-	h.tt.Frame()
+	h.frame()
 
 	after := h.source()
 	link := "[[Projects/Atlas/Overview|Atlas Overview]]"
@@ -516,7 +532,7 @@ func TestDroppingANoteWritesALinkBlockOnAParagraph(t *testing.T) {
 	end := len("first paragraph")
 	x, y := h.gutter(end)
 	h.dragTo(x, y)
-	h.tt.Frame()
+	h.frame()
 
 	preview := h.e.linkPreview
 	if preview.offset < 0 {
@@ -530,7 +546,7 @@ func TestDroppingANoteWritesALinkBlockOnAParagraph(t *testing.T) {
 	}
 
 	h.tt.Release(ui.Point{X: x, Y: y})
-	h.tt.Frame()
+	h.frame()
 
 	link := "[[Projects/Atlas/Overview|Atlas Overview]]"
 	want := "first paragraph\n\n" + link + "\n\nsecond paragraph\n"
@@ -558,7 +574,7 @@ func TestADropInsideACodeFenceIsIllegal(t *testing.T) {
 	h := newDropHarness(t, fenceDoc, Options{FontSize: 16, Wikilinks: true})
 	x, y := h.point(strings.Index(fenceDoc, "code here") + 4)
 	h.dragTo(x, y)
-	h.tt.Frame()
+	h.frame()
 
 	if h.e.linkPreview.offset >= 0 {
 		t.Fatalf("a code fence offered a drop at %d", h.e.linkPreview.offset)
@@ -567,7 +583,7 @@ func TestADropInsideACodeFenceIsIllegal(t *testing.T) {
 	// document surface, but a press freezes the toolkit's hover at the drag
 	// source, so the headless tester cannot read it during the drag.
 	h.tt.Release(ui.Point{X: x, Y: y})
-	h.tt.Frame()
+	h.frame()
 	if got := h.source(); got != fenceDoc {
 		t.Fatalf("a drop inside a code fence wrote %q", got)
 	}
@@ -580,12 +596,12 @@ func TestADropBelowAnUnclosedFenceIsIllegal(t *testing.T) {
 	h := newDropHarness(t, source, Options{FontSize: 16, Wikilinks: true})
 	x, y := h.point(len(source))
 	h.dragTo(x, y)
-	h.tt.Frame()
+	h.frame()
 	if h.e.linkPreview.offset >= 0 {
 		t.Fatalf("an unclosed fence offered a drop at %d", h.e.linkPreview.offset)
 	}
 	h.tt.Release(ui.Point{X: x, Y: y})
-	h.tt.Frame()
+	h.frame()
 	if got := h.source(); got != source {
 		t.Fatalf("a drop below an unclosed fence wrote %q", got)
 	}
@@ -595,14 +611,14 @@ func TestADropOnTheFrontmatterIsIllegal(t *testing.T) {
 	h := newDropHarness(t, metaDoc, Options{FontSize: 16, Wikilinks: true})
 	x, y := h.point(strings.Index(metaDoc, "title") + 2)
 	h.dragTo(x, y)
-	h.tt.Frame()
+	h.frame()
 
 	if h.e.linkPreview.offset >= 0 {
 		t.Fatalf("the frontmatter offered a drop at %d", h.e.linkPreview.offset)
 	}
 	// As with the fence: no preview is the headless half of the refusal.
 	h.tt.Release(ui.Point{X: x, Y: y})
-	h.tt.Frame()
+	h.frame()
 	if got := h.source(); got != metaDoc {
 		t.Fatalf("a drop on the frontmatter wrote %q", got)
 	}
@@ -612,7 +628,7 @@ func TestTheDropPreviewOpensAGapAfterThePointerRests(t *testing.T) {
 	h := newDropHarness(t, proseDoc, Options{FontSize: 16, Wikilinks: true})
 	x, y := h.point(len("first paragraph"))
 	h.dragTo(x, y)
-	h.tt.Frame()
+	h.frame()
 
 	// The frame the pointer stops in is the caret: a place, not yet room.
 	if h.e.linkPreview.open != 0 {
@@ -638,7 +654,7 @@ func TestTheDropPreviewOpensAGapAfterThePointerRests(t *testing.T) {
 	// drag is still in flight: letting go still writes.
 	x2, y2 := h.point(len("first paragraph\n\nsecond paragraph"))
 	h.tt.MoveTo(ui.Point{X: x2, Y: y2})
-	h.tt.Frame()
+	h.frame()
 	if open := h.e.linkPreview.open; open != 0 {
 		t.Fatalf("after the pointer moved the gap stayed open at %v", open)
 	}
@@ -646,7 +662,7 @@ func TestTheDropPreviewOpensAGapAfterThePointerRests(t *testing.T) {
 		t.Fatalf("after moving the preview points at %d, want the end of the second block", at)
 	}
 	h.tt.Release(ui.Point{X: x2, Y: y2})
-	h.tt.Frame()
+	h.frame()
 	if !strings.Contains(h.source(), "[[Projects/Atlas/Overview|Atlas Overview]]") {
 		t.Fatalf("the drop after moving wrote nothing: %q", h.source())
 	}
@@ -658,7 +674,7 @@ func TestTheDropPreviewPaintsItsGap(t *testing.T) {
 	h := newDropHarness(t, tableDoc, Options{FontSize: 16, Wikilinks: true})
 	x, y := h.point(cellEnd)
 	h.dragTo(x, y)
-	h.tt.Frame()
+	h.frame()
 	preview := h.e.linkPreview
 	if preview.offset < 0 || preview.rect.H <= 0 {
 		t.Fatalf("no preview to paint: %+v", preview)
@@ -670,7 +686,7 @@ func TestTheDropPreviewPaintsItsGap(t *testing.T) {
 	h.tt.Advance(linkDropDwell + linkDropOpenFor)
 	// Advance stops at the last display refresh before its end; the frame
 	// that lands on the deadline is the one that shows the gap fully open.
-	h.tt.Frame()
+	h.frame()
 	if open := h.e.linkPreview.open; open != 1 {
 		t.Fatalf("the gap did not open: %v", open)
 	}
@@ -696,12 +712,12 @@ func TestTheDropPreviewEndsWithTheDrag(t *testing.T) {
 	h := newDropHarness(t, tableDoc, Options{FontSize: 16, Wikilinks: true})
 	x, y := h.point(cellEnd)
 	h.dragTo(x, y)
-	h.tt.Frame()
+	h.frame()
 	if h.e.linkPreview.offset < 0 {
 		t.Fatal("no preview while the drag is in flight")
 	}
 	h.tt.Release(ui.Point{X: x, Y: y})
-	h.tt.Frame()
+	h.frame()
 	h.tt.Advance(2 * time.Second)
 	if h.e.linkPreview.offset >= 0 {
 		t.Fatalf("the preview survived the drop: %+v", h.e.linkPreview)
@@ -714,7 +730,7 @@ func TestMarkdownPreferenceWritesAMarkdownLink(t *testing.T) {
 	x, y := h.point(cellEnd)
 	h.dragTo(x, y)
 	h.tt.Release(ui.Point{X: x, Y: y})
-	h.tt.Frame()
+	h.frame()
 	want := "[Atlas Overview](../Projects/Atlas/Overview.md)"
 	if got := h.source(); !strings.Contains(got, want) {
 		t.Fatalf("markdown drop = %q, want a link %q", got, want)
@@ -752,12 +768,12 @@ func TestADraggedCarriedNoteReachesTheEditorZone(t *testing.T) {
 		dnd.Item{Kind: dnd.Note, ID: "Notes/Target.md", Label: "Target"}, "tree")
 	x, y := h.gutter(len("first paragraph\n\nsecond paragraph"))
 	h.dragTo(x, y)
-	h.tt.Frame()
+	h.frame()
 	if h.e.linkPreview.offset < 0 {
 		t.Fatalf("the carried note found no place at %v,%v", x, y)
 	}
 	h.tt.Release(ui.Point{X: x, Y: y})
-	h.tt.Frame()
+	h.frame()
 
 	want := "first paragraph\n\nsecond paragraph\n\n[[Notes/Target]]\n"
 	if got := h.source(); got != want {
@@ -772,13 +788,13 @@ func TestALinkDroppedOnAListGoesAfterTheWholeList(t *testing.T) {
 	h := newDropHarness(t, source, Options{FontSize: 16, Wikilinks: true})
 	x, y := h.gutter(len("- one"))
 	h.dragTo(x, y)
-	h.tt.Frame()
+	h.frame()
 	if h.e.linkPreview.offset != len("- one\n- two") {
 		t.Fatalf("the preview points at %d, want the end of the list %d",
 			h.e.linkPreview.offset, len("- one\n- two"))
 	}
 	h.tt.Release(ui.Point{X: x, Y: y})
-	h.tt.Frame()
+	h.frame()
 
 	want := "- one\n- two\n\n[[Projects/Atlas/Overview|Atlas Overview]]\n\npara\n"
 	if got := h.source(); got != want {
@@ -793,9 +809,9 @@ func TestALinkDroppedBetweenAdjacentBlocksStaysItsOwnBlock(t *testing.T) {
 	h := newDropHarness(t, source, Options{FontSize: 16, Wikilinks: true})
 	x, y := h.gutter(len("# Heading"))
 	h.dragTo(x, y)
-	h.tt.Frame()
+	h.frame()
 	h.tt.Release(ui.Point{X: x, Y: y})
-	h.tt.Frame()
+	h.frame()
 
 	want := "# Heading\n\n[[Projects/Atlas/Overview|Atlas Overview]]\n\ntext right after\n"
 	if got := h.source(); got != want {
@@ -807,12 +823,12 @@ func TestALinkDroppedOnAnEmptyDocumentIsTheDocument(t *testing.T) {
 	h := newDropHarness(t, "", Options{FontSize: 16, Wikilinks: true})
 	x, y := h.point(0)
 	h.dragTo(x, y)
-	h.tt.Frame()
+	h.frame()
 	if h.e.linkPreview.offset < 0 {
 		t.Fatalf("an empty document offered no place at %v,%v", x, y)
 	}
 	h.tt.Release(ui.Point{X: x, Y: y})
-	h.tt.Frame()
+	h.frame()
 
 	want := "[[Projects/Atlas/Overview|Atlas Overview]]"
 	if got := h.source(); got != want {
@@ -828,7 +844,7 @@ func TestDroppingANoteWritesALinkBetweenWords(t *testing.T) {
 	at := strings.Index(source, "second") + len("second")
 	x, y := h.point(at)
 	h.dragTo(x, y)
-	h.tt.Frame()
+	h.frame()
 
 	preview := h.e.linkPreview
 	if preview.offset != at {
@@ -838,7 +854,7 @@ func TestDroppingANoteWritesALinkBetweenWords(t *testing.T) {
 		t.Fatalf("the inline preview is a block's box: %+v", preview.rect)
 	}
 	h.tt.Release(ui.Point{X: x, Y: y})
-	h.tt.Frame()
+	h.frame()
 
 	link := "[[Projects/Atlas/Overview|Atlas Overview]]"
 	want := "first paragraph\n\nsecond" + link + " paragraph\n"
@@ -930,7 +946,7 @@ func TestWikiLinkResolverDistinguishesValidInvalidAndUnknown(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			h := newHarness(t, linkStyleFixture)
-			h.tt = ui.NewTester(func() {
+			h.tt = h.tester(func() {
 				// TODO(mygo 1.0): .Background(testSpanColor) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, testSpanColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Themed(theme).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Background)).Children(func() { h.e.View().Style(s.Grow(1)) })
 			}, 1000, 700)
@@ -1090,7 +1106,7 @@ func TestLinkHoverRemainsReadableInDarkTheme(t *testing.T) {
 	const src = "[link](https://example.test)"
 	h := newHarness(t, src)
 	theme := ui.DarkTheme()
-	h.tt = ui.NewTester(func() {
+	h.tt = h.tester(func() {
 		// TODO(mygo 1.0): .Background(testSpanColor) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, testSpanColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Themed(theme).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Background)).Children(func() { h.e.View().Style(s.Grow(1)) })
 	}, 1000, 700)

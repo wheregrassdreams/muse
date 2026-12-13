@@ -829,7 +829,7 @@ func TestFootnoteBearStyleRender(t *testing.T) {
 	h := &harness{t: t, e: New(src, Options{FontSize: 24})}
 	theme := ui.LightTheme()
 	theme.Accent = s.RGBA(142, 74, 210, 255)
-	h.tt = ui.NewTester(func() {
+	h.tt = h.tester(func() {
 		ui.Themed(theme).Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() { h.e.View().Style(s.Width(s.Fill), s.Height(s.Fill)) })
 	}, 600, 280)
 	h.frame()

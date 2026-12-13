@@ -640,7 +640,7 @@ func TestSmoothCursorOnlyTracksModalNormalNavigation(t *testing.T) {
 		_ = session.SetSelection(editormodel.Selection{Anchor: 4, Head: 4})
 		controller := helix.New()
 		controller.SetKeymap(keymap)
-		e := &Editor{Session: session, opts: Options{SmoothCursor: true}, vimState: controller, smoothCursorNavigation: true}
+		e := &Editor{Session: session, opts: Options{SmoothCursor: true}, vimState: controller, keymapName: keymap, smoothCursorNavigation: true}
 		e.beginSmoothCursorMove(4, 8, false)
 		want := keymap == "vim" || keymap == "helix"
 		if e.feedbackState.CursorState().Active != want {
@@ -758,6 +758,7 @@ func TestSmoothCursorNavigationRebasesFromCurrentVisualPosition(t *testing.T) {
 		Session:                session,
 		opts:                   Options{SmoothCursor: true},
 		vimState:               controller,
+		keymapName:             "vim",
 		smoothCursorNavigation: true,
 		feedbackState:          feedback.Handle{},
 	}
@@ -1120,7 +1121,7 @@ func TestInlineCodeSelectionCoversPillAndPadding(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			h := &harness{t: t, e: New(src, Options{FontSize: 16})}
-			h.tt = ui.NewTester(func() {
+			h.tt = h.tester(func() {
 				// TODO(mygo 1.0): .Background(theme.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Themed(theme).Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Background)).Children(func() { h.e.View().Style(style.Grow(1)) })
 			}, 1000, 700)

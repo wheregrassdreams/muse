@@ -1515,7 +1515,7 @@ func TestInlineMathPreviewStaysVisibleWhenCaretScrollsPastFormulaStart(t *testin
 	src := "A long formula: $" + tex + "$"
 	h := &harness{t: t, e: New(src, Options{FontSize: 16})}
 	var viewport ui.Rect
-	h.tt = ui.NewTester(func() {
+	h.tt = h.tester(func() {
 		viewport = h.e.scrollHandle.Bounds()
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() { h.e.View().Style(s.Grow(1)) })
 	}, 500, 180)
@@ -1549,7 +1549,7 @@ func TestInlineMathPreviewStaysVisibleWhenCaretScrollsPastFormulaStart(t *testin
 func TestMathPreviewOffsetViewport(t *testing.T) {
 	h := &harness{t: t, e: New("公式 $x^2$ 后文。", Options{FontSize: 16})}
 	var bounds ui.Rect
-	h.tt = ui.NewTester(func() {
+	h.tt = h.tester(func() {
 		bounds = h.e.scrollHandle.Bounds()
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			ui.Box().Style(s.Height(56))
@@ -1777,7 +1777,7 @@ func TestInlineMathSessionFocusLoss(t *testing.T) {
 	// TODO(mygo 1.0): ui.Element is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 	var other ui.Element
 	h := &harness{t: t, e: New("before $x^2$ after", Options{FontSize: 16})}
-	h.tt = ui.NewTester(func() {
+	h.tt = h.tester(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			h.e.View().Style(s.Grow(1))
 			// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)

@@ -1097,7 +1097,7 @@ func scrolledPictureHarness(t *testing.T, fillers, w, height int) (h *harness, i
 	h.e = New(src, editorTestOptions(Options{FontSize: 16, Placeholder: "开始写作…"}))
 	// 48 px of window padding each side: the editor's origin is where the
 	// gutter and the page padding put it, as in the live window.
-	h.tt = ui.NewTester(func() {
+	h.tt = h.tester(func() {
 		ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(24, 48)).Children(func() {
 			h.e.View().Style(style.Grow(1))
 		})
@@ -2080,7 +2080,7 @@ func shiftedPictureHarness(t *testing.T) (*harness, int) {
 	src := "before\n\n![](" + name + ")\n\nafter"
 	h := &harness{t: t}
 	h.e = New(src, editorTestOptions(Options{FontSize: 16, Placeholder: "开始写作…"}))
-	h.tt = ui.NewTester(func() {
+	h.tt = h.tester(func() {
 		ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(32, 48)).Children(func() {
 			h.e.View().Style(style.Grow(1))
 		})

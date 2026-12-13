@@ -890,7 +890,7 @@ func hoverBlock(h *dropHarness, off int) ui.Rect {
 	h.t.Helper()
 	x, y := h.point(off)
 	h.tt.MoveTo(ui.Point{X: x, Y: y})
-	h.tt.Frame()
+	h.frame()
 	return theGrip(h.t, h.e, off)
 }
 
@@ -958,7 +958,7 @@ func pressGrip(h *dropHarness, box ui.Rect, x, y float32) {
 		f := float32(step) / 4
 		h.tt.MoveTo(ui.Point{X: fromX + (x-fromX)*f, Y: fromY + (y-fromY)*f})
 	}
-	h.tt.Frame()
+	h.frame()
 }
 
 // The gutter shows a grip on the block under the pointer, and only there: six
@@ -991,7 +991,7 @@ func TestTheGutterGripMarksTheBlockUnderThePointer(t *testing.T) {
 	// On the handle itself the dots deepen, and the pointer says the press
 	// there is a drag. No plate is drawn: the ink alone marks the handle.
 	h.tt.MoveTo(ui.Point{X: box.X + box.W/2, Y: box.Y + box.H/2})
-	h.tt.Frame()
+	h.frame()
 	if shapes := gripShapes(h.tt.Image(), box); len(shapes) != 6 {
 		t.Fatalf("the handle made %d shapes, want the six dots: %+v", len(shapes), shapes)
 	}
@@ -1002,7 +1002,7 @@ func TestTheGutterGripMarksTheBlockUnderThePointer(t *testing.T) {
 	// A press without a move takes the block whole, and the caret stays out of
 	// the text it selected.
 	h.tt.ClickAt(ui.Point{X: box.X + box.W/2, Y: box.Y + box.H/2})
-	h.tt.Frame()
+	h.frame()
 	if a, z := h.e.selection(); a != second || z != len(strings.TrimRight(proseDoc, "\n")) {
 		t.Fatalf("the handle's click selected %d..%d, want the second block %d..%d", a, z, second, len(strings.TrimRight(proseDoc, "\n")))
 	}
@@ -1010,14 +1010,14 @@ func TestTheGutterGripMarksTheBlockUnderThePointer(t *testing.T) {
 	// A press on the text is still a caret.
 	x, y := h.point(second + 3)
 	h.tt.ClickAt(ui.Point{X: x, Y: y})
-	h.tt.Frame()
+	h.frame()
 	if got := h.e.Caret(); got != second+3 {
 		t.Fatalf("a press on the text put the caret at %d, want %d", got, second+3)
 	}
 
 	// Off the document there is no handle: the row above the editor is not one.
 	h.tt.MoveTo(ui.Point{X: box.X + 20, Y: 8})
-	h.tt.Frame()
+	h.frame()
 	if shapes := gripShapes(h.tt.Image(), box); len(shapes) != 0 {
 		t.Fatalf("the grip outlived the pointer leaving the document: %+v", shapes)
 	}
@@ -1102,7 +1102,7 @@ func TestReleasingTheGripMovesTheParagraph(t *testing.T) {
 	toX, toY := h.e.elemRect.X+h.e.colX+200, h.e.elemRect.Y+second.y+second.h-2
 	pressGrip(h, box, toX, toY)
 	h.tt.Release(ui.Point{X: toX, Y: toY})
-	h.tt.Frame()
+	h.frame()
 
 	want := "second paragraph\n\nfirst paragraph\n"
 	if got := h.source(); got != want {
@@ -1138,7 +1138,7 @@ func TestAWholeListMovesAsOneBlock(t *testing.T) {
 		t.Fatalf("the bar marks y %v, want the end of the document at %v", h.e.blockDrag.bar.Y+1, want)
 	}
 	h.tt.Release(ui.Point{X: toX, Y: toY})
-	h.tt.Frame()
+	h.frame()
 
 	want := "para\n\n- one\n- two\n"
 	if got := h.source(); got != want {
@@ -1172,7 +1172,7 @@ func TestAMoveOntoItsOwnPlaceChangesNothing(t *testing.T) {
 		t.Fatalf("the drag marks no boundary at the block's own place")
 	}
 	h.tt.Release(ui.Point{X: toX, Y: toY})
-	h.tt.Frame()
+	h.frame()
 	if got := h.source(); got != proseDoc {
 		t.Fatalf("a move onto the block's own place wrote %q", got)
 	}
@@ -1190,7 +1190,7 @@ func TestTheInsertionBarTravelsWithTheDocument(t *testing.T) {
 	}
 	h := newDropHarness(t, b.String(), Options{FontSize: 16})
 	h.e.scroll.ScrollTo(h.e.scroll.X(), 160)
-	h.tt.Frame()
+	h.frame()
 	var first, next *leaf
 	for _, l := range h.e.leaves {
 		if l.isLine() {
@@ -1239,7 +1239,7 @@ func pictureDropHarness(t *testing.T, src string) (*dropHarness, imageHit) {
 	h.e.SetOptions(opts)
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		h.tt.Frame()
+		h.frame()
 		if len(h.e.imageHits) > 0 && h.e.imageHits[0].obj != nil && h.e.imageHits[0].obj.bmp != nil {
 			return h, h.e.imageHits[0]
 		}
@@ -1381,7 +1381,7 @@ func TestAGripMarksABlockBoxAtItsMiddle(t *testing.T) {
 	x := h.e.elemRect.X + hit.box.X + 10
 	y := h.e.elemRect.Y - h.e.scroll.Y() + hit.box.Y + hit.box.H/2
 	h.tt.MoveTo(ui.Point{X: x, Y: y})
-	h.tt.Frame()
+	h.frame()
 	box := ui.Rect{X: h.e.elemRect.X + r.X, Y: h.e.elemRect.Y + r.Y - h.e.scroll.Y(), W: r.W, H: r.H}
 	dots := gripShapes(h.tt.Image(), box)
 	if len(dots) != 6 {
@@ -1458,7 +1458,7 @@ func TestTheGripsInkDeepensUnderThePointerAndInTheHand(t *testing.T) {
 	rest := darkestLuma(h.tt.Image(), box)
 	// Under the pointer, on the handle itself.
 	h.tt.MoveTo(ui.Point{X: box.X + box.W/2, Y: box.Y + box.H/2})
-	h.tt.Frame()
+	h.frame()
 	h.tt.Advance(200 * time.Millisecond)
 	hover := darkestLuma(h.tt.Image(), box)
 	// In the hand: pressed and carried off the handle.
@@ -1491,7 +1491,7 @@ func TestTheDraggedBlockFadesIntoThePage(t *testing.T) {
 	gripBox := hoverBlock(h, first.lineStart)
 	toX, toY := h.e.elemRect.X+h.e.colX+200, h.e.elemRect.Y+second.y+second.h+10
 	pressGrip(h, gripBox, toX, toY)
-	h.tt.Frame()
+	h.frame()
 	after := h.tt.Image()
 
 	if ink := darkPixels(before, box, inkLimit); ink == 0 {
@@ -1558,7 +1558,7 @@ func inkAcross(img *image.RGBA, box ui.Rect, y int) int {
 func dragBlockTo(h *dropHarness, off int, x, y float32) {
 	h.t.Helper()
 	pressGrip(h, hoverBlock(h, off), x, y)
-	h.tt.Frame()
+	h.frame()
 }
 
 // newSizedDropHarness is newDropHarness in a window of winW×winH: the ghost's
@@ -1581,8 +1581,8 @@ func newSizedDropHarnessWith(t *testing.T, src string, opts Options, winW, winH 
 			h.e.View().Style(style.Grow(1))
 		})
 	}, float32(winW), float32(winH))
-	h.tt.Frame()
-	h.tt.Frame()
+	h.frame()
+	h.frame()
 	return h
 }
 
@@ -1672,7 +1672,7 @@ func TestTheGhostFollowsThePointerAndKeepsItsSize(t *testing.T) {
 	// Left, because a full-width block's ghost already keeps the window's
 	// margin on the right.
 	h.tt.MoveTo(ui.Point{X: pX - 30, Y: pY + 60})
-	h.tt.Frame()
+	h.frame()
 	moved := h.e.blockDrag.ghost.rect
 	if moved.X-start.X != -30 || moved.Y-start.Y != 60 {
 		t.Fatalf("the ghost moved from %+v to %+v for a pointer that went -30, 60", start, moved)
@@ -1693,7 +1693,7 @@ func TestTheGhostFollowsThePointerAndKeepsItsSize(t *testing.T) {
 	// surface records it, so the ghost itself took nothing.
 	pressX, pressY := moved.X+4, moved.Y+4
 	h.tt.Press(ui.Point{X: pressX, Y: pressY}, 0)
-	h.tt.Frame()
+	h.frame()
 	want := ui.Point{X: pressX - h.e.elemRect.X, Y: pressY - h.e.elemRect.Y + h.e.scroll.Y()}
 	if got := (ui.Point{X: h.e.pointerX, Y: h.e.pointerY}); got != want {
 		t.Fatalf("a press on the ghost reached the editor as %+v, want the document's %+v", got, want)
@@ -1840,9 +1840,9 @@ func TestATallBlocksGhostShrinksToTheCap(t *testing.T) {
 	}
 	x, y := h.e.elemRect.X+h.e.colX+40, h.e.elemRect.Y+l.y+12
 	h.tt.MoveTo(ui.Point{X: x, Y: y})
-	h.tt.Frame()
+	h.frame()
 	pressGrip(h, theGrip(t, h.e, l.lineStart), h.e.elemRect.X+h.e.colX+60, h.e.elemRect.Y+200)
-	h.tt.Frame()
+	h.frame()
 	g := h.e.blockDrag.ghost
 	if g.canvas == nil {
 		t.Fatal("the drag shows no ghost")
@@ -2052,7 +2052,7 @@ func TestATablesGhostStartsAtItsContentOrigin(t *testing.T) {
 	if !h.e.setBlockHorizontal(l, 160) {
 		t.Fatal("the table did not take a horizontal offset")
 	}
-	h.tt.Frame()
+	h.frame()
 	if math.Abs(float64(l.horizontal.Offset-160)) > .5 {
 		t.Fatalf("the table scrolled to %v, want 160", l.horizontal.Offset)
 	}
@@ -2060,7 +2060,7 @@ func TestATablesGhostStartsAtItsContentOrigin(t *testing.T) {
 	// line has scrolled off to the left with the content.
 	fromX, fromY := h.e.elemRect.X+h.e.colX+300, h.e.elemRect.Y+30
 	h.tt.MoveTo(ui.Point{X: fromX, Y: fromY})
-	h.tt.Frame()
+	h.frame()
 	px, py := h.e.elemRect.X+h.e.colX+300, h.e.elemRect.Y+300
 	pressGrip(h, theGrip(t, h.e, l.lineStart), px, py)
 	g := h.e.blockDrag.ghost
@@ -2100,7 +2100,7 @@ func TestATablesGhostStaysWholeWhenItsTopIsScrolledOut(t *testing.T) {
 	h.e.scroll.ScrollTo(h.e.scroll.X(), 40)
 	h.e.blockDrag.ghost.canvas = nil
 	h.e.invalidate()
-	h.tt.Frame()
+	h.frame()
 	g := h.e.blockDrag.ghost
 	if g.canvas == nil {
 		t.Fatal("the drag shows no ghost after the scroll")
@@ -2275,9 +2275,9 @@ func TestAHugeBlocksBitmapIsRasteredUnderTheCap(t *testing.T) {
 	}
 	grip := theGrip(t, h.e, l.lineStart)
 	h.tt.MoveTo(ui.Point{X: grip.X + grip.W/2, Y: grip.Y + grip.H/2})
-	h.tt.Frame()
+	h.frame()
 	pressGrip(h, grip, h.e.elemRect.X+h.e.colX+60, h.e.elemRect.Y+300)
-	h.tt.Frame()
+	h.frame()
 	g := h.e.blockDrag.ghost
 	if g.canvas == nil {
 		t.Fatal("the drag shows no ghost")
@@ -2351,8 +2351,8 @@ func TestATableIsDraggedByItsGutterGrip(t *testing.T) {
 	toY := h.e.elemRect.Y - h.e.scroll.Y() + para.y + para.h + 20
 	pressGrip(h, box, toX, toY)
 	h.tt.Release(ui.Point{X: toX, Y: toY})
-	h.tt.Frame()
-	h.tt.Frame()
+	h.frame()
+	h.frame()
 	want := "para text\n\n" + tableDoc
 	if got := h.source(); got != want {
 		t.Fatalf("dragging the table wrote %q, want %q", got, want)
@@ -2363,12 +2363,12 @@ func TestATableIsDraggedByItsGutterGrip(t *testing.T) {
 	if h.e.Undo() {
 		t.Fatal("the table's move took more than one undo step")
 	}
-	h.tt.Frame()
+	h.frame()
 
 	// A click on the handle takes the block whole.
 	box = hoverBlock(h, 0)
 	h.tt.ClickAt(ui.Point{X: box.X + box.W/2, Y: box.Y + box.H/2})
-	h.tt.Frame()
+	h.frame()
 	if a, z := h.e.selection(); a != 0 || z != len(strings.TrimRight(tableDoc, "\n")) {
 		t.Fatalf("the table's grip selected %d..%d, want the whole table 0..%d", a, z, len(strings.TrimRight(tableDoc, "\n")))
 	}
@@ -2381,21 +2381,21 @@ func TestATableIsDraggedByItsGutterGrip(t *testing.T) {
 	rowX := h.e.elemRect.X + l.x - 11
 	rowY := h.e.elemRect.Y - h.e.scroll.Y() + l.y + (l.geom.rowY[0]+l.geom.rowY[1])/2
 	h.tt.Press(ui.Point{X: rowX, Y: rowY}, 0)
-	h.tt.Frame()
+	h.frame()
 	if h.e.tableHandleDrag == nil || h.e.blockDrag.from >= 0 {
 		t.Fatalf("a press on the table's row handle took table=%v block=%d", h.e.tableHandleDrag != nil, h.e.blockDrag.from)
 	}
 	h.tt.Release(ui.Point{X: rowX, Y: rowY})
-	h.tt.Frame()
+	h.frame()
 	colX := h.e.elemRect.X + l.x + l.geom.colX[1]/2
 	colY := h.e.elemRect.Y - h.e.scroll.Y() + l.y - 11
 	h.tt.Press(ui.Point{X: colX, Y: colY}, 0)
-	h.tt.Frame()
+	h.frame()
 	if h.e.tableHandleDrag == nil {
 		t.Fatal("a press on the table's column handle took nothing")
 	}
 	h.tt.Release(ui.Point{X: colX, Y: colY})
-	h.tt.Frame()
+	h.frame()
 }
 
 // A drag always marks the nearest boundary, from its first frame: at the
@@ -2494,7 +2494,7 @@ func TestTheBarSlidesBetweenBoundaries(t *testing.T) {
 
 	// Move the pointer to the boundary above the last block.
 	h.tt.MoveTo(ui.Point{X: h.e.elemRect.X + h.e.colX + 200, Y: h.e.elemRect.Y + blocks[3].top - 1})
-	h.tt.Frame()
+	h.frame()
 	target := h.e.blockDrag.bar
 	if target.Y == before.Y {
 		t.Fatalf("the boundary did not change: %v", target)
@@ -2548,7 +2548,7 @@ func assertDragEnded(t *testing.T, h *dropHarness, why string) {
 	}
 	x, y := h.point(last.start)
 	h.tt.MoveTo(ui.Point{X: x, Y: y})
-	h.tt.Frame()
+	h.frame()
 	pointer := ui.Point{X: x - h.e.elemRect.X, Y: y - h.e.elemRect.Y + h.e.scroll.Y()}
 	if _, l, ok := h.e.blockGrip(pointer); !ok || l == nil || l.lineStart != last.start {
 		t.Fatalf("%s left the grip pinned: the handle under the pointer is %v, want the block at %d", why, l, last.start)
@@ -2560,7 +2560,7 @@ func assertDragEnded(t *testing.T, h *dropHarness, why string) {
 func assertTheEditorStillTakesInput(t *testing.T, h *dropHarness, why string) {
 	t.Helper()
 	h.e.Focus()
-	h.tt.Frame()
+	h.frame()
 	before, caret := h.source(), h.e.Caret()
 	h.tt.Type("x")
 	if h.source() == before || h.e.Caret() == caret {
@@ -2579,8 +2579,8 @@ func assertTheEditorStillTakesInput(t *testing.T, h *dropHarness, why string) {
 	toX, toY := h.e.elemRect.X+h.e.colX+200, h.e.elemRect.Y+blocks[len(blocks)-1].bottom+30
 	pressGrip(h, box, toX, toY)
 	h.tt.Release(ui.Point{X: toX, Y: toY})
-	h.tt.Frame()
-	h.tt.Frame()
+	h.frame()
+	h.frame()
 	if h.source() == typing {
 		t.Fatalf("%s left a second drag unable to move a block", why)
 	}
@@ -2668,8 +2668,8 @@ func TestAFinishedBlockDragLeavesNothingBehind(t *testing.T) {
 				pressGrip(h, box, to.X, to.Y)
 			}
 			tc.end(h, box, to)
-			h.tt.Frame()
-			h.tt.Frame()
+			h.frame()
+			h.frame()
 			if got := h.source(); got != tc.want {
 				t.Fatalf("%s wrote %q, want %q", tc.name, got, tc.want)
 			}

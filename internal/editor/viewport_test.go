@@ -326,7 +326,7 @@ func revealHarness(t *testing.T, src string, topInset float32) *harness {
 	t.Helper()
 	h := &harness{t: t}
 	h.e = New(src, editorTestOptions(Options{FontSize: 16, TopInset: topInset}))
-	h.tt = ui.NewTester(func() {
+	h.tt = h.tester(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			h.e.View().Style(s.Grow(1))
 		})

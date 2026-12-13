@@ -165,7 +165,7 @@ func TestMarkdownStyleFixture(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			h := &harness{t: t, e: New(markdownStyleFixture, Options{FontSize: 16})}
-			h.tt = ui.NewTester(func() {
+			h.tt = h.tester(func() {
 				// TODO(mygo 1.0): .Background(testSpanColor) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, testSpanColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Themed(theme).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Background)).Children(func() { h.e.View().Style(s.Grow(1)) })
 			}, 840, 1200)
@@ -199,7 +199,7 @@ func TestMarkdownStyleFixture(t *testing.T) {
 			h.shot("markdown-editor-source-" + name)
 
 			doc := markdown.Parse(markdownStyleFixture)
-			h.tt = ui.NewTester(func() {
+			h.tt = h.tester(func() {
 				// TODO(mygo 1.0): .Background(testSpanColor) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, testSpanColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Themed(theme).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Background)).Children(func() {
 					markdownui.View(doc, markdownui.Options{BodyFontSize: 16})
@@ -337,7 +337,7 @@ func TestCalloutThemeShots(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			h := &harness{t: t, e: New(src, Options{FontSize: 16})}
-			h.tt = ui.NewTester(func() {
+			h.tt = h.tester(func() {
 				ui.Themed(theme).Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() { h.e.View().Style(s.Grow(1)) })
 			}, 1000, 900)
 			h.frame()

@@ -770,7 +770,7 @@ func TestHorizontalAcceptanceCodeAndMathShareClippedBlockPolicy(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			h := &harness{t: t, e: New(src, Options{FontSize: 16, MaxWidth: 420, PadX: 24})}
-			h.tt = ui.NewTester(func() {
+			h.tt = h.tester(func() {
 				// TODO(mygo 1.0): .Background(theme.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Themed(theme).Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Background)).Children(func() { h.e.View().Style(style.Grow(1)) })
 			}, 620, 520)
@@ -982,7 +982,7 @@ func TestHorizontalCodeDocumentRetainsViewportWhileEditing(t *testing.T) {
 	src := strings.Repeat("wide_code_", 80)
 	e := New(src, Options{Code: "go", FontSize: 16, MaxWidth: 420})
 	h := &harness{t: t, e: e}
-	h.tt = ui.NewTester(func() { e.View().Style(style.Width(style.Fill), style.Height(style.Fill)) }, 620, 400)
+	h.tt = h.tester(func() { e.View().Style(style.Width(style.Fill), style.Height(style.Fill)) }, 620, 400)
 	h.frame()
 	h.frame()
 	e.setBlockHorizontal(e.leaves[0], 120)
