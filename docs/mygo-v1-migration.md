@@ -102,3 +102,26 @@ go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.12 migrate-ui -write internal
 ### 已验证的真实 bug 修复
 
 - `vault/files/DirectoryCatalog` 不再用 `==` 比较 `CatalogSession` 接口（不可比较的 fixture 会 panic），改为按指针身份缓存、值 session 不缓存。
+
+## 7. e2e 全绿（2026-12-13）
+
+`go build ./...`、`go vet ./...` 全绿；`scripts/e2e.sh` 5/5 通过：
+
+- `TestE2ESaveUntitledViaDialog`
+- `TestE2ESwitchFilesKeepsSavedState`
+- `TestE2ETableCmdEnterAddsRow`
+- `TestE2EWindowsLineEndingsRoundTrip`
+- `TestE2EOpenEditSaveRoundTrip`
+
+关键修复：
+
+- vault session `Ready()` 回调 bump `sidebarRev`，只重建 sidebar；
+- 初始页面是 Home 时，用 `editorVisible` signal + `ui.Show` 在 Home 画布里挂载 editor，避免整树 Dynamic 的
+  `effects keep waking each other`；
+- `workspaceRev` 只在打开/切换文档时 bump，不在每一帧 invalidate。
+
+`go test ./...` 仍有失败包，需要区分“v1 迁移回归”和主线既有失败。已确认 `platform` 的
+`TestSettingsDefaultsRoundTripAndPrivatePermissions`、`internal/ui/theme` 的
+`TestMarkdownColorsExposeSemanticPaletteWithoutToolkitTypes` 在 `reorg/tarn` 上同样失败（测试基线过期），
+不属于 v1 回归。其余集中在 editor textlayout 行高/换行、selection 像素、table drag-hover、sidebar/tabs
+retained 行为与 markdown 图片/滚动。
