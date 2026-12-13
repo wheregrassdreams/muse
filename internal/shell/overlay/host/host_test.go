@@ -1,13 +1,13 @@
 package host_test
 
 import (
+	"image/color"
 	"testing"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/shell/contract"
 	overlayhost "github.com/wheregrassdreams/tarn/internal/shell/overlay/host"
-	"github.com/wheregrassdreams/tarn/internal/shell/overlay"
 )
 
 const (
@@ -16,9 +16,13 @@ const (
 )
 
 // testWindow is one window's page and overlay host. The page is a full-window
-// box that counts pointer input, with a base button over it.
+// box that counts pointer input, with a base button and a low anchor over it.
 type testWindow struct {
 	host *overlayhost.Host
+
+	// base and low are the page's elements; tests use them as placement
+	// anchors, the way a feature would after its view made them.
+	base, low ui.Element
 
 	pageClicks  int
 	pageHovers  int
@@ -41,7 +45,7 @@ func newTestWindow(t *testing.T) (*testWindow, *ui.Tester) {
 				w.pageHovers++
 			}
 		}).OnClick(func() { w.pageClicks++ })
-		ui.Button("Base").Style(
+		w.base = ui.Button("Base").Style(
 			s.Position(s.Absolute),
 			s.Left(40), s.Top(40), s.Width(120), s.Height(32),
 		).OnHover(func(in bool) {
@@ -49,6 +53,13 @@ func newTestWindow(t *testing.T) (*testWindow, *ui.Tester) {
 				w.baseHovers++
 			}
 		}).OnClick(func() { w.baseClicks++ })
+		// An anchor at the window's bottom edge, where a panel has no room
+		// below and must flip above.
+		w.low = ui.Box().Label("Low anchor").Style(
+			s.Position(s.Absolute),
+			s.Left(40), s.Top(560), s.Width(120), s.Height(32),
+			s.Background(s.RGB(40, 80, 40)),
+		)
 		// The window composes its overlay host after the page, as
 		// renderWindow does, so the layer is above every page element.
 		w.host.Bind()
@@ -66,7 +77,7 @@ func (w *testWindow) panelFactory(id string) func(ui.Element) {
 		panel.Label("Panel " + id)
 		panel.Style(s.Background(s.RGB(240, 240, 240)))
 		panel.OnClick(func() { w.panelClicks[id]++ })
-		ui.Button("Action " + id).Style(
+		ui.Button("Action "+id).Style(
 			s.Position(s.Absolute), s.Left(8), s.Top(6), s.Width(100), s.Height(26),
 		).OnClick(func() { w.panelClicks[id]++ })
 	}
@@ -186,7 +197,7 @@ func TestLayerOrderWinsOverOpenOrder(t *testing.T) {
 
 	entries := w.host.Entries()
 	if len(entries) != 2 || entries[0].ID != "toast" || entries[1].ID != "ghost" {
-		t.Fatalf("paint order = %v, want toast below ghost", entries)
+		t.Fatalf("paint order = %+v, want toast below ghost", entries)
 	}
 	top, ok := w.host.Top()
 	if !ok || top.ID != "ghost" {
@@ -220,7 +231,7 @@ func TestEscapeClosesOnlyTheTopEntry(t *testing.T) {
 
 	tt.Key(0, ui.KeyEscape)
 	if w.host.Has("second") || !w.host.Has("first") {
-		t.Fatalf("first Escape closed the wrong entry: %v", w.host.Entries())
+		t.Fatalf("first Escape closed the wrong entry: %+v", w.host.Entries())
 	}
 	tt.Key(0, ui.KeyEscape)
 	if w.host.Len() != 0 {
@@ -272,7 +283,7 @@ func TestOutsidePressClosesTheTopEntryOnly(t *testing.T) {
 
 	tt.ClickAt(ui.Point{X: 600, Y: 400})
 	if w.host.Has("second") || !w.host.Has("first") {
-		t.Fatalf("outside press closed the wrong entry: %v", w.host.Entries())
+		t.Fatalf("outside press closed the wrong entry: %+v", w.host.Entries())
 	}
 	if w.pageClicks != 1 {
 		t.Fatalf("the outside press did not reach the page: %d", w.pageClicks)
@@ -313,7 +324,9 @@ func TestModalBackdropSwallowsPressesUnderIt(t *testing.T) {
 	if w.host.Has("dialog") {
 		t.Fatal("Escape did not close the modal")
 	}
-	tt.Click("Base")
+	if err := tt.Click("Base"); err != nil {
+		t.Fatal(err)
+	}
 	if w.baseClicks != 1 {
 		t.Fatalf("after the modal closed, base clicks = %d, want 1", w.baseClicks)
 	}
@@ -330,15 +343,10 @@ func TestFocusMovesIntoThePanelAndReturnsToTheAnchor(t *testing.T) {
 	if !tt.Focused("Base") {
 		t.Fatal("the base button did not take the focus")
 	}
-	anchor := tt.Find; _ = anchor
-	base, ok := findElement(t, tt, "Base")
-	if !ok {
-		t.Fatal("no base element")
-	}
 	w.open(t, overlayhost.Request{
 		ID: "menu", Layer: contract.LayerPopover,
 		Placement: contract.Placement{
-			Kind: contract.PlacementAnchored, Anchor: &base,
+			Kind: contract.PlacementAnchored, Anchor: &w.base,
 			Side: contract.SideBelow, Align: contract.AlignStart, Margin: 4,
 		},
 		Size:    ui.Size{Width: 120, Height: 80},
@@ -347,7 +355,7 @@ func TestFocusMovesIntoThePanelAndReturnsToTheAnchor(t *testing.T) {
 	})
 	tt.Frame()
 	if !tt.Focused("Panel menu") {
-		t.Fatalf("the panel did not take the focus: focus=%v", focusedLabels(tt))
+		t.Fatalf("the panel did not take the focus: %v", tt.Texts())
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
@@ -355,7 +363,7 @@ func TestFocusMovesIntoThePanelAndReturnsToTheAnchor(t *testing.T) {
 		t.Fatal("Escape did not close the menu")
 	}
 	if !tt.Focused("Base") {
-		t.Fatalf("the focus did not return to the anchor: %v", focusedLabels(tt))
+		t.Fatalf("the focus did not return to the anchor: %v", tt.Texts())
 	}
 }
 
@@ -364,14 +372,10 @@ func TestFocusMovesIntoThePanelAndReturnsToTheAnchor(t *testing.T) {
 func TestAnchoredPanelSitsBelowAndFlipsAbove(t *testing.T) {
 	w, tt := newTestWindow(t)
 	defer tt.Close()
-	base, ok := findElement(t, tt, "Base")
-	if !ok {
-		t.Fatal("no base element")
-	}
 	w.open(t, overlayhost.Request{
 		ID: "below", Layer: contract.LayerPopover,
 		Placement: contract.Placement{
-			Kind: contract.PlacementAnchored, Anchor: &base,
+			Kind: contract.PlacementAnchored, Anchor: &w.base,
 			Side: contract.SideBelow, Align: contract.AlignStart, Margin: 4,
 		},
 		Size: ui.Size{Width: 100, Height: 50},
@@ -384,13 +388,10 @@ func TestAnchoredPanelSitsBelowAndFlipsAbove(t *testing.T) {
 
 	// An anchor at the bottom of the window has no room below; the panel
 	// flips above it.
-	low := ui.Box().Label("Low").Style(
-		s.Position(s.Absolute), s.Left(40), s.Top(560), s.Width(120), s.Height(32),
-	)
 	w.open(t, overlayhost.Request{
 		ID: "flip", Layer: contract.LayerPopover,
 		Placement: contract.Placement{
-			Kind: contract.PlacementAnchored, Anchor: &low,
+			Kind: contract.PlacementAnchored, Anchor: &w.low,
 			Side: contract.SideBelow, Align: contract.AlignStart, Margin: 4,
 		},
 		Size: ui.Size{Width: 100, Height: 50},
@@ -407,14 +408,10 @@ func TestAnchoredPanelSitsBelowAndFlipsAbove(t *testing.T) {
 func TestAnchorLostClosesWhenThePolicyAllows(t *testing.T) {
 	w, tt := newTestWindow(t)
 	defer tt.Close()
-	base, ok := findElement(t, tt, "Base")
-	if !ok {
-		t.Fatal("no base element")
-	}
 	w.open(t, overlayhost.Request{
 		ID: "menu", Layer: contract.LayerPopover,
 		Placement: contract.Placement{
-			Kind: contract.PlacementAnchored, Anchor: &base,
+			Kind: contract.PlacementAnchored, Anchor: &w.base,
 			Side: contract.SideBelow, Align: contract.AlignStart, Margin: 4,
 		},
 		Size:    ui.Size{Width: 100, Height: 50},
@@ -425,7 +422,7 @@ func TestAnchorLostClosesWhenThePolicyAllows(t *testing.T) {
 	if !w.host.Has("menu") {
 		t.Fatal("the menu was closed before its anchor went")
 	}
-	base.Remove()
+	w.base.Remove()
 	tt.Frame()
 	tt.Frame()
 	if w.host.Has("menu") {
@@ -441,22 +438,22 @@ func TestAnchorLostClosesWhenThePolicyAllows(t *testing.T) {
 func TestDragImagePaintsAboveThePageWithoutClipping(t *testing.T) {
 	w := &testWindow{host: overlayhost.New(), panelClicks: map[string]int{}}
 	tt := ui.NewTester(func() {
-		// A tab band: 40 high, clipping its content, as the strip's row is.
-		ui.Box().Label("Band").Style(
-			s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Height(40),
-			s.Background(s.RGB(90, 90, 90)), s.Clip(true),
-		).Children(func() {
-			// The same box inside the band would be cut at 40: the control
-			// that proves the host is not painting inside the band.
-			ui.Box().Label("Band ghost").Style(
-				s.Position(s.Absolute), s.Left(200), s.Top(20), s.Width(160), s.Height(64),
-				s.Background(s.RGB(0, 200, 0)),
-			)
-		})
 		ui.Box().Label("Page").Style(
 			s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0),
 			s.Background(s.RGB(20, 40, 80)),
 		).OnClick(func() { w.pageClicks++ })
+		// A tab band: 40 high, clipping its content, as the strip's row is.
+		ui.Box().Label("Band").Style(
+			s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Height(40),
+			s.Background(s.RGB(90, 90, 90)), s.Overflow(s.Clip),
+		).Children(func() {
+			// A box inside the band would be cut at 40: the control that
+			// proves the host is not painting inside the band.
+			ui.Box().Label("Band ghost").Style(
+				s.Position(s.Absolute), s.Left(500), s.Top(20), s.Width(160), s.Height(64),
+				s.Background(s.RGB(0, 200, 0)),
+			)
+		})
 		w.host.Bind()
 	}, windowW, windowH)
 	defer tt.Close()
@@ -480,17 +477,15 @@ func TestDragImagePaintsAboveThePageWithoutClipping(t *testing.T) {
 	if ghost.H != 64 || ghost.Y != 20 {
 		t.Fatalf("ghost = %v, want y=20 h=64 (the band must not clip it)", ghost)
 	}
-	// At y=50 the band has ended; a child of the band cannot paint there.
-	if got := tt.Image().RGBAAt(250, 50); got != (colorOf(90, 90, 90)) {
-		t.Fatalf("the band's own child painted at y=50: %v", got)
+	// The band's own child is cut at y=40; the ghost is not.
+	if got := tt.Image().RGBAAt(550, 50); got == colorOf(0, 200, 0) {
+		t.Fatalf("the band clipped nothing: its child painted at y=50")
 	}
-	// The ghost paints there, above the page.
-	if got := tt.Image().RGBAAt(250, 50); got == (colorOf(200, 20, 20)) {
-		t.Fatal("unreachable")
+	if got := tt.Image().RGBAAt(550, 30); got != colorOf(0, 200, 0) {
+		t.Fatalf("the band's child does not paint inside the band: %v", got)
 	}
-	px := tt.Image().RGBAAt(250, 50)
-	if px.R < 150 || px.G > 100 || px.B > 100 {
-		t.Fatalf("the ghost is not painted above the page at (250,50): %v", px)
+	if got := tt.Image().RGBAAt(250, 50); got != colorOf(200, 20, 20) {
+		t.Fatalf("the drag ghost does not paint below the band at (250,50): %v", got)
 	}
 	// And it takes no pointer: the page under it still receives the press.
 	tt.ClickAt(ui.Point{X: 250, Y: 50})
@@ -524,28 +519,39 @@ func TestCloseCleansUpOnce(t *testing.T) {
 	if len(w.closed) != 2 {
 		t.Fatalf("OnClose ran %v, want two entries once each", w.closed)
 	}
-	if _, err := findElement(t, tt, "Panel a"); err {
-		t.Fatalf("a panel survived Close: %v", err)
+	if _, ok := tt.Find("Panel a"); ok {
+		t.Fatal("a panel survived Close")
 	}
-	if err := w.host.Open(overlayhost.Request{ID: "late", Layer: contract.LayerModal, Panel: func(ui.Element) {}}); err == nil {
+	if err := w.host.Open(overlayhost.Request{
+		ID: "late", Layer: contract.LayerModal, Panel: func(ui.Element) {},
+	}); err == nil {
 		t.Fatal("Open on a closed host returned nil")
 	}
 }
 
-// findElement returns the live element labelled s, for placement anchors.
-func findElement(t *testing.T, tt *ui.Tester, s string) (ui.Element, bool) {
-	t.Helper()
-	return tt.Element(s)
-}
-
-func focusedLabels(tt *ui.Tester) []string {
-	var out []string
-	for _, text := range tt.Texts() {
-		if tt.Focused(text) {
-			out = append(out, text)
-		}
-	}
-	return out
-}
-
 func colorOf(r, g, b uint8) color.RGBA { return color.RGBA{R: r, G: g, B: b, A: 255} }
+
+// TestPanelSizesToItsContent: a request that leaves the size zero gets the
+// content's measured size, so a caller without an eye-tuned size still gets a
+// placed panel rather than a zero box.
+func TestPanelSizesToItsContent(t *testing.T) {
+	w, tt := newTestWindow(t)
+	defer tt.Close()
+	w.open(t, overlayhost.Request{
+		ID:        "auto",
+		Layer:     contract.LayerPopover,
+		Placement: contract.Placement{Kind: contract.PlacementCentered},
+		Panel: func(panel ui.Element) {
+			panel.Label("Panel auto")
+			ui.Box().Style(s.Width(150), s.Height(40))
+		},
+	})
+	tt.Frame()
+	r := rectOf(t, tt, "Panel auto")
+	if r.W != 150 || r.H != 40 {
+		t.Fatalf("measured panel = %v, want 150x40", r)
+	}
+	if r.X != (windowW-150)/2 || r.Y != (windowH-40)/2 {
+		t.Fatalf("measured panel at %v is not centred", r)
+	}
+}

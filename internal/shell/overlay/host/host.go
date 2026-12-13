@@ -243,14 +243,14 @@ func (h *Host) Open(req Request) error {
 		// backdrop, when it has one, takes it, and its panel takes only its
 		// own rect. Keeping every entry a sibling of the root is what makes
 		// the host's z-index the only z-index in the window's overlays.
-		l.box = ui.Box().Key("overlay-entry:" + req.ID).Style(
+		l.box = ui.Box().Key("overlay-entry:"+req.ID).Style(
 			s.Position(s.Absolute),
 			s.Left(0), s.Top(0), s.Right(0), s.Bottom(0),
 			s.Background(s.Transparent),
 		).PassThrough(true)
 		l.box.Children(func() {
 			if req.Backdrop || req.Modal {
-				l.backdrop = ui.Box().Key("overlay-backdrop:" + req.ID).Label("overlay-backdrop").Style(
+				l.backdrop = ui.Box().Key("overlay-backdrop:"+req.ID).Label("overlay-backdrop").Style(
 					s.Position(s.Absolute),
 					s.Left(0), s.Top(0), s.Right(0), s.Bottom(0),
 					s.Background(s.RGBA(0, 0, 0, 0.40)),
@@ -258,7 +258,7 @@ func (h *Host) Open(req Request) error {
 					h.dismissID(req.ID, overlay.DismissOutside)
 				})
 			}
-			l.panel = ui.Box().Key("overlay-panel:" + req.ID).Style(
+			l.panel = ui.Box().Key("overlay-panel:"+req.ID).Style(
 				s.Position(s.Absolute),
 				// Transparent until the content paints: the panel still
 				// takes the pointer across its whole rect.
@@ -267,7 +267,10 @@ func (h *Host) Open(req Request) error {
 			if req.Modal {
 				l.panel.Role(ui.RoleDialog)
 			}
-			req.Panel(l.panel)
+			// The factory runs inside the panel, not beside it: its
+			// elements are the panel's content, positioned from the
+			// panel's padding box and hit-tested through it.
+			l.panel.Children(func() { req.Panel(l.panel) })
 			if req.Focus == contract.FocusFirst || req.Focus == contract.FocusTrap {
 				// The panel holds the focus itself, so Tab goes on into its
 				// content; ReturnFocus brings it back on close.
@@ -316,8 +319,8 @@ func (h *Host) CloseEntry(id string) bool {
 	if l == nil {
 		return false
 	}
-	h.remove(l, true, true)
 	h.stack.Remove(id)
+	h.remove(l, true, true)
 	return true
 }
 
@@ -366,7 +369,7 @@ func (h *Host) CloseAll() {
 	for i := len(entries) - 1; i >= 0; i-- {
 		if l := h.entries[entries[i].ID]; l != nil {
 			h.stack.Remove(entries[i].ID)
-			h.remove(l, true, false)
+			h.remove(l, false, true)
 		}
 	}
 }
@@ -379,9 +382,6 @@ func (h *Host) Close() {
 		return
 	}
 	h.closed = true
-	for _, l := range h.entries {
-		l.closing = true
-	}
 	h.CloseAll()
 	if h.loop != nil {
 		h.loop.Stop()
