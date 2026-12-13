@@ -1142,3 +1142,131 @@ func TestBehaviorPillTooltipClearsWhileDragging(t *testing.T) {
 		t.Fatalf("the tooltip did not return after the drag: %v", tt.Texts())
 	}
 }
+
+// btSmallTabs is n tabs with short titles, so three fit a 420-DIP strip with
+// the plus and the drag band. The overflow tests start from a strip at rest
+// with MaxX 0 so that a later SetTabs is what has to grow the range.
+func btSmallTabs(n, active int) []tabstrip.Tab {
+	tabs := make([]tabstrip.Tab, n)
+	for i := range tabs {
+		tabs[i] = tabstrip.Tab{ID: fmt.Sprintf("s%d", i), Title: fmt.Sprintf("N%d", i+1), Active: i == active}
+	}
+	return tabs
+}
+
+// btInViewport reports a pill wholly inside the strip's 420-DIP viewport.
+func btInViewport(r ui.Rect) bool { return r.X >= 0 && r.X+r.W <= 420 }
+
+// The scroll range follows the tabs when they are replaced after the first
+// build: adding tabs makes room to reach the end, and closing back to the small
+// set returns the strip to its start.
+func TestBehaviorScrollRangeGrowsAndClampsWithTabs(t *testing.T) {
+	small := btSmallTabs(3, 0)
+	tt, strip := btWindow(small, 420, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, nil)
+	defer tt.Close()
+	if maxX := strip.Scroll().MaxX(); maxX != 0 {
+		t.Fatalf("three small tabs fit 420 DIP, but MaxX is %.2f", maxX)
+	}
+
+	strip.SetTabs(btTabs(12, 0))
+	tt.Advance(motion.Grow.Duration * 2)
+	maxX := strip.Scroll().MaxX()
+	if maxX <= 900 {
+		t.Fatalf("after adding tabs the scroll range is %.2f, want more than 900", maxX)
+	}
+
+	strip.Scroll().ScrollTo(maxX, strip.Scroll().Y())
+	tt.Frame()
+	tt.Frame()
+	last, ok := tt.Find("Note 12")
+	if !ok {
+		t.Fatalf("the last pill is missing: %v", tt.Texts())
+	}
+	if !btInViewport(last) {
+		t.Fatalf("the last pill at %v is outside the 420-DIP viewport at MaxX %.2f", last, maxX)
+	}
+	plus, ok := tt.Find(i18n.DocumentNew())
+	if !ok {
+		t.Fatalf("the plus is missing: %v", tt.Texts())
+	}
+	if !btInViewport(plus) {
+		t.Fatalf("the plus at %v is outside the 420-DIP viewport at MaxX %.2f", plus, maxX)
+	}
+
+	strip.SetTabs(small)
+	tt.Frame()
+	tt.Frame()
+	tt.Advance(motion.Grow.Duration * 2)
+	if maxX := strip.Scroll().MaxX(); maxX != 0 {
+		t.Fatalf("closing back to three small tabs left MaxX at %.2f, want 0", maxX)
+	}
+	if x := strip.Scroll().X(); x != 0 {
+		t.Fatalf("closing back to three small tabs left X at %.2f, want 0", x)
+	}
+	first, ok := tt.Find("N1")
+	if !ok {
+		t.Fatalf("the first pill is missing: %v", tt.Texts())
+	}
+	if !btAmong(first.X, 12, 1) {
+		t.Fatalf("the first pill rests at %.2f after closing, want the strip's lead 12", first.X)
+	}
+}
+
+// The wheel reaches the overflow added after the first build, all the way to
+// the strip's own end.
+func TestBehaviorWheelReachesOverflowAfterDynamicAdd(t *testing.T) {
+	tt, strip := btWindow(btSmallTabs(3, 0), 420, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, nil)
+	defer tt.Close()
+	strip.SetTabs(btTabs(12, 0))
+	tt.Advance(motion.Grow.Duration * 2)
+	if maxX := strip.Scroll().MaxX(); maxX <= 900 {
+		t.Fatalf("after adding tabs the scroll range is %.2f, so the wheel has nowhere to go", maxX)
+	}
+	at := ui.Point{X: 200, Y: 22}
+	for i := 0; i < 200 && strip.Scroll().X() < strip.Scroll().MaxX(); i++ {
+		tt.Wheel(at, 0, 120, false, 0)
+	}
+	maxX := strip.Scroll().MaxX()
+	if !btAmong(strip.Scroll().X(), maxX, 0.01) {
+		t.Fatalf("the wheel stopped at %.2f of MaxX %.2f", strip.Scroll().X(), maxX)
+	}
+	last, ok := tt.Find("Note 12")
+	if !ok {
+		t.Fatalf("the last pill is missing: %v", tt.Texts())
+	}
+	if !btInViewport(last) {
+		t.Fatalf("the wheeled-to end shows the last pill at %v outside the 420-DIP viewport", last)
+	}
+}
+
+// Adding an active tab reveals it, and a host Reveal of the same strip after
+// the user scrolled away brings it back.
+func TestBehaviorAddedActiveTabIsRevealed(t *testing.T) {
+	tabs := btTabs(11, 0)
+	tt, strip := btWindow(tabs, 420, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, nil)
+	defer tt.Close()
+	if strip.Scroll().MaxX() <= 0 {
+		t.Fatal("an eleven-tab strip in 420 DIP does not overflow")
+	}
+	strip.SetTabs(btTabs(12, 11))
+	tt.Advance(400 * time.Millisecond)
+	last, ok := tt.Find("Note 12")
+	if !ok {
+		t.Fatalf("the added pill is missing: %v", tt.Texts())
+	}
+	if !btInViewport(last) {
+		t.Fatalf("the added active pill at %v is not in view", last)
+	}
+
+	strip.Scroll().ScrollTo(0, strip.Scroll().Y())
+	tt.Advance(100 * time.Millisecond)
+	strip.Reveal()
+	tt.Advance(400 * time.Millisecond)
+	last, ok = tt.Find("Note 12")
+	if !ok {
+		t.Fatalf("the active pill is missing after Reveal: %v", tt.Texts())
+	}
+	if !btInViewport(last) {
+		t.Fatalf("Reveal left the active pill at %v outside the 420-DIP viewport", last)
+	}
+}

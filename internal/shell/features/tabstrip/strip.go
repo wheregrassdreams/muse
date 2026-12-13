@@ -174,6 +174,9 @@ type Strip struct {
 	// structure is built. Tab data is read through the For list and does not
 	// bump it.
 	config *ui.Signal[uint64]
+	// reveal is bumped by Reveal so the reveal effect runs again without the
+	// bar being built anew.
+	reveal *ui.Signal[uint64]
 
 	hover     *ui.Signal[HoverInfo]
 	pressInfo *ui.Signal[PressInfo]
@@ -237,6 +240,7 @@ func New(opts Options) *Strip {
 		rightInset:  ui.NewSignal(float32(0)),
 		hideTooltip: ui.NewSignal(false),
 		config:      ui.NewSignal(uint64(0)),
+		reveal:      ui.NewSignal(uint64(0)),
 		hover:       ui.NewSignal(HoverInfo{}),
 		pressInfo:   ui.NewSignal(PressInfo{}),
 		dragging:    ui.NewSignal(false),
@@ -424,6 +428,7 @@ func (s *Strip) Reveal() {
 		return
 	}
 	s.entered = false
+	s.reveal.Update(func(v uint64) uint64 { return v + 1 })
 }
 
 func (s *Strip) bump() {

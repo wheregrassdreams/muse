@@ -26,7 +26,7 @@ const (
 	barGap     float32 = 4
 
 	// tabEdgeReach is the strip's cut edge.
-	tabEdgeReach float32 = 4
+	tabEdgeReach float32 = 12
 	// revealMargin is the air kept between a revealed tab and the strip edge.
 	revealMargin float32 = 12
 
@@ -241,7 +241,7 @@ func (s *Strip) gapXReactive() float32 {
 // contentLead is the air the strip's first item keeps inside the scrolling
 // content.
 func (s *Strip) contentLead() float32 {
-	if s.opts.Mode == ModeFlat && s.chrome.Peek().ShowHistory {
+	if s.opts.Mode == ModeFlat && s.chrome.Get().ShowHistory {
 		return 0
 	}
 	return barPadding
@@ -249,7 +249,7 @@ func (s *Strip) contentLead() float32 {
 
 // homeRoom is the room the Home pill takes in the strip.
 func (s *Strip) homeRoom() float32 {
-	if s.opts.Mode != ModeFlat && s.chrome.Peek().ShowHome {
+	if s.opts.Mode != ModeFlat && s.chrome.Get().ShowHome {
 		return tabHeight + barGap
 	}
 	return 0
@@ -258,7 +258,7 @@ func (s *Strip) homeRoom() float32 {
 // barRightPadding is the bar's trailing air: none when the host reserved room
 // outside it.
 func (s *Strip) barRightPadding() float32 {
-	if s.rightInset.Peek() > 0 {
+	if s.rightInset.Get() > 0 {
 		return 0
 	}
 	return barPadding
@@ -277,7 +277,7 @@ func (s *Strip) tail() float32 {
 // pillsWidth is the width of the pills' row at rest: the tabs, or the tabs
 // left in the flow plus the gap while one is held.
 func (s *Strip) pillsWidth() float32 {
-	widths := allocateTabs(s.tabs.Peek(), s.ctx)
+	widths := allocateTabs(s.tabs.Get(), s.ctx)
 	n := len(widths)
 	if n == 0 {
 		return 0
@@ -290,16 +290,20 @@ func (s *Strip) pillsWidth() float32 {
 }
 
 // contentWidth is the width of the scrolling content, which the overflow
-// edges and the reveal read.
+// edges and the reveal read. It reads the tabs and the chrome through Get, so
+// the bound width of the strip's content follows them: a tab added or closed
+// after the first build re-measures the scroll's range instead of keeping the
+// width of the frame that first laid it out. The plus is tabHeight wide, the
+// button the bar actually shows.
 func (s *Strip) contentWidth() float32 {
-	return s.contentLead() + s.homeRoom() + s.pillsWidth() + barGap + controlSize + s.tail()
+	return s.contentLead() + s.homeRoom() + s.pillsWidth() + barGap + tabHeight + s.tail()
 }
 
 // revealTarget is the scroll offset that shows the active tab whole, with a
 // margin at the strip's edge.
 func (s *Strip) revealTarget(active string, roomWidth float32) (float32, bool) {
 	scroll := s.scroll
-	if scroll == nil || scroll.MaxX() <= 0 || active == "" || roomWidth <= 0 {
+	if scroll == nil || active == "" || roomWidth <= 0 {
 		return 0, false
 	}
 	left, width := float32(0), float32(0)
@@ -329,7 +333,11 @@ func (s *Strip) revealTarget(active string, roomWidth float32) (float32, bool) {
 		width = widths[index]
 	}
 	target := scrollOffset(scroll.X(), roomWidth, left, width, revealMargin)
-	target = max(0, min(target, scroll.MaxX()))
+	// The end of the scroll is derived from the content the strip holds now,
+	// not from MaxX as the last frame wrote it: a tab added after that frame
+	// is in the target already, and the scroll clamps to the range the new
+	// layout gives it.
+	target = max(0, min(target, max(0, s.contentWidth()-roomWidth)))
 	if target == scroll.X() {
 		return 0, false
 	}

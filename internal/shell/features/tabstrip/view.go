@@ -667,10 +667,19 @@ func (s *Strip) watchReveal() {
 	c := ui.Current()
 	ui.Effect(func() {
 		_ = s.tabs.Get()
+		_ = s.reveal.Get()
 		active := s.activeKey()
 		maxX := s.scroll.MaxX()
-		room := s.contentWidth() - maxX
-		if maxX <= 0 {
+		// The strip's own viewport is what the reveal lines the tab up in.
+		// It is known from the last laid-out frame even when MaxX still
+		// belongs to the tabs before an add; the content width read beside
+		// it is the new range. Only before the first measured frame is
+		// there nothing to reveal against.
+		room := s.viewportW
+		if room <= 0 {
+			room = s.contentWidth() - maxX
+		}
+		if room <= 0 || (maxX <= 0 && s.viewportW <= 0) {
 			s.lastActive = active
 			return
 		}
