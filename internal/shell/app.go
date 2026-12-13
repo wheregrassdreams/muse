@@ -60,6 +60,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/shell/features/sidebar"
 	tablepreviewui "github.com/wheregrassdreams/tarn/internal/shell/features/tablepreview"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/vaulthome"
+	"github.com/wheregrassdreams/tarn/internal/shell/tabsstate"
 	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	commands "github.com/wheregrassdreams/tarn/internal/ui/commands"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dragdrop"
@@ -95,6 +96,7 @@ type App struct {
 	editorVisible             *ui.Signal[bool]
 	pageOverride              *shellui.PageKind
 	tabsRev                   *ui.Signal[uint64]
+	tabsView                  *tabsstate.Projection
 	overlayRev                *ui.Signal[uint64]
 	building                  bool
 	assistantSettingsLocation string
@@ -659,6 +661,7 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 		panic(err)
 	}
 	a.workspace.session = session
+	a.tabsView = tabsstate.New(session)
 	a.workspace.windowService = applicationwindow.New(session, applicationwindow.Policy{MaxPanes: 1})
 	a.workspace.state = session.Snapshot()
 	if restoredRoot := plan.State.VaultPath; restoredRoot != "" {
@@ -1579,6 +1582,9 @@ func (a *App) refreshOverlays() {
 func (a *App) refreshTabs() {
 	if a == nil || a.tabsRev == nil {
 		return
+	}
+	if a.tabsView != nil {
+		a.tabsView.Refresh()
 	}
 	a.tabsRev.Update(func(v uint64) uint64 { return v + 1 })
 }

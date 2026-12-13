@@ -50,7 +50,11 @@ func (a *App) renderTabsBarFor(session *windowSession) {
 	case a.panelState.tabsInside:
 		style = tabs.Inline
 	}
-	activeID := a.workspace.state.ActiveTab
+	tabsState := a.workspace.state
+	if a.tabsView != nil {
+		tabsState = a.tabsView.Snapshot()
+	}
+	activeID := tabsState.ActiveTab
 	if session != nil {
 		activeID = session.Tab
 	}
@@ -91,7 +95,7 @@ func (a *App) renderTabsBarFor(session *windowSession) {
 	default:
 		model.Surface = theme.Canvas(c.Theme().Dark)
 	}
-	for _, tab := range a.workspace.state.Tabs {
+	for _, tab := range tabsState.Tabs {
 		path, absolute := "", ""
 		if panes := tab.Panes(); len(panes) > 0 {
 			absolute = panes[0].Document.Path
@@ -322,7 +326,7 @@ func (a *App) openNoteInTab(path string) {
 	}
 	a.pruneEmptyTabs()
 	a.refreshWorkspace()
-	a.refreshTabs()
+	defer a.refreshTabs()
 	if a.editorVisible != nil {
 		a.editorVisible.Set(true)
 	}
