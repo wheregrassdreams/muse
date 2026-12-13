@@ -832,6 +832,10 @@ func (a *App) renderEditorCanvas(pane ui.Rect, page shellui.PageSurface, session
 	// re-decided here from home.visible and root, which is how the chrome and
 	// the content drifted apart before.
 	if page.Kind == shellui.PageHome {
+		if a.editorVisible != nil {
+			ui.Show(a.editorVisible, func() { a.renderWorkspace(session) }, func() { a.renderCollectionHome(pane) })
+			return
+		}
 		a.renderCollectionHome(pane)
 		return
 	}

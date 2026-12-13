@@ -92,6 +92,7 @@ type App struct {
 	// does the same for the page/editor area.
 	sidebarRev                *ui.Signal[uint64]
 	workspaceRev              *ui.Signal[uint64]
+	editorVisible             *ui.Signal[bool]
 	building                  bool
 	assistantSettingsLocation string
 	newWatcher                func(root string) (applicationvault.WatcherPort, error)
@@ -326,10 +327,11 @@ func (a *App) applyDependencies(deps Dependencies, replace bool) {
 // or workspace restoration lifecycle is created.
 func NewWithDependencies(deps Dependencies) *App {
 	a := &App{
-		sidebarRev:   ui.NewSignal(uint64(0)),
-		workspaceRev: ui.NewSignal(uint64(0)),
-		agentState:   agentState{events: events.New[applicationagent.WorkspaceMutation]()},
-		sidebar:      sidebarState{scroll: ui.NewScrollState()},
+		sidebarRev:    ui.NewSignal(uint64(0)),
+		workspaceRev:  ui.NewSignal(uint64(0)),
+		editorVisible: ui.NewSignal(false),
+		agentState:    agentState{events: events.New[applicationagent.WorkspaceMutation]()},
+		sidebar:       sidebarState{scroll: ui.NewScrollState()},
 		panelState: panelState{
 			panel:        shellui.SurfaceFiles,
 			panelOpen:    true,
