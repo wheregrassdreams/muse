@@ -123,6 +123,9 @@ type ViewModel struct {
 	// Drag is the strip's reorder in flight, owned by the host so the gap
 	// survives between frames. Unset leaves reordering off.
 	Drag *DragState
+	// Refresh asks the host to build the strip again after a drag move, so
+	// the pills part around the gap while the hand moves.
+	Refresh func()
 	// RightInset is space the host already reserved outside the bar, such as a
 	// window's own caption buttons on the right. When set the bar gives up its
 	// trailing padding so the strip ends flush against that inset instead of
@@ -489,6 +492,9 @@ func Render(model ViewModel, dispatch func(Action)) {
 		insertAt = dropIndex(local, widths, restPlaces(widths), dragged, forward)
 		insertAt = max(0, min(insertAt, len(model.Tabs)-1))
 		model.Drag.Index, model.Drag.HasIndex = insertAt, true
+		if model.Refresh != nil {
+			model.Refresh()
+		}
 	})
 	// The strip takes what is dragged onto it: a note from an overview opens
 	// as a tab, a pill from the strip reorders.

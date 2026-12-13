@@ -1457,9 +1457,10 @@ func treeRenameRow(row TreeRow, rename *RenameEdit, labels Labels, dispatch func
 				glyph = icons.ChevronDown()
 			}
 			// TODO(mygo 1.0): .Left(indent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Style(s.Position(s.Absolute), s.Left(indent), s.Top((rowHeight-12)/2), s.Width(rowSlot), s.Height(12), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
+			chevron := ui.Box().Style(s.Position(s.Absolute), s.Left(indent), s.Top((rowHeight-12)/2), s.Width(rowSlot), s.Height(12), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
 				ui.Icon(glyph).Style(s.Width(9), s.Height(9), s.TextColor(theme.SidebarIconQuiet(dark)))
 			})
+			chevron.OnClick(func() { emit(dispatch, Action{Kind: ToggleFolder, Path: row.Path}) })
 		}
 		drawFolderIcon(line, row, iconInk)
 		ui.Column().Style(s.Width(s.Fill), s.MinWidth(0)).Children(func() {
@@ -1712,9 +1713,10 @@ func treeRow(row TreeRow, rowIdx int, drop *DropState, moveFolders func() []stri
 				glyph = icons.ChevronDown()
 			}
 			// TODO(mygo 1.0): .Left(indent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Style(s.Position(s.Absolute), s.Left(indent), s.Top((rowHeight-12)/2), s.Width(rowSlot), s.Height(12), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
+			chevron := ui.Box().Style(s.Position(s.Absolute), s.Left(indent), s.Top((rowHeight-12)/2), s.Width(rowSlot), s.Height(12), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
 				ui.Icon(glyph).Style(s.Width(9), s.Height(9), s.TextColor(theme.SidebarIconQuiet(dark)))
 			})
+			chevron.OnClick(func() { emit(dispatch, Action{Kind: ToggleFolder, Path: row.Path}) })
 		}
 		rowIconInk := theme.SidebarIcon(dark)
 		if row.Selected {
@@ -1738,7 +1740,12 @@ func treeRow(row TreeRow, rowIdx int, drop *DropState, moveFolders func() []stri
 				ink = theme.SidebarText(dark)
 				weight = 500
 			}
-			ui.Text(title).Style(s.FontSize(12.5), s.FontWeight(s.Weight(weight)), s.TextColor(ink), s.SingleLine(true), s.Ellipsis("…"))
+			label := ui.Text(title).Style(s.FontSize(12.5), s.FontWeight(s.Weight(weight)), s.TextColor(ink), s.SingleLine(true), s.Ellipsis("…"))
+			kind := OpenNote
+			if row.Directory {
+				kind = ToggleFolder
+			}
+			label.OnClick(func() { emit(dispatch, Action{Kind: kind, Path: row.Path}) })
 		})
 		if row.Directory && row.Count > 0 {
 			// What the folder holds, quiet at its edge and only while the row is
@@ -2091,7 +2098,7 @@ func rowWashInset(t *ui.Theme) float32 {
 // label and ellipsis stay at their full width whether the bar is up or not.
 func rowWash(row ui.Element, fill s.Color, radius float32, t *ui.Theme) {
 	row.Draw(func(p *ui.Painter, box ui.Rect) {
-		p.Fill(ui.Rect{X: box.X, Y: box.Y, W: max(box.W-rowWashInset(t), 0), H: box.H}, fill, radius)
+		p.Fill(ui.Rect{X: box.X, Y: box.Y, W: box.W, H: box.H}, fill, radius)
 	})
 }
 

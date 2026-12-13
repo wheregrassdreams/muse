@@ -127,10 +127,12 @@ func (a *App) renderSidebarNow() {
 		case sidebar.ExpandFolder:
 			a.expandSidebarFolder(action.Path)
 		case sidebar.OpenNote:
+			a.refreshSidebar()
 			if absolute, ok := a.absoluteVaultPath(action.Path); ok {
 				a.openNoteInTab(absolute)
 			}
 		case sidebar.ToggleFolder:
+			a.refreshSidebar()
 			a.toggleSidebarFolder(action.Path)
 		case sidebar.CopyPath:
 			a.copyVaultPath(action.Path)

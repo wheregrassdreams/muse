@@ -67,8 +67,9 @@ func (a *App) renderTabsBarFor(session *windowSession) {
 		CanBack:    history != nil && history.CanMove(-1),
 		CanForward: history != nil && history.CanMove(1),
 		ShowInfo:   flat && a.panelState.tabsInside, ShowMore: flat && a.panelState.tabsInside,
-		Scroll: a.tabs.scroll,
-		Drag:   &a.tabs.drag,
+		Scroll:  a.tabs.scroll,
+		Drag:    &a.tabs.drag,
+		Refresh: a.refreshTabs,
 		// The strip's own motion memory rides with the reorder state, which
 		// this window already hands it every frame.
 		Motion:  &a.tabs.drag.Motion,
@@ -605,9 +606,10 @@ func (a *App) closeTab(tabID workspace.TabID) {
 	if a == nil || a.workspace.session == nil {
 		return
 	}
+	state := a.workspace.session.Snapshot()
 	var closed workspace.Tab
 	found := false
-	for _, tab := range a.workspace.state.Tabs {
+	for _, tab := range state.Tabs {
 		if tab.ID == tabID {
 			closed, found = tab, true
 			break
@@ -616,7 +618,7 @@ func (a *App) closeTab(tabID workspace.TabID) {
 	if !found {
 		return
 	}
-	wasActive := a.workspace.state.ActiveTab == tabID
+	wasActive := state.ActiveTab == tabID
 	// Closing a tab is leaving its notes: capture every pane's place before
 	// its surface is disposed, so reopening the note from the sidebar, the
 	// palette or history returns to it even though no navigation happened.

@@ -130,6 +130,18 @@ func (a *E2EApp) PageKind() string {
 // ActiveCollection reports the collection the overview shows.
 func (a *E2EApp) ActiveCollection() string { return string(a.library.activeCollection) }
 
+// TabOrder reports the tabs' titles in strip order.
+func (a *E2EApp) TabOrder() []string {
+	out := make([]string, 0, len(a.workspace.state.Tabs))
+	for _, tab := range a.workspace.state.Tabs {
+		out = append(out, a.tabTitle(tab))
+	}
+	return out
+}
+
+// TabCount reports how many tabs the workspace has.
+func (a *E2EApp) TabCount() int { return len(a.workspace.state.Tabs) }
+
 // DocumentPath is the path of the document the focused editor shows.
 func (a *E2EApp) DocumentPath() string { return a.documentPath() }
 
