@@ -1079,3 +1079,66 @@ func TestBehaviorPillDragsFromEveryHitPoint(t *testing.T) {
 		})
 	}
 }
+
+// The pill's tooltip is a live value: it goes as a press becomes a drag, and
+// no pill shows one while a tab is in the hand, and it comes back when the
+// hand lets go and rests on the pill again.
+func TestBehaviorPillTooltipClearsWhileDragging(t *testing.T) {
+	tabs := btTabs(4, 0)
+	for i := range tabs {
+		tabs[i].Path = fmt.Sprintf("/notes/note-%02d.md", i+1)
+	}
+	tt, strip := btWindow(tabs, 900, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, nil)
+	defer tt.Close()
+	showsTip := func(tip string) bool {
+		for _, text := range tt.Texts() {
+			if text == tip {
+				return true
+			}
+		}
+		return false
+	}
+	pill, ok := tt.Find("Note 02")
+	if !ok {
+		t.Fatalf("the pill is missing: %v", tt.Texts())
+	}
+	other, ok := tt.Find("Note 03")
+	if !ok {
+		t.Fatalf("the neighbour pill is missing: %v", tt.Texts())
+	}
+	at := ui.Point{X: pill.X + pill.W/2, Y: pill.Y + pill.H/2}
+	over := ui.Point{X: other.X + other.W/2, Y: other.Y + other.H/2}
+	tt.MoveTo(at)
+	tt.Advance(800 * time.Millisecond)
+	if !showsTip("Note 02 · note-02") {
+		t.Fatalf("resting on the pill showed no tooltip: %v", tt.Texts())
+	}
+	tt.Press(at, 0)
+	tt.MoveTo(ui.Point{X: at.X + 20, Y: at.Y})
+	if !strip.Dragging() {
+		t.Fatal("the press and move did not drag the pill")
+	}
+	// The hand passes over a neighbour: no pill may show a tip while the tab
+	// is out of the strip, however warm the last hover left it.
+	tt.MoveTo(over)
+	if showsTip("Note 03 · note-03") || showsTip("Note 02 · note-02") {
+		t.Fatalf("a tooltip showed while the pill was in the hand: %v", tt.Texts())
+	}
+	tt.Advance(800 * time.Millisecond)
+	if showsTip("Note 03 · note-03") || showsTip("Note 02 · note-02") {
+		t.Fatalf("a tooltip came back while the pill was in the hand: %v", tt.Texts())
+	}
+	tt.Release(over)
+	tt.Advance(300 * time.Millisecond)
+	tt.MoveTo(ui.Point{X: 860, Y: at.Y})
+	tt.Advance(100 * time.Millisecond)
+	pill, ok = tt.Find("Note 02")
+	if !ok {
+		t.Fatalf("the pill is missing after the drag: %v", tt.Texts())
+	}
+	tt.MoveTo(ui.Point{X: pill.X + pill.W/2, Y: pill.Y + pill.H/2})
+	tt.Advance(800 * time.Millisecond)
+	if !showsTip("Note 02 · note-02") {
+		t.Fatalf("the tooltip did not return after the drag: %v", tt.Texts())
+	}
+}

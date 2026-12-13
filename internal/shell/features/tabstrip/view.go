@@ -340,8 +340,18 @@ func (s *Strip) pill(id string, live func() Tab, width float32, style Style, dar
 	b = b.DragFrom(func() any {
 		return dnd.Carried{Item: carried(), From: dnd.FromTabs}
 	})
-	if !tooltipHidden && !s.dragging.Peek() {
-		b = b.Tooltip(func() string { return pillTooltip(live()) })
+	if !tooltipHidden {
+		// The tip is reactive: dnd.SuppressWhile empties it while the strip
+		// drags a pill, and the host's hover card empties it too, so a tip
+		// already attached goes as the press becomes a carry and the normal
+		// text returns with the pill. A build-time test for dragging would
+		// leave the tip that was attached before the drag started.
+		b = b.Tooltip(dnd.SuppressWhile(func() string {
+			if s.hideTooltip.Get() {
+				return ""
+			}
+			return pillTooltip(live())
+		}, s.dragging))
 	}
 	b.OnHover(func(in bool) {
 		t := live()
