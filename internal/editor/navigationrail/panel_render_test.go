@@ -48,7 +48,7 @@ func renderPanelAppearance(t *testing.T, dir, name string, dark bool) {
 
 	// At rest: the comb, no panel.
 	h.hoverOff()
-	h.tt.Move(4, 4)
+	h.tt.MoveTo(ui.Point{X: 4, Y: 4})
 	h.tt.Frame()
 	writeRailShot(t, dir, name+"-panel-rest", h.tt.Image())
 
@@ -101,7 +101,7 @@ func renderPanelAppearance(t *testing.T, dir, name string, dark bool) {
 
 	// The pointer's wash beside the selection: rest on row 14, two rows below
 	// the active one.
-	h.tt.Move(open.PanelRect.X+80, h.rowY(14))
+	h.tt.MoveTo(ui.Point{X: open.PanelRect.X + 80, Y: h.rowY(14)})
 	h.tt.Frame()
 	h.tt.Frame()
 	if s := h.snap(); s.PanelHoverRow != 14 {
@@ -111,7 +111,7 @@ func renderPanelAppearance(t *testing.T, dir, name string, dark bool) {
 
 	// The wash travelling: down two rows, then up one. The pointer is parked in
 	// the panel's inset so no row is hovered under the strip.
-	h.tt.Move(open.PanelRect.X+3, open.PanelRect.Y+3)
+	h.tt.MoveTo(ui.Point{X: open.PanelRect.X + 3, Y: open.PanelRect.Y + 3})
 	h.tt.Frame()
 	h.frame.Active = 12
 	for i := 0; i < 5; i++ {
@@ -137,9 +137,9 @@ func renderPanelAppearance(t *testing.T, dir, name string, dark bool) {
 	}
 
 	// A scrolled list: wheel down past the rows the panel opened on.
-	h.tt.Move(open.PanelRect.X+80, open.PanelRect.Y+open.PanelRect.H/2)
+	h.tt.MoveTo(ui.Point{X: open.PanelRect.X + 80, Y: open.PanelRect.Y + open.PanelRect.H/2})
 	h.tt.Frame()
-	h.tt.Wheel(open.PanelRect.X+80, open.PanelRect.Y+open.PanelRect.H/2, 0, 240)
+	h.tt.Scroll(ui.Point{X: open.PanelRect.X + 80, Y: open.PanelRect.Y + open.PanelRect.H/2}, 0, 240)
 	h.tt.Advance(32 * time.Millisecond)
 	h.tt.Frame()
 	writeRailShot(t, dir, name+"-panel-scrolled", h.tt.Image())
@@ -147,7 +147,7 @@ func renderPanelAppearance(t *testing.T, dir, name string, dark bool) {
 	// The action row under the pointer, then the same row while the outline is
 	// already in the sidebar.
 	actionY := open.PanelRect.Y + open.PanelRect.H - PanelPad - PanelRowHeight/2
-	h.tt.Move(open.PanelRect.X+80, actionY)
+	h.tt.MoveTo(ui.Point{X: open.PanelRect.X + 80, Y: actionY})
 	h.tt.Frame()
 	writeRailShot(t, dir, name+"-panel-action", h.tt.Image())
 	h.sidebarOpen = true
@@ -156,7 +156,7 @@ func renderPanelAppearance(t *testing.T, dir, name string, dark bool) {
 
 	// Closing: the ink dims while the box goes back into the rail.
 	h.sidebarOpen = false
-	h.tt.Move(4, 4)
+	h.tt.MoveTo(ui.Point{X: 4, Y: 4})
 	h.tt.Frame()
 	h.tt.Frame()
 	h.tt.Advance(PanelGrace + 40*time.Millisecond)
@@ -177,7 +177,7 @@ func renderPanelAppearance(t *testing.T, dir, name string, dark bool) {
 
 // hoverOff parks the pointer away from the rail.
 func (h *panelHarness) hoverOff() {
-	h.tt.Move(4, 4)
+	h.tt.MoveTo(ui.Point{X: 4, Y: 4})
 	h.tt.Frame()
 }
 

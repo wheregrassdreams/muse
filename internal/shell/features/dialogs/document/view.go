@@ -98,6 +98,14 @@ func (s *state) setMigrationModel(model MigrationModel) {
 	s.migrationModel.Set(model)
 }
 
+// setMigrationModel publishes the application's current preview to the
+// retained migration dialog.
+func (h *Handle) setMigrationModel(model MigrationModel) {
+	if s := h.ensureState(); s != nil {
+		s.setMigrationModel(model)
+	}
+}
+
 func (h *Handle) ensureState() *state {
 	if h == nil {
 		return nil

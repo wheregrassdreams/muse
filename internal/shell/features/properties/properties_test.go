@@ -478,22 +478,21 @@ func TestApplyTogglesPreferencesInsidePanelState(t *testing.T) {
 
 // ---- summary_row_test.go ----
 
-// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 // summaryRow runs the metadata row inset from the window's own edge, as it
 // sits under the chrome, and returns its box.
-func summaryRow(t *testing.T, model ViewModel, dispatch func(Action)) (*ui.Tester, ui.Handle, *ui.Rect) {
+func summaryRow(t *testing.T, model ViewModel, dispatch func(Action)) (*ui.Tester, ui.Element, *ui.Rect) {
 	t.Helper()
-	var row ui.Handle
+	var row ui.Element
 	var rect ui.Rect
 	tester := ui.NewTester(func() {
-		rect = row.Bounds()
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(20, 0)).Children(func() {
-			// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-			ui.Column().Bind(&row).Children(func() {
+			ui.Column().Ref(&row).Children(func() {
 				renderMetadataHeader(&state{}, model, dispatch)
 			})
 		})
 	}, 760, 120)
+	tester.Frame()
+	rect = row.Bounds()
 	tester.Frame()
 	tester.Frame()
 	return tester, row, &rect
@@ -538,7 +537,7 @@ func TestMetadataRowHitAreaGrowsPastTheRow(t *testing.T) {
 	center := rect.Y + rect.H/2
 	for _, y := range []float32{center - 14, center, center + 14} {
 		actions = nil
-		tester.ClickAt(x, y)
+		tester.ClickAt(ui.Point{X: x, Y: y})
 		if len(actions) != 1 || actions[0].Kind != OpenBacklinks {
 			t.Fatalf("click at %.1f (row %.1f..%.1f) = %+v, want OpenBacklinks", y, rect.Y, rect.Y+rect.H, actions)
 		}
@@ -553,18 +552,15 @@ func TestNoMetadataDrawsNoRow(t *testing.T) {
 			return Projection{Markdown: true}
 		},
 	})
-	// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
-	var row ui.Handle
+	var row ui.Element
 	var rect ui.Rect
 	tester := ui.NewTester(func() {
-		rect = row.Bounds()
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(20, 0)).Children(func() {
-			// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-			ui.Column().Bind(&row).Children(func() { host.RenderSummary() })
+			ui.Column().Ref(&row).Children(func() { host.RenderSummary() })
 		})
 	}, 760, 120)
 	tester.Frame()
-	tester.Frame()
+	rect = row.Bounds()
 	if rect.H != 0 {
 		t.Fatalf("an empty projection drew a %.1f high row", rect.H)
 	}
@@ -630,7 +626,7 @@ func TestDeleteFieldEmitsTypedAction(t *testing.T) {
 	if !ok {
 		t.Fatalf("the custom row is missing; texts=%q", tester.Texts())
 	}
-	tester.Move(value.X+value.W/2, value.Y+value.H/2)
+	tester.MoveTo(ui.Point{X: value.X + value.W/2, Y: value.Y + value.H/2})
 	tester.Frame()
 	if err := tester.Click(i18n.PropertyDelete()); err != nil {
 		t.Fatal(err)
@@ -906,7 +902,7 @@ func TestRowActionsPaintOnlyWhenTheRowIsRevealed(t *testing.T) {
 			if !ok {
 				t.Fatalf("the value is missing: %q", tester.Texts())
 			}
-			tester.Move(value.X+value.W/2, value.Y+value.H/2)
+			tester.MoveTo(ui.Point{X: value.X + value.W/2, Y: value.Y + value.H/2})
 			tester.Frame()
 			wash := blend(appearance.RowHover(th.SurfaceHover), th.Background)
 			if got := inkPixels(tester.Image(), pin, wash, 2); got == 0 {

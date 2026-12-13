@@ -59,7 +59,7 @@ func renderFakePreview(t *testing.T, model *Model) (*ui.Tester, *[]Action) {
 	return renderFakePreviewAt(t, model, testWindowW, testWindowH)
 }
 
-func renderFakePreviewAt(t *testing.T, model *Model, width, height int) (*ui.Tester, *[]Action) {
+func renderFakePreviewAt(t *testing.T, model *Model, width, height float32) (*ui.Tester, *[]Action) {
 	t.Helper()
 	var actions []Action
 	tt := ui.NewTester(func() {
@@ -75,14 +75,11 @@ func renderFakePreviewAt(t *testing.T, model *Model, width, height int) (*ui.Tes
 }
 
 func applyFake(t *testing.T, m *Model, a Action) {
-	c := ui.Current()
 	t.Helper()
 	if a.Kind == Close {
 		return
 	}
 	if m.Selection.Apply(a) {
-		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-		c.Invalidate()
 		return
 	}
 	switch a.Kind {
@@ -102,7 +99,6 @@ func applyFake(t *testing.T, m *Model, a Action) {
 	case SetBaseZoom:
 		m.BaseZoom = a.Scale
 	}
-	c.Invalidate()
 }
 
 func kinds(actions []Action) []ActionKind {
@@ -189,9 +185,9 @@ func TestTableLikeAdapterUsesThePlateAndSelectsCells(t *testing.T) {
 	}
 
 	*actions = (*actions)[:0]
-	tt.Press(352, 260)
-	tt.Move(540, 260)
-	tt.Release(540, 260)
+	tt.Press(ui.Point{X: 352, Y: 260}, 0)
+	tt.MoveTo(ui.Point{X: 540, Y: 260})
+	tt.Release(ui.Point{X: 540, Y: 260})
 	tt.Frame()
 	if got := *actions; !sameKinds(got, SelectBegin, SelectTo, SelectEnd) {
 		t.Fatalf("table selection drag emitted %v", kinds(got))
@@ -200,7 +196,7 @@ func TestTableLikeAdapterUsesThePlateAndSelectsCells(t *testing.T) {
 		t.Fatalf("table selection = %q, want Name\\nValue", text)
 	}
 
-	tt.RightClickAt(400, 260)
+	tt.RightClickAt(ui.Point{X: 400, Y: 260})
 	tt.Frame()
 	if err := tt.ChooseMenuItem(i18n.CommonCopyAction()); err != nil {
 		t.Fatalf("choose copy: %v", err)
@@ -330,9 +326,9 @@ func TestDragInsideSelectableContentSelectsInsteadOfPanning(t *testing.T) {
 	tt, actions := renderFakePreview(t, &m)
 
 	*actions = (*actions)[:0]
-	tt.Press(352, 260)
-	tt.Move(520, 260)
-	tt.Release(520, 260)
+	tt.Press(ui.Point{X: 352, Y: 260}, 0)
+	tt.MoveTo(ui.Point{X: 520, Y: 260})
+	tt.Release(ui.Point{X: 520, Y: 260})
 	tt.Frame()
 
 	if got := *actions; !sameKinds(got, SelectBegin, SelectTo, SelectEnd) {
@@ -346,7 +342,7 @@ func TestDragInsideSelectableContentSelectsInsteadOfPanning(t *testing.T) {
 	}
 
 	*actions = (*actions)[:0]
-	tt.RightClickAt(400, 260)
+	tt.RightClickAt(ui.Point{X: 400, Y: 260})
 	tt.Frame()
 	if err := tt.ChooseMenuItem(i18n.CommonCopyAction()); err != nil {
 		t.Fatalf("choose copy: %v", err)
@@ -364,9 +360,9 @@ func TestDragOutsideThePlateStillPans(t *testing.T) {
 	tt, actions := renderFakePreview(t, &m)
 
 	*actions = (*actions)[:0]
-	tt.Press(100, 500)
-	tt.Move(140, 540)
-	tt.Release(140, 540)
+	tt.Press(ui.Point{X: 100, Y: 500}, 0)
+	tt.MoveTo(ui.Point{X: 140, Y: 540})
+	tt.Release(ui.Point{X: 140, Y: 540})
 	tt.Frame()
 
 	got := *actions
@@ -388,9 +384,9 @@ func TestNonSelectableDragInsideContentPans(t *testing.T) {
 	tt, actions := renderFakePreview(t, &m)
 
 	*actions = (*actions)[:0]
-	tt.Press(450, 300)
-	tt.Move(470, 320)
-	tt.Release(470, 320)
+	tt.Press(ui.Point{X: 450, Y: 300}, 0)
+	tt.MoveTo(ui.Point{X: 470, Y: 320})
+	tt.Release(ui.Point{X: 470, Y: 320})
 	tt.Frame()
 
 	got := *actions
@@ -410,7 +406,7 @@ func TestBackdropDismissalKeepsTheImageRules(t *testing.T) {
 	t.Run("backdrop click closes", func(t *testing.T) {
 		tt, actions := renderFakePreview(t, &m)
 		*actions = (*actions)[:0]
-		tt.ClickAt(100, 500)
+		tt.ClickAt(ui.Point{X: 100, Y: 500})
 		tt.Frame()
 		got := *actions
 		if !sameKinds(got, BeginDrag, EndDrag, Close) {
@@ -424,7 +420,7 @@ func TestBackdropDismissalKeepsTheImageRules(t *testing.T) {
 	t.Run("content click keeps the viewer open", func(t *testing.T) {
 		tt, actions := renderFakePreview(t, &m)
 		*actions = (*actions)[:0]
-		tt.ClickAt(450, 300)
+		tt.ClickAt(ui.Point{X: 450, Y: 300})
 		tt.Frame()
 		got := *actions
 		if !sameKinds(got, BeginDrag, EndDrag) {
@@ -438,7 +434,7 @@ func TestBackdropDismissalKeepsTheImageRules(t *testing.T) {
 	t.Run("chrome band is inert", func(t *testing.T) {
 		tt, actions := renderFakePreview(t, &m)
 		*actions = (*actions)[:0]
-		tt.ClickAt(450, 20)
+		tt.ClickAt(ui.Point{X: 450, Y: 20})
 		tt.Frame()
 		if got := *actions; len(got) != 0 {
 			t.Fatalf("band click emitted %+v", got)
@@ -448,9 +444,9 @@ func TestBackdropDismissalKeepsTheImageRules(t *testing.T) {
 	t.Run("jitter within the slop closes", func(t *testing.T) {
 		tt, actions := renderFakePreview(t, &m)
 		*actions = (*actions)[:0]
-		tt.Press(100, 500)
-		tt.Move(102, 501)
-		tt.Release(102, 501)
+		tt.Press(ui.Point{X: 100, Y: 500}, 0)
+		tt.MoveTo(ui.Point{X: 102, Y: 501})
+		tt.Release(ui.Point{X: 102, Y: 501})
 		tt.Frame()
 		got := *actions
 		if !sameKinds(got, BeginDrag, PanBy, BeginDrag, EndDrag, Close) {
@@ -463,7 +459,7 @@ func TestBackdropDismissalKeepsTheImageRules(t *testing.T) {
 		keep.Policy.KeepOpenOnBackdrop = true
 		tt, actions := renderFakePreview(t, &keep)
 		*actions = (*actions)[:0]
-		tt.ClickAt(100, 500)
+		tt.ClickAt(ui.Point{X: 100, Y: 500})
 		tt.Frame()
 		got := *actions
 		if !sameKinds(got, BeginDrag, EndDrag) {
@@ -479,14 +475,14 @@ func TestWheelAndKeyboardFollowThePolicy(t *testing.T) {
 	tt, actions := renderFakePreview(t, &m)
 
 	*actions = (*actions)[:0]
-	tt.Scroll(450, 300, 10, 30)
+	tt.Scroll(ui.Point{X: 450, Y: 300}, 10, 30)
 	tt.Frame()
 	if got := *actions; len(got) != 1 || got[0].Kind != PanBy || !nearly(got[0].DX, -10) || !nearly(got[0].DY, -30) {
 		t.Fatalf("precise scroll emitted %+v, want a pan", got)
 	}
 
 	*actions = (*actions)[:0]
-	tt.Wheel(450, 300, 0, 60)
+	tt.Wheel(ui.Point{X: 450, Y: 300}, 0, 60, false, 0)
 	tt.Frame()
 	got := *actions
 	if len(got) != 1 || got[0].Kind != ZoomBy || !nearly(got[0].Scale, viewport.ScrollZoom(60)) {
@@ -525,8 +521,8 @@ func TestDoubleClickResetIsOptIn(t *testing.T) {
 		Policy: Policy{NoFit: true, DoubleClickReset: true}}
 	tt, actions := renderFakePreview(t, &m)
 	*actions = (*actions)[:0]
-	tt.ClickAt(450, 300)
-	tt.ClickAt(450, 300)
+	tt.ClickAt(ui.Point{X: 450, Y: 300})
+	tt.ClickAt(ui.Point{X: 450, Y: 300})
 	tt.Frame()
 	found := false
 	for _, a := range *actions {
@@ -542,8 +538,8 @@ func TestDoubleClickResetIsOptIn(t *testing.T) {
 	off.Policy.DoubleClickReset = false
 	tt, actions = renderFakePreview(t, &off)
 	*actions = (*actions)[:0]
-	tt.ClickAt(450, 300)
-	tt.ClickAt(450, 300)
+	tt.ClickAt(ui.Point{X: 450, Y: 300})
+	tt.ClickAt(ui.Point{X: 450, Y: 300})
 	tt.Frame()
 	for _, a := range *actions {
 		if a.Kind == ResetView {

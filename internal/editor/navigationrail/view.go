@@ -53,9 +53,20 @@ type state struct {
 	Ticks    []tickMotion
 	Anim     bool
 	Panel    panelState
+	// rail is the last element drawn for the column: a delayed repaint (the
+	// panel's dwell or grace) paints it without rebuilding the view.
+	rail ui.Element
 }
 
 func newState() state { return state{Hover: -1, Active: -1} }
+
+// paintRail repaints the column without rebuilding it: the host's frame loop
+// advances the springs, and a deadline only asks for the next paint.
+func (s *state) paintRail() {
+	if s != nil {
+		s.rail.Repaint()
+	}
+}
 
 func (s *state) Reset() {
 	if s == nil {
@@ -120,32 +131,43 @@ func (s *state) Draw(bounds ui.Rect, frame Frame, panel Panel, preview func(int)
 		// TODO(mygo 1.0): .Top(strip.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .Width(strip.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .Height(strip.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		rail := ui.Box().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(strip.X), mygostyle.Top(strip.Y), mygostyle.Width(strip.W), mygostyle.Height(strip.H), mygostyle.Cursor(mygostyle.CursorPointer)).Label(i18n.EditorHeadingNavigation()).OnClick(func() {}).
+		// A drag crossing the rail is not a hover: the card would light a
+		// heading the hand is not pointing at. v1 sends unpressed moves to
+		// OnPointerMove and press moves to what was pressed, so a drag never
+		// enters here and the old HoverSuppressed guard is not needed.
+		// The rail's surface is the teeth's band, not the column behind them.
+		var rail ui.Element
+		rail = ui.Box().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(strip.X), mygostyle.Top(strip.Y), mygostyle.Width(strip.W), mygostyle.Height(strip.H), mygostyle.Cursor(mygostyle.CursorPointer)).Label(i18n.EditorHeadingNavigation()).
+			OnPointerMove(func(x, y float32) {
+				hover := -1
+				if InTrigger(s.Ys, y) {
+					hover = TriggerIndex(s.Ys, y)
+				}
+				if hover == s.Hover {
+					return
+				}
+				s.Hover = hover
+				// The ticks advance in Draw: a hover asks the rail to paint
+				// again, and the host's frame loop carries the springs.
+				rail.Repaint()
+			}).OnHover(func(in bool) {
+			if !in && s.Hover != -1 {
+				s.Hover = -1
+				rail.Repaint()
+			}
+		}).OnClick(func() {
+			// While the panel is open it owns every press in its own box;
+			// this is only for the moment before it appears.
+			if s.Panel.On || s.Hover < 0 || s.Hover >= len(frame.Items) || jump == nil {
+				return
+			}
+			jump(frame.Revision, frame.Items[s.Hover].Offset)
+		}).
 			Draw(func(p *ui.Painter, r ui.Rect) {
 				drawTicks(p, r, s.Ys, s.Pitch, s.Ticks)
 			})
-		// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
-		_, pointerY, over := rail.PointerPosition()
-		hover := -1
-		// A drag crossing the rail is not a hover: the card would light a
-		// heading the hand is not pointing at.
-		// The rail's surface is the teeth's band, not the column behind them.
-		// TODO(mygo 1.0): c.HoverSuppressed is not in 1.0's *ui.Context
-		railHover := over && !ctx.HoverSuppressed() && InTrigger(s.Ys, pointerY)
-		if railHover {
-			hover = TriggerIndex(s.Ys, pointerY)
-		}
-		if hover != s.Hover {
-			s.Hover = hover
-			// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-			ctx.Invalidate()
-		}
-		// While the panel is open it owns every press in its own box; the rail
-		// forwarding below is for the moment before it appears.
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if !s.Panel.On && s.Hover >= 0 && s.Hover < len(frame.Items) && rail.Clicked() && jump != nil {
-			jump(frame.Revision, frame.Items[s.Hover].Offset)
-		}
+		railHover := s.Hover >= 0
+		s.rail = rail
 		s.advancePanel(frame, panel, now, still, railHover)
 		// The panel is the rail's only hover surface: the old single-heading
 		// card is retired (see DrawPreview), so nothing is painted here until
@@ -160,8 +182,9 @@ func (s *state) Draw(bounds ui.Rect, frame Frame, panel Panel, preview func(int)
 	wait, moving := s.panelWait(now)
 	motion.Frame(moving)
 	if wait > 0 {
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		ctx.After(wait)
+		// The dwell or grace deadline paints the rail again when it lands;
+		// the springs themselves ask for frames through motion.Frame.
+		ctx.After(wait, func() { s.paintRail() })
 	}
 }
 
@@ -214,13 +237,18 @@ func (h *Handle) Snapshot() RailSnapshot {
 	if h == nil || h.state == nil {
 		return RailSnapshot{Hover: -1, Active: -1}
 	}
+	panel := &h.state.Panel
+	scroll := float32(0)
+	if panel.Scroll != nil {
+		scroll = panel.Scroll.Y()
+	}
 	return RailSnapshot{
 		Hover: h.state.Hover, Active: h.state.Active, Rect: h.state.Rect,
 		Ys: append([]float32(nil), h.state.Ys...), Pitch: h.state.Pitch,
-		PanelOn: h.state.Panel.On, PanelOpen: h.state.Panel.ease(),
-		PanelRect: h.state.Panel.Rect, PanelBox: h.state.Panel.Box, PanelVeil: h.state.Panel.Veil,
-		PanelScroll: h.state.Panel.Scroll.Y,
-		Wash:        h.state.Panel.Wash.Value, PanelHoverRow: h.state.Panel.HoverRow,
+		PanelOn: panel.On, PanelOpen: panel.ease(),
+		PanelRect: panel.Rect, PanelBox: panel.Box, PanelVeil: panel.Veil,
+		PanelScroll: scroll,
+		Wash:        panel.Wash.Value, PanelHoverRow: panel.HoverRow,
 	}
 }
 
@@ -446,7 +474,7 @@ func TriggerIndex(ys []float32, y float32) int {
 // toothAt maps a window point to a tooth in the rail's strip, using the same
 // band the pointer trigger uses.
 func toothAt(strip ui.Rect, ys []float32, x, y float32) (int, bool) {
-	if strip.W <= 0 || !strip.Contains(x, y) {
+	if strip.W <= 0 || !strip.Contains(ui.Point{X: x, Y: y}) {
 		return 0, false
 	}
 	i := TriggerIndex(ys, y-strip.Y)

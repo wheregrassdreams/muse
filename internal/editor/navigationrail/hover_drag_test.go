@@ -48,7 +48,7 @@ func TestADragAcrossTheHeadingRailOpensNoSurface(t *testing.T) {
 	}
 
 	// A rest opens the panel; leaving closes it again.
-	tt.Move(x, y)
+	tt.MoveTo(ui.Point{X: x, Y: y})
 	tt.Frame()
 	if got := handle.Snapshot().Hover; got != 1 {
 		t.Fatalf("hovered heading = %d, want 1", got)
@@ -58,7 +58,7 @@ func TestADragAcrossTheHeadingRailOpensNoSurface(t *testing.T) {
 	if !handle.Snapshot().PanelOn {
 		t.Fatal("the panel did not open on a rest")
 	}
-	tt.Move(50, 300)
+	tt.MoveTo(ui.Point{X: 50, Y: 300})
 	tt.Frame()
 	tt.Frame()
 	tt.Advance(PanelGrace + 60*time.Millisecond)
@@ -69,10 +69,10 @@ func TestADragAcrossTheHeadingRailOpensNoSurface(t *testing.T) {
 	before := previews
 
 	// A value dragged onto the strip is a move, not a rest.
-	tt.Press(6, 6)
+	tt.Press(ui.Point{X: 6, Y: 6}, 0)
 	for step := 1; step <= 4; step++ {
 		f := float32(step) / 4
-		tt.Move(6+(x-6)*f, 6+(y-6)*f)
+		tt.MoveTo(ui.Point{X: 6 + (x-6)*f, Y: 6 + (y-6)*f})
 	}
 	tt.Frame()
 	tt.Advance(PanelDwell + 80*time.Millisecond)
@@ -87,9 +87,9 @@ func TestADragAcrossTheHeadingRailOpensNoSurface(t *testing.T) {
 		t.Fatalf("a drag asked for %d previews", previews-before)
 	}
 
-	tt.Release(x, y)
+	tt.Release(ui.Point{X: x, Y: y})
 	tt.Frame()
-	tt.Move(x, y)
+	tt.MoveTo(ui.Point{X: x, Y: y})
 	tt.Frame()
 	if got := handle.Snapshot().Hover; got != 1 {
 		t.Fatalf("hovered heading after the drag = %d, want 1", got)

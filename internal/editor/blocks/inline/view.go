@@ -106,6 +106,15 @@ func renderRows(state Frame, rows int, t *ui.Theme, dispatch func(Action)) ui.El
 	if runtime == nil {
 		return ui.Element{}
 	}
+	// A list that fits asks for no reveal: a programmatic scroll with
+	// nowhere to go still moves the indicator's clock and would show a lane
+	// over two rows that never overflow.
+	fits := float32(rows)*picker.rowH <= height+0.5
+	if runtime.reveal && !fits {
+		// The reveal scrolls the container after this build, so the
+		// indicator's window opens now rather than a frame late.
+		runtime.indicator.Hold(ui.Current().Now())
+	}
 	scroller := scroll.MutedScroll(runtime.scroll, &runtime.indicator)
 	scroller.Style(style.Height(height), style.Width(style.Fill)).Children(func() {
 		ui.Column().Style(style.Width(style.Fill), style.Gap(0)).Children(func() {
@@ -115,10 +124,6 @@ func renderRows(state Frame, rows int, t *ui.Theme, dispatch func(Action)) ui.El
 			}
 			textWidth := state.bounds.W - 2*picker.border - 2*picker.padding -
 				2*picker.rowPadX - picker.indicatorSize - picker.indicatorGap
-			// A list that fits asks for no reveal: a programmatic scroll with
-			// nowhere to go still moves the indicator's clock and would show
-			// a lane over two rows that never overflow.
-			fits := float32(rows)*picker.rowH <= height+0.5
 			for i, item := range state.items {
 				i, item := i, item
 				row := suggestionRow(state, i, item, t, textWidth, dispatch)

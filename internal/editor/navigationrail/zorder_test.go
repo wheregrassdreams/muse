@@ -240,12 +240,12 @@ func TestTheRailStillTakesThePointerInThePageRung(t *testing.T) {
 	x := strip.X + strip.W - 4
 	target := 2
 	y := strip.Y + ys[target]
-	tt.Move(x, y)
+	tt.MoveTo(ui.Point{X: x, Y: y})
 	tt.Frame()
 	if got := handle.Snapshot().Hover; got != target {
 		t.Fatalf("hovered tooth in the page rung = %d, want %d", got, target)
 	}
-	tt.ClickAt(x, y)
+	tt.ClickAt(ui.Point{X: x, Y: y})
 	tt.Frame()
 	if len(jumped) != 1 || jumped[0] != frame.Items[target].Offset {
 		t.Fatalf("jumps = %v, want heading offset %d", jumped, frame.Items[target].Offset)

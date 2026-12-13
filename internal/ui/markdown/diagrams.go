@@ -21,6 +21,15 @@ import (
 	"weak"
 )
 
+// measureRich lays spans out as Painter.RichText paints them and returns the
+// size they take, without painting: v1's replacement for Painter.MeasureText.
+func measureRich(p *ui.Painter, width float32, spans ...ui.Span) (float32, float32) {
+	t := p.Theme()
+	st := style.Of(style.Font(t.Font), style.FontSize(t.FontSize))
+	l := ui.ShapeRichText(spans, st, width)
+	return l.Width, l.Height
+}
+
 var piePalette = []string{
 	"#4f7cff", "#2bb5a0", "#f0a43c", "#9b6cff",
 	"#e5679b", "#6aa84f", "#5aa9e6", "#d97757",
@@ -37,7 +46,7 @@ func drawPie(p *ui.Painter, r ui.Rect, t *ui.Theme, chart *diagrams.PieChart) {
 	if chart.Title != "" {
 		titleH = 26
 		sp := ui.Span{Text: chart.Title, Style: style.Of(style.FontSize(13), style.TextColor(t.Text))}
-		tw, _ := p.MeasureText(0, sp)
+		tw, _ := measureRich(p, 0, sp)
 		p.RichText(r.X+(r.W-tw)/2, r.Y+8, 0, sp)
 	}
 	total := 0.0
@@ -200,23 +209,27 @@ func (d *sketchDiagram) draw(p *ui.Painter, r ui.Rect, t *ui.Theme) {
 		p.Image(bmp, ui.Rect{X: x0, Y: y0, W: w * scale, H: h * scale}, ui.Contain)
 	}
 	for _, tx := range d.result.Labels {
-		c := style.Color{R: tx.Color.R, G: tx.Color.G, B: tx.Color.B, A: tx.Color.A}
-		if c == (style.Color{}) {
+		// A style.Color struct literal leaves the package's set flag false,
+		// so the attribute would ignore it: build it through style.RGBA.
+		c := style.RGBA(tx.Color.R, tx.Color.G, tx.Color.B, float32(tx.Color.A)/255)
+		if tx.Color.A == 0 {
 			c = t.Text
 		}
-		sp := ui.Span{Text: tx.Text, Style: style.Of(style.FontSize(tx.Size*scale), style.TextColor(c))}
+		size := tx.Size * scale
+		attrs := []style.Attr{style.FontSize(size), style.TextColor(c)}
 		if tx.Bold {
-			sp.Weight = 700
+			attrs = append(attrs, style.FontWeight(700))
 		}
+		sp := ui.Span{Text: tx.Text, Style: style.Of(attrs...)}
 		labelX := x0 + tx.X*scale
-		textWidth, _ := p.MeasureText(0, sp)
+		textWidth, _ := measureRich(p, 0, sp)
 		switch tx.Anchor {
 		case 1:
 			labelX -= textWidth / 2
 		case 2:
 			labelX -= textWidth
 		}
-		p.RichText(labelX, y0+tx.Y*scale-sp.Size*0.8, 0, sp)
+		p.RichText(labelX, y0+tx.Y*scale-size*0.8, 0, sp)
 	}
 }
 
@@ -262,7 +275,7 @@ func drawSequence(p *ui.Painter, r ui.Rect, t *ui.Theme, graph *diagrams.Sequenc
 		p.Fill(box, t.Surface, 6)
 		p.Border(box, t.Border, 1, 6)
 		sp := ui.Span{Text: part.Label, Style: style.Of(style.FontSize(12), style.TextColor(t.Text))}
-		tw, th := p.MeasureText(box.W-12, sp)
+		tw, th := measureRich(p, box.W-12, sp)
 		p.RichText(box.X+(box.W-tw)/2, box.Y+(box.H-th)/2, box.W-12, sp)
 		for y := box.Y + box.H + 6; y < r.Y+r.H-12; y += 7 {
 			p.Line(pos.X, y, pos.X, y+3, 1, t.Border)
@@ -284,7 +297,7 @@ func drawSequence(p *ui.Painter, r ui.Rect, t *ui.Theme, graph *diagrams.Sequenc
 			p.Fill(box, t.Surface, 5)
 			p.Border(box, t.Border, 1, 5)
 			sp := ui.Span{Text: event.Text, Style: style.Of(style.FontSize(10.5), style.TextColor(t.Text))}
-			tw, th := p.MeasureText(box.W-12, sp)
+			tw, th := measureRich(p, box.W-12, sp)
 			p.RichText(box.X+(box.W-tw)/2, box.Y+(box.H-th)/2, box.W-12, sp)
 			y += 34
 			continue
@@ -323,7 +336,7 @@ func drawSeqMessage(p *ui.Painter, t *ui.Theme, x1, x2, y float32, text string, 
 		arrowLeft(p, x2, y, color)
 	}
 	sp := ui.Span{Text: text, Style: style.Of(style.FontSize(10.5), style.TextColor(t.Text))}
-	tw, _ := p.MeasureText(0, sp)
+	tw, _ := measureRich(p, 0, sp)
 	p.RichText((x1+x2)/2-tw/2, y-15, 0, sp)
 }
 
@@ -560,7 +573,7 @@ func (g *mermaidGraph) draw(p *ui.Painter, r ui.Rect, t *ui.Theme) {
 		p.Fill(rect, t.Surface, 7)
 		p.Border(rect, t.Border, 1, 7)
 		sp := ui.Span{Text: node.label, Style: style.Of(style.FontSize(12.5), style.TextColor(t.Text))}
-		tw, th := p.MeasureText(rect.W-16, sp)
+		tw, th := measureRich(p, rect.W-16, sp)
 		p.RichText(rect.X+(rect.W-tw)/2, rect.Y+(rect.H-th)/2, rect.W-16, sp)
 	}
 }
@@ -585,7 +598,7 @@ func (g *mermaidGraph) drawEdge(p *ui.Painter, e mermaidEdge, t *ui.Theme) {
 			p.Line(x2, y2, x2+4, y2+6, 1.4, color)
 			if e.label != "" {
 				sp := ui.Span{Text: e.label, Style: style.Of(style.FontSize(10.5), style.TextColor(t.TextMuted))}
-				tw, _ := p.MeasureText(0, sp)
+				tw, _ := measureRich(p, 0, sp)
 				p.RichText((x0+x2)/2-tw/2, mid+4, 0, sp)
 			}
 			return
@@ -647,7 +660,7 @@ func (g *mermaidGraph) drawEdge(p *ui.Painter, e mermaidEdge, t *ui.Theme) {
 	}
 	if e.label != "" {
 		sp := ui.Span{Text: e.label, Style: style.Of(style.FontSize(10.5), style.TextColor(t.TextMuted))}
-		tw, th := p.MeasureText(0, sp)
+		tw, th := measureRich(p, 0, sp)
 		lx, ly := (x1+x2)/2-tw/2, (y1+y2)/2-th/2-4
 		if bus > 0 && !g.horizontal() {
 			// On the bus, past the corner: the plate covers the line.
@@ -733,13 +746,13 @@ func drawMathBlock(visual *MathVisual, s rstyle) {
 			fh = band
 		}
 	}
-	row := ui.Row().Style(style.Width(style.Fill), style.Justify(style.Center), style.Align(style.Center))
+	rowAttrs := []style.Attr{style.Width(style.Fill), style.Justify(style.Center), style.Align(style.Center)}
 	if band > 0 {
-		row = row.Height(band)
+		rowAttrs = append(rowAttrs, style.Height(band))
 	} else {
-		row = row.Padding(8, 0)
+		rowAttrs = append(rowAttrs, style.Padding(8, 0))
 	}
-	row.Children(func() {
+	ui.Row().Style(rowAttrs...).Children(func() {
 		ui.Box().Style(style.Width(fw), style.Height(fh)).Draw(func(p *ui.Painter, r ui.Rect) { visual.Draw(p, r) })
 	})
 }

@@ -21,12 +21,11 @@ func TestWheelOverTheRailPanelScrollsThePage(t *testing.T) {
 	frame := Frame{Visible: true, Revision: 7, Active: 0, Items: items}
 	handle := NewHandle()
 	bounds := ui.Rect{W: w, H: h}
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	var page ui.ScrollState
+	page := ui.NewScrollState()
 	tt := ui.NewTester(func() {
 		c := ui.Current()
 		c.SetTheme(ui.LightTheme())
-		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).TrackScroll(&page).Children(func() {
+		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).TrackScroll(page).Children(func() {
 			ui.Box().Style(s.Width(s.Fill), s.Height(1600), s.NoShrink(true))
 		})
 		handle.Draw(bounds, frame, Panel{
@@ -41,14 +40,14 @@ func TestWheelOverTheRailPanelScrollsThePage(t *testing.T) {
 	}, w, h)
 	tt.Frame()
 	tt.Frame()
-	if page.MaxY <= 0 {
+	if page.MaxY() <= 0 {
 		t.Fatal("the fixture page must scroll behind the rail")
 	}
 	// The panel opens from a rest on a tooth.
 	strip := ui.Rect{X: w - Width - Inset, Y: Inset, W: Width, H: h - 2*Inset}
 	var pitch float32
 	ys := Positions(nil, len(items), strip.H, &pitch)
-	tt.Move(strip.X+strip.W-Width/2, strip.Y+ys[0])
+	tt.MoveTo(ui.Point{X: strip.X + strip.W - Width/2, Y: strip.Y + ys[0]})
 	tt.Frame()
 	tt.Advance(PanelDwell + 40*time.Millisecond)
 	tt.Frame()
@@ -60,14 +59,14 @@ func TestWheelOverTheRailPanelScrollsThePage(t *testing.T) {
 	if !snap.PanelOn || snap.PanelRect.W <= 0 {
 		t.Fatalf("the panel did not open: %+v", snap)
 	}
-	before := page.Y
+	before := page.Y()
 	x := snap.PanelRect.X + snap.PanelRect.W/2
 	y := snap.PanelRect.Y + snap.PanelRect.H/2
-	tt.Move(x, y)
+	tt.MoveTo(ui.Point{X: x, Y: y})
 	tt.Frame()
-	tt.Scroll(x, y, 0, 120)
+	tt.Scroll(ui.Point{X: x, Y: y}, 0, 120)
 	tt.Frame()
-	if page.Y <= before {
-		t.Fatalf("the wheel over the rail panel did not reach the page: %v then %v", before, page.Y)
+	if page.Y() <= before {
+		t.Fatalf("the wheel over the rail panel did not reach the page: %v then %v", before, page.Y())
 	}
 }

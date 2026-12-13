@@ -20,7 +20,7 @@ func TestWheelOverThePickerStaysInThePicker(t *testing.T) {
 	bounds := Bounds(viewport, triggerAnchor(100, 100), 0, frame.RowCount())
 	popup.SetBounds(bounds)
 	frame = popup.Frame()
-	frame.opened = time.Now().Add(-time.Hour)
+	frame.opened = time.Time{}
 
 	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	page := ui.NewScrollState()

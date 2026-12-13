@@ -70,6 +70,9 @@ func (h *MigrationHost) OpenPreview() {
 	h.plan = nil
 	h.loading = true
 	h.source = &source
+	// The retained dialog draws from the signal: publish the loading model
+	// before it opens, or its first frame shows the empty preview.
+	h.handle.setMigrationModel(h.model())
 	h.handle.OpenCoreMigration()
 	h.invalidate()
 	work := func() {
@@ -104,12 +107,18 @@ func (h *MigrationHost) Render() {
 	if h == nil {
 		return
 	}
+	h.controller.Render(h.model())
+}
+
+// model is the dialog's current projection. The retained dialog follows it as
+// a signal, so every change of loading, running or the plan publishes it.
+func (h *MigrationHost) model() MigrationModel {
 	model := MigrationModel{Loading: h.loading, Running: h.running, HasPlan: h.plan != nil}
 	if h.plan != nil {
 		model.Summary = migrationPreviewSummary(h.plan)
 		model.HasChanges = len(h.plan.Changes) > 0
 	}
-	h.controller.Render(model)
+	return model
 }
 
 func (h *MigrationHost) HandleAction(action Action) {
@@ -214,6 +223,9 @@ func (h *MigrationHost) onMain(fn func()) {
 }
 
 func (h *MigrationHost) invalidate() {
+	if h.handle != nil {
+		h.handle.setMigrationModel(h.model())
+	}
 	if h.ports.Invalidate != nil {
 		h.ports.Invalidate()
 	}

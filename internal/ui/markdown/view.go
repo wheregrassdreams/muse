@@ -609,9 +609,14 @@ func codeEdges(state *ui.ScrollState) edgefade.Edges {
 	if state == nil {
 		return edgefade.Edges{}
 	}
-	maxX, maxY := state.MaxX(), state.MaxY()
-	left, right := edgefade.Cut(state.X(), maxX, maxX > 0.5)
-	top, bottom := edgefade.Cut(state.Y(), maxY, maxY > 0.5)
+	return codeEdgesAt(state.X(), state.MaxX(), state.Y(), state.MaxY())
+}
+
+// codeEdgesAt is codeEdges for offsets read from a state, so the rule can be
+// checked without a laid-out container.
+func codeEdgesAt(x, maxX, y, maxY float32) edgefade.Edges {
+	left, right := edgefade.Cut(x, maxX, maxX > 0.5)
+	top, bottom := edgefade.Cut(y, maxY, maxY > 0.5)
 	return edgefade.Edges{Top: top, Bottom: bottom, Left: left, Right: right}
 }
 
@@ -627,7 +632,8 @@ func renderList(b mdrender.Block, depth int, s rstyle) {
 					checked := item.Checked
 					box := taskBox(checked, t)
 					if s.o.OnTask != nil {
-						box.OnClick(func() { s.o.OnTask(idx, !checked) }).Cursor(style.CursorPointer)
+						box.Style(style.Cursor(style.CursorPointer))
+						box.OnClick(func() { s.o.OnTask(idx, !checked) })
 					}
 				} else {
 					ui.Text(item.Marker).Style(style.FontSize(s.o.BodyFontSize), style.TextColor(style.Palette.
@@ -718,12 +724,17 @@ func renderTable(b mdrender.Block, s rstyle) {
 					if ri < len(b.Rows)-1 {
 						bottom = 1
 					}
+					e := s.o.CellEdit
+					editing := e != nil && e.Row == ri && e.Col == ci
 					boxAttrs := []style.Attr{style.Grow(1), style.MinHeight(minH), style.Padding(padY, padX), style.BorderColor(TableRuleColor(t.Dark)), style.BorderWidth(0, right, bottom, 0)}
 					if len(widths) > 0 {
 						boxAttrs = append(boxAttrs, style.Width(widths[ci]), style.NoShrink(true))
 					}
+					if s.o.OnCell != nil && !editing {
+						boxAttrs = append(boxAttrs, style.Cursor(style.CursorText))
+					}
 					box := ui.Column().Style(boxAttrs...)
-					if e := s.o.CellEdit; e != nil && e.Row == ri && e.Col == ci {
+					if editing {
 						box.Children(func() {
 							commit := func() {
 								if s.o.OnCellCommit != nil && e.Value != nil {
@@ -762,24 +773,27 @@ func renderTable(b mdrender.Block, s rstyle) {
 								}
 								renderInlineMath(cell.Inlines, rstyle{o: s.o, muted: s.muted, preserveSoftBreaks: s.preserveSoftBreaks, width: w}, font, weight, 1.7)
 								if s.o.OnCell != nil {
-									box.OnClick(func() { s.o.OnCell(ri, ci) }).Cursor(style.CursorText)
+									box.OnClick(func() { s.o.OnCell(ri, ci) })
 								}
 								return
 							}
-							el := ui.Spans(uiSpans(cell.Inlines, s)).
-								Style(style.FontSize(font), style.Wrap(true), style.LineHeight(1.6), style.TextAlign(cellAlign(b.Align, ci)))
+							elAttrs := []style.Attr{style.FontSize(font), style.Wrap(true), style.LineHeight(1.6), style.TextAlign(cellAlign(b.Align, ci))}
 							if maxLines > 0 {
-								el = el.MaxLines(maxLines).Ellipsis("…")
+								elAttrs = append(elAttrs, style.MaxLines(maxLines), style.Ellipsis("…"))
 							}
 							if head {
-								el.FontWeight(600)
+								elAttrs = append(elAttrs, style.FontWeight(600))
 							}
 							if s.o.OnCell != nil {
-								el.OnClick(func() { s.o.OnCell(ri, ci) }).Cursor(style.CursorText)
+								elAttrs = append(elAttrs, style.Cursor(style.CursorText))
+							}
+							el := ui.Spans(uiSpans(cell.Inlines, s)).Style(elAttrs...)
+							if s.o.OnCell != nil {
+								el.OnClick(func() { s.o.OnCell(ri, ci) })
 							}
 						})
 						if s.o.OnCell != nil {
-							box.OnClick(func() { s.o.OnCell(ri, ci) }).Cursor(style.CursorText)
+							box.OnClick(func() { s.o.OnCell(ri, ci) })
 						}
 					}
 				}
@@ -1107,17 +1121,17 @@ func imageElement(bmp *ui.Bitmap, s rstyle, src string, w, h float32) ui.Element
 	if s.o.OnImagePreview != nil {
 		attrs = append(attrs, style.Cursor(style.CursorPointer))
 	}
-	var img ui.Element
+	var img *ui.ImageElement
 	if s.imageSrc != nil {
 		img = ui.Image(s.imageSrc)
 	} else {
 		img = ui.Image(bmp)
 	}
-	img.Style(attrs...)
+	el := img.Style(attrs...)
 	if s.o.OnImagePreview != nil {
-		img.OnClick(func() { s.o.OnImagePreview(src) })
+		el.OnClick(func() { s.o.OnImagePreview(src) })
 	}
-	return img
+	return el
 }
 
 func imagePlaceholder(source, resolved string, t *ui.Theme, onPreview func(string)) {

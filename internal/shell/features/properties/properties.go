@@ -97,24 +97,51 @@ func displayPropertyText(property document.Property) string {
 
 // ---- state: transient inspector and editing state ----
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // state owns transient inspector presentation and editing state. The host
 // supplies document projections and performs metadata operations.
+//
+// The drafts are signals: the retained view makes each field once, and typing
+// must update what the field shows and what Save reads without rebuilding it.
 type state struct {
 	open            bool
-	scroll          ui.ScrollState
+	scroll          *ui.ScrollState
 	indicator       scrollbar.Indicator
 	editingKey      string
-	draft           string
+	draft           *ui.Signal[string]
 	editLocation    string
 	addOpen         bool
 	addDraft        AddDraft
+	addKey          *ui.Signal[string]
+	addValue        *ui.Signal[string]
+	addKind         *ui.Signal[doctypes.PropertyKind]
 	hiddenOpen      bool
 	sourceMode      bool
-	sourceDraft     string
+	sourceDraft     *ui.Signal[string]
 	errorMessage    string
 	preferencesPath string
 	preferences     map[string]FieldPreference
+}
+
+// ensure makes a zero state usable, as NewController makes one.
+func (s *state) ensure() {
+	if s.draft == nil {
+		s.draft = ui.NewSignal("")
+	}
+	if s.addKey == nil {
+		s.addKey = ui.NewSignal("")
+	}
+	if s.addValue == nil {
+		s.addValue = ui.NewSignal("")
+	}
+	if s.addKind == nil {
+		s.addKind = ui.NewSignal(doctypes.KindUnknown)
+	}
+	if s.sourceDraft == nil {
+		s.sourceDraft = ui.NewSignal("")
+	}
+	if s.scroll == nil {
+		s.scroll = ui.NewScrollState()
+	}
 }
 
 func (s *state) IsOpen() bool       { return s.open }
@@ -122,16 +149,27 @@ func (s *state) Open()              { s.open = true; s.sourceMode = false; s.err
 func (s *state) Close()             { s.open = false }
 func (s *state) IsSourceMode() bool { return s.sourceMode }
 func (s *state) EditingKey() string { return s.editingKey }
-func (s *state) AddDraft() AddDraft { return s.addDraft }
+func (s *state) AddDraft() AddDraft {
+	s.ensure()
+	draft := s.addDraft
+	draft.Key, draft.Value, draft.Kind = s.addKey.Peek(), s.addValue.Peek(), s.addKind.Peek()
+	return draft
+}
 func (s *state) HasTransientUI() bool {
 	return s.editingKey != "" || s.sourceMode || s.hiddenOpen || s.addOpen
 }
 
 func (s *state) BeginEdit(key, location, draft string) {
-	s.editingKey, s.editLocation, s.draft = key, location, draft
+	s.ensure()
+	s.editingKey, s.editLocation = key, location
+	s.draft.Set(draft)
 }
 
-func (s *state) CancelEdit()             { s.editingKey, s.editLocation, s.draft = "", "", "" }
+func (s *state) CancelEdit() {
+	s.ensure()
+	s.editingKey, s.editLocation = "", ""
+	s.draft.Set("")
+}
 func (s *state) SetError(message string) { s.errorMessage = message }
 func (s *state) Error() string {
 	if s == nil {
@@ -139,13 +177,18 @@ func (s *state) Error() string {
 	}
 	return s.errorMessage
 }
-func (s *state) OpenSource(draft string) { s.sourceMode, s.sourceDraft = true, draft }
-func (s *state) ReturnToProperties()     { s.sourceMode = false }
+func (s *state) OpenSource(draft string) {
+	s.ensure()
+	s.sourceMode = true
+	s.sourceDraft.Set(draft)
+}
+func (s *state) ReturnToProperties() { s.sourceMode = false }
 
 func (s *state) Apply(action Action) {
+	s.ensure()
 	switch action.Kind {
 	case DraftChanged:
-		s.draft = action.Value
+		s.draft.Set(action.Value)
 	case CancelEdit:
 		s.CancelEdit()
 	case OpenAddForm:
@@ -155,13 +198,14 @@ func (s *state) Apply(action Action) {
 		// offers, so the draft has to opt into text explicitly.
 		if s.addDraft.Kind == doctypes.KindUnknown {
 			s.addDraft.Kind = doctypes.KindText
+			s.addKind.Set(doctypes.KindText)
 		}
 	case CloseAddForm:
 		s.addOpen = false
 	case AddDraftChanged:
-		s.addDraft = action.AddDraft
+		s.setAddDraft(action.AddDraft)
 	case AddField:
-		s.addDraft = action.AddDraft
+		s.setAddDraft(action.AddDraft)
 	case TogglePinned:
 		preference := s.Preference(action.FieldKey)
 		preference.Pinned = !preference.Pinned
@@ -175,15 +219,31 @@ func (s *state) Apply(action Action) {
 	case ReturnToProperties:
 		s.sourceMode = false
 	case SourceDraftChanged:
-		s.sourceDraft = action.Value
+		s.sourceDraft.Set(action.Value)
 	case ClosePanel:
 		s.Close()
 	}
 }
 
-func (s *state) ClearAddedField() { s.addDraft = AddDraft{}; s.addOpen = false; s.errorMessage = "" }
-func (s *state) ClearEdit()       { s.CancelEdit(); s.errorMessage = "" }
-func (s *state) ClearError()      { s.errorMessage = "" }
+func (s *state) ClearAddedField() {
+	s.ensure()
+	s.addDraft = AddDraft{}
+	s.addKey.Set("")
+	s.addValue.Set("")
+	s.addKind.Set(doctypes.KindUnknown)
+	s.addOpen = false
+	s.errorMessage = ""
+}
+
+func (s *state) setAddDraft(draft AddDraft) {
+	s.ensure()
+	s.addDraft = draft
+	s.addKey.Set(draft.Key)
+	s.addValue.Set(draft.Value)
+	s.addKind.Set(draft.Kind)
+}
+func (s *state) ClearEdit()  { s.CancelEdit(); s.errorMessage = "" }
+func (s *state) ClearError() { s.errorMessage = "" }
 
 func (s *state) PreferencesPath() string {
 	if s == nil {
@@ -310,18 +370,22 @@ func clonePreferences(source map[string]FieldPreference) map[string]FieldPrefere
 }
 
 func (s *state) project(model ViewModel) ViewModel {
+	s.ensure()
 	model.EditingKey = s.editingKey
 	model.EditingLocation = s.editLocation
-	model.Draft = s.draft
+	model.Draft = s.draft.Peek()
 	model.AddOpen = s.addOpen
-	model.AddDraft = s.addDraft
+	model.AddDraft = s.AddDraft()
 	model.HiddenOpen = s.hiddenOpen
 	model.SourceMode = s.sourceMode
-	model.SourceDraft = s.sourceDraft
+	model.SourceDraft = s.sourceDraft.Peek()
+	model.draftSignal = s.draft
+	model.addKeySignal, model.addValueSignal, model.addKindSignal = s.addKey, s.addValue, s.addKind
+	model.sourceDraftSignal = s.sourceDraft
 	if s.errorMessage != "" {
 		model.Error = s.errorMessage
 	}
-	model.Scroll = ScrollPort{state: &s.scroll, Indicator: &s.indicator}
+	model.Scroll = ScrollPort{state: s.scroll, Indicator: &s.indicator}
 	return model
 }
 
@@ -809,7 +873,7 @@ func (h *Controller) RenderSidebar() {
 		Style(style.Width(SheetWidth), style.Height(style.Fill), style.Radius(appearance.CardRadius)), t.Dark)
 	model := h.ViewModel()
 	var body ui.Element
-	card.Clip().Children(func() {
+	card.Style(style.Overflow(style.Clip)).Children(func() {
 		body = renderPanel(h.state, model, h.Dispatch)
 	})
 	// The sheet is a surface of its own: its fields scroll, and a wheel it

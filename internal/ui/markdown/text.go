@@ -352,7 +352,7 @@ func (g *classGraph) draw(p *ui.Painter, r ui.Rect, t *ui.Theme) {
 		p.Fill(box, t.Surface, 6)
 		p.Border(box, t.Border, 1, 6)
 		name := ui.Span{Text: class.name, Style: style.Of(style.FontSize(12.5), style.FontWeight(650), style.TextColor(t.Text))}
-		nw, _ := p.MeasureText(box.W-16, name)
+		nw, _ := measureRich(p, box.W-16, name)
 		p.RichText(box.X+(box.W-nw)/2, box.Y+7, box.W-16, name)
 		if len(class.members) == 0 {
 			continue
@@ -419,7 +419,7 @@ func drawClassRel(p *ui.Painter, t *ui.Theme, rel classRel) {
 	}
 	if rel.label != "" {
 		sp := ui.Span{Text: rel.label, Style: style.Of(style.FontSize(10), style.TextColor(t.TextMuted))}
-		tw, _ := p.MeasureText(0, sp)
+		tw, _ := measureRich(p, 0, sp)
 		p.RichText((x1+x2)/2-tw/2, (y1+y2)/2-12, 0, sp)
 	}
 }
@@ -483,7 +483,7 @@ func renderInlineMath(spans []Span, s rstyle, size float32, weight int, lineHeig
 					h := run.h
 					p.Image(run.bmp, ui.Rect{X: x + run.pad, Y: y + (line.h-h)/2, W: run.w - 2*run.pad, H: h}, ui.Contain)
 				} else {
-					_, th := p.MeasureText(0, run.span)
+					_, th := measureRich(p, 0, run.span)
 					p.RichText(x, y+(line.h-th)/2, 0, run.span)
 				}
 				x += run.w
@@ -543,12 +543,15 @@ func layoutInlineMath(spans []Span, s rstyle, size float32, weight int, lineHeig
 			sp.Text = TeXToUnicode(sp.Text)
 		}
 		u := uiSpans([]Span{sp}, s)[0]
-		if u.Size == 0 {
-			u.Size = body
+		look := style.Resolve(u.Style)
+		attrs := []style.Attr{u.Style}
+		if look.FontSize() == 0 {
+			attrs = append(attrs, style.FontSize(body))
 		}
-		if weight > 0 && u.Weight == 0 {
-			u.Weight = weight
+		if weight > 0 && look.FontWeight() == 0 {
+			attrs = append(attrs, style.FontWeight(style.Weight(weight)))
 		}
+		u.Style = style.Of(attrs...)
 		for _, tok := range tokenizeInline(u.Text) {
 			if tok == "\n" {
 				if len(cur.runs) == 0 {
@@ -560,7 +563,9 @@ func layoutInlineMath(spans []Span, s rstyle, size float32, weight int, lineHeig
 				continue
 			}
 			u.Text = tok
-			w, _ := c.MeasureText(0, u)
+			// Shape it as the fallback painter does: the theme's family,
+			// with the size the run's style now sets.
+			w := ui.ShapeRichText([]ui.Span{u}, style.Of(style.Font(c.Theme().Font), style.FontSize(c.Theme().FontSize)), 0).Width
 			add(inlineRun{span: u, w: w, space: tok == " "})
 		}
 	}

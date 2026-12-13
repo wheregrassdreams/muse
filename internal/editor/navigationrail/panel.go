@@ -35,6 +35,15 @@ type Panel struct {
 // the pointer has rested (dwell), how long it has been away (grace), the spring
 // that carries its box, the tween that carries its ink, and the one floating
 // rectangle that marks the active row.
+// scrollState is the list's offset, made on first use: a ui.ScrollState
+// holds signals in v1, so its zero value has nowhere to keep one.
+func (p *panelState) scrollState() *ui.ScrollState {
+	if p.Scroll == nil {
+		p.Scroll = ui.NewScrollState()
+	}
+	return p.Scroll
+}
+
 type panelState struct {
 	On         bool
 	Open       motion.Spring
@@ -55,7 +64,7 @@ type panelState struct {
 	Anchor     float32
 	Rect       ui.Rect
 	Box        ui.Rect
-	Scroll     ui.ScrollState
+	Scroll     *ui.ScrollState
 	Rows       int
 	Hover      bool
 	HoverRow   int
@@ -151,7 +160,7 @@ func (s *state) advancePanel(frame Frame, panel Panel, now time.Time, still bool
 		p.Open.Value, p.Open.Velocity = 0, 0
 		p.Hover, p.Rect, p.Box, p.Veil, p.HoverRow = false, ui.Rect{}, ui.Rect{}, 0, -1
 		// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-		p.Scroll, p.scrollOnce, p.Rows, p.Wash, p.WashPlaced = ui.ScrollState{}, false, 0, motion.RectSpring{}, false
+		p.Scroll, p.scrollOnce, p.Rows, p.Wash, p.WashPlaced = nil, false, 0, motion.RectSpring{}, false
 	}
 }
 
@@ -219,7 +228,7 @@ func (s *state) drawPanel(bounds ui.Rect, frame Frame, panel Panel, jump func(ui
 		// scroller keeps a programmatic offset as given, so the clamp is here.
 		mid := float32(max(frame.Active, 0))*PanelRowHeight - (listH-PanelRowHeight)/2
 		last := max(float32(rows)*PanelRowHeight-listH, 0)
-		p.Scroll.Y = min(max(mid, 0), last)
+		p.scrollState().ScrollTo(0, min(max(mid, 0), last))
 		p.scrollOnce = false
 	}
 	shade := style.RGBA(0, 0, 0, 0.12)
@@ -254,32 +263,39 @@ func (s *state) drawPanel(bounds ui.Rect, frame Frame, panel Panel, jump func(ui
 	// TODO(mygo 1.0): .Height(boxH) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	// TODO(mygo 1.0): .Background(withVeil(appearance.Paper(dark), p.Veil)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	// TODO(mygo 1.0): .Border(withVeil(appearance.PaperBorder(dark), p.Veil)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	box := ui.Box().Style(style.Position(style.Absolute), style.Left(boxLeft), style.Top(boxTop), style.Width(boxW), style.Height(boxH), style.Radius(PanelRadius), style.Background(withVeil(appearance.Paper(dark), p.Veil)), style.BorderWidth(1), style.BorderColor(withVeil(appearance.PaperBorder(dark), p.Veil)), style.Overflow(style.Clip))
+	boxStyle := []style.Attr{
+		style.Position(style.Absolute), style.Left(boxLeft), style.Top(boxTop),
+		style.Width(boxW), style.Height(boxH), style.Radius(PanelRadius),
+		style.Background(withVeil(appearance.Paper(dark), p.Veil)),
+		style.BorderWidth(1),
+		style.BorderColor(withVeil(appearance.PaperBorder(dark), p.Veil)),
+		style.Overflow(style.Clip),
+	}
 	if p.On {
 		// The lift belongs to an open surface: a shadow is a wide, soft thing
 		// painted outside its box, so any alpha it keeps while the box is on its
 		// way out reads as a ghost that outlives the frame.
-		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
-		box = box.Shadow(0, 8, 24, -2, style.RGBA(shade.R, shade.G, shade.B, float32(shade.A)*p.Veil))
+		boxStyle = append(boxStyle, style.Shadow(style.BoxShadow{
+			X: 0, Y: 8, Blur: 24, Spread: -2,
+			Color: style.RGBA(shade.R, shade.G, shade.B, float32(shade.A)*p.Veil),
+		}))
 	}
 	// The panel sits over the page, so it takes the press itself: a click meant
 	// for a row must not place a caret in the document beneath.
 	// Resolve on the press, not on the click. A click needs the press and the
 	// release to land on the same element, and on the frame the surface opens
 	// the box is measured while the rows are not: the press hit the box, the
-	// release hits a row, and neither ever completes a click. The press itself
-	// is read by position, which the box always has.
-	// TODO(mygo 1.0): PressedInside() is gone: run the code in .OnPressInside(func() { … })
-	down := box.PressedInside()
-	if down && !p.WasDown && now.Sub(p.LastPress) > PanelPressGap {
-		p.LastPress = now
-		// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
-		if px, py, ok := box.PointerPosition(); ok {
-			b := box.Bounds()
-			s.pressPanel(frame, panel, jump, b.X+px, b.Y+py)
+	// release hits a row, and neither ever completes a click. The press's own
+	// window position is what the row is read from.
+	box := ui.Box().Style(boxStyle...).OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind != ui.PointerPress || ev.Button != 0 || now.Sub(p.LastPress) <= PanelPressGap {
+			return
 		}
-	}
-	p.WasDown = down
+		p.LastPress = now
+		s.pressPanel(frame, panel, jump, ev.Window.X, ev.Window.Y)
+	}).OnHover(func(in bool) {
+		p.Hover = in
+	})
 	box.Children(func() {
 		// The rows keep the height they will have when the surface is open and
 		// are centred in the box as it grows, so the row the panel opened on is
@@ -307,13 +323,9 @@ func (s *state) drawPanel(bounds ui.Rect, frame Frame, panel Panel, jump func(ui
 				if panel.OpenSidebar != nil {
 					panel.OpenSidebar()
 				}
-				// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-				ctx.Invalidate()
 			})
 		})
 	})
-	_, _, over := box.PointerPosition()
-	p.Hover = over
 }
 
 // withVeil dims a colour by the surface's ink, so the frame and the content
@@ -327,13 +339,13 @@ func withVeil(c style.Color, veil float32) style.Color {
 // opened does not need a first click to teach the pointer where it is.
 func (s *state) pressPanel(frame Frame, panel Panel, jump func(uint64, int), gx, gy float32) bool {
 	p := &s.Panel
-	if !p.On || p.Rows == 0 || !p.Rect.Contains(gx, gy) {
+	if !p.On || p.Rows == 0 || !p.Rect.Contains(ui.Point{X: gx, Y: gy}) {
 		return false
 	}
 	top := p.Rect.Y + PanelPad
 	bottom := p.Rect.Y + p.Rect.H - PanelPad - (2*PanelSeparatorGap + 1 + PanelRowHeight)
 	if gy >= top && gy < bottom {
-		row := int((gy - top + p.Scroll.Y) / PanelRowHeight)
+		row := int((gy - top + p.scrollState().Y()) / PanelRowHeight)
 		if row >= 0 && row < len(p.Offsets) {
 			if panel.Jump != nil {
 				panel.Jump(p.Offsets[row])
@@ -405,7 +417,7 @@ func drawPanelList(frame Frame, panel Panel, width, height float32, p *panelStat
 	// other floating surface goes through wheelscope.Claim and swallows what
 	// it cannot scroll; this one deliberately does not, so a claim missing
 	// here is a choice, not an omission.
-	scroller := ui.ScrollView().Style(style.Height(height), style.Width(width)).TrackScroll(&p.Scroll).Scrollbars(false)
+	scroller := ui.ScrollView().Style(style.Height(height), style.Width(width)).TrackScroll(p.scrollState()).Scrollbars(false)
 	scroller.Children(func() {
 		ui.Column().Style(style.Width(width)).Children(func() {
 			wash := p.Wash.Value
@@ -442,15 +454,19 @@ func drawPanelList(frame Frame, panel Panel, width, height float32, p *panelStat
 			}
 		})
 	})
-	// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
-	_, py, over := scroller.PointerPosition()
-	if over && len(frame.Items) > 0 {
-		// The pointer's row is read from the scroller's own position: one frame
-		// behind the hand, which is invisible, and it needs no per-row state.
-		p.HoverRow = min(max(int((py+p.Scroll.Y)/PanelRowHeight), 0), len(frame.Items)-1)
-	} else {
-		p.HoverRow = -1
-	}
+	// The pointer's row is read from the scroller's own position: one frame
+	// behind the hand, which is invisible, and it needs no per-row state.
+	scroller = scroller.OnPointerMove(func(x, py float32) {
+		if len(frame.Items) == 0 {
+			p.HoverRow = -1
+			return
+		}
+		p.HoverRow = min(max(int((py+p.scrollState().Y())/PanelRowHeight), 0), len(frame.Items)-1)
+	}).OnHover(func(in bool) {
+		if !in {
+			p.HoverRow = -1
+		}
+	})
 }
 
 // drawPanelAction is the panel's own verb, not the rail's: show the outline
@@ -466,8 +482,8 @@ func drawPanelAction(panel Panel, open func()) {
 		})
 		return
 	}
-	// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-	row.Label(i18n.EditorRailOpenSidebar()).Cursor(style.CursorPointer).Children(func() {
+	row = row.Style(style.Cursor(style.CursorPointer))
+	row.Label(i18n.EditorRailOpenSidebar()).Children(func() {
 		ui.Text(i18n.EditorRailOpenSidebar()).Style(style.FontSize(PanelRowSize), style.TextColor(style.Palette.TextMuted))
 	})
 }

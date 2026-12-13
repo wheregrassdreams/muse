@@ -200,7 +200,7 @@ func TestCreateStateOffersTheQueryAndDispatchesCreate(t *testing.T) {
 	}
 	popup.SetBounds(Bounds(ui.Rect{W: 900, H: 700}, Anchor{Token: ui.Rect{X: 100, Y: 100, W: 2, H: 18}}, 0, frame.RowCount()))
 	frame = popup.Frame()
-	frame.opened = time.Now().Add(-time.Hour)
+	frame.opened = time.Time{}
 	var actions []Action
 	tt := ui.NewTesterWith(func() {
 		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Canvas(true)))
@@ -463,7 +463,7 @@ func TestCappedPanelRendersWholeRows(t *testing.T) {
 	frame = popup.Frame()
 	b = frame.Bounds()
 	// A settled frame: the wash is measured after the 120 ms fade lands.
-	frame.opened = time.Now().Add(-time.Hour)
+	frame.opened = time.Time{}
 
 	fixed := fixedHeightBare()
 	if want := fixed + whole*picker.rowH; b.H != want {
@@ -615,7 +615,7 @@ func showPicker(t *testing.T, dark bool, items []Suggestion, selected int, query
 	frame = popup.Frame()
 	// A settled frame: the fade has already landed, so measurement is not
 	// taken at partial opacity.
-	frame.opened = time.Now().Add(-time.Hour)
+	frame.opened = time.Time{}
 	actions := &[]Action{}
 	tt := ui.NewTesterWith(func() {
 		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Canvas(dark)))
@@ -687,7 +687,7 @@ func TestScrollLaneBelongsToOverflowOnly(t *testing.T) {
 	if rt.scroll.MaxY() <= 0 || rt.scroll.Y() <= 0 {
 		t.Fatalf("an overflowing list did not scroll to the selected row: Y %v MaxY %v", rt.scroll.Y(), rt.scroll.MaxY())
 	}
-	if rt.indicator.Remaining(time.Now()) <= 0 {
+	if rt.indicator.Remaining(time.Unix(1_000_000, 0)) <= 0 {
 		t.Fatal("a programmatic scroll did not open the scroll indicator's window")
 	}
 }
@@ -773,7 +773,7 @@ func livePicker(t *testing.T, items []Suggestion) (*ui.Tester, *Popup) {
 	viewport := ui.Rect{W: 900, H: 700}
 	popup := &Popup{}
 	popup.Replace("note", 0, 4, items)
-	popup.state.opened = time.Now().Add(-time.Hour)
+	popup.state.opened = time.Time{}
 	popup.SetBounds(Bounds(viewport, triggerAnchor(100, 100), 0, popup.Frame().RowCount()))
 	apply := func(a Action) { popup.ApplyAction(a) }
 	tt := ui.NewTesterWith(func() {

@@ -69,8 +69,8 @@ func TestUnwrappedFenceEstimateMatchesItsRows(t *testing.T) {
 	if absf(est-drawn.block.H) > 2 {
 		t.Fatalf("estimate %.2f, the fence is %.2f tall", est, drawn.block.H)
 	}
-	if drawn.state.MaxX != 0 {
-		t.Fatalf("30 short lines asked for %v DIPs of horizontal scroll", drawn.state.MaxX)
+	if drawn.state.MaxX() != 0 {
+		t.Fatalf("30 short lines asked for %v DIPs of horizontal scroll", drawn.state.MaxX())
 	}
 }
 
@@ -84,7 +84,7 @@ func TestUnwrappedFenceEstimateIgnoresLongLines(t *testing.T) {
 	drawnShort := drawFence(t, numberedFence(30, 0), 480, 900, true)
 	drawnLong := drawFence(t, numberedFence(30, 15), 480, 900, true)
 
-	if drawnLong.state.MaxX <= 0 {
+	if drawnLong.state.MaxX() <= 0 {
 		t.Fatal("the 400-character line did not scroll sideways")
 	}
 	if absf(drawnLong.block.H-drawnShort.block.H) > 0.5 {
@@ -125,7 +125,6 @@ func TestWrappedFenceEstimateIsPinned(t *testing.T) {
 // its lines by it, and their mono face draws at 0.875 of it.
 const fenceBody = 14
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // fenceDraw is one drawn fence: the scroll state its host was given, the
 // box its block took, and the frame it painted.
 type fenceDraw struct {
@@ -144,11 +143,9 @@ type fenceDraw struct {
 // test can read where the block landed and what the frame painted.
 func drawFence(t *testing.T, src string, contentWidth float32, height int, noWrap bool) *fenceDraw {
 	t.Helper()
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	d := &fenceDraw{state: &ui.ScrollState{}}
+	d := &fenceDraw{state: ui.NewScrollState()}
 	doc := Parse(src)
-	// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
-	handle := &ui.Handle{}
+	handle := &ui.Element{}
 	opts := Options{
 		BodyFontSize: fenceBody, Padding: 10, ContentWidth: contentWidth,
 		CodeNoWrap: noWrap,
@@ -156,7 +153,7 @@ func drawFence(t *testing.T, src string, contentWidth float32, height int, noWra
 			d.scrollCalls++
 			return d.state
 		},
-		BlockHandles: []*ui.Handle{handle},
+		BlockHandles: []*ui.Element{handle},
 	}
 	var lastC *ui.Context
 	d.tester = ui.NewTesterWith(func() {
@@ -169,17 +166,16 @@ func drawFence(t *testing.T, src string, contentWidth float32, height int, noWra
 					continue
 				}
 				for _, line := range strings.Split(strings.TrimRight(b.Text, "\n"), "\n") {
-					// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
-					w, _ := c.MeasureText(0, ui.Span{Text: line, Style: style.Of(style.Font("monospace"), style.FontSize(fenceBody*0.875))})
+					w := ui.ShapeText(line, style.Of(style.Font("monospace"), style.FontSize(fenceBody*0.875)), 0).Width
 					d.widest = max(d.widest, w)
 				}
 			}
 		}
-	}, int(contentWidth), height, ui.TesterOptions{Dark: true})
+	}, contentWidth, float32(height), ui.TesterOptions{Dark: true})
 	for range 6 {
 		d.tester.Frame()
 	}
-	d.block = handle.Bounds(lastC)
+	d.block = handle.Bounds()
 	return d
 }
 
@@ -231,8 +227,8 @@ func fencePitch(t *testing.T) (oneLine, pitch float32) {
 func TestUnwrappedFenceStacksItsLines(t *testing.T) {
 	oneLine, pitch := fencePitch(t)
 	d := drawFence(t, numberedFence(30, 0), 480, 900, true)
-	if d.state.MaxX != 0 {
-		t.Fatalf("30 short lines asked for %v DIPs of horizontal scroll", d.state.MaxX)
+	if d.state.MaxX() != 0 {
+		t.Fatalf("30 short lines asked for %v DIPs of horizontal scroll", d.state.MaxX())
 	}
 	if want := oneLine + 29*pitch; absf(d.block.H-want) > 0.5 {
 		t.Fatalf("30 short lines are %v tall, want %v (one line is %v)", d.block.H, want, oneLine)
@@ -249,8 +245,8 @@ func TestUnwrappedFenceScrollsToItsWidestLine(t *testing.T) {
 
 	// The panel pads its lines by the body size on each side.
 	viewport := d.block.W - 2*fenceBody
-	if want := d.widest - viewport; absf(d.state.MaxX-want) > 1 {
-		t.Fatalf("MaxX = %v, want the long line %v less the %v viewport", d.state.MaxX, d.widest, viewport)
+	if want := d.widest - viewport; absf(d.state.MaxX()-want) > 1 {
+		t.Fatalf("MaxX = %v, want the long line %v less the %v viewport", d.state.MaxX(), d.widest, viewport)
 	}
 	if want := oneLine + 29*pitch; absf(d.block.H-want) > 0.5 {
 		t.Fatalf("30 lines are %v tall, want %v: a wide line must not grow the block", d.block.H, want)
@@ -276,8 +272,8 @@ func TestWrappedFenceKeepsItsWrappedLayout(t *testing.T) {
 	if d.scrollCalls != 0 {
 		t.Fatalf("a wrapped fence asked for a scroll state %d times", d.scrollCalls)
 	}
-	if d.state.MaxX != 0 {
-		t.Fatalf("a wrapped fence scrolled: max=%v", d.state.MaxX)
+	if d.state.MaxX() != 0 {
+		t.Fatalf("a wrapped fence scrolled: max=%v", d.state.MaxX())
 	}
 	if want := oneLine + 29*pitch; absf(d.block.H-want) > 0.5 {
 		t.Fatalf("a wrapped 30-line fence is %v tall, want %v", d.block.H, want)
@@ -324,8 +320,7 @@ func TestCodeEdgesFollowTheScrollState(t *testing.T) {
 		{"at the end", 120, 120, true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-			edges := codeEdges(&ui.ScrollState{X: tc.x, MaxX: tc.max})
+			edges := codeEdgesAt(tc.x, tc.max, 0, 0)
 			want := edgefade.Edges{Left: tc.left, Right: tc.right}
 			if edges != want {
 				t.Fatalf("edges = %+v, want %+v", edges, want)
@@ -342,8 +337,7 @@ func TestCodeEdgesFollowTheScrollState(t *testing.T) {
 // line it does not, while the left edge takes the signal instead.
 func TestUnwrappedCodeFadesTheCutSideAndOnlyIt(t *testing.T) {
 	doc := Parse("```\n" + strings.Repeat("M", 400) + "\n```\n")
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	state := &ui.ScrollState{}
+	state := ui.NewScrollState()
 	opts := Options{
 		BodyFontSize: 14, Padding: 10, CodeNoWrap: true,
 		CodeScroll: func(int) *ui.ScrollState { return state },
@@ -354,8 +348,8 @@ func TestUnwrappedCodeFadesTheCutSideAndOnlyIt(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		tester.Frame()
 	}
-	if state.MaxX <= 0 {
-		t.Fatalf("the unwrapped line did not scroll: max=%v", state.MaxX)
+	if state.MaxX() <= 0 {
+		t.Fatalf("the unwrapped line did not scroll: max=%v", state.MaxX())
 	}
 
 	// Mean ink brightness of two column bands over the code panel's rows: the
@@ -384,7 +378,7 @@ func TestUnwrappedCodeFadesTheCutSideAndOnlyIt(t *testing.T) {
 			brightness(at, 26, 38), brightness(at, 50, 62)
 	}
 
-	state.X = 0
+	state.ScrollTo(0, 0)
 	tester.Frame()
 	tester.Frame()
 	rightBand, rightInside, _, _ := sample()
@@ -392,7 +386,7 @@ func TestUnwrappedCodeFadesTheCutSideAndOnlyIt(t *testing.T) {
 		t.Fatalf("the cut right edge is as bright as the line it cuts: %d vs %d", rightBand, rightInside)
 	}
 
-	state.X = state.MaxX
+	state.ScrollTo(state.MaxX(), 0)
 	tester.Frame()
 	tester.Frame()
 	rightBand, rightInside, leftBand, leftInside := sample()
@@ -404,7 +398,6 @@ func TestUnwrappedCodeFadesTheCutSideAndOnlyIt(t *testing.T) {
 	}
 }
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // codePage is a note's page for the wheel tests: the document on its own
 // vertical scroll, with the fence's horizontal state and the page's offset
 // kept apart so a test can say which of them moved.
@@ -421,15 +414,13 @@ type codePage struct {
 // document, so the fence's block is the first handle.
 func newCodePage(t *testing.T, src string) *codePage {
 	t.Helper()
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	p := &codePage{fence: &ui.ScrollState{}, page: &ui.ScrollState{}}
+	p := &codePage{fence: ui.NewScrollState(), page: ui.NewScrollState()}
 	doc := Parse(src)
-	// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
-	handle := &ui.Handle{}
+	handle := &ui.Element{}
 	opts := Options{
 		BodyFontSize: 14, Padding: 10, CodeNoWrap: true,
 		CodeScroll:   func(int) *ui.ScrollState { return p.fence },
-		BlockHandles: []*ui.Handle{handle},
+		BlockHandles: []*ui.Element{handle},
 	}
 	p.tester = ui.NewTesterWith(func() {
 		ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).TrackScroll(p.page).Children(func() {
@@ -449,15 +440,15 @@ func newCodePage(t *testing.T, src string) *codePage {
 // tests that expect it to move cannot pass on a line that fits.
 func (p *codePage) requireScrolls(t *testing.T) {
 	t.Helper()
-	if p.fence.MaxX <= 0 {
-		t.Fatalf("the fence's line did not run past the panel: max=%v", p.fence.MaxX)
+	if p.fence.MaxX() <= 0 {
+		t.Fatalf("the fence's line did not run past the panel: max=%v", p.fence.MaxX())
 	}
 }
 
 // notch turns the wheel over the fence and lets any glide it started land.
 func (p *codePage) notch(t *testing.T, dy float32) {
 	t.Helper()
-	p.tester.Wheel(p.atX, p.atY, 0, dy)
+	p.tester.Wheel(ui.Point{X: p.atX, Y: p.atY}, 0, dy, false, 0)
 	p.tester.Advance(time.Second)
 }
 
@@ -474,11 +465,11 @@ func TestPlainWheelScrollsTheUnwrappedFence(t *testing.T) {
 	p := newCodePage(t, tallNote())
 	p.requireScrolls(t)
 	p.notch(t, 60)
-	if p.fence.X != 60 {
-		t.Fatalf("a plain notch left the fence at %v, want 60", p.fence.X)
+	if p.fence.X() != 60 {
+		t.Fatalf("a plain notch left the fence at %v, want 60", p.fence.X())
 	}
-	if p.page.Y != 0 {
-		t.Fatalf("the notch scrolled the page to %v as well", p.page.Y)
+	if p.page.Y() != 0 {
+		t.Fatalf("the notch scrolled the page to %v as well", p.page.Y())
 	}
 }
 
@@ -488,13 +479,13 @@ func TestPlainWheelScrollsTheUnwrappedFence(t *testing.T) {
 func TestWheelLeavesTheFenceAtItsEnd(t *testing.T) {
 	p := newCodePage(t, tallNote())
 	p.requireScrolls(t)
-	p.fence.X = p.fence.MaxX
+	p.fence.ScrollTo(p.fence.MaxX(), 0)
 	p.tester.Frame()
 	p.notch(t, 60)
-	if p.fence.X != p.fence.MaxX {
-		t.Fatalf("the fence moved past its end: %v of %v", p.fence.X, p.fence.MaxX)
+	if p.fence.X() != p.fence.MaxX() {
+		t.Fatalf("the fence moved past its end: %v of %v", p.fence.X(), p.fence.MaxX())
 	}
-	if p.page.Y <= 0 {
+	if p.page.Y() <= 0 {
 		t.Fatal("the notch was swallowed at the fence's end instead of scrolling the page")
 	}
 }
@@ -503,14 +494,14 @@ func TestWheelLeavesTheFenceAtItsEnd(t *testing.T) {
 // panel the fence has no scrolling of its own and takes none of the page's.
 func TestWheelOverAFenceThatFitsScrollsThePage(t *testing.T) {
 	p := newCodePage(t, "```\nshort\n```\n\n"+strings.Repeat("Prose below the fence.\n\n", 40))
-	if p.fence.MaxX != 0 {
-		t.Fatalf("a short fence scrolled: max=%v", p.fence.MaxX)
+	if p.fence.MaxX() != 0 {
+		t.Fatalf("a short fence scrolled: max=%v", p.fence.MaxX())
 	}
 	p.notch(t, 60)
-	if p.fence.X != 0 {
-		t.Fatalf("a fence that fits moved to %v", p.fence.X)
+	if p.fence.X() != 0 {
+		t.Fatalf("a fence that fits moved to %v", p.fence.X())
 	}
-	if p.page.Y <= 0 {
+	if p.page.Y() <= 0 {
 		t.Fatal("the notch over a fence that fits did not scroll the page")
 	}
 }
@@ -521,13 +512,13 @@ func TestWheelOverAFenceThatFitsScrollsThePage(t *testing.T) {
 func TestTrackpadVerticalStaysWithThePage(t *testing.T) {
 	p := newCodePage(t, tallNote())
 	p.requireScrolls(t)
-	p.tester.Scroll(p.atX, p.atY, 0, 30)
+	p.tester.Scroll(ui.Point{X: p.atX, Y: p.atY}, 0, 30)
 	p.tester.Advance(time.Second)
-	if p.fence.X != 0 {
-		t.Fatalf("a trackpad's vertical gesture scrolled the fence to %v", p.fence.X)
+	if p.fence.X() != 0 {
+		t.Fatalf("a trackpad's vertical gesture scrolled the fence to %v", p.fence.X())
 	}
-	if p.page.Y != 30 {
-		t.Fatalf("the trackpad scrolled the page to %v, want 30", p.page.Y)
+	if p.page.Y() != 30 {
+		t.Fatalf("the trackpad scrolled the page to %v, want 30", p.page.Y())
 	}
 }
 
@@ -540,12 +531,11 @@ func TestTrackpadVerticalStaysWithThePage(t *testing.T) {
 func TestShiftWheelStillScrollsTheFence(t *testing.T) {
 	p := newCodePage(t, tallNote())
 	p.requireScrolls(t)
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	if !scrollFence(ui.InputEvent{Kind: ui.InputScroll, DY: 60, Mods: ui.Shift}, p.fence) {
+	if !scrollFence(ui.ScrollEvent{DY: 60, Mods: ui.Shift}, p.fence) {
 		t.Fatal("Shift+wheel was left to the page")
 	}
-	if p.fence.X != 60 {
-		t.Fatalf("Shift+wheel moved the fence to %v, want 60 once", p.fence.X)
+	if p.fence.X() != 60 {
+		t.Fatalf("Shift+wheel moved the fence to %v, want 60 once", p.fence.X())
 	}
 }
 
@@ -731,7 +721,7 @@ func joinSpanText(spans []ui.Span) string {
 func spanColorFor(spans []ui.Span, text string) style.Color {
 	for _, span := range spans {
 		if span.Text == text {
-			return span.Color
+			return style.Resolve(span.Style).TextColor()
 		}
 	}
 	return style.Color{}
@@ -1286,14 +1276,13 @@ func TestPreviewTableColumnsStayInside(t *testing.T) {
 		metrics := PreviewMetricsFor(width, 0, 0)
 		var tester *ui.Tester
 		tester = ui.NewTester(func() {
-			// TODO(mygo 1.0): .Width(width) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Column().Style(style.Width(width)).Children(func() {
 				View(doc, Options{
 					BodyFontSize: metrics.BodySize(), Padding: 0.01,
 					ContentWidth: width, Preview: &metrics, CompactTables: true,
 				})
 			})
-		}, int(width)+80, 800)
+		}, width+80, 800)
 		tester.Frame()
 		for _, label := range lasts {
 			r, ok := tester.Find(label)

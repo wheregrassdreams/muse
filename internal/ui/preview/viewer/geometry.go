@@ -153,14 +153,14 @@ func (m Model) ChromeHit(x, y, windowW float32) bool {
 	if y <= m.policy().Band {
 		return true
 	}
-	return m.ControlRect(windowW).Contains(x, y)
+	return m.ControlRect(windowW).Contains(ui.Point{X: x, Y: y})
 }
 
 // DismissesOnClick reports whether the release at ev ends a primary click on
 // the dimmed backdrop. A press that began on the content, in the chrome band,
 // moved past the slop, or was taken by the system is a gesture of its own.
-func DismissesOnClick(ev ui.InputEvent, pressX, pressY float32, pressOnContent bool, band, slop float32) bool {
-	if ev.Canceled || pressOnContent {
+func DismissesOnClick(ev ui.PointerEvent, pressX, pressY float32, pressOnContent bool, band, slop float32) bool {
+	if ev.Kind == ui.PointerCancel || pressOnContent {
 		return false
 	}
 	if band <= 0 {

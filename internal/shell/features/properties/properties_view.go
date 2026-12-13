@@ -14,7 +14,6 @@ import (
 	scrollui "github.com/wheregrassdreams/tarn/internal/ui/scroll"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
-	"github.com/wheregrassdreams/tarn/internal/ui/widgets/reveal"
 )
 
 // Field is display-ready metadata. The caller provides Labels, DisplayValue,
@@ -81,6 +80,50 @@ type ViewModel struct {
 	BacklinkCount                      int
 	MoreCount                          int
 	Scroll                             ScrollPort
+
+	// The retained view binds its fields to the state's signals; a model made
+	// outside the host (the image page's metadata line) falls back to a local
+	// signal holding the projected string.
+	draftSignal       *ui.Signal[string]
+	addKeySignal      *ui.Signal[string]
+	addValueSignal    *ui.Signal[string]
+	addKindSignal     *ui.Signal[doctypes.PropertyKind]
+	sourceDraftSignal *ui.Signal[string]
+}
+
+func (m ViewModel) editingDraft() *ui.Signal[string] {
+	if m.draftSignal != nil {
+		return m.draftSignal
+	}
+	return ui.NewSignal(m.Draft)
+}
+
+func (m ViewModel) addKeyDraft() *ui.Signal[string] {
+	if m.addKeySignal != nil {
+		return m.addKeySignal
+	}
+	return ui.NewSignal(m.AddDraft.Key)
+}
+
+func (m ViewModel) addValueDraft() *ui.Signal[string] {
+	if m.addValueSignal != nil {
+		return m.addValueSignal
+	}
+	return ui.NewSignal(m.AddDraft.Value)
+}
+
+func (m ViewModel) addKindDraft() *ui.Signal[doctypes.PropertyKind] {
+	if m.addKindSignal != nil {
+		return m.addKindSignal
+	}
+	return ui.NewSignal(m.AddDraft.Kind)
+}
+
+func (m ViewModel) sourceDraftText() *ui.Signal[string] {
+	if m.sourceDraftSignal != nil {
+		return m.sourceDraftSignal
+	}
+	return ui.NewSignal(m.SourceDraft)
 }
 
 type ActionKind uint8
@@ -269,24 +312,16 @@ func RenderMetadataLine(model ViewModel, dispatch func(Action)) {
 			field := field
 			if field.Editable {
 				if model.EditingKey == field.Key && model.EditingLocation == "summary" {
-					draft := model.Draft
-					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep draft in a *ui.Signal and pass it
-					input := ui.TextInput(&draft).
+					draft := model.editingDraft()
+					ui.TextInput(draft).
 						Placeholder(i18n.PropertyListPlaceholder()).
-						OnSubmit(func() { dispatchAction(dispatch, Action{Kind: SaveEdit, FieldKey: field.Key, Value: draft}) }).Key("property-summary-edit-"+field.Key).Style(s.MinWidth(150), s.MaxWidth(260)).
+						OnSubmit(func() {
+							dispatchAction(dispatch, Action{Kind: SaveEdit, FieldKey: field.Key, Value: draft.Peek()})
+						}).Key("property-summary-edit-"+field.Key).Style(s.MinWidth(150), s.MaxWidth(260)).
 						Label(field.Label).AutoFocus()
-
-					_ = input
-					if draft != model.Draft {
-						dispatchAction(dispatch, Action{Kind: DraftChanged, FieldKey: field.Key, Value: draft})
-					}
+					watchDraft(draft, field.Key, dispatch)
 				} else {
-					b := ui.ButtonBase().Style(s.Height(metadataHitHeight), s.MinWidth(0), s.MaxWidth(260), s.Padding(0, 1), s.Radius(5)).Label(i18n.PropertyEditLabel(field.Key))
-					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-					if b.Hovered() {
-						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-						b.Background(s.Palette.SurfaceHover)
-					}
+					b := ui.ButtonBase().Style(s.Height(metadataHitHeight), s.MinWidth(0), s.MaxWidth(260), s.Padding(0, 1), s.Radius(5), s.Hover(s.Background(s.Palette.SurfaceHover))).Label(i18n.PropertyEditLabel(field.Key))
 					b.OnClick(func() { dispatchAction(dispatch, Action{Kind: BeginEdit, FieldKey: field.Key, Location: "summary"}) })
 					b.Children(func() { renderMetadataSummaryValue(field) })
 				}
@@ -311,25 +346,15 @@ func renderHeader(model ViewModel, title string, dispatch func(Action)) {
 			})
 		} else if !model.Media {
 			typeButton := ui.ButtonBase().Style(s.Height(28), s.Padding(0, 8), s.Gap(4), s.Radius(7), s.Background(s.Palette.
-				Surface)).Label(i18n.PropertyEditType())
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			if typeButton.Hovered() {
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				typeButton.Background(s.Palette.SurfaceHover)
-			}
+				Surface), s.Hover(s.Background(s.Palette.SurfaceHover))).Label(i18n.PropertyEditType())
 			typeButton.OnClick(func() { dispatchAction(dispatch, Action{Kind: BeginEdit, FieldKey: "type"}) })
 			typeButton.Children(func() {
 				ui.Icon(componenticons.Type()).Style(s.Width(rowIconSize), s.Height(rowIconSize), s.TextColor(s.Palette.TextMuted))
 				ui.Text(i18n.PropertyEditType()).Style(s.FontSize(rowTextSize), s.FontWeight(500), s.TextColor(s.Palette.Text))
 			})
 		}
-		menu := ui.ButtonBase().Style(s.Width(28), s.Height(28), s.Radius(7), s.Padding(0)).
+		menu := ui.ButtonBase().Style(s.Width(28), s.Height(28), s.Radius(7), s.Padding(0), s.Hover(s.Background(s.Palette.SurfaceHover))).
 			Label(i18n.PropertyMenu()).Tooltip(i18n.PropertyMenu())
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		if menu.Hovered() {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			menu.Background(s.Palette.SurfaceHover)
-		}
 		menu.Menu(func(m *ui.Menu) {
 			// A media document has no frontmatter to add to, migrate or edit as
 			// YAML. The projection says so; the header does not inspect a path.
@@ -364,18 +389,16 @@ func panelDivider(dark bool) {
 func renderContent(model ViewModel, dispatch func(Action)) ui.Element {
 	c := ui.Current()
 	t := c.Theme()
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	var fallback ui.ScrollState
 	scroll := model.Scroll.state
 	if scroll == nil {
-		scroll = &fallback
+		scroll = ui.NewScrollState()
 	}
 	var fallbackIndicator scrollbar.Indicator
 	indicator := model.Scroll.Indicator
 	if indicator == nil {
 		indicator = &fallbackIndicator
 	}
-	panel := scrollui.MutedScroll(scroll, indicator).Fill().Children(func() {
+	panel := scrollui.MutedScroll(scroll, indicator).Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Padding(panelPadTop, panelPad, panelPadBottom, panelPad), s.Gap(sectionGap)).Children(func() {
 			empty := len(model.Fields) == 0 && len(model.HiddenFields) == 0 &&
 				len(model.SystemFields) == 0 && len(model.Backlinks) == 0 && !model.AddOpen
@@ -403,7 +426,7 @@ func renderContent(model ViewModel, dispatch func(Action)) ui.Element {
 				renderHiddenFields(model, dispatch)
 			}
 			if model.AddOpen {
-				renderAddForm(model.AddDraft, dispatch)
+				renderAddForm(model, dispatch)
 			}
 		})
 	})
@@ -429,18 +452,18 @@ func renderField(field Field, model ViewModel, dispatch func(Action)) {
 	c := ui.Current()
 	t := c.Theme()
 	editing := model.EditingKey == field.Key && field.Editable
-	row := ui.Row().Key("property-row-"+field.Key).Style(s.Width(s.Fill), s.Height(rowHeight), s.NoShrink(true), s.Radius(rowRadius), s.Padding(0, rowPad), s.Gap(rowGap), s.Align(s.Center))
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	hovered := row.Hovered()
-	if hovered {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(appearance.RowHover(s.Palette.SurfaceHover))
-	}
+	row := ui.Row().Key("property-row-"+field.Key).Style(
+		s.Width(s.Fill), s.Height(rowHeight), s.NoShrink(true), s.Radius(rowRadius),
+		s.Padding(0, rowPad), s.Gap(rowGap), s.Align(s.Center),
+		s.Hover(s.Background(appearance.RowHover(s.Palette.SurfaceHover))),
+	)
+	pointerInside := ui.NewSignal(false)
+	row.OnHover(func(in bool) { pointerInside.Set(in) })
 	row.Children(func() {
 		ui.Icon(fieldGlyph(field)).Style(s.Width(rowIconSize), s.Height(rowIconSize), s.NoShrink(true), s.TextColor(appearance.SidebarIconQuiet(t.Dark)))
 		ui.Text(field.Label).Style(s.FontSize(rowTextSize), s.FontWeight(450), s.TextColor(appearance.SidebarTextQuiet(t.Dark)), s.SingleLine(true), s.Ellipsis("…"), s.Width(labelColumnWidth), s.NoShrink(true))
 		if editing {
-			renderEditor(field, model.Draft, dispatch)
+			renderEditor(field, model, dispatch)
 			return
 		}
 		if field.Editable {
@@ -453,7 +476,9 @@ func renderField(field Field, model ViewModel, dispatch func(Action)) {
 			ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Height(rowHeight), s.Align(s.Center), s.Overflow(s.Clip)).
 				Children(func() { renderPanelValue(field) })
 		}
-		renderFieldActions(field, dispatch, hovered, row.FocusWithin())
+		renderFieldActions(field, dispatch, func() bool {
+			return pointerInside.Get() || row.FocusWithin()
+		})
 	})
 }
 
@@ -483,9 +508,10 @@ func renderPanelValue(field Field) {
 	ui.Text(value).Style(s.FontSize(rowTextSize), s.FontWeight(500), s.TextColor(s.Palette.Text), s.SingleLine(true), s.Ellipsis("…"))
 }
 
-func renderEditor(field Field, value string, dispatch func(Action)) {
+func renderEditor(field Field, model ViewModel, dispatch func(Action)) {
 	c := ui.Current()
 	t := c.Theme()
+	draft := model.editingDraft()
 	if field.Kind == doctypes.KindCheckbox {
 		ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(4), s.Align(s.Center)).Children(func() {
 			propertyChip("true", func() {
@@ -500,20 +526,16 @@ func renderEditor(field Field, value string, dispatch func(Action)) {
 		})
 		return
 	}
-	draft := value
 	ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(4), s.Align(s.Center)).Children(func() {
-		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep draft in a *ui.Signal and pass it
-		input := ui.TextInput(&draft).
+		ui.TextInput(draft).
 			Placeholder(i18n.PropertyListPlaceholder()).
-			OnSubmit(func() { dispatchAction(dispatch, Action{Kind: SaveEdit, FieldKey: field.Key, Value: draft}) }).Key("property-edit-"+field.Key).Style(s.Grow(1), s.MinWidth(0), s.Height(28), s.FontSize(rowTextSize), s.Padding(0, 4), s.BorderWidth(0)).
+			OnSubmit(func() {
+				dispatchAction(dispatch, Action{Kind: SaveEdit, FieldKey: field.Key, Value: draft.Peek()})
+			}).Key("property-edit-"+field.Key).Style(s.Grow(1), s.MinWidth(0), s.Height(28), s.FontSize(rowTextSize), s.Padding(0, 4), s.BorderWidth(0)).
 			Label(field.Label).AutoFocus()
-
-		_ = input
-		if draft != value {
-			dispatchAction(dispatch, Action{Kind: DraftChanged, FieldKey: field.Key, Value: draft})
-		}
+		watchDraft(draft, field.Key, dispatch)
 		rowAction(t, componenticons.Check(), i18n.CommonSave(), false, func() {
-			dispatchAction(dispatch, Action{Kind: SaveEdit, FieldKey: field.Key, Value: draft})
+			dispatchAction(dispatch, Action{Kind: SaveEdit, FieldKey: field.Key, Value: draft.Peek()})
 		})
 		rowAction(t, componenticons.Close(), i18n.CommonCancel(), false, func() {
 			dispatchAction(dispatch, Action{Kind: CancelEdit, FieldKey: field.Key})
@@ -521,10 +543,24 @@ func renderEditor(field Field, value string, dispatch func(Action)) {
 	})
 }
 
+// revealWhen keeps a control in place and interactive only while shown reports
+// true: the row's hover and focus are signals, so this follows them in place
+// rather than rebuilding the row.
+func revealWhen(control ui.Element, shown func() bool) ui.Element {
+	return control.
+		Style(s.Opacity(func() float32 {
+			if shown() {
+				return 1
+			}
+			return 0
+		})).
+		IgnoreInput(func() bool { return !shown() })
+}
+
 // renderFieldActions is the row's trailing cluster. It always occupies its
 // width; it only paints and takes input when the row is hovered (or the field
 // is being edited), so a value never shifts as the pointer crosses it.
-func renderFieldActions(field Field, dispatch func(Action), pointerInside, focusInside bool) {
+func renderFieldActions(field Field, dispatch func(Action), shown func() bool) {
 	c := ui.Current()
 	count := fieldActionCount(field)
 	if count == 0 {
@@ -534,7 +570,6 @@ func renderFieldActions(field Field, dispatch func(Action), pointerInside, focus
 	bandWidth := float32(count)*actionSize + float32(count-1)*4
 	// TODO(mygo 1.0): .Width(bandWidth) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	band := ui.Row().Style(s.NoShrink(true), s.Width(bandWidth), s.Height(actionSize), s.Gap(4), s.Align(s.Center), s.Justify(s.End))
-	shown := reveal.Shown(pointerInside, focusInside)
 	permanentPin := field.Pinned && field.CanPin
 	band.Children(func() {
 		if permanentPin {
@@ -547,7 +582,7 @@ func renderFieldActions(field Field, dispatch func(Action), pointerInside, focus
 				restBand.Children(func() {
 					fieldActionButtons(t, field, dispatch, false)
 				})
-				reveal.Control(restBand, shown)
+				revealWhen(restBand, shown)
 			}
 			pinnedControl(t, field, dispatch)
 			return
@@ -555,7 +590,7 @@ func renderFieldActions(field Field, dispatch func(Action), pointerInside, focus
 		fieldActionButtons(t, field, dispatch, true)
 	})
 	if !permanentPin {
-		reveal.Control(band, shown)
+		revealWhen(band, shown)
 	}
 }
 
@@ -599,13 +634,11 @@ func fieldActionButtons(t *ui.Theme, field Field, dispatch func(Action), include
 // pinnedControl is the permanent pin mark: one quiet glyph at the row's
 // trailing edge, clickable to unpin, never a badge and never the accent.
 func pinnedControl(t *ui.Theme, field Field, dispatch func(Action)) {
-	pin := ui.ButtonBase().Style(s.Width(actionSize), s.Height(actionSize), s.NoShrink(true), s.Padding(0), s.Radius(actionRadius), s.Cursor(s.CursorPointer)).Label(i18n.PropertyUnpin()).Tooltip(i18n.PropertyUnpin())
-
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if pin.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		pin.Background(t.SurfaceHover)
-	}
+	pin := ui.ButtonBase().Style(
+		s.Width(actionSize), s.Height(actionSize), s.NoShrink(true), s.Padding(0),
+		s.Radius(actionRadius), s.Cursor(s.CursorPointer),
+		s.Hover(s.Background(t.SurfaceHover)),
+	).Label(i18n.PropertyUnpin()).Tooltip(i18n.PropertyUnpin())
 	pin.OnClick(func() {
 		dispatchAction(dispatch, Action{Kind: TogglePinned, FieldKey: field.Key})
 	})
@@ -649,12 +682,10 @@ func pinnedMarkInk(dark bool) s.Color {
 // quiet rank, a square hover wash, and its words in the tooltip and the
 // accessible name (§24c).
 func rowAction(t *ui.Theme, glyph *ui.SVG, label string, active bool, fn func()) {
-	b := ui.ButtonBase().Style(s.Width(actionSize), s.Height(actionSize), s.NoShrink(true), s.Padding(0), s.Radius(actionRadius)).Label(label).Tooltip(label)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(t.SurfaceHover)
-	}
+	b := ui.ButtonBase().Style(
+		s.Width(actionSize), s.Height(actionSize), s.NoShrink(true), s.Padding(0),
+		s.Radius(actionRadius), s.Hover(s.Background(t.SurfaceHover)),
+	).Label(label).Tooltip(label)
 	b.OnClick(fn)
 	b.Children(func() {
 		ink := appearance.SidebarIconQuiet(t.Dark)
@@ -669,13 +700,10 @@ func rowAction(t *ui.Theme, glyph *ui.SVG, label string, active bool, fn func())
 // propertyChip is a short scene verb as a control: 22 DIP high, the mode
 // chip's corner and type, with the quiet hover wash.
 func propertyChip(label string, fn func()) {
-	b := ui.ButtonBase().Style(s.Height(chipHeight), s.NoShrink(true), s.Radius(chipRadius), s.Padding(0, 8), s.Background(s.Palette.
-		Surface)).Label(label)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(s.Palette.SurfaceHover)
-	}
+	b := ui.ButtonBase().Style(
+		s.Height(chipHeight), s.NoShrink(true), s.Radius(chipRadius), s.Padding(0, 8),
+		s.Background(s.Palette.Surface), s.Hover(s.Background(s.Palette.SurfaceHover)),
+	).Label(label)
 	b.OnClick(fn)
 	b.Children(func() {
 		ui.Text(label).Style(s.FontSize(captionSize), s.FontWeight(500), s.TextColor(s.Palette.Text), s.SingleLine(true))
@@ -685,12 +713,10 @@ func propertyChip(label string, fn func()) {
 // propertyButton is a text-only control for a scene verb (§24c): 28 DIP high
 // at the control radius, never a card and never an input's twin.
 func propertyButton(label string, fn func()) {
-	b := ui.ButtonBase().Style(s.Height(28), s.Padding(0, 8), s.Radius(7)).Label(label).OnClick(fn)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(s.Palette.SurfaceHover)
-	}
+	b := ui.ButtonBase().Style(
+		s.Height(28), s.Padding(0, 8), s.Radius(7),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	).Label(label).OnClick(fn)
 	b.Children(func() {
 		ui.Text(label).Style(s.FontSize(rowTextSize), s.FontWeight(500), s.TextColor(s.Palette.Text), s.SingleLine(true))
 	})
@@ -757,13 +783,11 @@ func renderBacklinks(backlinks []Backlink, dispatch func(Action)) {
 			if label == "" {
 				label = path.Base(backlink.Path)
 			}
-			row := ui.ButtonBase().Key("property-backlink-"+backlink.Path).Style(s.Width(s.Fill), s.Height(rowHeight), s.NoShrink(true), s.Radius(rowRadius), s.Padding(0, rowPad), s.Gap(rowGap), s.Align(s.Center), s.Cursor(s.CursorPointer)).
-				Label(i18n.CorePropertyBacklinkLabel(backlink.Path))
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			if row.Hovered() {
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				row.Background(appearance.RowHover(s.Palette.SurfaceHover))
-			}
+			row := ui.ButtonBase().Key("property-backlink-"+backlink.Path).Style(
+				s.Width(s.Fill), s.Height(rowHeight), s.NoShrink(true), s.Radius(rowRadius),
+				s.Padding(0, rowPad), s.Gap(rowGap), s.Align(s.Center), s.Cursor(s.CursorPointer),
+				s.Hover(s.Background(appearance.RowHover(s.Palette.SurfaceHover))),
+			).Label(i18n.CorePropertyBacklinkLabel(backlink.Path))
 			row.OnClick(func() { dispatchAction(dispatch, Action{Kind: OpenBacklink, Backlink: backlink}) })
 			row.Children(func() {
 				ui.Icon(backlinkGlyph(backlink.Path)).Style(s.Width(rowIconSize), s.Height(rowIconSize), s.NoShrink(true), s.TextColor(appearance.SidebarIconQuiet(t.Dark)))
@@ -791,12 +815,11 @@ func renderHiddenFields(model ViewModel, dispatch func(Action)) {
 		label = i18n.PropertyShow()
 	}
 	count := len(model.HiddenFields) + len(model.SystemFields)
-	header := ui.ButtonBase().Key("property-hidden-toggle").Style(s.Width(s.Fill), s.Height(eyebrowRowHeight), s.NoShrink(true), s.Radius(6), s.Padding(0, rowPad), s.Gap(8), s.Align(s.Center)).Label(label)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if header.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		header.Background(appearance.RowHover(s.Palette.SurfaceHover))
-	}
+	header := ui.ButtonBase().Key("property-hidden-toggle").Style(
+		s.Width(s.Fill), s.Height(eyebrowRowHeight), s.NoShrink(true), s.Radius(6),
+		s.Padding(0, rowPad), s.Gap(8), s.Align(s.Center),
+		s.Hover(s.Background(appearance.RowHover(s.Palette.SurfaceHover))),
+	).Label(label)
 	header.OnClick(func() { dispatchAction(dispatch, Action{Kind: ToggleHiddenSection}) })
 	header.Children(func() {
 		glyph := componenticons.Chevron()
@@ -823,83 +846,117 @@ func renderHiddenFields(model ViewModel, dispatch func(Action)) {
 	})
 }
 
-func renderAddForm(draft AddDraft, dispatch func(Action)) {
+func renderAddForm(model ViewModel, dispatch func(Action)) {
 	c := ui.Current()
 	t := c.Theme()
+	key, value := model.addKeyDraft(), model.addValueDraft()
+	kind := model.addKindDraft()
+	kindLabel := func() string { return fieldKindLabel(kind.Get()) }
 	sectionHeader(t, i18n.PropertyAdd(), 0)
 	ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-		key, value := draft.Key, draft.Value
-		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep key in a *ui.Signal and pass it
-		ui.TextInput(&key).
+		ui.TextInput(key).
 			Placeholder(i18n.PropertyName()).Key("property-add-key").Style(s.Width(s.Fill), s.Height(32)).
 			Label(i18n.PropertyName())
-		kindLabel := fieldKindLabel(draft.Kind)
-		kind := ui.ButtonBase().Label(kindLabel).Style(s.Height(28), s.Radius(7), s.Padding(0, 8))
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		if kind.Hovered() {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			kind.Background(s.Palette.SurfaceHover)
-		}
-		kind.Menu(func(m *ui.Menu) {
+		kindButton := ui.ButtonBase().Style(
+			s.Height(28), s.Radius(7), s.Padding(0, 8),
+			s.Hover(s.Background(s.Palette.SurfaceHover)),
+		).Label(kindLabel())
+		kindButton.Menu(func(m *ui.Menu) {
 			for _, option := range []doctypes.PropertyKind{doctypes.KindText, doctypes.KindList, doctypes.KindCheckbox, doctypes.KindNumber, doctypes.KindDate} {
+				option := option
 				m.Item(fieldKindLabel(option)).OnClick(func() {
-					dispatchAction(dispatch, Action{Kind: AddDraftChanged, AddDraft: AddDraft{Key: key, Value: value, Kind: option}})
+					dispatchAction(dispatch, Action{Kind: AddDraftChanged, AddDraft: AddDraft{
+						Key: key.Peek(), Value: value.Peek(), Kind: option,
+					}})
 				})
 			}
 		})
-		kind.Children(func() { ui.Text(kindLabel).Style(s.FontSize(captionSize), s.TextColor(s.Palette.Text)) })
-		if draft.Kind == doctypes.KindCheckbox {
+		kindButton.Children(func() {
+			ui.Text(kindLabel).Style(s.FontSize(captionSize), s.TextColor(s.Palette.Text))
+		})
+		ui.Show(func() bool { return kind.Get() == doctypes.KindCheckbox }, func() {
 			ui.Row().Style(s.Gap(4)).Children(func() {
 				propertyButton(i18n.PropertyAddFalse(), func() {
-					dispatchAction(dispatch, Action{Kind: AddField, AddDraft: AddDraft{Key: key, Value: "false", Kind: draft.Kind}})
+					dispatchAction(dispatch, Action{Kind: AddField, AddDraft: AddDraft{
+						Key: key.Peek(), Value: "false", Kind: doctypes.KindCheckbox,
+					}})
 				})
 				propertyButton(i18n.PropertyAddTrue(), func() {
-					dispatchAction(dispatch, Action{Kind: AddField, AddDraft: AddDraft{Key: key, Value: "true", Kind: draft.Kind}})
+					dispatchAction(dispatch, Action{Kind: AddField, AddDraft: AddDraft{
+						Key: key.Peek(), Value: "true", Kind: doctypes.KindCheckbox,
+					}})
 				})
 			})
-		} else {
-			placeholder := i18n.PropertyValuePlaceholder()
-			if draft.Kind == doctypes.KindList {
-				placeholder = i18n.PropertyListValuePlaceholder()
-			} else if draft.Kind == doctypes.KindDate {
-				placeholder = i18n.PropertyDateValuePlaceholder()
+		}, func() {
+			placeholder := func() string {
+				switch kind.Get() {
+				case doctypes.KindList:
+					return i18n.PropertyListValuePlaceholder()
+				case doctypes.KindDate:
+					return i18n.PropertyDateValuePlaceholder()
+				default:
+					return i18n.PropertyValuePlaceholder()
+				}
 			}
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep value in a *ui.Signal and pass it
-			ui.TextInput(&value).
+			ui.TextInput(value).
 				Placeholder(placeholder).OnSubmit(func() {
-				dispatchAction(dispatch, Action{Kind: AddField, AddDraft: AddDraft{Key: key, Value: value, Kind: draft.Kind}})
+				dispatchAction(dispatch, Action{Kind: AddField, AddDraft: AddDraft{
+					Key: key.Peek(), Value: value.Peek(), Kind: kind.Peek(),
+				}})
 			}).Key("property-add-value").Style(s.Width(s.Fill), s.Height(32)).
 				Label(i18n.PropertyValue())
 
 			ui.Row().Style(s.Gap(4)).Children(func() {
 				propertyButton(i18n.CommonAdd(), func() {
-					dispatchAction(dispatch, Action{Kind: AddField, AddDraft: AddDraft{Key: key, Value: value, Kind: draft.Kind}})
+					dispatchAction(dispatch, Action{Kind: AddField, AddDraft: AddDraft{
+						Key: key.Peek(), Value: value.Peek(), Kind: kind.Peek(),
+					}})
 				})
 				propertyButton(i18n.CommonCancel(), func() {
 					dispatchAction(dispatch, Action{Kind: CloseAddForm})
 				})
 			})
-		}
-		if key != draft.Key || value != draft.Value {
-			dispatchAction(dispatch, Action{Kind: AddDraftChanged, AddDraft: AddDraft{Key: key, Value: value, Kind: draft.Kind}})
-		}
+		})
+		watchAddDraft(key, value, kind, dispatch)
 	})
+}
+
+// watchAddDraft reports each key or value edit, preserving the other two
+// fields of the draft as the old per-frame comparison did.
+func watchAddDraft(key, value *ui.Signal[string], kind *ui.Signal[doctypes.PropertyKind], dispatch func(Action)) {
+	lastKey, lastValue := key.Peek(), value.Peek()
+	report := func() {
+		k, v := key.Peek(), value.Peek()
+		if k == lastKey && v == lastValue {
+			return
+		}
+		lastKey, lastValue = k, v
+		dispatchAction(dispatch, Action{Kind: AddDraftChanged, AddDraft: AddDraft{
+			Key: k, Value: v, Kind: kind.Peek(),
+		}})
+	}
+	ui.Watch(key.Get, func(string, string) { report() })
+	ui.Watch(value.Get, func(string, string) { report() })
 }
 
 func renderSourceEditor(model ViewModel, dispatch func(Action)) {
 	c := ui.Current()
 	t := c.Theme()
-	draft := model.SourceDraft
+	draft := model.sourceDraftText()
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Padding(panelPad), s.Gap(8)).Children(func() {
 		ui.Text(i18n.PropertyYAMLDetail()).Style(s.Width(s.Fill), s.FontSize(captionSize), s.TextColor(appearance.SectionLabel(t.Dark)))
-		// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep draft in a *ui.Signal and pass it
-		ui.TextArea(&draft).Key("properties-yaml-source").Style(s.Grow(1), s.MinHeight(120), s.Width(s.Fill), s.Font("monospace")).Label(i18n.PropertyYAMLSource())
-		if draft != model.SourceDraft {
-			dispatchAction(dispatch, Action{Kind: SourceDraftChanged, Value: draft})
-		}
+		ui.TextArea(draft).Key("properties-yaml-source").Style(s.Grow(1), s.MinHeight(120), s.Width(s.Fill), s.Font("monospace")).Label(i18n.PropertyYAMLSource())
+		last := draft.Peek()
+		ui.Watch(draft.Get, func(value string, _ string) {
+			if value == last {
+				return
+			}
+			last = value
+			dispatchAction(dispatch, Action{Kind: SourceDraftChanged, Value: value})
+		})
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
 			propertyButton(i18n.PropertyApplySource(), func() {
-				dispatchAction(dispatch, Action{Kind: ApplySource, Value: draft})
+				dispatchAction(dispatch, Action{Kind: ApplySource, Value: draft.Peek()})
 			})
 		})
 	})
@@ -980,4 +1037,17 @@ func dispatchAction(dispatch func(Action), action Action) {
 	if dispatch != nil {
 		dispatch(action)
 	}
+}
+
+// watchDraft reports each edit the field's signal receives. The input owns the
+// signal, so the host hears typing without the view being rebuilt.
+func watchDraft(draft *ui.Signal[string], fieldKey string, dispatch func(Action)) {
+	last := draft.Peek()
+	ui.Watch(draft.Get, func(value string, _ string) {
+		if value == last {
+			return
+		}
+		last = value
+		dispatchAction(dispatch, Action{Kind: DraftChanged, FieldKey: fieldKey, Value: value})
+	})
 }

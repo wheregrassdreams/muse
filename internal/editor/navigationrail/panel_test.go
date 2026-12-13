@@ -79,7 +79,7 @@ func newPanelHarnessThemed(t *testing.T, headings, active int, width, height flo
 				OpenSidebar: func() { h.opened++ },
 			}, preview, jump)
 		})
-	}, int(width), int(height), ui.TesterOptions{})
+	}, width, height, ui.TesterOptions{})
 	if scale != 1 {
 		h.tt.SetScale(scale)
 	}
@@ -96,7 +96,7 @@ func (h *panelHarness) toothY(i int) float32 { return h.strip.Y + h.ys[i] }
 
 // hoverTooth rests the pointer on one tooth.
 func (h *panelHarness) hoverTooth(i int) {
-	h.tt.Move(h.toothX(), h.toothY(i))
+	h.tt.MoveTo(ui.Point{X: h.toothX(), Y: h.toothY(i)})
 	h.tt.Frame()
 }
 
@@ -217,7 +217,7 @@ func TestThePanelHoversTheRowUnderThePointer(t *testing.T) {
 		return lumaDelta(pixelAt(h.tt.Image(), int(h.rowRightX()), int(h.rowY(row))), paper)
 	}
 	// Rest on row 6.
-	h.tt.Move(h.snap().PanelRect.X+80, h.rowY(6))
+	h.tt.MoveTo(ui.Point{X: h.snap().PanelRect.X + 80, Y: h.rowY(6)})
 	h.tt.Frame()
 	h.tt.Frame()
 	if got := h.snap().PanelHoverRow; got != 6 {
@@ -234,7 +234,7 @@ func TestThePanelHoversTheRowUnderThePointer(t *testing.T) {
 		t.Fatalf("row 8 is washed with no pointer and no selection (delta %.1f)", other)
 	}
 	// Rest on the active row: one mark, the selection.
-	h.tt.Move(h.snap().PanelRect.X+80, h.rowY(2))
+	h.tt.MoveTo(ui.Point{X: h.snap().PanelRect.X + 80, Y: h.rowY(2)})
 	h.tt.Frame()
 	h.tt.Frame()
 	if got := h.snap().PanelHoverRow; got != 2 {
@@ -261,14 +261,14 @@ func TestUsingARowKeepsThePanelOpen(t *testing.T) {
 	h.tt.Frame()
 	scrollBefore := h.snap().PanelScroll
 	x, y := h.snap().PanelRect.X+80, h.rowY(5)
-	h.tt.Move(x, y)
+	h.tt.MoveTo(ui.Point{X: x, Y: y})
 	h.tt.Frame()
 	// The hover rectangle is derived from the scroller's pointer, so it lands a
 	// frame after the move. Take the baseline once the pointer's row is drawn,
 	// then the click's only visible change is the wash.
 	h.tt.Frame()
 	before := h.tt.Image()
-	h.tt.ClickAt(x, y)
+	h.tt.ClickAt(ui.Point{X: x, Y: y})
 	h.tt.Frame()
 	if len(h.jumped) != 1 || h.jumped[0] != h.frame.Items[5].Offset {
 		t.Fatalf("jumped to %v, want the row's offset %d", h.jumped, h.frame.Items[5].Offset)
@@ -402,7 +402,7 @@ func TestThePanelFadesOnItsOwnTrack(t *testing.T) {
 		t.Fatalf("the open ink is %.2f, want 1", got)
 	}
 	// Leave; after the grace the ink must still be part-way through its fade.
-	h.tt.Move(4, 4)
+	h.tt.MoveTo(ui.Point{X: 4, Y: 4})
 	h.tt.Frame()
 	h.tt.Frame()
 	h.tt.Advance(PanelGrace + 30*time.Millisecond)
@@ -427,9 +427,9 @@ func TestTheActionRowShowsTheOutlineOrSaysItIsThere(t *testing.T) {
 	h.settle()
 	s := h.snap()
 	actionY := s.PanelRect.Y + s.PanelRect.H - PanelPad - PanelRowHeight/2
-	h.tt.Move(s.PanelRect.X+80, actionY)
+	h.tt.MoveTo(ui.Point{X: s.PanelRect.X + 80, Y: actionY})
 	h.tt.Frame()
-	h.tt.ClickAt(s.PanelRect.X+80, actionY)
+	h.tt.ClickAt(ui.Point{X: s.PanelRect.X + 80, Y: actionY})
 	h.tt.Frame()
 	if h.opened != 1 {
 		t.Fatalf("the action row opened the outline %d times, want 1", h.opened)
@@ -439,9 +439,9 @@ func TestTheActionRowShowsTheOutlineOrSaysItIsThere(t *testing.T) {
 	h2.hoverTooth(2)
 	h2.settle()
 	s2 := h2.snap()
-	h2.tt.Move(s2.PanelRect.X+80, s2.PanelRect.Y+s2.PanelRect.H-PanelPad-PanelRowHeight/2)
+	h2.tt.MoveTo(ui.Point{X: s2.PanelRect.X + 80, Y: s2.PanelRect.Y + s2.PanelRect.H - PanelPad - PanelRowHeight/2})
 	h2.tt.Frame()
-	h2.tt.ClickAt(s2.PanelRect.X+80, s2.PanelRect.Y+s2.PanelRect.H-PanelPad-PanelRowHeight/2)
+	h2.tt.ClickAt(ui.Point{X: s2.PanelRect.X + 80, Y: s2.PanelRect.Y + s2.PanelRect.H - PanelPad - PanelRowHeight/2})
 	h2.tt.Frame()
 	if h2.opened != 0 {
 		t.Fatalf("the action row acted while the outline was already in the sidebar (%d)", h2.opened)
@@ -488,7 +488,7 @@ func TestThePanelSitsOnTheRailColumn(t *testing.T) {
 // the wash sits on the same heading's row once it opens.
 func TestTheRailAndThePanelAgreeOnTheActiveHeading(t *testing.T) {
 	h := newPanelHarness(t, 10, 4, panelWindowW, panelWindowH)
-	h.tt.Move(4, 4)
+	h.tt.MoveTo(ui.Point{X: 4, Y: 4})
 	h.tt.Frame()
 	paper := appearance.Paper(true)
 	bright := -1
@@ -531,7 +531,7 @@ func TestTheTriggerIsTheTeethBandNotTheColumn(t *testing.T) {
 			t.Fatalf("%s: %.1f must still be inside the rail's column %.1f..%.1f",
 				tc.name, tc.y, h.strip.Y, h.strip.Y+h.strip.H)
 		}
-		h.tt.Move(x, tc.y)
+		h.tt.MoveTo(ui.Point{X: x, Y: tc.y})
 		h.tt.Frame()
 		if got := h.snap().Hover; got != -1 {
 			t.Fatalf("%s: hovered heading %d, want none", tc.name, got)
@@ -543,7 +543,7 @@ func TestTheTriggerIsTheTeethBandNotTheColumn(t *testing.T) {
 		}
 	}
 	near := h.toothY(0) + TickHeight/2 + 3
-	h.tt.Move(x, near)
+	h.tt.MoveTo(ui.Point{X: x, Y: near})
 	h.tt.Frame()
 	if got := h.snap().Hover; got != 0 {
 		t.Fatalf("3 DIP from the first tooth hovered %d, want 0", got)

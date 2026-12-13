@@ -39,7 +39,7 @@ func TestHandleConsumesDetachedFrameAndTypedNavigationActions(t *testing.T) {
 	index := 2
 	x := bounds.X + bounds.W - Inset - Width/2
 	y := bounds.Y + Inset + ys[index]
-	tester.Move(x, y)
+	tester.MoveTo(ui.Point{X: x, Y: y})
 	tester.Frame()
 	if got := handle.Snapshot().Hover; got != index {
 		t.Fatalf("hovered item = %d, want %d", got, index)
@@ -49,7 +49,7 @@ func TestHandleConsumesDetachedFrameAndTypedNavigationActions(t *testing.T) {
 	if len(host.previews) != 0 {
 		t.Fatalf("hovering asked for previews %v; the card is retired", host.previews)
 	}
-	tester.ClickAt(x, y)
+	tester.ClickAt(ui.Point{X: x, Y: y})
 	tester.Frame()
 	if len(host.jumpOffsets) != 1 || host.jumpOffsets[0] != host.frame.Items[index].Offset || host.jumpRevs[0] != host.frame.Revision {
 		t.Fatalf("jump offsets = %v, want heading offset %d", host.jumpOffsets, host.frame.Items[index].Offset)

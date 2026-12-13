@@ -106,7 +106,7 @@ func renderRailAppearance(t *testing.T, dir, name string, dark bool) {
 
 	// A pointer in the page's far corner is inside the editor but over no
 	// tooth.
-	tt.Move(10, 10)
+	tt.MoveTo(ui.Point{X: 10, Y: 10})
 	settle()
 	rest := shot("rest")
 	assertRailRhythm(t, name, rest, strip, ys, pitch)
@@ -115,7 +115,7 @@ func renderRailAppearance(t *testing.T, dir, name string, dark bool) {
 
 	x := strip.X + strip.W - TickLength/2
 	for i, state := range []string{"hover1", "hover2", "hover3"} {
-		tt.Move(x, strip.Y+ys[i])
+		tt.MoveTo(ui.Point{X: x, Y: strip.Y + ys[i]})
 		settle()
 		img := shot(state)
 		want := [3]string{"inactive", "active", "inactive"}
