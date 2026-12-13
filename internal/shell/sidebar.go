@@ -324,7 +324,11 @@ func (a *App) expandSidebarFolder(relative string) {
 		return
 	}
 	a.features.fileTree.SetExpanded(absolute, true)
+	// The tree state is the source of truth, but the sidebar is retained:
+	// expanding a folder rebuilds its rows, while a repaint alone leaves the
+	// children unbuilt. Ask for the build, then the frame.
 	a.sidebar.drop = sidebar.DropState{}
+	a.refreshSidebar()
 	a.invalidate()
 }
 

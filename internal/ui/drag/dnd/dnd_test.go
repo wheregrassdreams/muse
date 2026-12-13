@@ -193,3 +193,36 @@ func TestOverFollowsTheCarryUntilTheDrop(t *testing.T) {
 		t.Fatalf("over still carries %+v after the drop", got)
 	}
 }
+
+// A zone whose target depends on where in it the pointer is released gets the
+// release point: the tree's row bands judge from DropAt, not from a hover
+// coordinate the toolkit may not have reported yet.
+func TestTakesHandsTheReleasePointToDropAt(t *testing.T) {
+	var droppedAt ui.Point
+	var dropped Carried
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Gap(10), s.Padding(20)).Children(func() {
+			Carries(ui.Box().Style(s.Width(80), s.Height(30)).Label("source"), Item{Kind: Note, ID: "note.md"}, FromTree)
+			zone := ui.Box().Style(s.Width(200), s.Height(90)).Label("banded")
+			Takes(zone, Zone{
+				Accepts: []Kind{Note},
+				DropAt: func(carried Carried, at ui.Point) {
+					dropped, droppedAt = carried, at
+				},
+			})
+		})
+	}, 320, 240)
+	tester.Frame()
+	source, _ := tester.Find("source")
+	zone, _ := tester.Find("banded")
+	to := rect{zone.X + zone.W - 12, zone.Y + zone.H - 10}
+	dragWith(tester, rect{source.X + 10, source.Y + 10}, to)
+	tester.Frame()
+
+	if dropped.ID != "note.md" {
+		t.Fatalf("DropAt got %+v", dropped)
+	}
+	if droppedAt.X != to.x || droppedAt.Y != to.y {
+		t.Fatalf("DropAt point = %+v, want %+v", droppedAt, to)
+	}
+}

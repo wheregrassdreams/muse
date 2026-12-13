@@ -138,21 +138,66 @@ type BarDrag struct {
 // folder it is resting on, and since when. A drag that rests on a closed
 // folder opens it, so its contents can be reached without letting go.
 type DropState struct {
+	// SpringPath and SpringAt report the closed folder the drag is resting
+	// on. Spring owns the timer; these two are the same fact for a view or a
+	// test to read without reaching into the timer.
 	SpringPath string
 	SpringAt   time.Time
-	// OverPath is the row the drag is over this frame, set by that row's own
-	// zone and cleared by the tree at each frame's start. It is how an
-	// expanded folder's scope container learns the pointer is among its
-	// descendants: the innermost zone wins the pointer, so the container is
-	// never asked — its descendants tell it.
-	OverPath string
-	// OverInside is whether that row judges the pointer to be on its inside
+	// Spring is the resting hover that opens a closed folder. It lives with
+	// the host so the wait survives a rebuilt view and is cancelled when the
+	// drag leaves, not by a frame that finds nothing.
+	Spring *dnd.SpringLoad
+	// OverPath is the row the drag is over, set by that row's own zone as
+	// the pointer moves and cleared when it leaves. It is how an expanded
+	// folder's scope container learns the pointer is among its descendants:
+	// the innermost zone wins the pointer, so the container is never asked —
+	// its descendants tell it. It is a signal because the retained view must
+	// follow the pointer without a rebuild; read it through OverPath.
+	overPath *ui.Signal[string]
+	// overInside is whether that row judges the pointer to be on its inside
 	// band — a folder row's top and bottom slivers mean "beside it", and a
 	// scope must not light for a drop that would not land in it.
-	OverInside bool
-	// seen is this frame's report: a row that claims the spring sets it, and
-	// the tree clears the spring when no row did.
-	seen bool
+	overInside *ui.Signal[bool]
+}
+
+// OverPath is the row the drag is over, or "".
+func (d *DropState) OverPath() string {
+	if d == nil || d.overPath == nil {
+		return ""
+	}
+	return d.overPath.Get()
+}
+
+// OverInside is whether the row the drag is over holds it inside its band.
+func (d *DropState) OverInside() bool {
+	return d != nil && d.overInside != nil && d.overInside.Get()
+}
+
+// overPeek reads the over state without subscribing: a painter runs outside
+// the reactive graph.
+func (d *DropState) overPeek() (string, bool) {
+	if d == nil || d.overPath == nil {
+		return "", false
+	}
+	return d.overPath.Peek(), d.overInside.Peek()
+}
+
+// SetOver reports where the drag is. Writing the same report twice is a
+// no-op, so a still pointer does not wake the view.
+func (d *DropState) SetOver(path string, inside bool) {
+	if d == nil {
+		return
+	}
+	if d.overPath == nil {
+		d.overPath = ui.NewSignal("")
+		d.overInside = ui.NewSignal(false)
+	}
+	if d.overPath.Peek() != path {
+		d.overPath.Set(path)
+	}
+	if d.overInside.Peek() != inside {
+		d.overInside.Set(inside)
+	}
 }
 
 // Labels carries the visible text of the sidebar. Empty fields fall back to
@@ -1166,19 +1211,10 @@ func drawFolderIcon(line ui.Element, row TreeRow, tint s.Color) {
 func treeRows(rows []TreeRow, rename *RenameEdit, reflow *dnd.Reflow, drop *DropState, moveFolders func() []string, labels Labels, dispatch func(Action)) {
 	c := ui.Current()
 	now := c.Now()
-	if drop != nil {
-		// A row that wants the spring claims it below; no claim means the drag
-		// left the folder it was opening. The over-path is the same kind of
-		// per-frame report: this frame's hovered row sets it below, and the
-		// expanded folder's container reads it after its children have built.
-		drop.seen = false
-		drop.OverPath, drop.OverInside = "", false
-		defer func() {
-			if !drop.seen {
-				drop.SpringPath, drop.SpringAt = "", time.Time{}
-			}
-		}()
-	}
+	// The hover and spring state is the host's, reported by the rows' own
+	// drag events. A view runs once here, so clearing it at build time would
+	// wipe what an event set after the previous frame — the wait would never
+	// survive from "the drag rests" to "the folder opens".
 	if len(rows) == 0 {
 		ui.Row().Style(s.Width(s.Fill), s.Padding(8, 8)).Children(func() {
 			// TODO(mygo 1.0): .TextColor(s.Palette.TextMuted.Alpha(0.8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -1256,7 +1292,15 @@ func renderTreeRuns(rows []TreeRow, from, childDepth int, now time.Time, rename 
 			// a row's band or a nested folder's box — is the one that stays.
 			ui.Effect(func() {
 				if dropping.Get() && drop != nil {
-					drop.OverPath, drop.OverInside = folder.Path, true
+					drop.SetOver(folder.Path, true)
+				}
+			})
+			// The container's own report is cleared when the pointer leaves
+			// the whole body; a child row reports its own place while it is
+			// under the hand, and this must not wipe that answer.
+			box.OnDragOver(func(_ dnd.Carried, in bool) {
+				if !in && drop != nil && drop.OverPath() == folder.Path {
+					drop.SetOver("", false)
 				}
 			})
 			box.Children(func() {
@@ -1278,24 +1322,24 @@ func renderTreeRuns(rows []TreeRow, from, childDepth int, now time.Time, rename 
 			// a drop that would land in this folder. A deeper expanded
 			// folder's own box wins the pointer over this one: deepest box
 			// on the deepest folder.
-			onRow := drop != nil && drop.OverPath == folder.Path && drop.OverInside
-			onChildBeside := drop != nil && !drop.OverInside &&
-				path.Dir(drop.OverPath) == folder.Path
-			ui.Show(func() bool { return dropping.Get() || onRow || onChildBeside }, func() {
-				// The dashed box is the folder's whole visible body — its
-				// row and its descendants — painted in this element's own
-				// space, where the rect and the painter cannot disagree.
-				// Its left edge is the folder row's own content edge, so the
-				// box follows the hierarchy's indent and a nested folder's
-				// box sits inside its ancestor's.
-				box.DrawOver(func(p *ui.Painter, body ui.Rect) {
-					left := float32(max(folder.Depth, 0)) * rowIndent
-					scope := ui.Rect{
-						X: body.X + left, Y: body.Y,
-						W: max(body.W-left-rowWashInset(c.Theme()), 0), H: body.H,
-					}
-					dnd.DropOverlay(p, scope, rowRadius, c.Theme().Dark)
-				})
+			// The dashed box is the folder's whole visible body — its row
+			// and its descendants — painted in this element's own space,
+			// where the rect and the painter cannot disagree. Its left edge
+			// is the folder row's own content edge, so the box follows the
+			// hierarchy's indent and a nested folder's box sits inside its
+			// ancestor's. The painter stays registered and asks the live
+			// state whether to paint: a Show around DrawOver would leave the
+			// last callback on the retained node after it turned false.
+			box.DrawOver(func(p *ui.Painter, body ui.Rect) {
+				if !dropping.Peek() && !scopeOver(drop, folder.Path) {
+					return
+				}
+				left := float32(max(folder.Depth, 0)) * rowIndent
+				scope := ui.Rect{
+					X: body.X + left, Y: body.Y,
+					W: max(body.W-left-rowWashInset(c.Theme()), 0), H: body.H,
+				}
+				dnd.DropOverlay(p, scope, rowRadius, c.Theme().Dark)
 			})
 			continue
 		}
@@ -1333,7 +1377,7 @@ const (
 	// springDelay is how long a drag rests on a closed folder before it opens.
 	// Long enough not to open folders a drag only passes over, short enough to
 	// reach a note two levels down without waiting on purpose.
-	springDelay = 500 * time.Millisecond
+	springDelay = dnd.SpringDelay
 )
 
 // treeDropPlace is where a drop on a row would put what it carries: the folder
@@ -1392,32 +1436,51 @@ func (p treeDropPlace) refuses(id string) bool {
 	return dir == p.target
 }
 
-// springOpen opens a closed folder a drag is resting inside, and holds the
-// wait across frames so a still pointer is what opens it, not a frame rate.
-func springOpen(drop *DropState, row TreeRow, dispatch func(Action)) {
-	c := ui.Current()
-	if drop == nil || !row.Directory || row.Expanded {
+// springOpen arms the resting hover that opens a closed folder. The wait is a
+// dnd.SpringLoad timer owned by the host's DropState, so a still pointer opens
+// the folder after springDelay and a rebuilt view does not restart the wait.
+func springOpen(c *ui.Context, drop *DropState, row TreeRow, dispatch func(Action)) {
+	if c == nil || drop == nil || !row.Directory || row.Expanded {
 		return
+	}
+	if drop.Spring == nil {
+		drop.Spring = dnd.NewSpringLoad()
 	}
 	now := c.Now()
-	drop.seen = true
-	if drop.SpringPath != row.Path {
+	before := drop.Spring.Target()
+	drop.Spring.Hover(c, row.Path, func(target string) {
+		// The host's expansion of the folder is what the callback asks for.
+		// SpringLoad clears the wait before it calls this, and the host may
+		// replace the DropState that holds it, so only the path is reported.
+		drop.SpringPath, drop.SpringAt = "", time.Time{}
+		emit(dispatch, Action{Kind: ExpandFolder, Path: target})
+	})
+	if drop.Spring.Target() == row.Path && before != row.Path {
 		drop.SpringPath, drop.SpringAt = row.Path, now
 	}
-	if waited := now.Sub(drop.SpringAt); waited < springDelay {
-		// The wait is a timer now: the callback checks the hand is still on
-		// the same folder before it opens it.
-		c.After(springDelay-waited, func() {
-			if drop.SpringPath != row.Path {
-				return
-			}
-			drop.SpringPath, drop.SpringAt = "", time.Time{}
-			emit(dispatch, Action{Kind: ExpandFolder, Path: row.Path})
-		})
+}
+
+// scopeOver reports whether the drag's live place says the folder's scope
+// should paint: the folder's own row holds the inside band, or a direct
+// child's beside band would land in it.
+func scopeOver(drop *DropState, folder string) bool {
+	if drop == nil {
+		return false
+	}
+	overPath, overInside := drop.overPeek()
+	return overPath == folder && overInside ||
+		!overInside && path.Dir(overPath) == folder
+}
+
+// springCancel stops a wait a drag is no longer resting on.
+func springCancel(drop *DropState) {
+	if drop == nil {
 		return
 	}
+	if drop.Spring != nil {
+		drop.Spring.Leave()
+	}
 	drop.SpringPath, drop.SpringAt = "", time.Time{}
-	emit(dispatch, Action{Kind: ExpandFolder, Path: row.Path})
 }
 
 // treeRenameRow is a tree line whose own title is the field: same height,
@@ -1513,9 +1576,14 @@ func treeRow(row TreeRow, rowIdx int, drop *DropState, moveFolders func() []stri
 	// and a drop that rests on it belongs to the folder around it, which is
 	// the expanded folder's container's job — so file rows take no zone and
 	// can never steal the judgment from the folder that owns the subtree.
-	place := treeDropPlace{}
-	judged, accepted := false, false
+	var place treeDropPlace
 	var dropping *ui.Signal[bool]
+	// insideBand is the half of the judgment that needs the pointer's place:
+	// OnDragOver arrives before OnDragMove on entry, so a Refuse that read
+	// the band would always see the zero value and refuse every row. The
+	// band is therefore judged on OnDragMove, and DropAt judges the release
+	// point again, where the toolkit gives it.
+	insideBand := ui.NewSignal(false)
 	// A file row deeper than the root takes no zone: it holds nothing, and
 	// a drop resting on it belongs to the expanded folder whose subtree it
 	// sits in — that folder's container is the innermost zone there, and
@@ -1530,65 +1598,91 @@ func treeRow(row TreeRow, rowIdx int, drop *DropState, moveFolders func() []stri
 		if row.Directory && row.Depth > 0 {
 			line.HitTest(func(x, _ float32, _ ui.Rect) bool { return x >= folderScopeLeft(row.Depth) })
 		}
-		var dragY float32
-		var dragOver bool
-		line.OnDragMove(func(_ dnd.Carried, at ui.Point) {
-			if _, y, ok := line.WindowToLocal(at.X, at.Y); ok {
-				dragY, dragOver = y, true
+		line.OnDragMove(func(carried dnd.Carried, at ui.Point) {
+			_, y, ok := line.WindowToLocal(at.X, at.Y)
+			if !ok {
+				return
+			}
+			place = placeOf(row, y, rowHeight)
+			// The band edge forgives: the inside and beside answers light
+			// different indicators, so while the hand rests on the same row
+			// it held last, a judgment within a few pixels of the edge keeps
+			// the judgment it had.
+			if drop != nil && drop.OverPath() == row.Path && place.inside != drop.OverInside() {
+				edge := float32(rowHeight) * rowInsideBand
+				if y >= edge-rowBandStay && y <= edge+rowBandStay ||
+					y >= rowHeight-edge-rowBandStay && y <= rowHeight-edge+rowBandStay {
+					place.inside, place.target = drop.OverInside(), func() string {
+						if drop.OverInside() {
+							return row.Path
+						}
+						if dir := path.Dir(row.Path); dir != "." && dir != "/" {
+							return dir
+						}
+						return ""
+					}()
+				}
+			}
+			accepted := !place.refuses(carried.ID)
+			insideBand.Set(accepted && place.inside)
+			if drop != nil {
+				if accepted && place.inside {
+					drop.SetOver(row.Path, true)
+				} else if drop.OverPath() == row.Path {
+					drop.SetOver("", false)
+				}
+			}
+			if accepted && place.inside && row.Directory && !row.Expanded {
+				springOpen(c, drop, row, dispatch)
+			} else if drop != nil && drop.SpringPath == row.Path {
+				springCancel(drop)
 			}
 		})
-		decide := func(carried dnd.Carried) bool {
-			// A zone is asked before its kinds are: a tab names no path to move.
-			if carried.Kind != dnd.Note && carried.Kind != dnd.File && carried.Kind != dnd.Folder {
-				return true
+		line.OnDragOver(func(_ dnd.Carried, in bool) {
+			if in {
+				// The band is not known until OnDragMove, which the toolkit
+				// calls after this on entry; the move sets it.
+				return
 			}
-			if !judged {
-				judged = true
-				y, over := dragY, dragOver
-				if !over {
-					return true
-				}
-				place = placeOf(row, y, rowHeight)
-				// The band edge forgives: the inside and beside answers light
-				// different indicators, so while the hand rests on the same
-				// row it held last frame, a judgment within a few pixels of
-				// the edge keeps the judgment it had.
-				if drop != nil && drop.OverPath == row.Path && place.inside != drop.OverInside {
-					edge := float32(rowHeight) * rowInsideBand
-					if y >= edge-rowBandStay && y <= edge+rowBandStay ||
-						y >= rowHeight-edge-rowBandStay && y <= rowHeight-edge+rowBandStay {
-						place.inside, place.target = drop.OverInside, func() string {
-							if drop.OverInside {
-								return row.Path
-							}
-							if dir := path.Dir(row.Path); dir != "." && dir != "/" {
-								return dir
-							}
-							return ""
-						}()
-					}
-				}
-				accepted = !place.refuses(carried.ID)
-				if accepted {
-					if drop != nil {
-						drop.OverPath, drop.OverInside = row.Path, place.inside
-					}
-					if place.inside {
-						springOpen(drop, row, dispatch)
-					}
-				}
+			insideBand.Set(false)
+			if drop == nil {
+				return
 			}
-			return !accepted
-		}
+			if drop.OverPath() == row.Path {
+				drop.SetOver("", false)
+			}
+			if drop.SpringPath == row.Path {
+				springCancel(drop)
+			}
+		})
 		dropping = dnd.Takes(line, dnd.Zone{
 			Accepts: []dnd.Kind{dnd.Note, dnd.File, dnd.Folder},
-			Refuse:  decide,
-			Drop: func(carried dnd.Carried) {
-				emit(dispatch, Action{Kind: MoveInto, Path: carried.ID, TargetPath: place.target})
+			// Only the kind is refused here. The band and the home/subtree
+			// judgment need the pointer's place, which Refuse cannot see: it
+			// runs before OnDragMove on entry, so a coordinate-dependent
+			// Refuse would judge every row against y=0 and refuse the drop.
+			Refuse: func(carried dnd.Carried) bool {
+				return carried.Kind != dnd.Note && carried.Kind != dnd.File && carried.Kind != dnd.Folder
+			},
+			DropAt: func(carried dnd.Carried, at ui.Point) {
+				if drop != nil && drop.SpringPath == row.Path {
+					springCancel(drop)
+				}
+				_, y, ok := line.WindowToLocal(at.X, at.Y)
+				if !ok {
+					return
+				}
+				released := placeOf(row, y, rowHeight)
+				if released.refuses(carried.ID) {
+					return
+				}
+				emit(dispatch, Action{Kind: MoveInto, Path: carried.ID, TargetPath: released.target})
 			},
 		})
 	}
-	inside := func() bool { return dropping != nil && dropping.Get() && place.inside && !row.Expanded }
+	inside := func() bool {
+		return dropping != nil && dropping.Get() && insideBand.Get() && !row.Expanded
+	}
 	switch {
 	case row.Selected:
 		rowWash(line, theme.RowSelected(dark), rowRadius, t)
@@ -1606,14 +1700,15 @@ func treeRow(row TreeRow, rowIdx int, drop *DropState, moveFolders func() []stri
 			}
 			return s.Attr{}
 		}))
-		ui.Show(inside, func() {
-			line.DrawOver(func(p *ui.Painter, box ui.Rect) {
-				left := folderScopeLeft(row.Depth)
-				dnd.DropOverlay(p, ui.Rect{
-					X: box.X + left, Y: box.Y,
-					W: max(box.W-left-rowWashInset(t), 0), H: box.H,
-				}, rowRadius, dark)
-			})
+		line.DrawOver(func(p *ui.Painter, box ui.Rect) {
+			if !inside() {
+				return
+			}
+			left := folderScopeLeft(row.Depth)
+			dnd.DropOverlay(p, ui.Rect{
+				X: box.X + left, Y: box.Y,
+				W: max(box.W-left-rowWashInset(t), 0), H: box.H,
+			}, rowRadius, dark)
 		})
 	}
 	if row.Directory {
@@ -1687,7 +1782,7 @@ func treeRow(row TreeRow, rowIdx int, drop *DropState, moveFolders func() []stri
 	}
 	line.Children(func() {
 		if dropping != nil {
-			ui.Show(func() bool { return dropping.Get() && !place.inside }, func() {
+			ui.Show(func() bool { return dropping.Get() && !insideBand.Get() }, func() {
 				// A line at the row's edge says the item joins this level, and the
 				// line's indent says which level that is.
 				y := float32(0)

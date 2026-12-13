@@ -104,15 +104,23 @@ type Zone struct {
 	// "References and referents".
 	SourceFamilies []string
 	// Refuse rejects an item the zone would otherwise take, as a folder that
-	// may not move into its own subtree.
+	// may not move into its own subtree. Refuse runs before the pointer's
+	// place inside the element is known, so it holds only judgments that do
+	// not depend on where in the element the hand is; a band that decides
+	// its target from the release point belongs in DropAt, not here.
 	Refuse func(Carried) bool
 	// Drop receives the item once, in the frame the pointer is released.
 	Drop func(Carried)
+	// DropAt receives the item and where the pointer was released, for a
+	// zone whose target depends on the point inside it — a tree row whose
+	// middle means "into this folder" and whose edges mean "beside it".
+	// Drop and DropAt are alternatives; DropAt is called when both are set.
+	DropAt func(Carried, ui.Point)
 }
 
 // Takes reports whether z would take the carried item.
 func (z Zone) Takes(c Carried) bool {
-	if z.Drop == nil {
+	if z.Drop == nil && z.DropAt == nil {
 		return false
 	}
 	if z.Refuse != nil && z.Refuse(c) {
@@ -173,19 +181,24 @@ func Carries(el ui.Element, item Item, from string) ui.Element {
 // as a folder row is inside nothing but the tree.
 func Takes(el ui.Element, z Zone) *ui.Signal[bool] {
 	over := ui.NewSignal(false)
-	if z.Drop == nil {
+	if z.Drop == nil && z.DropAt == nil {
 		return over
 	}
 	el.OnDragOver(func(c Carried, in bool) {
 		over.Set(in && z.Takes(c))
 	})
-	el.OnDrop(func(c Carried, _ ui.Point) {
+	el.OnDrop(func(c Carried, at ui.Point) {
 		// The toolkit ends the hover before the drop, but an explicit reset
 		// keeps a zone quiet if a future target reports them in another order.
 		over.Set(false)
-		if z.Takes(c) {
-			z.Drop(c)
+		if !z.Takes(c) {
+			return
 		}
+		if z.DropAt != nil {
+			z.DropAt(c, at)
+			return
+		}
+		z.Drop(c)
 	})
 	return over
 }
