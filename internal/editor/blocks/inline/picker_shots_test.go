@@ -148,7 +148,7 @@ func TestPickerShots(t *testing.T) {
 				tt := ui.NewTesterWith(func() {
 					pickerShotPage(dark, pageW, anchorX, anchorY, token)
 					Render(frame, nil)
-				}, 900, height, ui.TesterOptions{
+				}, 900, float32(height), ui.TesterOptions{
 					Preferences: ui.Preferences{ReduceMotion: true},
 					Dark:        dark,
 				})

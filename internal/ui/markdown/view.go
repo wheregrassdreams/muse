@@ -75,8 +75,6 @@ const (
 	MarkSelection
 )
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 // Options controls how a document is drawn natively.
 type Options struct {
 	// RenderBlock may replace a neutral render block with a native element.
@@ -143,10 +141,10 @@ type Options struct {
 	// source of a preview or the part of a note already read.
 	Marks []Mark
 	// BlockHandles, when non-empty, binds each top-level block's element to
-	// the matching handle (a nil entry leaves that block unbound), so a
-	// host can measure where blocks landed. The handles belong to the host
-	// and must outlive the frame.
-	BlockHandles []*ui.Handle
+	// the matching element (a nil entry leaves that block unbound), so a
+	// host can measure where blocks landed. In v1 an element lasts as long
+	// as it is mounted; the host keeps it with Element.Ref.
+	BlockHandles []*ui.Element
 	// CompactTables uses smaller table type and cell padding so a preview can
 	// show a table without the equal columns squeezing every cell into a
 	// vertical stack.
@@ -194,11 +192,14 @@ type Options struct {
 	CellEdit *CellEditor
 }
 
-// CellEditor is the table cell currently being edited in place.
+// CellEditor is the table cell currently being edited in place. Value holds
+// the draft text and WasFocus whether the field has taken the focus; both are
+// signals because the retained input follows them rather than a frame's
+// pointer.
 type CellEditor struct {
 	Row, Col int
-	Value    *string
-	WasFocus *bool
+	Value    *ui.Signal[string]
+	WasFocus *ui.Signal[bool]
 }
 
 func (o Options) withDefaults() Options {
@@ -236,15 +237,18 @@ func (o Options) withDefaults() Options {
 // of its own: a host that lets it scroll as a page — the hover card — owns
 // the one indicator, so a preview never shows two bars over the same note.
 func View(d *Doc, opts Options) ui.Element {
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if d == nil {
 		return ui.Column()
 	}
 	s := rstyle{o: opts.withDefaults()}
 	document := d.RenderDocument()
-	// TODO(mygo 1.0): .Gap(s.o.BodyFontSize * s.o.ParagraphGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Padding(s.o.Padding) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	list := ui.List(nil, len(document.Blocks), func(i int) {
+	list := ui.List(document.Blocks, func(b mdrender.Block) int {
+		return b.SourceStart
+	}, func(b mdrender.Block, row ui.ListRow) {
+		i := row.Index()
+		if i < 0 || i >= len(document.Blocks) {
+			return
+		}
 		bs := s
 		bs.first = i == 0
 		bs.afterHeading = i > 0 && document.Blocks[i-1].Kind == Heading && document.Blocks[i-1].Level != 1
@@ -255,19 +259,20 @@ func View(d *Doc, opts Options) ui.Element {
 			// A host measuring blocks gets one extra box per block, only
 			// when it asked: the editor and a plain preview keep the tree
 			// they had.
-			// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-			box := ui.Box().Bind(h)
+			box := ui.Box().Ref(h)
 			box.Children(func() { renderBlock(document.Blocks[i], 0, bs) })
 			return
 		}
 		renderBlock(document.Blocks[i], 0, bs)
-	}).Style(style.Width(style.Fill), style.Height(style.Fill), style.Gap(s.o.BodyFontSize*s.o.ParagraphGap), style.Padding(s.o.Padding)).Scrollbars(false)
-	if s.o.ContentWidth > 0 {
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .MaxWidth is an attribute now: put s.MaxWidth(…) in the element's Style, given a signal or a function of the state
-		list.MaxWidth(s.o.ContentWidth).Margin(0, style.AutoMargin)
+	})
+	attrs := []style.Attr{
+		style.Width(style.Fill), style.Height(style.Fill),
+		style.Gap(s.o.BodyFontSize * s.o.ParagraphGap), style.Padding(s.o.Padding),
 	}
-	return list
+	if s.o.ContentWidth > 0 {
+		attrs = append(attrs, style.MaxWidth(s.o.ContentWidth), style.Margin(0, style.AutoMargin))
+	}
+	return list.Style(attrs...).Scrollbars(false)
 }
 
 // BlocksView draws blocks natively as a column, without the scroll view and
@@ -275,15 +280,13 @@ func View(d *Doc, opts Options) ui.Element {
 // click can turn just that block into an input.
 func BlocksView(blocks []Block, opts Options) ui.Element {
 	s := rstyle{o: opts.withDefaults()}
-	// TODO(mygo 1.0): .Gap(s.o.BodyFontSize * s.o.ParagraphGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	return ui.Column().Style(style.Width(style.Fill), style.Gap(s.o.BodyFontSize*s.o.ParagraphGap)).Children(func() {
 		renderBlocks(mdrender.ProjectBlocks(blocks), 0, s)
 	})
 }
 
-// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
-// blockHandle returns the host's handle for top-level block i, if any.
-func (o Options) blockHandle(i int) *ui.Handle {
+// blockHandle returns the host's element for top-level block i, if any.
+func (o Options) blockHandle(i int) *ui.Element {
 	if i < 0 || i >= len(o.BlockHandles) {
 		return nil
 	}
@@ -312,6 +315,9 @@ type rstyle struct {
 	blockAt  int
 	topBlock bool
 	markTop  bool
+	// imageSrc, when set, is the source an image block draws as a binding:
+	// an animated picture returns the frame the view's clock advanced.
+	imageSrc func() ui.ImageSource
 }
 
 // headingSize is the size a heading is drawn at: the page's, or the card's
@@ -406,7 +412,6 @@ func renderBlock(b mdrender.Block, depth int, s rstyle) {
 		}
 	}
 	t := c.Theme()
-	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	switch b.Kind {
 	case Heading:
 		s.heading = true
@@ -418,32 +423,29 @@ func renderBlock(b mdrender.Block, depth int, s rstyle) {
 			pad = 0
 		}
 		if b.HasMath {
-			// TODO(mygo 1.0): .Padding(pad) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Column().Style(style.Padding(pad, 0, 0, 0)).Children(func() {
 				renderInlineMath(b.Inlines, s, s.headingSize(b.Level), HeadingWeight(b.Level), HeadingLineHeight(b.Level))
 			})
 			return
 		}
-		// TODO(mygo 1.0): .FontSize(s.headingSize(b.Level)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .FontWeight(HeadingWeight(b.Level)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .LineHeight(HeadingLineHeight(b.Level)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LineHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Padding(pad) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		el := ui.Spans(uiSpans(b.Inlines, s)).
-			Style(style.FontSize(s.headingSize(b.Level)), style.FontWeight(style.Weight(
-				HeadingWeight(b.Level))), style.Wrap(true), style.LineHeight(HeadingLineHeight(b.Level)), style.Padding(pad, 0, 0, 0))
+		attrs := []style.Attr{style.FontSize(s.headingSize(b.Level)), style.FontWeight(style.Weight(
+			HeadingWeight(b.Level))), style.Wrap(true), style.LineHeight(HeadingLineHeight(b.Level)), style.Padding(pad, 0, 0, 0)}
 		if s.o.OnBlockClick != nil {
-			// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-			el.OnClick(func() { s.o.OnBlockClick(b) }).Cursor(style.CursorText)
+			attrs = append(attrs, style.Cursor(style.CursorText))
+		}
+		el := ui.Spans(uiSpans(b.Inlines, s)).Style(attrs...)
+		if s.o.OnBlockClick != nil {
+			el.OnClick(func() { s.o.OnBlockClick(b) })
 		}
 	case Paragraph:
 		s.markTop = s.topBlock
-		// TODO(mygo 1.0): .FontSize(s.o.BodyFontSize) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .LineHeight(s.o.BodyLineHeight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LineHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		el := ui.Spans(uiSpans(b.Inlines, s)).
-			Style(style.FontSize(s.o.BodyFontSize), style.Wrap(true), style.LineHeight(s.o.BodyLineHeight))
+		attrs := []style.Attr{style.FontSize(s.o.BodyFontSize), style.Wrap(true), style.LineHeight(s.o.BodyLineHeight)}
 		if s.o.OnBlockClick != nil {
-			// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-			el.OnClick(func() { s.o.OnBlockClick(b) }).Cursor(style.CursorText)
+			attrs = append(attrs, style.Cursor(style.CursorText))
+		}
+		el := ui.Spans(uiSpans(b.Inlines, s)).Style(attrs...)
+		if s.o.OnBlockClick != nil {
+			el.OnClick(func() { s.o.OnBlockClick(b) })
 		}
 	case Code:
 		renderCode(b, s)
@@ -460,8 +462,6 @@ func renderBlock(b mdrender.Block, depth int, s rstyle) {
 		ui.Box().Style(style.Width(style.Fill), style.Height(2), style.Background(style.Palette.Border))
 	case HTML:
 		if txt := syntax.HTMLText(b.Text); strings.TrimSpace(txt) != "" {
-			// TODO(mygo 1.0): .FontSize(s.o.BodyFontSize) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .LineHeight(s.o.BodyLineHeight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LineHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(txt).Style(style.FontSize(s.o.BodyFontSize), style.TextColor(BodyTextColor(t.Dark)), style.LineHeight(s.o.BodyLineHeight))
 		}
 	case Table:
@@ -478,7 +478,6 @@ func renderBlock(b mdrender.Block, depth int, s rstyle) {
 			return
 		}
 		ui.Row().Style(style.Width(style.Fill), style.Justify(style.Center), style.Padding(8, 0)).Children(func() {
-			// TODO(mygo 1.0): .LineHeight(s.o.BodyLineHeight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LineHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.RichText(func() {
 				ui.Text(
 					TeXToUnicode(b.Text)).Style(style.Font("Georgia"),
@@ -500,7 +499,6 @@ func renderCode(b mdrender.Block, s rstyle) {
 		}
 	}
 	t := c.Theme()
-	// TODO(mygo 1.0): .Padding(s.o.BodyFontSize * 0.875) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	code := ui.Column().Style(style.Width(style.Fill), style.Gap(0), style.Padding(s.o.BodyFontSize*0.875, s.o.BodyFontSize), style.Radius(6), style.Background(CodePanelColor(t.Dark)))
 	if s.o.OnCopyCode != nil {
 		code.ContextMenu(func(m *ui.Menu) {
@@ -520,8 +518,6 @@ func renderCode(b mdrender.Block, s rstyle) {
 			return
 		}
 		for _, line := range strings.Split(text, "\n") {
-			// TODO(mygo 1.0): .Font(s.o.MonoFont) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .FontSize(s.o.BodyFontSize * 0.875) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Spans(highlighter.Line(line)).
 				Style(style.Font(s.o.MonoFont), style.FontSize(s.o.BodyFontSize*0.875), style.LineHeight(1.6), style.Wrap(true))
 		}
@@ -533,7 +529,6 @@ func renderCode(b mdrender.Block, s rstyle) {
 // code continues on; with no host state there is nowhere to scroll from, and
 // the block clips silently as a fence in a fitted preview always did.
 func renderUnwrappedCode(b mdrender.Block, s rstyle, highlighter *CodeHighlighter, t *ui.Theme) {
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	state := (*ui.ScrollState)(nil)
 	if s.o.CodeScroll != nil {
 		state = s.o.CodeScroll(b.SourceStart)
@@ -548,8 +543,7 @@ func renderUnwrappedCode(b mdrender.Block, s rstyle, highlighter *CodeHighlighte
 		// keeps Shift and the trackpad's own horizontal delta, which the
 		// toolkit maps to the scroller anyway.
 		if s.o.Preview == nil {
-			// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-			scroller = scroller.HandleInput(func(ev ui.InputEvent) bool { return scrollFence(ev, state) })
+			scroller = scroller.OnScroll(func(ev ui.ScrollEvent) bool { return scrollFence(ev, state) })
 		}
 	}
 	scroller.Children(func() {
@@ -562,8 +556,6 @@ func renderUnwrappedCode(b mdrender.Block, s rstyle, highlighter *CodeHighlighte
 		// be their sum instead of the widest one.
 		ui.Column().Style(style.Align(style.Start)).Children(func() {
 			for _, line := range strings.Split(text, "\n") {
-				// TODO(mygo 1.0): .Font(s.o.MonoFont) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .FontSize(s.o.BodyFontSize * 0.875) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Spans(highlighter.Line(line)).
 					Style(style.Font(s.o.MonoFont), style.FontSize(s.o.BodyFontSize*0.875), style.LineHeight(1.6))
 			}
@@ -585,7 +577,6 @@ func renderUnwrappedCode(b mdrender.Block, s rstyle, highlighter *CodeHighlighte
 	})
 }
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // scrollFence turns the wheel over an unwrapped fence into sideways scrolling,
 // as the tab strip does with its own: the fence has no vertical room to give,
 // and a mouse wheel has only DY, so a plain notch moves the lines the way they
@@ -593,18 +584,18 @@ func renderUnwrappedCode(b mdrender.Block, s rstyle, highlighter *CodeHighlighte
 // does a notch the fence cannot follow: at its end, the wheel belongs to the
 // page again rather than to a fence with nowhere to go. The rule the two share
 // is scroll.HorizontalWheelTarget; only the end differs, and the fence lets go.
-func scrollFence(ev ui.InputEvent, scroll *ui.ScrollState) bool {
+func scrollFence(ev ui.ScrollEvent, scroll *ui.ScrollState) bool {
 	// With nowhere to go the wheel stays the page's: a fence whose lines fit
 	// must not swallow the gesture that scrolls the note around it.
 	x, ok := scrollui.HorizontalWheelTarget(ev, scroll)
 	if !ok {
 		return false
 	}
-	if x == scroll.X {
+	if x == scroll.X() {
 		// At the end: pass the notch on, or the page would stand still.
 		return false
 	}
-	scroll.X = x
+	scroll.ScrollTo(x, scroll.Y())
 	return true
 }
 
@@ -612,15 +603,15 @@ func scrollFence(ev ui.InputEvent, scroll *ui.ScrollState) bool {
 // it cuts.
 const codeFadeReach float32 = 16
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // codeEdges is the fence's overflow signal from its scroll state: both sides
 // while the lines run past, neither once the reader reaches an end.
 func codeEdges(state *ui.ScrollState) edgefade.Edges {
 	if state == nil {
 		return edgefade.Edges{}
 	}
-	left, right := edgefade.Cut(state.X, state.MaxX, state.MaxX > 0.5)
-	top, bottom := edgefade.Cut(state.Y, state.MaxY, state.MaxY > 0.5)
+	maxX, maxY := state.MaxX(), state.MaxY()
+	left, right := edgefade.Cut(state.X(), maxX, maxX > 0.5)
+	top, bottom := edgefade.Cut(state.Y(), maxY, maxY > 0.5)
 	return edgefade.Edges{Top: top, Bottom: bottom, Left: left, Right: right}
 }
 
@@ -628,8 +619,6 @@ func renderList(b mdrender.Block, depth int, s rstyle) {
 	c := ui.Current()
 	t := c.Theme()
 	indent := float32(depth) * s.o.IndentStep
-	// TODO(mygo 1.0): .Gap(s.o.BodyFontSize * 0.2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Padding(indent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Style(style.Gap(s.o.BodyFontSize*0.2), style.Padding(0, 0, 0, indent)).Children(func() {
 		for idx, it := range b.Items {
 			item := it
@@ -638,22 +627,17 @@ func renderList(b mdrender.Block, depth int, s rstyle) {
 					checked := item.Checked
 					box := taskBox(checked, t)
 					if s.o.OnTask != nil {
-						// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
 						box.OnClick(func() { s.o.OnTask(idx, !checked) }).Cursor(style.CursorPointer)
 					}
 				} else {
-					// TODO(mygo 1.0): .FontSize(s.o.BodyFontSize) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(item.Marker).Style(style.FontSize(s.o.BodyFontSize), style.TextColor(style.Palette.
 						TextMuted), style.MinWidth(20), style.TextAlign(style.End))
 				}
-				// TODO(mygo 1.0): .Gap(s.o.BodyFontSize * 0.2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Column().Style(style.Grow(1), style.Gap(s.o.BodyFontSize*0.2)).Children(func() {
 					if len(item.Inlines) > 0 {
 						if item.HasMath {
 							renderInlineMath(item.Inlines, rstyle{o: s.o, muted: s.muted, preserveSoftBreaks: s.preserveSoftBreaks, width: s.inlineWidth() - indent - 30}, s.o.BodyFontSize, 0, s.o.BodyLineHeight)
 						} else {
-							// TODO(mygo 1.0): .FontSize(s.o.BodyFontSize) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							// TODO(mygo 1.0): .LineHeight(s.o.BodyLineHeight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LineHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							ui.Spans(uiSpans(item.Inlines, s)).
 								Style(style.FontSize(s.o.BodyFontSize), style.TextColor(BodyTextColor(t.Dark)), style.Wrap(true), style.LineHeight(s.o.BodyLineHeight))
 						}
@@ -671,14 +655,13 @@ func renderList(b mdrender.Block, depth int, s rstyle) {
 }
 
 func taskBox(checked bool, t *ui.Theme) ui.Element {
-	// TODO(mygo 1.0): .Border(t.Border) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	box := ui.Column().Style(style.Width(16), style.Height(16), style.NoShrink(true), style.Radius(3), style.BorderWidth(1), style.BorderColor(t.Border), style.Justify(style.Center), style.Align(style.Center))
+	attrs := []style.Attr{style.Width(16), style.Height(16), style.NoShrink(true), style.Radius(3), style.BorderWidth(1), style.BorderColor(t.Border), style.Justify(style.Center), style.Align(style.Center)}
 	if checked {
-		// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		box.Background(t.Accent).BorderColor(t.Accent)
+		attrs = append(attrs, style.Background(t.Accent), style.BorderColor(t.Accent))
+	}
+	box := ui.Column().Style(attrs...)
+	if checked {
 		box.Children(func() {
-			// TODO(mygo 1.0): .TextColor(t.AccentText) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("✓").Style(style.FontSize(10), style.FontWeight(700), style.TextColor(t.AccentText))
 		})
 	}
@@ -713,12 +696,11 @@ func renderTable(b mdrender.Block, s rstyle) {
 		font = max(s.o.BodyFontSize-2, 8)
 		padY, padX, minH = 3, 5, 20
 	}
-	table := ui.Column().Style(style.Width(style.Fill), style.BorderWidth(1), style.BorderColor(TableRuleColor(t.Dark)), style.Radius(5), style.Overflow(style.Clip))
+	tableAttrs := []style.Attr{style.Width(style.Fill), style.BorderWidth(1), style.BorderColor(TableRuleColor(t.Dark)), style.Radius(5), style.Overflow(style.Clip)}
 	if len(widths) > 0 {
-		// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .MaxWidth is an attribute now: put s.MaxWidth(…) in the element's Style, given a signal or a function of the state
-		table = table.MaxWidth(s.contentWidth()).AlignItems(style.Start)
+		tableAttrs = append(tableAttrs, style.MaxWidth(s.contentWidth()), style.Align(style.Start))
 	}
+	table := ui.Column().Style(tableAttrs...)
 	table.Children(func() {
 		for ri, row := range b.Rows {
 			head := ri == 0
@@ -736,26 +718,36 @@ func renderTable(b mdrender.Block, s rstyle) {
 					if ri < len(b.Rows)-1 {
 						bottom = 1
 					}
-					box := ui.Column().Style(style.Grow(1), style.MinHeight(minH), style.Padding(padY, padX), style.BorderColor(TableRuleColor(t.Dark)), style.BorderWidth(0, right, bottom, 0))
+					boxAttrs := []style.Attr{style.Grow(1), style.MinHeight(minH), style.Padding(padY, padX), style.BorderColor(TableRuleColor(t.Dark)), style.BorderWidth(0, right, bottom, 0)}
 					if len(widths) > 0 {
-						// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
-						// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-						box = box.Width(widths[ci]).Shrink(0)
+						boxAttrs = append(boxAttrs, style.Width(widths[ci]), style.NoShrink(true))
 					}
+					box := ui.Column().Style(boxAttrs...)
 					if e := s.o.CellEdit; e != nil && e.Row == ri && e.Col == ci {
 						box.Children(func() {
-							// TODO(mygo 1.0): .FontSize(s.o.BodyFontSize - 1) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							inp := ui.TextInputBase(e.Value).AutoFocus().Style(style.Width(style.Fill), style.FontSize(s.o.BodyFontSize-1), style.TextColor(style.Palette.
-								Text)).Label(i18n.DiagramCellLabel())
-							if inp.Focused() && e.WasFocus != nil {
-								*e.WasFocus = true
-							}
-							// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-							if inp.Submitted() || (e.WasFocus != nil && *e.WasFocus && !inp.Focused()) {
-								if s.o.OnCellCommit != nil {
-									s.o.OnCellCommit(ri, ci, *e.Value)
+							commit := func() {
+								if s.o.OnCellCommit != nil && e.Value != nil {
+									s.o.OnCellCommit(ri, ci, e.Value.Peek())
 								}
 							}
+							_ = ui.TextInputBase(e.Value).
+								OnSubmit(commit).
+								OnFocus(func(on bool) {
+									if e.WasFocus == nil {
+										return
+									}
+									if on {
+										e.WasFocus.Set(true)
+										return
+									}
+									if e.WasFocus.Peek() {
+										e.WasFocus.Set(false)
+										commit()
+									}
+								}).
+								AutoFocus().
+								Style(style.Width(style.Fill), style.FontSize(s.o.BodyFontSize-1), style.TextColor(style.Palette.Text)).
+								Label(i18n.DiagramCellLabel())
 						})
 					} else {
 						box.Children(func() {
@@ -770,31 +762,23 @@ func renderTable(b mdrender.Block, s rstyle) {
 								}
 								renderInlineMath(cell.Inlines, rstyle{o: s.o, muted: s.muted, preserveSoftBreaks: s.preserveSoftBreaks, width: w}, font, weight, 1.7)
 								if s.o.OnCell != nil {
-									// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
 									box.OnClick(func() { s.o.OnCell(ri, ci) }).Cursor(style.CursorText)
 								}
 								return
 							}
-							// TODO(mygo 1.0): .FontSize(font) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							// TODO(mygo 1.0): .TextAlign(cellAlign(b.Align, ci)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextAlign(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							el := ui.Spans(uiSpans(cell.Inlines, s)).
 								Style(style.FontSize(font), style.Wrap(true), style.LineHeight(1.6), style.TextAlign(cellAlign(b.Align, ci)))
 							if maxLines > 0 {
-								// TODO(mygo 1.0): .Ellipsis is an attribute now: put s.Ellipsis(…) in the element's Style, given a signal or a function of the state
-								// TODO(mygo 1.0): .MaxLines is an attribute now: put s.MaxLines(…) in the element's Style, given a signal or a function of the state
 								el = el.MaxLines(maxLines).Ellipsis("…")
 							}
 							if head {
-								// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
 								el.FontWeight(600)
 							}
 							if s.o.OnCell != nil {
-								// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
 								el.OnClick(func() { s.o.OnCell(ri, ci) }).Cursor(style.CursorText)
 							}
 						})
 						if s.o.OnCell != nil {
-							// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
 							box.OnClick(func() { s.o.OnCell(ri, ci) }).Cursor(style.CursorText)
 						}
 					}
@@ -825,26 +809,25 @@ func previewTableWidths(b mdrender.Block, s rstyle, cols int, ts tableSizing) []
 // measureCellText is the width of a table cell's text at font.
 func measureCellText(cell mdrender.Cell, font float32, mono string) float32 {
 	c := ui.Current()
+	t := c.Theme()
 	spans := make([]ui.Span, 0, len(cell.Inlines))
 	for _, sp := range cell.Inlines {
-		u := ui.Span{Text: sp.Text, Style: style.FontSize(font)}
+		attrs := []style.Attr{style.FontSize(font)}
+		text := sp.Text
 		if sp.Code {
-			u.Font = mono
-			u.Size = font * 0.875
+			attrs = append(attrs, style.Font(mono), style.FontSize(font*0.875))
 		}
 		if sp.Bold {
-			u.Weight = 600
+			attrs = append(attrs, style.FontWeight(style.Semibold))
 		}
 		if sp.Math {
-			u.Text = TeXToUnicode(sp.Text)
-			u.Font = "Georgia"
-			u.Italic = true
+			text = TeXToUnicode(sp.Text)
+			attrs = append(attrs, style.Font("Georgia"), style.Italic(true))
 		}
-		spans = append(spans, u)
+		spans = append(spans, ui.Span{Text: text, Style: style.Of(attrs...)})
 	}
-	// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
-	w, _ := c.MeasureText(0, spans...)
-	return w
+	st := style.Of(style.Font(t.Font), style.FontSize(t.FontSize))
+	return ui.ShapeRichText(spans, st, 0).Width
 }
 
 func cellAlign(a []Align, i int) style.Alignment {
@@ -891,12 +874,23 @@ func renderImage(b mdrender.Block, s rstyle) {
 	}
 	var bmp *ui.Bitmap
 	if s.o.AnimateImages {
+		// The picture's frames come from a frame loop, and the image's source
+		// binding follows a signal the loop moves: v1's view runs once, so a
+		// scheduled context frame no longer redraws it.
 		next, _ := asset.Advance(c.Now())
-		if next > 0 {
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(next)
-		}
 		bmp = asset.Bitmap()
+		if next > 0 {
+			frame := ui.NewSignal(0)
+			s.imageSrc = func() ui.ImageSource {
+				frame.Get()
+				return asset.Bitmap()
+			}
+			ui.OnFrame(func(f ui.Frame) bool {
+				next, _ := asset.Advance(f.Now)
+				frame.Set(frame.Peek() + 1)
+				return next > 0
+			})
+		}
 	} else {
 		// A preview is a still picture of the note: show one frame, never
 		// schedule its clock.
@@ -954,19 +948,15 @@ func (s rstyle) drawImageSkeleton(asset *ImageAsset, wantW, wantH float32) bool 
 		sw, sh := fittedSize(float32(size.X), float32(size.Y), wantW, wantH)
 		fw, fh = fitInside(sw, sh, boxW, boxH)
 	}
-	// TODO(mygo 1.0): .Height(boxH) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Style(style.Width(style.Fill), style.Height(boxH), style.Justify(style.Center), style.Align(style.Center)).Children(func() {
 		// A third of the hairline over the paper: visible on the popover's
 		// off-white sheet, quiet enough to read as an empty slot, and it
 		// lifts above the dark paper instead of sinking into it.
-		// TODO(mygo 1.0): .Width(fw) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Height(fh) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Background(style.Palette.Border.Alpha(0.35)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		bar := ui.Box().Style(style.Width(fw), style.Height(fh), style.Background(style.Palette.Border.Alpha(0.35)))
+		attrs := []style.Attr{style.Width(fw), style.Height(fh), style.Background(style.Palette.Border.Alpha(0.35))}
 		if s.o.ImageRadius > 0 {
-			// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-			bar = bar.Radius(s.o.ImageRadius)
+			attrs = append(attrs, style.Radius(s.o.ImageRadius))
 		}
+		ui.Box().Style(attrs...)
 	})
 	return true
 }
@@ -1011,16 +1001,15 @@ func drawImage(bmp *ui.Bitmap, s rstyle, src string, wantW, wantH float32) {
 		fw = fw * band / fh
 		fh = band
 	}
-	row := ui.Row().Style(style.Width(style.Fill), style.Justify(style.Center), style.Align(style.Center))
+	rowAttrs := []style.Attr{style.Width(style.Fill), style.Justify(style.Center), style.Align(style.Center)}
 	if band > 0 {
 		// The band is the block's room, but a picture smaller than it keeps
 		// its own height: an icon should not float in 130 DIPs of air. The
 		// card's height estimate still reserves the band, so the difference
 		// is blank paper at the card's foot, not a moved block.
-		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-		row = row.Height(min(band, fh))
+		rowAttrs = append(rowAttrs, style.Height(min(band, fh)))
 	}
-	row.Children(func() {
+	ui.Row().Style(rowAttrs...).Children(func() {
 		imageElement(bmp, s, src, fw, fh)
 	})
 }
@@ -1046,7 +1035,6 @@ func drawFittedImage(bmp *ui.Bitmap, s rstyle, src string, wantW, wantH float32)
 	if boxH <= 0 {
 		boxH = fh
 	}
-	// TODO(mygo 1.0): .Height(boxH) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Style(style.Width(style.Fill), style.Height(boxH), style.Justify(style.Center), style.Align(style.Center)).Children(func() {
 		imageElement(bmp, s, src, fw, fh)
 	})
@@ -1112,15 +1100,22 @@ func fittedSize(w, h, wantW, wantH float32) (float32, float32) {
 // imageElement is the picture itself: clipped to the policy's radius and
 // clickable when the host opened image previews.
 func imageElement(bmp *ui.Bitmap, s rstyle, src string, w, h float32) ui.Element {
-	img := ui.Image(bmp).Style(style.Width(w), style.Height(h))
+	attrs := []style.Attr{style.Width(w), style.Height(h)}
 	if s.o.ImageRadius > 0 {
-		// TODO(mygo 1.0): .Clip is an attribute now: put s.Overflow(s.Clip) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-		img = img.Radius(s.o.ImageRadius).Clip()
+		attrs = append(attrs, style.Radius(s.o.ImageRadius), style.Overflow(style.Clip))
 	}
 	if s.o.OnImagePreview != nil {
-		// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-		img.OnClick(func() { s.o.OnImagePreview(src) }).Cursor(style.CursorPointer)
+		attrs = append(attrs, style.Cursor(style.CursorPointer))
+	}
+	var img ui.Element
+	if s.imageSrc != nil {
+		img = ui.Image(s.imageSrc)
+	} else {
+		img = ui.Image(bmp)
+	}
+	img.Style(attrs...)
+	if s.o.OnImagePreview != nil {
+		img.OnClick(func() { s.o.OnImagePreview(src) })
 	}
 	return img
 }
@@ -1136,17 +1131,18 @@ func imageTooLargePlaceholder(source, resolved string, t *ui.Theme, onPreview fu
 }
 
 func imageMessagePlaceholder(message, source, resolved string, t *ui.Theme, onPreview func(string)) {
-	// TODO(mygo 1.0): .Background(t.Surface) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	row := ui.Row().Style(style.Width(style.Fill), style.Padding(12), style.Radius(4), style.Background(t.Surface))
+	attrs := []style.Attr{style.Width(style.Fill), style.Padding(12), style.Radius(4), style.Background(t.Surface)}
+	if onPreview != nil {
+		attrs = append(attrs, style.Cursor(style.CursorPointer))
+	}
+	row := ui.Row().Style(attrs...)
 	if onPreview != nil {
 		if resolved == "" {
 			resolved = source
 		}
-		// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-		row.OnClick(func() { onPreview(resolved) }).Cursor(style.CursorPointer)
+		row.OnClick(func() { onPreview(resolved) })
 	}
 	row.Children(func() {
-		// TODO(mygo 1.0): .TextColor(t.TextMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(message).Style(style.FontSize(13), style.TextColor(t.TextMuted))
 	})
 }
@@ -1216,7 +1212,8 @@ func uiSpans(spans []Span, s rstyle) []ui.Span {
 	return out
 }
 
-// uiSpan converts one model span.
+// uiSpan converts one model span. Every look it carried as a field before
+// v1 is a style attribute now.
 func uiSpan(sp Span, s rstyle) ui.Span {
 	c := ui.Current()
 	t := c.Theme()
@@ -1224,39 +1221,43 @@ func uiSpan(sp Span, s rstyle) ui.Span {
 	if sp.SoftBreak && s.o.SoftBreaksAsSpaces && !s.preserveSoftBreaks {
 		u.Text = " "
 	}
-	u.Color = BodyTextColor(t.Dark)
+	color := BodyTextColor(t.Dark)
 	if s.heading {
-		u.Color = HeadingTextColor(t.Dark)
+		color = HeadingTextColor(t.Dark)
 	}
 	if s.muted {
-		u.Color = s.body().Mix(t.TextMuted, 0.25)
+		color = s.body().Mix(t.TextMuted, 0.25)
 	}
+	attrs := []style.Attr{style.TextColor(color)}
 	if sp.Bold {
-		u.Weight = 600
+		attrs = append(attrs, style.FontWeight(style.Semibold))
 	}
 	if sp.Italic {
-		u.Italic = true
+		attrs = append(attrs, style.Italic(true))
 	}
 	if sp.Strike {
-		u.Strikethrough = true
+		attrs = append(attrs, style.Strikethrough(true))
 	}
 	if sp.Code {
-		u.Font = s.o.MonoFont
-		u.Size = s.o.BodyFontSize * 0.875
-		u.Background, u.Color = InlineCodeColorsFor(style.Palette.Accent, t.Dark)
-		u.Radius = max(3, s.o.BodyFontSize/5)
-		u.PaddingX = s.o.BodyFontSize * 0.2
-		u.PaddingY = s.o.BodyFontSize * 0.1
+		background, ink := InlineCodeColorsFor(style.Palette.Accent, t.Dark)
+		attrs = append(attrs,
+			style.Font(s.o.MonoFont),
+			style.FontSize(s.o.BodyFontSize*0.875),
+			style.Background(background),
+			style.TextColor(ink),
+			style.Radius(max(3, s.o.BodyFontSize/5)),
+			style.PaddingX(s.o.BodyFontSize*0.2),
+			style.PaddingY(s.o.BodyFontSize*0.1),
+		)
 	}
 	if sp.Link != "" {
-		u.Color = InlineLinkColorFor(style.Palette.Accent, t.Dark)
-		u.Underline = true
+		attrs = append(attrs, style.TextColor(InlineLinkColorFor(style.Palette.Accent, t.Dark)), style.Underline(true))
 	}
 	if sp.Math {
 		u.Text = TeXToUnicode(sp.Text)
-		u.Font = "Georgia"
-		u.Italic = true
+		attrs = append(attrs, style.Font("Georgia"), style.Italic(true))
 	}
+	u.Style = style.Of(attrs...)
 	return u
 }
 
@@ -1292,8 +1293,7 @@ func markedSpans(spans []Span, s rstyle) []ui.Span {
 			part := base
 			part.Text = string(text[start:end])
 			if tone != (style.Color{}) {
-				part.Background = tone
-				part.Radius = 2
+				part.Style = style.Of(part.Style, style.Background(tone), style.Radius(2))
 			}
 			out = append(out, part)
 			start = end

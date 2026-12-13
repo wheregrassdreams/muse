@@ -87,8 +87,7 @@ type Model struct {
 // block action's word cannot drift.
 func ChipWidth(text string) float32 {
 	c := ui.Current()
-	// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
-	w, _ := c.MeasureText(0, chipSpan(text))
+	w := c.ShapeText(text, chipStyle(), 0).Width
 	return w + 2*actionbutton.ChipPaddingX
 }
 
@@ -101,10 +100,10 @@ func ButtonWidth(b Button) float32 {
 	return ChipSize
 }
 
-// chipSpan is the text style every text chip measures and draws with, so the
+// chipStyle is the text style every text chip measures and draws with, so the
 // width the bar reserves and the word it paints cannot drift.
-func chipSpan(text string) ui.Span {
-	return ui.Span{Text: text, Style: s.Of(s.FontSize(actionbutton.ChipTextSize), s.FontWeight(s.Weight(actionbutton.ChipTextWeight)))}
+func chipStyle() s.Attr {
+	return s.Of(s.FontSize(actionbutton.ChipTextSize), s.FontWeight(s.Weight(actionbutton.ChipTextWeight)))
 }
 
 // BarSize is the pill a row of buttons needs: each button's own width and one
@@ -157,23 +156,26 @@ func Render(m Model) {
 	t := *ctx.Theme()
 	t.Dark = m.Dark
 	zlayers.Build(zlayers.BlockToolbar, func() {
-		// TODO(mygo 1.0): .Left(m.Rect.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Top(m.Rect.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Width(m.Rect.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Height(m.Rect.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Opacity(m.Veil) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		box := ui.Box().Key(m.Key).Style(s.Position(s.Absolute), s.Left(m.Rect.X), s.Top(m.Rect.Y), s.Width(m.Rect.W), s.Height(m.Rect.H), s.Radius(BarRadius), s.Background(theme.Slot(true)), s.BorderWidth(1), s.BorderColor(theme.CardBorder(true)), s.Opacity(m.Veil)).
-			IgnoreInput(!m.Open)
-		if m.Open {
-			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
-			box = box.Shadow(0, 8, 24, -2, s.RGBA(shade.R, shade.G, shade.B, float32(shade.A)*m.Veil))
+		boxStyle := []s.Attr{
+			s.Position(s.Absolute), s.Left(m.Rect.X), s.Top(m.Rect.Y),
+			s.Width(m.Rect.W), s.Height(m.Rect.H), s.Radius(BarRadius),
+			s.Background(theme.Slot(true)), s.BorderWidth(1),
+			s.BorderColor(theme.CardBorder(true)), s.Opacity(m.Veil),
 		}
+		if m.Open {
+			// The lift is the trail panel's: a wide, soft shadow while the bar
+			// is open, and none on the way out.
+			boxStyle = append(boxStyle, s.Shadow(s.BoxShadow{
+				X: 0, Y: 8, Blur: 24, Spread: -2,
+				Color: s.RGBA(shade.R, shade.G, shade.B, float32(shade.A)*m.Veil),
+			}))
+		}
+		box := ui.Box().Key(m.Key).Style(boxStyle...).IgnoreInput(!m.Open)
 		// The buttons are flat on the bar: the surface is their ground, and
 		// only the pointer or the selection lifts one into a chip. The frame
 		// stays transparent: a Themed fills with its background by default,
 		// which would paint over the pill.
 		box.Children(func() {
-			// TODO(mygo 1.0): ui.Themed takes a signal in 1.0, not a pointer: keep t in a *ui.Signal and pass it
 			ui.Themed(&t).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Transparent)).Children(func() {
 				// Fill, not an explicit height: the hairline is laid out inside the
 				// box, so the content area is the bar less two DIP. A row

@@ -157,9 +157,13 @@ func Carries(el ui.Element, item Item, from string) ui.Element {
 	return el.Drag(Carried{Item: item, From: from})
 }
 
-// Takes makes el a zone for the kinds z accepts, and reports whether an item
-// is over it this frame, so the surface can show where it would land. A drop
-// calls z.Drop once.
+// Takes makes el a zone for the kinds z accepts, and returns whether an item
+// the zone takes is over it, so the surface can show where it would land. A
+// drop calls z.Drop once.
+//
+// The returned signal follows the drag as it moves: read it in a binding, a
+// Show, or a style attribute. A view runs once in 1.0, so the boolean a
+// pre-1.0 Takes returned is no longer read afresh on every frame.
 //
 // The toolkit matches the innermost element that asks for a value, by type.
 // Every zone asks for the same Carried type, so a zone nested inside another
@@ -167,41 +171,40 @@ func Carries(el ui.Element, item Item, from string) ui.Element {
 // the only one under the pointer, or the drop has nowhere to land. Surfaces
 // therefore nest zones only where the inner one is the more specific target,
 // as a folder row is inside nothing but the tree.
-func Takes(el ui.Element, z Zone) (over bool) {
+func Takes(el ui.Element, z Zone) *ui.Signal[bool] {
+	over := ui.NewSignal(false)
 	if z.Drop == nil {
-		return false
+		return over
 	}
-	// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
-	if c, ok := ui.Drop[Carried](el); ok && z.Takes(c) {
-		z.Drop(c)
-	}
-	// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
-	if c, ok := ui.DragOver[Carried](el); ok && z.Takes(c) {
-		return true
-	}
-	return false
+	el.OnDragOver(func(c Carried, in bool) {
+		over.Set(in && z.Takes(c))
+	})
+	el.OnDrop(func(c Carried, _ ui.Point) {
+		// The toolkit ends the hover before the drop, but an explicit reset
+		// keeps a zone quiet if a future target reports them in another order.
+		over.Set(false)
+		if z.Takes(c) {
+			z.Drop(c)
+		}
+	})
+	return over
 }
 
-// Dropped reports whether el is taking a drop this frame without taking it,
-// so a zone can decide where the item lands before it asks. The value is
-// still there for Takes: reading it is a peek, not the drop.
+// Over returns the item a drag is carrying over el, whether or not a zone
+// there would take it, so a surface can tell where the carry came from
+// before it decides to announce itself. A zero Carried (Kind 0) means no
+// drag is over the element.
 //
-// A surface whose preview is a promise uses this on the frame the pointer
-// lets go, to keep the place it already showed instead of reading the
-// release point a second time. The toolkit reports the drop to the build
-// after the release, which is the same frame the strip would otherwise
-// recompute the place in.
-func Dropped(el ui.Element) bool {
-	// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
-	_, ok := ui.Drop[Carried](el)
-	return ok
-}
-
-// Over peeks at the item a drag is carrying over el this frame, whether or
-// not z would take it, so a surface can tell where the carry came from
-// before it decides to announce itself. Reading it draws nothing; it is the
-// same value Takes would hand to Drop.
-func Over(el ui.Element) (Carried, bool) {
-	// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
-	return ui.DragOver[Carried](el)
+// Read the signal in a binding or a Show; it follows the pointer as the drag
+// moves over el.
+func Over(el ui.Element) *ui.Signal[Carried] {
+	carried := ui.NewSignal(Carried{})
+	el.OnDragOver(func(c Carried, in bool) {
+		if in {
+			carried.Set(c)
+			return
+		}
+		carried.Set(Carried{})
+	})
+	return carried
 }

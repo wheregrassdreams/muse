@@ -30,7 +30,6 @@ func Render(m Model, dispatch func(Action)) {
 	scrim := m.scrim()
 	layer := m.textLayer()
 
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	winW, winH := c.Size()
 	if winW <= 0 || winH <= 0 {
 		winW, winH = 1200, 800
@@ -44,12 +43,8 @@ func Render(m Model, dispatch func(Action)) {
 	selecting := m.Selection.Dragging
 
 	ui.Overlay(func() {
-		// TODO(mygo 1.0): .Background(scrim) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-		// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
 		root := ui.Box().Key(key).Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Background(scrim)).Focusable().Focus().
 			ContextMenu(func(menu *ui.Menu) {
-				// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
 				if menu.Item(i18n.CommonCopyAction()).Chosen() {
 					if layer != nil && layer.Copy(m.Selection) {
 						return
@@ -57,7 +52,6 @@ func Render(m Model, dispatch func(Action)) {
 					emit(Action{Kind: Copy, Source: m.Source})
 				}
 			}).HandleInput(func(ev ui.InputEvent) bool {
-			// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 			switch ev.Kind {
 			case ui.InputKeyDown:
 				if ev.Key == ui.KeyEscape {
@@ -182,10 +176,6 @@ func Render(m Model, dispatch func(Action)) {
 func renderCanvas(m Model, key string, frame Frame, emit func(Action)) {
 	c := ui.Current()
 	canvasBox := func() ui.Element {
-		// TODO(mygo 1.0): .Left(frame.Canvas.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Top(frame.Canvas.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Width(frame.Canvas.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Height(frame.Canvas.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		return ui.Box().Style(s.Position(s.Absolute), s.Left(frame.Canvas.X), s.Top(frame.Canvas.Y), s.Width(frame.Canvas.W), s.Height(frame.Canvas.H)).IgnoreInput(true)
 	}
 
@@ -202,11 +192,6 @@ func renderCanvas(m Model, key string, frame Frame, emit func(Action)) {
 		}
 		clip := canvasBox().Key(key + "-plate-clip").Clip()
 		clip.Children(func() {
-			// TODO(mygo 1.0): .Left(rect.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Top(rect.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Width(rect.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Height(rect.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Radius(radius) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			el := ui.Box().Key(key+"-plate").Style(s.Position(s.Absolute), s.Left(rect.X), s.Top(rect.Y), s.Width(rect.W), s.Height(rect.H), s.Radius(radius)).IgnoreInput(true)
 			theme.DressCard(el, c.Theme().Dark)
 		})
@@ -227,9 +212,6 @@ func renderCanvas(m Model, key string, frame Frame, emit func(Action)) {
 			status = i18n.ImageLoading()
 		}
 		if status != "" {
-			// TODO(mygo 1.0): .Left(frame.Canvas.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Width(frame.Canvas.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Top(frame.Canvas.Y + frame.Canvas.H/2 - 12) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(status).Key(key+"-status").Style(s.Position(s.Absolute), s.Left(frame.Canvas.X), s.Width(frame.Canvas.W), s.Top(frame.Canvas.Y+frame.Canvas.H/2-12), s.TextColor(s.RGB(255, 255, 255)), s.TextAlign(s.Center))
 		}
 	}
@@ -268,7 +250,6 @@ func renderToolbar(m Model, key string, width float32, emit func(Action)) {
 	c := ui.Current()
 	if m.Title != "" {
 		titleWidth := m.TitleWidth(width)
-		// TODO(mygo 1.0): .Width(titleWidth) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Column().Key(key+"-title").Style(s.Position(s.Absolute), s.Top(theme.ChromeInset), s.Left(theme.ChromeInset), s.Width(titleWidth), s.Gap(1)).Children(func() {
 			ui.Text(m.Title).Style(s.SingleLine(true), s.Ellipsis("…"), s.FontSize(13.5), s.FontWeight(500), s.TextColor(s.RGB(255, 255, 255))).Label(m.Title).Tooltip(m.TitleTooltip)
 			if m.Subtitle != "" && titleWidth >= folderRoom {
@@ -281,8 +262,6 @@ func renderToolbar(m Model, key string, width float32, emit func(Action)) {
 	// the dark theme even when the window is light.
 	controls := *c.Theme()
 	controls.Dark = true
-	// TODO(mygo 1.0): ui.Themed takes a signal in 1.0, not a pointer: keep controls in a *ui.Signal and pass it
-	// TODO(mygo 1.0): .Width(m.ControlWidth()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Themed(&controls).Style(s.Background(s.Transparent), s.Position(s.Absolute), s.Top(controlTop), s.Right(theme.ChromeInset), s.Width(m.ControlWidth()), s.Height(controlrow.Size)).
 		Children(func() {
 			row := func() {

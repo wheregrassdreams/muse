@@ -23,49 +23,49 @@ func TestWheelOverThePickerStaysInThePicker(t *testing.T) {
 	frame.opened = time.Now().Add(-time.Hour)
 
 	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	var page ui.ScrollState
+	page := ui.NewScrollState()
 	tt := ui.NewTester(func() {
-		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).TrackScroll(&page).Children(func() {
+		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).TrackScroll(page).Children(func() {
 			ui.Box().Style(s.Width(s.Fill), s.Height(2000), s.NoShrink(true))
 			Render(frame, func(Action) {})
 		})
-	}, int(viewport.W), int(viewport.H))
+	}, viewport.W, viewport.H)
 	for i := 0; i < 3; i++ {
 		tt.Frame()
 	}
-	if page.MaxY <= 0 {
+	if page.MaxY() <= 0 {
 		t.Fatal("the fixture page must scroll behind the picker")
 	}
 
 	x := bounds.X + bounds.W/2
 	y := bounds.Y + picker.padding + 2*picker.rowH
-	tt.Move(x, y)
+	tt.MoveTo(ui.Point{X: x, Y: y})
 	tt.Frame()
-	tt.Scroll(x, y, 0, 120)
+	tt.Scroll(ui.Point{X: x, Y: y}, 0, 120)
 	tt.Frame()
-	if page.Y != 0 {
-		t.Fatalf("the wheel over the picker moved the page to %v", page.Y)
+	if page.Y() != 0 {
+		t.Fatalf("the wheel over the picker moved the page to %v", page.Y())
 	}
 
 	// To the list's end, then past it: the panel swallows the rest.
 	for i := 0; i < 8; i++ {
-		tt.Scroll(x, y, 0, 240)
+		tt.Scroll(ui.Point{X: x, Y: y}, 0, 240)
 	}
 	tt.Frame()
-	tt.Scroll(x, y, 0, 240)
+	tt.Scroll(ui.Point{X: x, Y: y}, 0, 240)
 	tt.Frame()
-	if page.Y != 0 {
-		t.Fatalf("the wheel at the picker's end moved the page to %v", page.Y)
+	if page.Y() != 0 {
+		t.Fatalf("the wheel at the picker's end moved the page to %v", page.Y())
 	}
 
 	// The padding, clear of a row: the panel's, not the page's.
 	px := bounds.X + picker.border
 	py := bounds.Y + bounds.H - picker.hintH/2
-	tt.Move(px, py)
+	tt.MoveTo(ui.Point{X: px, Y: py})
 	tt.Frame()
-	tt.Scroll(px, py, 0, 240)
+	tt.Scroll(ui.Point{X: px, Y: py}, 0, 240)
 	tt.Frame()
-	if page.Y != 0 {
-		t.Fatalf("the wheel on the picker's padding moved the page to %v", page.Y)
+	if page.Y() != 0 {
+		t.Fatalf("the wheel on the picker's padding moved the page to %v", page.Y())
 	}
 }

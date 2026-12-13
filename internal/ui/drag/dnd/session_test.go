@@ -18,8 +18,8 @@ func TestSessionEndsItselfOnTheFrameNothingReports(t *testing.T) {
 	tester.Frame()
 
 	source, _ := tester.Find("source")
-	tester.Press(source.X+10, source.Y+10)
-	tester.Move(source.X+40, source.Y+10)
+	tester.Press(ui.Point{X: source.X + 10, Y: source.Y + 10}, 0)
+	tester.MoveTo(ui.Point{X: source.X + 40, Y: source.Y + 10})
 	tester.Frame()
 	if !session.Active() {
 		t.Fatal("a dragged source did not start the session")
@@ -30,7 +30,7 @@ func TestSessionEndsItselfOnTheFrameNothingReports(t *testing.T) {
 
 	// Let go: the surface keeps building the source, but it no longer drags,
 	// and nothing else has to tell the session.
-	tester.Release(source.X+40, source.Y+10)
+	tester.Release(ui.Point{X: source.X + 40, Y: source.Y + 10})
 	tester.Frame()
 	if session.Active() {
 		t.Fatal("the session outlived the press")
@@ -69,8 +69,8 @@ func TestTrackLiveFollowsADragThatCarriesNoItem(t *testing.T) {
 	tester.Frame()
 
 	source, _ := tester.Find("grip")
-	tester.Press(source.X+20, source.Y+10)
-	tester.Move(source.X+40, source.Y+30)
+	tester.Press(ui.Point{X: source.X + 20, Y: source.Y + 10}, 0)
+	tester.MoveTo(ui.Point{X: source.X + 40, Y: source.Y + 30})
 	tester.Frame()
 	if !session.Active() {
 		t.Fatal("a dragged grip did not start the session")
@@ -79,7 +79,7 @@ func TestTrackLiveFollowsADragThatCarriesNoItem(t *testing.T) {
 		t.Fatal("a session tracking a value-less drag reports an item")
 	}
 
-	tester.Release(source.X+40, source.Y+30)
+	tester.Release(ui.Point{X: source.X + 40, Y: source.Y + 30})
 	tester.Frame()
 	if session.Active() {
 		t.Fatal("the session outlived the drag")

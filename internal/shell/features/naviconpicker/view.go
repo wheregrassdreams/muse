@@ -51,19 +51,17 @@ const (
 	RestoreDefault
 )
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 type Action struct {
 	Kind   ActionKind
 	Query  string
-	Scroll ui.ScrollState
+	Scroll *ui.ScrollState
 	ID     string
 }
 
 func Render(model ViewModel, dispatch func(Action)) {
 	scroll := model.Scroll
 	if scroll == nil {
-		// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-		scroll = &ui.ScrollState{}
+		scroll = ui.NewScrollState()
 	}
 	var scroller ui.Element
 	root := ui.Column().Key("nav-icon-picker").Style(s.Width(336), s.Height(pickerHeight), s.Gap(8), s.Padding(14), s.Radius(14), s.Background(s.Palette.
@@ -78,20 +76,23 @@ func Render(model ViewModel, dispatch func(Action)) {
 				dispatchAction(dispatch, Action{Kind: Close})
 			})
 		})
-		before := model.Query
-		query := before
-		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep query in a *ui.Signal and pass it
-		ui.TextInput(&query).Placeholder(i18n.IconPickerSearchPlaceholder()).Label(i18n.IconPickerSearch()).AutoFocus()
-		if query != before {
-			dispatchAction(dispatch, Action{Kind: QueryChanged, Query: query})
-		}
+		query := ui.NewSignal(model.Query)
+		lastQuery := model.Query
+		ui.TextInput(query).Placeholder(i18n.IconPickerSearchPlaceholder()).Label(i18n.IconPickerSearch()).AutoFocus()
+		ui.Watch(query.Get, func(value string, _ string) {
+			if value == lastQuery {
+				return
+			}
+			lastQuery = value
+			dispatchAction(dispatch, Action{Kind: QueryChanged, Query: value})
+		})
 		countLabel := i18n.IconPickerAllIcons()
-		if query != "" {
+		if query.Peek() != "" {
 			countLabel = i18n.IconPickerResults()
 		}
 		ui.Text(i18n.IconPickerResultCount(countLabel, len(model.Results))).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		rows := (len(model.Results) + columns - 1) / columns
-		firstRow := max(int(scroll.Y/rowHeight)-1, 0)
+		firstRow := max(int(scroll.Y()/rowHeight)-1, 0)
 		lastRow := min(firstRow+visibleRows+2, rows)
 		// The picker is a transient surface: its bar follows the wheel, not
 		// the pointer. Without an indicator there is no bar, never the
@@ -101,9 +102,7 @@ func Render(model ViewModel, dispatch func(Action)) {
 		} else {
 			scroller = ui.ScrollView().TrackScroll(scroll).Scrollbars(false)
 		}
-		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .FillWidth is an attribute now: put s.Width(s.Fill) in the element's Style, given a signal or a function of the state
-		scroller.FillWidth().Height(312).Children(func() {
+		scroller.Style(s.Width(s.Fill), s.Height(312)).Children(func() {
 			// TODO(mygo 1.0): .Height(float32(rows) * rowHeight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Column().Style(s.Width(s.Fill), s.Height(float32(rows)*rowHeight), s.NoShrink(true)).Children(func() {
 				if firstRow > 0 {
@@ -116,12 +115,7 @@ func Render(model ViewModel, dispatch func(Action)) {
 					ui.Row().Style(s.Height(rowHeight), s.NoShrink(true), s.Align(s.Center), s.Gap(4)).Children(func() {
 						for _, option := range model.Results[start:end] {
 							option := option
-							button := ui.ButtonBase().Style(s.Width(56), s.Height(54), s.Radius(8), s.Padding(3), s.Justify(s.Center), s.Align(s.Center)).Label(option.Label).Tooltip(option.Label)
-							// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-							if button.Hovered() {
-								// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-								button.Background(s.Palette.SurfaceHover)
-							}
+							button := ui.ButtonBase().Style(s.Width(56), s.Height(54), s.Radius(8), s.Padding(3), s.Justify(s.Center), s.Align(s.Center), s.Hover(s.Background(s.Palette.SurfaceHover))).Label(option.Label).Tooltip(option.Label)
 							button.OnClick(func() { dispatchAction(dispatch, Action{Kind: Choose, ID: option.ID}) }).Children(func() {
 								ui.Column().Style(s.Gap(2), s.Align(s.Center)).Children(func() {
 									ui.Icon(option.Icon).Style(s.Width(19), s.Height(19), s.TextColor(s.Palette.Text))
@@ -172,17 +166,16 @@ func renderPopover(anchor ui.Element, state *state, dispatch func(Action)) {
 		return
 	}
 	state.mu.Lock()
-	open := state.open
+	state.ensureLocked()
 	model := ViewModel{
-		Path: state.path, Title: state.title, Query: state.query, Scroll: &state.scroll,
+		Path: state.path, Title: state.title, Query: state.query, Scroll: state.scroll,
 		Results: append([]Option(nil), state.results...), Loading: state.loading,
 	}
+	open := state.openSignal
 	state.mu.Unlock()
-	// TODO(mygo 1.0): ui.Popover takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-	ui.Popover(anchor, &open, func() {
+	ui.Popover(anchor, open, func(panel ui.Element) {
 		Render(model, func(action Action) {
 			if action.Kind == Close || action.Kind == Choose || action.Kind == RestoreDefault {
-				open = false
 				state.Close()
 			}
 			if dispatch != nil {
@@ -190,13 +183,21 @@ func renderPopover(anchor ui.Element, state *state, dispatch func(Action)) {
 			}
 		})
 	})
-	state.mu.Lock()
-	if state.open && !open {
-		state.request++
-		state.loading = false
-	}
-	state.open = open
-	state.mu.Unlock()
+	// Escape or a press outside closes the toolkit's panel by setting open
+	// false; the feature's own lifecycle follows it.
+	ui.Watch(open.Get, func(value bool, prev bool) {
+		if value || !prev {
+			return
+		}
+		state.mu.Lock()
+		wasOpen := state.open
+		state.open = false
+		if wasOpen {
+			state.request++
+			state.loading = false
+		}
+		state.mu.Unlock()
+	})
 }
 
 func dispatchAction(dispatch func(Action), action Action) {

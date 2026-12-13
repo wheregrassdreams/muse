@@ -332,7 +332,6 @@ func (g *classGraph) height() float32 { return g.model.Height() }
 func renderClass(g *classGraph, _ rstyle) {
 	c := ui.Current()
 	t := c.Theme()
-	// TODO(mygo 1.0): .Height(g.height()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Box().Style(style.Width(style.Fill), style.Height(g.height())).Draw(func(p *ui.Painter, r ui.Rect) { g.draw(p, r, t) })
 }
 
@@ -353,7 +352,6 @@ func (g *classGraph) draw(p *ui.Painter, r ui.Rect, t *ui.Theme) {
 		p.Fill(box, t.Surface, 6)
 		p.Border(box, t.Border, 1, 6)
 		name := ui.Span{Text: class.name, Style: style.Of(style.FontSize(12.5), style.FontWeight(650), style.TextColor(t.Text))}
-		// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
 		nw, _ := p.MeasureText(box.W-16, name)
 		p.RichText(box.X+(box.W-nw)/2, box.Y+7, box.W-16, name)
 		if len(class.members) == 0 {
@@ -421,7 +419,6 @@ func drawClassRel(p *ui.Painter, t *ui.Theme, rel classRel) {
 	}
 	if rel.label != "" {
 		sp := ui.Span{Text: rel.label, Style: style.Of(style.FontSize(10), style.TextColor(t.TextMuted))}
-		// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
 		tw, _ := p.MeasureText(0, sp)
 		p.RichText((x1+x2)/2-tw/2, (y1+y2)/2-12, 0, sp)
 	}
@@ -474,7 +471,6 @@ type inlineLine struct {
 // ui.RichText.
 func renderInlineMath(spans []Span, s rstyle, size float32, weight int, lineHeight float32) {
 	layout := layoutInlineMath(spans, s, size, weight, lineHeight)
-	// TODO(mygo 1.0): .Height(layout.height) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Box().Style(style.Width(style.Fill), style.Height(layout.height)).Draw(func(p *ui.Painter, r ui.Rect) {
 		y := r.Y
 		for _, line := range layout.lines {
@@ -487,7 +483,6 @@ func renderInlineMath(spans []Span, s rstyle, size float32, weight int, lineHeig
 					h := run.h
 					p.Image(run.bmp, ui.Rect{X: x + run.pad, Y: y + (line.h-h)/2, W: run.w - 2*run.pad, H: h}, ui.Contain)
 				} else {
-					// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
 					_, th := p.MeasureText(0, run.span)
 					p.RichText(x, y+(line.h-th)/2, 0, run.span)
 				}
@@ -565,7 +560,6 @@ func layoutInlineMath(spans []Span, s rstyle, size float32, weight int, lineHeig
 				continue
 			}
 			u.Text = tok
-			// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
 			w, _ := c.MeasureText(0, u)
 			add(inlineRun{span: u, w: w, space: tok == " "})
 		}

@@ -55,7 +55,7 @@ func TestEmptyCommandListShowsNoMatchAndSubmitDismisses(t *testing.T) {
 	if !tester.HasText(i18n.CommandPaletteNoMatch()) {
 		t.Fatalf("empty state missing: %q", tester.Texts())
 	}
-	tester.TypeKey(0, ui.KeyEnter, "")
+	tester.Key(0, ui.KeyEnter)
 	tester.Frame()
 	if len(actions) > 0 && actions[len(actions)-1].Kind != Dismiss {
 		t.Fatalf("empty submit action = %+v", actions[len(actions)-1])
@@ -114,7 +114,7 @@ func TestSelectedCommandWearsTheRowToken(t *testing.T) {
 				t.Fatalf("the selected command is the panel: %+v", got)
 			}
 
-			tester.Move(other.X+other.W/2, other.Y+other.H/2)
+			tester.MoveTo(ui.Point{X: other.X + other.W/2, Y: other.Y + other.H/2})
 			tester.Frame()
 			img = tester.Image()
 			hover := pixel(img, int(other.X)-2, int(other.Y+other.H/2))

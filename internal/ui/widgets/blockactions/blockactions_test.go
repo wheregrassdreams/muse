@@ -85,37 +85,6 @@ func TestEachClickRunsItsOwnAction(t *testing.T) {
 	}
 }
 
-func TestRenderReportsItsClicks(t *testing.T) {
-	var ran []string
-	var reported []bool
-	m := Model{Bounds: block, Actions: testActions(&ran), Visible: true}
-	tt := ui.NewTester(func() {
-		ui.Themed(ui.LightTheme()).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Canvas(false))).Children(func() {
-			reported = append(reported, Render(m))
-		})
-	}, 400, 300)
-	tt.SetScale(1)
-	for _, clicked := range reported {
-		if clicked {
-			t.Fatal("Render reported a click before one happened")
-		}
-	}
-	before := len(reported)
-	if err := tt.Click("Duplicate"); err != nil {
-		t.Fatal(err)
-	}
-	clicked := false
-	for _, report := range reported[before:] {
-		clicked = clicked || report
-	}
-	if !clicked {
-		t.Fatal("Render did not report the click on the row")
-	}
-	if want := []string{"duplicate"}; !reflect.DeepEqual(ran, want) {
-		t.Fatalf("actions ran %v, want %v", ran, want)
-	}
-}
-
 func TestNothingIsDrawnWhenHiddenOrEmpty(t *testing.T) {
 	cases := []struct {
 		name  string

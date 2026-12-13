@@ -142,10 +142,8 @@ func (c *Controller) Render(settings config.AssistantSettings) {
 		model.Messages = append(model.Messages, out)
 	}
 	Render(c.viewState, model, c.Dispatch)
-	if snapshot.Busy {
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		ctx.After(60 * time.Millisecond)
-	}
+	// The busy row animates itself in 1.0 (the spinner owns its frame loop),
+	// so the old 60 ms re-render that kept it turning is no longer needed.
 }
 
 func (c *Controller) Dispatch(action Action) {

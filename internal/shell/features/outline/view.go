@@ -188,12 +188,25 @@ func (t *tickMotion) advance(style tickStyle, now time.Time, still bool) bool {
 	return !t.length.Landed() || !t.height.Landed() || !t.ink.Landed()
 }
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 type state struct {
 	activeRow int
-	scroll    ui.ScrollState
+	// active is the row the caret's section shows; the ticks read it in their
+	// drawings and effects so a click or a caret move repaints them without
+	// rebuilding the rows.
+	active    *ui.Signal[int]
+	scroll    *ui.ScrollState
 	indicator scrollbar.Indicator
 	ticks     []tickMotion
+}
+
+// ensure makes a zero state usable, as NewHandle makes one.
+func (s *state) ensure() {
+	if s.active == nil {
+		s.active = ui.NewSignal(s.activeRow)
+	}
+	if s.scroll == nil {
+		s.scroll = ui.NewScrollState()
+	}
 }
 
 func (s *state) ensureTicks(count int, now time.Time) {
@@ -212,7 +225,11 @@ func (s *state) ensureTicks(count int, now time.Time) {
 // panel. The application supplies a fresh heading projection for each view.
 type Handle struct{ state state }
 
-func NewHandle() *Handle { return &Handle{state: state{activeRow: -1}} }
+func NewHandle() *Handle {
+	state := state{activeRow: -1}
+	state.ensure()
+	return &Handle{state: state}
+}
 
 // SyncActiveHeading updates the displayed selection from the active editor
 // caret. Heading extraction remains with the editor session.
@@ -226,7 +243,9 @@ func (h *Handle) SyncActiveHeading(headings []Heading, caret int) {
 			active = i
 		}
 	}
+	h.state.ensure()
 	h.state.activeRow = active
+	h.state.active.Set(active)
 }
 
 // Render draws the supplied immutable heading projection and owns the local
@@ -253,9 +272,10 @@ func (h *Handle) RenderSnapshot(snapshot OutlineSnapshot, dispatch func(Action))
 func render(s *state, model ViewModel, dispatch func(Action)) {
 	c := ui.Current()
 	if s == nil {
-		fallback := state{activeRow: -1}
-		s = &fallback
+		s = &state{activeRow: -1}
 	}
+	s.ensure()
+	scroll := s.scroll
 
 	if len(model.Headings) == 0 {
 		ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.Padding(20)).Children(func() {
@@ -264,66 +284,89 @@ func render(s *state, model ViewModel, dispatch func(Action)) {
 		return
 	}
 
-	now := c.Now()
-	still := c.Preferences().ReduceMotion
-	s.ensureTicks(len(model.Headings), now)
-
-	showScrollbar := s.indicator.Visible(now, s.scroll.X, s.scroll.Y)
-	if showScrollbar {
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(s.indicator.Remaining(now))
+	s.ensureTicks(len(model.Headings), c.Now())
+	tickIndex := make(map[int]int, len(model.Headings))
+	for i, heading := range model.Headings {
+		tickIndex[heading.Offset] = i
 	}
-	moving := false
-	list := ui.List(nil, len(model.Headings), func(i int) {
-		heading := model.Headings[i]
-		isSelected := i == s.activeRow
+
+	// The bar follows the same scroll-only policy as the other panes: it shows
+	// while the offset moves and through the indicator's decay window, then the
+	// timer hides it again.
+	showScrollbar := ui.NewSignal(false)
+	var scrollTimer uint64
+	ui.Watch(func() ui.Point {
+		return ui.Point{X: scroll.X(), Y: scroll.Y()}
+	}, func(p, _ ui.Point) {
+		now := c.Now()
+		visible := s.indicator.Visible(now, p.X, p.Y)
+		showScrollbar.Set(visible)
+		if visible {
+			scrollTimer++
+			timer := scrollTimer
+			c.After(s.indicator.Remaining(now), func() {
+				if timer == scrollTimer {
+					showScrollbar.Set(false)
+				}
+			})
+		}
+	})
+
+	list := ui.List(model.Headings, func(heading Heading) int { return heading.Offset }, func(heading Heading, _ ui.ListRow) {
+		i := tickIndex[heading.Offset]
 		depth := float32(max(heading.Level-1, 0))
 		// The row is still the click target, not the 14 × 2.5 DIP tick: the
 		// mark is small, but the hand gets the whole readable row, as before.
-		// TODO(mygo 1.0): .Padding(TickInset + TickLength + TickGap + depth*TickDepthStep) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		row := ui.Row().Style(mygostyle.Height(RowHeight), mygostyle.Padding(0, 8, 0, TickInset+TickLength+TickGap+depth*TickDepthStep), mygostyle.Align(mygostyle.Center), mygostyle.Cursor(mygostyle.CursorPointer)).Label(heading.Text).Tooltip(heading.Text)
+		row := ui.Row().Style(
+			mygostyle.Height(RowHeight),
+			mygostyle.Padding(0, 8, 0, TickInset+TickLength+TickGap+depth*TickDepthStep),
+			mygostyle.Align(mygostyle.Center),
+			mygostyle.Cursor(mygostyle.CursorPointer),
+			mygostyle.Hover(mygostyle.Background(mygostyle.Palette.SurfaceHover)),
+		).Label(heading.Text).Tooltip(heading.Text)
 
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		hovered := row.Hovered()
-		if s.ticks[i].advance(tickStyleFor(isSelected, hovered), now, still) {
-			moving = true
-		}
+		hovered := ui.NewSignal(false)
+		row.OnHover(func(in bool) { hovered.Set(in) })
 		row.Draw(func(p *ui.Painter, r ui.Rect) {
 			tick := &s.ticks[i]
+			moving := tick.advance(tickStyleFor(s.active.Peek() == i, hovered.Peek()), p.Now(), p.ReduceMotion())
 			mark := tickRect(r, heading.Level, tick.length.Value, tick.height.Value)
 			p.Fill(mark, mygostyle.Palette.Text.Alpha(tick.ink.Value), tick.height.Value/2)
+			if moving {
+				p.AnimationFrame()
+			}
+		})
+		// A hover or a caret move changes what the tick draws, not what the row
+		// holds: repaint it rather than rebuild it.
+		ui.Effect(func() {
+			s.active.Get()
+			hovered.Get()
+			row.Repaint()
 		})
 		row.Children(func() {
 			label := ui.Text(heading.Text).Style(mygostyle.SingleLine(true), mygostyle.Ellipsis("…"))
 			switch {
 			case heading.Level == 1:
-				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .FontSize is an attribute now: put s.FontSize(…) in the element's Style, given a signal or a function of the state
-				label.FontSize(12.5).FontWeight(600).TextColor(mygostyle.Palette.Text)
+				label.Style(mygostyle.FontSize(12.5), mygostyle.FontWeight(600), mygostyle.TextColor(mygostyle.Palette.Text))
 			case heading.Level == 2:
-				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .FontSize is an attribute now: put s.FontSize(…) in the element's Style, given a signal or a function of the state
-				label.FontSize(12).FontWeight(500).TextColor(mygostyle.Palette.Text)
+				label.Style(mygostyle.FontSize(12), mygostyle.FontWeight(500), mygostyle.TextColor(mygostyle.Palette.Text))
 			default:
-				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .FontSize is an attribute now: put s.FontSize(…) in the element's Style, given a signal or a function of the state
-				label.FontSize(11.5).TextColor(mygostyle.Palette.TextMuted)
+				label.Style(mygostyle.FontSize(11.5), mygostyle.TextColor(mygostyle.Palette.TextMuted))
 			}
 		})
 		row.OnClick(func() {
 			s.activeRow = i
+			s.active.Set(i)
 			if dispatch != nil {
 				dispatch(Action{Kind: SelectHeading, Offset: heading.Offset})
 			}
 		})
-	}).Style(mygostyle.Grow(1), mygostyle.Padding(0, 8), mygostyle.Gap(0)).TrackScroll(&s.scroll).Scrollbars(showScrollbar)
+	}).Style(mygostyle.Grow(1), mygostyle.Padding(0, 8), mygostyle.Gap(0)).TrackScroll(scroll)
+	ui.Effect(func() { list.Scrollbars(showScrollbar.Get()) })
 	// The outline sits in the sidebar panel, which is the window material when
 	// the shell is translucent: the rows dissolve rather than take a tint.
-	list = edgefade.AttachEdge(list, &s.scroll, edgefade.ScrollEdge{
+	edgefade.AttachEdge(list, scroll, edgefade.ScrollEdge{
 		Treatment: edgefade.Dissolve,
 		Reach:     edgefade.SmallReach,
 	})
-	motion.Frame(moving)
 }

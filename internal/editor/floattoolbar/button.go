@@ -36,8 +36,26 @@ func barButton(b Button) ui.Element {
 		// still needs its caller's Label: a glyph is not a word.
 		label = b.Text
 	}
-	el := ui.ButtonBase().Key(b.ID).
-		Style(s.Width(ButtonWidth(b)), s.Height(ChipSize), s.Padding(0), s.Justify(s.Center), s.Align(s.Center), s.Radius(ChipRadius), s.Cursor(s.CursorPointer)).Focusable().FocusRing(false).
+	// Hover and press are style states in v1: the same ladder barPaint
+	// already chose per frame, resolved by the toolkit as the pointer
+	// arrives, without a poll the view would have to re-run to see.
+	restFill, restInk := barPaint(ctx.Theme(), b, false, false)
+	hoverFill, hoverInk := barPaint(ctx.Theme(), b, true, false)
+	pressFill, pressInk := barPaint(ctx.Theme(), b, true, true)
+
+	attrs := []s.Attr{
+		s.Width(ButtonWidth(b)), s.Height(ChipSize), s.Padding(0),
+		s.Justify(s.Center), s.Align(s.Center), s.Radius(ChipRadius),
+		s.Cursor(s.CursorPointer), s.Background(restFill),
+	}
+	if hoverFill != restFill {
+		attrs = append(attrs, s.Hover(s.Background(hoverFill)))
+	}
+	if pressFill != restFill {
+		attrs = append(attrs, s.Pressed(s.Background(pressFill)))
+	}
+
+	el := ui.ButtonBase().Key(b.ID).Style(attrs...).Focusable().FocusRing(false).Group().
 		Role(ui.RoleButton).
 		AccessSelected(b.Active).
 		Label(label)
@@ -47,28 +65,32 @@ func barButton(b Button) ui.Element {
 		// the word lives for a transient control.
 		el = el.Tooltip(label)
 	}
+	if b.Run != nil {
+		el = el.OnClick(b.Run)
+	}
 
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	fill, ink := barPaint(ctx.Theme(), b, el.Hovered(), el.Pressed())
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	el = el.Background(fill)
+	// The word or glyph takes the state's ink through the button's group,
+	// so the chip's wash and its ink always change together.
+	inkStyle := func(ink s.Color) []s.Attr {
+		out := []s.Attr{s.TextColor(ink)}
+		if hoverInk != ink {
+			out = append(out, s.GroupHover(s.TextColor(hoverInk)))
+		}
+		if pressInk != ink {
+			out = append(out, s.GroupPressed(s.TextColor(pressInk)))
+		}
+		return out
+	}
 	el.Children(func() {
 		if b.Text != "" {
 			// The measured span and the painted span are one style, so the
 			// box BarSize reserved and the word drawn inside it cannot drift.
-			// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(b.Text).Style(s.FontSize(actionbutton.ChipTextSize), s.FontWeight(s.Weight(
-				actionbutton.ChipTextWeight)), s.SingleLine(true), s.TextColor(ink))
+			ui.Text(b.Text).Style(append(inkStyle(restInk), s.FontSize(actionbutton.ChipTextSize), s.FontWeight(s.Weight(
+				actionbutton.ChipTextWeight)), s.SingleLine(true))...)
 			return
 		}
-		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Icon(b.Icon).Style(s.Width(IconSize), s.Height(IconSize), s.TextColor(ink))
+		ui.Icon(b.Icon).Style(append(inkStyle(restInk), s.Width(IconSize), s.Height(IconSize))...)
 	})
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	if el.Clicked() && b.Run != nil {
-		b.Run()
-	}
 	return el
 }
 

@@ -94,14 +94,14 @@ func renderAppearance(t *testing.T, dir, name string, dark bool) {
 	}
 
 	// A pointer below the last row is inside the panel but over no tick.
-	tt.Move(200, 170)
+	tt.MoveTo(ui.Point{X: 200, Y: 170})
 	settle()
 	rest := shot("rest")
 	assertInkLadder(t, name, bgName, bg, rest, [3]string{"inactive", "active", "inactive"})
 	assertTitlesPainted(t, name, bgName, bg, rest)
 
 	for i, state := range []string{"hover1", "hover2", "hover3"} {
-		tt.Move(200, 13+float32(i)*RowHeight)
+		tt.MoveTo(ui.Point{X: 200, Y: 13 + float32(i)*RowHeight})
 		settle()
 		img := shot(state)
 		var want [3]string

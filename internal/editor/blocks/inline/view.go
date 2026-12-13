@@ -48,10 +48,11 @@ func Render(state Frame, dispatch func(Action)) {
 	// A fade needs frames until it lands. Once at 1 it asks for none.
 	motion.Frame(!reduce && alpha < 1)
 
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	var scroll *ui.ScrollState
-	if state.runtime != nil {
-		scroll = &state.runtime.scroll
+	// The scroll offset lives in the popup's runtime, so a replaced frame
+	// keeps the list where the wheel left it.
+	scroll := ui.NewScrollState()
+	if state.runtime != nil && state.runtime.scroll != nil {
+		scroll = state.runtime.scroll
 	}
 	ui.Overlay(func() {
 		var inner ui.Rect
@@ -78,20 +79,19 @@ func Render(state Frame, dispatch func(Action)) {
 		// deeper handlers, so their own presses still win. The wheel is the
 		// picker's too: it scrolls the rows, and at either end it is
 		// swallowed rather than scrolling the page behind the panel.
-		// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-		panel.HandleInput(func(ev ui.InputEvent) bool {
-			// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-			switch ev.Kind {
-			case ui.InputPointerDown, ui.InputPointerUp:
-				return true
-			case ui.InputPointerMove:
-				// A move here releases the pointer's claim: anything the
-				// pointer does after the keyboard parked it starts with a
-				// move, even when that move lands on the padding rather than
-				// on a row.
+		// OnPointer makes the panel take the press itself, so a click on its
+		// padding never reaches the document; a drag move in it releases the
+		// pointer's claim, as a row's move does. OnPointerMove covers a pointer
+		// moving over the padding without pressing. OnScroll keeps the wheel:
+		// it moves the rows, and at either end is swallowed rather than
+		// scrolling the page behind the panel.
+		panel = panel.OnPointer(func(ev ui.PointerEvent) {
+			if ev.Kind == ui.PointerMove {
 				dispatch(Action{Kind: ActionPointerMoved})
-				return true
 			}
+		}).OnPointerMove(func(x, y float32) {
+			dispatch(Action{Kind: ActionPointerMoved})
+		}).OnScroll(func(ev ui.ScrollEvent) bool {
 			return wheelscope.Take(ev, state.bounds, inner, scroll)
 		})
 	})
@@ -106,8 +106,8 @@ func renderRows(state Frame, rows int, t *ui.Theme, dispatch func(Action)) ui.El
 	if runtime == nil {
 		return ui.Element{}
 	}
-	scroller := scroll.MutedScroll(&runtime.scroll, &runtime.indicator)
-	scroller.Height(height).FillWidth().Children(func() {
+	scroller := scroll.MutedScroll(runtime.scroll, &runtime.indicator)
+	scroller.Style(style.Height(height), style.Width(style.Fill)).Children(func() {
 		ui.Column().Style(style.Width(style.Fill), style.Gap(0)).Children(func() {
 			if state.CreateTarget() != "" {
 				createRow(state, dispatch)
@@ -126,8 +126,9 @@ func renderRows(state Frame, rows int, t *ui.Theme, dispatch func(Action)) ui.El
 					// The moved-to row is the only one that asks to be shown;
 					// a list that fits never scrolls, so a six-row picker
 					// reserves no lane and moves nothing.
-					// TODO(mygo 1.0): .ScrollIntoView takes ui.ScrollIntoViewOptions{Align: …} in 1.0 (zero: as little as shows it) and returns nothing
-					row.ScrollIntoView()
+					// A zero Align scrolls as little as shows the row whole,
+					// which is the old no-argument behaviour.
+					row.ScrollIntoView(ui.ScrollIntoViewOptions{})
 					runtime.reveal = false
 				}
 			}
@@ -139,16 +140,16 @@ func renderRows(state Frame, rows int, t *ui.Theme, dispatch func(Action)) ui.El
 func suggestionRow(state Frame, i int, item Suggestion, t *ui.Theme, textWidth float32, dispatch func(Action)) ui.Element {
 	c := ui.Current()
 	selected := i == state.selected
-	row := ui.ButtonBase().Style(style.Height(picker.rowH), style.Width(style.Fill), style.NoShrink(true), style.Radius(picker.rowRadius), style.Padding(0, picker.rowPadX), style.Gap(picker.indicatorGap), style.Align(style.Center), style.Justify(style.Start), style.Cursor(style.CursorPointer)).
-		Label(i18n.EditorLinkSuggestionLabel(item.Target))
 	// Selection is the neutral row token, the same value the search pane's
 	// selected result uses. Hover moves the selection, so there is one
 	// highlight rather than a wash and a hover stacked on it. Accent stays
-	// reserved for focus rings.
+	// reserved for focus rings. A frame is built from its state, so the row's
+	// background is its state at construction.
+	rowStyle := []style.Attr{style.Height(picker.rowH), style.Width(style.Fill), style.NoShrink(true), style.Radius(picker.rowRadius), style.Padding(0, picker.rowPadX), style.Gap(picker.indicatorGap), style.Align(style.Center), style.Justify(style.Start), style.Cursor(style.CursorPointer)}
 	if selected {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(theme.RowSelected(t.Dark))
+		rowStyle = append(rowStyle, style.Background(theme.RowSelected(t.Dark)))
 	}
+	row := ui.ButtonBase().Style(rowStyle...).Label(i18n.EditorLinkSuggestionLabel(item.Target))
 	row.Children(func() {
 		// The indicator is a tile, not a bare glyph: the same leading slot
 		// every row in the app uses. Its 24 DIP square holds a 14 DIP mark
@@ -177,32 +178,27 @@ func suggestionRow(state Frame, i int, item Suggestion, t *ui.Theme, textWidth f
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if caption := captionFor(state.items, i); caption != "" {
 				shorter := middleEllipsis(caption, textWidth, func(s string) float32 {
-					// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
-					w, _ := c.MeasureText(0, ui.Span{Text: s, Style: style.Of(style.FontSize(picker.captionSize), style.FontWeight(400))})
-					return w
+					return c.ShapeText(s, style.Of(style.FontSize(picker.captionSize), style.FontWeight(400)), 0).Width
 				})
 				// TODO(mygo 1.0): .TextColor(t.TextMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(shorter).Style(style.FontSize(picker.captionSize), style.TextColor(t.TextMuted), style.SingleLine(true), style.Ellipsis("…")).TruncateMiddle()
 			}
 		})
 	})
-	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-	row.HandleInput(func(ev ui.InputEvent) bool {
-		// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-		switch {
-		case ev.Kind == ui.InputPointerDown && ev.Button == 0:
+	row = row.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind == ui.PointerPress && ev.Button == 0 {
 			dispatch(Action{Kind: ActionAccept, Index: i})
-			return true
-		case ev.Kind == ui.InputPointerMove:
-			// The pointer's own navigation starts here, not with a hover that
-			// is merely where the last move left it.
-			dispatch(Action{Kind: ActionPointerMoved})
-			return true
 		}
-		return false
-	})
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if row.Hovered() && !selected && state.pointerClaims {
+	}).OnHover(func(in bool) {
+		if !in {
+			return
+		}
+		// The pointer's own navigation starts here, not with a hover that is
+		// merely where the last move left it.
+		dispatch(Action{Kind: ActionPointerMoved})
+		if selected || !state.pointerClaims {
+			return
+		}
 		// One selection, one wash. A move over this row is the pointer's own
 		// navigation and takes the selection; a hover the pointer did not move
 		// to is inert, so a key press just before it keeps the keyboard's row
@@ -210,7 +206,7 @@ func suggestionRow(state Frame, i int, item Suggestion, t *ui.Theme, textWidth f
 		// Rule: the last action wins. A key press sets the selection and parks
 		// the pointer's claim; the next pointer move sets it back.
 		dispatch(Action{Kind: ActionSelectionChanged, Index: i})
-	}
+	})
 	return row
 }
 
@@ -226,13 +222,10 @@ func createRow(state Frame, dispatch func(Action)) {
 		ui.Text(i18n.EditorLinkSuggestionCreate(target)).
 			Style(style.FontSize(picker.titleSize), style.FontWeight(style.Weight(picker.titleWeight)), style.TextColor(style.Palette.Text), style.SingleLine(true), style.Ellipsis("…"))
 	})
-	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-	row.HandleInput(func(ev ui.InputEvent) bool {
-		if ev.Kind == ui.InputPointerDown && ev.Button == 0 {
+	row = row.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind == ui.PointerPress && ev.Button == 0 {
 			dispatch(Action{Kind: ActionCreate})
-			return true
 		}
-		return false
 	})
 }
 

@@ -19,16 +19,15 @@ func TestWheelOverTheIconPickerStaysInThePicker(t *testing.T) {
 	for i := range options {
 		options[i] = Option{ID: fmt.Sprintf("icon-%02d", i), Label: fmt.Sprintf("Icon %02d", i)}
 	}
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	var scroll ui.ScrollState
+	scroll := ui.NewScrollState()
 	var indicator scrollbar.Indicator
-	var page ui.ScrollState
+	page := ui.NewScrollState()
 	tt := ui.NewTester(func() {
-		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).TrackScroll(&page).Children(func() {
+		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).TrackScroll(page).Children(func() {
 			ui.Column().Style(s.Width(s.Fill)).Children(func() {
 				ui.Box().Style(s.Width(s.Fill), s.Height(150))
 				ui.Column().Style(s.Width(336)).Children(func() {
-					Render(ViewModel{Results: options, Scroll: &scroll, ScrollIndicator: &indicator}, nil)
+					Render(ViewModel{Results: options, Scroll: scroll, ScrollIndicator: &indicator}, nil)
 				})
 				ui.Box().Style(s.Width(s.Fill), s.Height(1400))
 			})
@@ -37,7 +36,7 @@ func TestWheelOverTheIconPickerStaysInThePicker(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		tt.Frame()
 	}
-	if page.MaxY <= 0 {
+	if page.MaxY() <= 0 {
 		t.Fatal("the fixture page must scroll behind the picker")
 	}
 
@@ -47,26 +46,26 @@ func TestWheelOverTheIconPickerStaysInThePicker(t *testing.T) {
 		t.Fatalf("no grid row: %q", tt.Texts())
 	}
 	x, y := cell.X+cell.W/2, cell.Y+cell.H/2
-	tt.Move(x, y)
+	tt.MoveTo(ui.Point{X: x, Y: y})
 	tt.Frame()
-	tt.Scroll(x, y, 0, 120)
+	tt.Scroll(ui.Point{X: x, Y: y}, 0, 120)
 	tt.Frame()
-	if scroll.Y <= 0 {
+	if scroll.Y() <= 0 {
 		t.Fatalf("the wheel over the grid did not scroll the picker: %+v", scroll)
 	}
-	if page.Y != 0 {
-		t.Fatalf("the wheel over the grid moved the page to %v", page.Y)
+	if page.Y() != 0 {
+		t.Fatalf("the wheel over the grid moved the page to %v", page.Y())
 	}
 
 	// Past the grid's end: the picker keeps the rest.
 	for i := 0; i < 12; i++ {
-		tt.Scroll(x, y, 0, 240)
+		tt.Scroll(ui.Point{X: x, Y: y}, 0, 240)
 	}
 	tt.Frame()
-	tt.Scroll(x, y, 0, 240)
+	tt.Scroll(ui.Point{X: x, Y: y}, 0, 240)
 	tt.Frame()
-	if page.Y != 0 {
-		t.Fatalf("the wheel at the grid's end moved the page to %v", page.Y)
+	if page.Y() != 0 {
+		t.Fatalf("the wheel at the grid's end moved the page to %v", page.Y())
 	}
 
 	// The panel's padding, clear of the grid: the picker's, not the page's.
@@ -75,11 +74,11 @@ func TestWheelOverTheIconPickerStaysInThePicker(t *testing.T) {
 		t.Fatalf("no panel title: %q", tt.Texts())
 	}
 	px, py := title.X-6, title.Y-6
-	tt.Move(px, py)
+	tt.MoveTo(ui.Point{X: px, Y: py})
 	tt.Frame()
-	tt.Scroll(px, py, 0, 240)
+	tt.Scroll(ui.Point{X: px, Y: py}, 0, 240)
 	tt.Frame()
-	if page.Y != 0 {
-		t.Fatalf("the wheel on the panel's padding moved the page to %v", page.Y)
+	if page.Y() != 0 {
+		t.Fatalf("the wheel on the panel's padding moved the page to %v", page.Y())
 	}
 }

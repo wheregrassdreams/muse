@@ -73,16 +73,16 @@ func Width(actions []Action, size float32) float32 {
 }
 
 // Render draws the block's actions in one row at the block's top-right corner,
-// right to left as they are listed, and reports whether any was clicked.
+// right to left as they are listed. Each action runs from its own OnClick.
 //
 // It draws nothing when the block is not Visible or has no actions. Dark is
 // the appearance the caller sees the block on: the buttons take it even when
 // the surrounding theme has not caught up, while the caller's accent and
 // danger colours still come from its theme.
-func Render(m Model) bool {
+func Render(m Model) {
 	c := ui.Current()
 	if !m.Visible || len(m.Actions) == 0 || m.Bounds.W <= 0 || m.Bounds.H <= 0 {
-		return false
+		return
 	}
 	padding := m.Padding
 	if padding <= 0 {
@@ -93,7 +93,6 @@ func Render(m Model) bool {
 	left := m.Bounds.X + m.Bounds.W - padding - rowWidth
 	top := m.Bounds.Y + padding
 
-	clicked := false
 	zlayers.Build(zlayers.BlockToolbar, func() {
 		// The buttons read their paper, ink and border from the theme. Turn
 		// the caller's theme to the block's appearance for the row, and leave
@@ -101,17 +100,10 @@ func Render(m Model) bool {
 		// default, which would paint over the block it decorates.
 		t := *c.Theme()
 		t.Dark = m.Dark
-		// TODO(mygo 1.0): ui.Themed takes a signal in 1.0, not a pointer: keep t in a *ui.Signal and pass it
-		// TODO(mygo 1.0): .Left(left) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Top(top) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Width(rowWidth) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Height(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		frame := ui.Themed(&t).Style(s.Position(s.Absolute), s.Left(left), s.Top(top), s.Width(rowWidth), s.Height(size), s.Background(s.Transparent))
 		frame.Children(func() {
 			// Reverse, so the first action listed is the rightmost: a block's
 			// first action is its primary one, nearest the corner.
-			// TODO(mygo 1.0): .Width(rowWidth) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Height(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			row := ui.Row().Style(s.Width(rowWidth), s.Height(size), s.Gap(Gap), s.Align(s.Center), s.Reverse(true))
 			row.Children(func() {
 				for _, action := range m.Actions {
@@ -126,7 +118,6 @@ func Render(m Model) bool {
 							Selected: action.Selected,
 							Size:     size,
 							OnClick: func() {
-								clicked = true
 								if action.Run != nil {
 									action.Run()
 								}
@@ -144,18 +135,16 @@ func Render(m Model) bool {
 							Selected: action.Selected,
 							Danger:   action.Danger,
 							OnClick: func() {
-								clicked = true
 								if action.Run != nil {
 									action.Run()
 								}
 							},
 						})
-						button.Shrink(0)
+						button.Style(s.NoShrink(true))
 						reveal.Control(button, shown)
 					}
 				}
 			})
 		})
 	})
-	return clicked
 }

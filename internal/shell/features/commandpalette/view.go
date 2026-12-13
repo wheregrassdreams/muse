@@ -126,14 +126,9 @@ func (s state) ViewModel(commands []Command) ViewModel {
 }
 
 func Render(model ViewModel, dispatch func(Action)) {
-	c := ui.Current()
-	// TODO(mygo 1.0):  (left as it is: the if has an init, an else, or leaves the function)
-	// TODO(mygo 1.0): c.Shortcut(mods, key) is gone: use ui.Shortcut(mods, key, func() { … })
-	// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
-	if c.Shortcut(0, ui.KeyEscape) {
+	ui.Shortcut(0, ui.KeyEscape, func() {
 		dispatchAction(dispatch, Action{Kind: Dismiss})
-		return
-	}
+	})
 	selected := clamp(model.Selected, len(model.Commands))
 	ui.Shortcut(0, ui.KeyUp, func() {
 		if selected > 0 {

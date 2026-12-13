@@ -41,10 +41,10 @@ func TestStateOwnsSelectionAndScroll(t *testing.T) {
 	if !tester.HasText("Heading 05") {
 		t.Fatalf("active row missing: %q", tester.Texts())
 	}
-	tester.Scroll(120, 120, 0, 140)
+	tester.Scroll(ui.Point{X: 120, Y: 120}, 0, 140)
 	tester.Frame()
-	if handle.state.scroll.Y <= 0 {
-		t.Fatalf("panel-owned scroll state did not receive wheel position: %v", handle.state.scroll.Y)
+	if handle.state.scroll.Y() <= 0 {
+		t.Fatalf("panel-owned scroll state did not receive wheel position: %v", handle.state.scroll.Y())
 	}
 }
 
@@ -91,7 +91,7 @@ func TestTheWholeRowIsTheClickTarget(t *testing.T) {
 		handle.Render(ViewModel{Headings: headings}, func(action Action) { actions = append(actions, action) })
 	}, 360, 180)
 	tester.Frame()
-	tester.ClickAt(320, 13) // far to the right of the tick, still inside row 0
+	tester.ClickAt(ui.Point{X: 320, Y: 13}) // far to the right of the tick, still inside row 0
 	if len(actions) != 1 || actions[0] != (Action{Kind: SelectHeading, Offset: 12}) {
 		t.Fatalf("a click past the tick dispatched %+v, want row 0's select-heading", actions)
 	}
@@ -113,7 +113,7 @@ func TestHoverGrowsOnlyTheTickUnderThePointer(t *testing.T) {
 	if got := handle.state.ticks[1].length.Value; got != TickLength+TickActiveLengthDelta {
 		t.Fatalf("the active tick rests at %.2f, want %.2f", got, TickLength+TickActiveLengthDelta)
 	}
-	tester.Move(320, 13) // row 0, away from the tick itself
+	tester.MoveTo(ui.Point{X: 320, Y: 13}) // row 0, away from the tick itself
 	tester.Frame()
 	tester.Advance(400 * time.Millisecond)
 	if got := handle.state.ticks[0].length.Value; got <= TickLength {
@@ -125,7 +125,7 @@ func TestHoverGrowsOnlyTheTickUnderThePointer(t *testing.T) {
 	if got := handle.state.ticks[2].length.Value; got != TickLength {
 		t.Fatalf("hovering the first tick moved the third to %.2f, want it stayed at %.2f", got, TickLength)
 	}
-	tester.Move(320, 170) // out of the rows
+	tester.MoveTo(ui.Point{X: 320, Y: 170}) // out of the rows
 	tester.Frame()
 	tester.Advance(400 * time.Millisecond)
 	if got := handle.state.ticks[0]; got.length.Value != TickLength || got.height.Value != TickHeight || got.ink.Value != InactiveInk {

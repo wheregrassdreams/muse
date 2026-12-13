@@ -113,9 +113,15 @@ type Suggestion struct {
 // keyboard move should be revealed. It is separate from the row data so a
 // frame can still be read as a detached snapshot.
 type pickerRuntime struct {
-	scroll    ui.ScrollState
+	scroll    *ui.ScrollState
 	indicator scrollbar.Indicator
 	reveal    bool
+}
+
+// newPickerRuntime is the per-open state: a ScrollState is a signal pair in
+// v1, so its zero value has nowhere to keep an offset.
+func newPickerRuntime() *pickerRuntime {
+	return &pickerRuntime{scroll: ui.NewScrollState()}
 }
 
 // Frame is a detached read-only view of the popup, with no editor, parser,
@@ -281,7 +287,7 @@ func (p *Popup) Replace(query string, start, end int, items []Suggestion) {
 	// keyboard's selection.
 	claims := old.pointerClaims
 	if !old.open || runtime == nil {
-		runtime = &pickerRuntime{}
+		runtime = newPickerRuntime()
 		opened = time.Now()
 		claims = true
 	}
@@ -334,7 +340,7 @@ func (p *Popup) HitTest(x, y float32) (int, bool) {
 		return 0, false
 	}
 	s := p.state
-	if !s.open || !s.bounds.Contains(x, y) {
+	if !s.open || !s.bounds.Contains(ui.Point{X: x, Y: y}) {
 		return 0, false
 	}
 	frame := Frame{open: s.open, query: s.query, items: s.items, bounds: s.bounds}
@@ -350,8 +356,8 @@ func (p *Popup) HitTest(x, y float32) (int, bool) {
 	// The rows move under a fixed viewport: a press resolves against the
 	// content it actually shows, not against the top of the list's content.
 	scrollY := float32(0)
-	if s.runtime != nil {
-		scrollY = s.runtime.scroll.Y
+	if s.runtime != nil && s.runtime.scroll != nil {
+		scrollY = s.runtime.scroll.Y()
 	}
 	i := int((y - top + scrollY) / picker.rowH)
 	if i < 0 || i >= rows {

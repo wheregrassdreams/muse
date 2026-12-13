@@ -131,13 +131,12 @@ type Frame struct {
 	Action *Action
 }
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // State is the shell's own presentation state across frames: the two scroll
 // positions and the settle between the selection and the preview.
 type State struct {
-	List    ui.ScrollState
+	List    *ui.ScrollState
 	ListBar scrollbar.Indicator
-	Preview ui.ScrollState
+	Preview *ui.ScrollState
 	// PreviewBar is the preview column's scroll-only indicator.
 	PreviewBar scrollbar.Indicator
 
@@ -150,6 +149,23 @@ type State struct {
 	since   time.Time
 	ready   bool
 	reveal  bool
+	// refresh wakes the preview column when the debounce settles on a new
+	// row without a rebuild of the surface around it.
+	refresh *ui.Signal[int]
+}
+
+// ensureScrollers makes the scroll states on first use: a zero State still
+// draws, as it did before 1.0, and the card follows its list and preview.
+func (s *State) ensureScrollers() {
+	if s.List == nil {
+		s.List = ui.NewScrollState()
+	}
+	if s.Preview == nil {
+		s.Preview = ui.NewScrollState()
+	}
+	if s.refresh == nil {
+		s.refresh = ui.NewSignal(0)
+	}
 }
 
 // Render draws the card and returns it, so the caller can place it (centre it
@@ -162,8 +178,8 @@ func Render(frame Frame, state *State) ui.Element {
 	if state == nil {
 		state = &State{}
 	}
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	windowW, _ := c.Size()
+	state.ensureScrollers()
+	windowW := c.Size().Get().Width
 	layout := Geometry(windowW, frame.Preview != nil)
 	height := frame.Height
 	if height <= 0 {
@@ -171,31 +187,30 @@ func Render(frame Frame, state *State) ui.Element {
 	}
 	count := frame.selectable()
 	selected := clamp(frame.Selected, count)
-	settled := state.settle(selected, count)
+	state.settle(selected, count)
 
 	// The keyboard and the pointer are one selection: the arrows ask the
 	// surface for the next index, and the rows ask for theirs when hovered.
 	if count > 0 && frame.OnSelect != nil {
-		next := selected
-		// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
-		switch {
-		case c.Shortcut(0, ui.KeyUp):
-			next = max(0, selected-1)
-		case c.Shortcut(0, ui.KeyDown):
-			next = min(count-1, selected+1)
-		}
-		if next != selected {
+		ui.Shortcut(0, ui.KeyUp, func() {
+			if selected <= 0 {
+				return
+			}
 			state.reveal = true
-			frame.OnSelect(next)
-		}
+			frame.OnSelect(selected - 1)
+		})
+		ui.Shortcut(0, ui.KeyDown, func() {
+			if selected >= count-1 {
+				return
+			}
+			state.reveal = true
+			frame.OnSelect(selected + 1)
+		})
 	}
-	if count > 0 && frame.OnOpen != nil && c.Shortcut(0, ui.KeyEnter) {
-		frame.OnOpen(selected)
+	if count > 0 && frame.OnOpen != nil {
+		ui.Shortcut(0, ui.KeyEnter, func() { frame.OnOpen(selected) })
 	}
 
-	// TODO(mygo 1.0): .Width(layout.Width) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Height(height) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Shadow(style.RGBA(0, 0, 0, shadowAlpha(dark))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	panel := ui.Column().Style(style.Width(layout.Width), style.Height(height), style.Radius(PanelRadius), style.Background(theme.Paper(dark)), style.BorderWidth(PanelBorder), style.BorderColor(theme.PaperBorder(dark)), style.Shadow(style.BoxShadow{X: 0, Y: ShadowOffsetY, Blur: ShadowBlur, Spread: ShadowSpread, Color: style.RGBA(0, 0, 0, shadowAlpha(dark))}), style.Overflow(style.Clip))
 	if frame.Header != nil && frame.Header.Title != "" {
 		panel.Label(frame.Header.Title)
@@ -210,18 +225,23 @@ func Render(frame Frame, state *State) ui.Element {
 		}
 		ui.Row().Style(style.Width(style.Fill), style.Grow(1), style.MinHeight(0)).Children(func() {
 			listColumn(frame, state, layout, selected, dark)
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if layout.Preview {
 				ui.Box().Style(style.Width(Hairline), style.Height(style.Fill), style.NoShrink(true), style.Background(theme.PaperBorder(dark)))
-				var card PreviewCard
-				if frame.Preview != nil && frame.Preview.For != nil {
-					card = frame.Preview.For(settled)
-				}
-				empty := ""
-				if frame.Preview != nil {
-					empty = frame.Preview.Empty
-				}
-				previewColumn(card, empty, state, dark)
+				preview := frame.Preview
+				ui.Dynamic(func() {
+					// The debounce settles after the card is built: refresh
+					// is what makes the preview follow it.
+					state.refresh.Get()
+					var card PreviewCard
+					if preview != nil && preview.For != nil {
+						card = preview.For(state.settled)
+					}
+					empty := ""
+					if preview != nil {
+						empty = preview.Empty
+					}
+					previewColumn(card, empty, state, dark)
+				})
 			}
 		})
 		renderFooter(frame, layout, dark)
@@ -270,20 +290,31 @@ func (s *State) settle(selected, count int) int {
 	}
 	if s.armed {
 		if elapsed := c.Now().Sub(s.since); elapsed >= Debounce {
-			if s.settled != s.pending {
-				s.settled = s.pending
-				// A new quote starts at its first line, not wherever the
-				// previous one was scrolled to.
-				s.Preview.Y = 0
-			}
-			s.armed = false
+			s.settlePending()
 		} else {
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(Debounce - elapsed)
+			c.After(Debounce-elapsed, func() {
+				if !s.armed {
+					return
+				}
+				s.settlePending()
+				s.refresh.Set(s.refresh.Peek() + 1)
+			})
 		}
 	}
 	s.settled = clamp(s.settled, count)
 	return s.settled
+}
+
+// settlePending moves the preview to the pending row and starts its quote at
+// the first line, whether the debounce ran during a build or in its timer.
+func (s *State) settlePending() {
+	if s.settled == s.pending {
+		s.armed = false
+		return
+	}
+	s.settled = s.pending
+	s.Preview.ScrollTo(0, 0)
+	s.armed = false
 }
 
 func renderHeader(header Header, dark bool) {
@@ -292,13 +323,8 @@ func renderHeader(header Header, dark bool) {
 		if header.OnClose == nil {
 			return
 		}
-		closeButton := ui.ButtonBase().Style(style.Width(CloseSize), style.Height(CloseSize), style.NoShrink(true), style.Radius(CloseRadius), style.Padding(0)).
+		closeButton := ui.ButtonBase().Style(style.Width(CloseSize), style.Height(CloseSize), style.NoShrink(true), style.Radius(CloseRadius), style.Padding(0), style.Hover(style.Background(style.Palette.SurfaceHover))).
 			Label(i18n.CommonClose()).Tooltip(i18n.CommonClose())
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		if closeButton.Hovered() {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			closeButton.Background(style.Palette.SurfaceHover)
-		}
 		closeButton.OnClick(header.OnClose)
 		closeButton.Children(func() {
 			ui.Icon(componenticons.Close()).Style(style.Width(CloseIcon), style.Height(CloseIcon), style.TextColor(theme.SidebarIconQuiet(dark)))
@@ -310,8 +336,8 @@ func renderHeader(header Header, dark bool) {
 // first and last row, and the overflow fade that says the list continues.
 func listColumn(frame Frame, state *State, layout Layout, selected int, dark bool) {
 	ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.MinHeight(0)).Children(func() {
-		list := scroll.MutedScroll(&state.List, &state.ListBar).
-			FillWidth().Grow(1).MinHeight(0)
+		list := scroll.MutedScroll(state.List, &state.ListBar).
+			Style(style.Width(style.Fill), style.Grow(1), style.MinHeight(0))
 		list.Children(func() {
 			ui.Column().Style(style.Width(style.Fill), style.Padding(PanelPadding)).Children(func() {
 				index := 0
@@ -341,7 +367,7 @@ func listColumn(frame Frame, state *State, layout Layout, selected int, dark boo
 				}
 			})
 		})
-		edgefade.Attach(list, &state.List, theme.Paper(dark), edgefade.SmallReach)
+		edgefade.Attach(list, state.List, theme.Paper(dark), edgefade.SmallReach)
 	})
 }
 
@@ -364,11 +390,15 @@ func drawRow(frame Frame, row Row, selected bool, index int, narrow bool, state 
 	if label == "" {
 		label = row.Title
 	}
-	line := ui.ButtonBase().Style(style.Width(style.Fill), style.Height(RowHeight), style.NoShrink(true), style.Radius(RowRadius), style.Padding(0, RowPadX), style.Gap(IndicatorGap), style.Align(style.Center), style.Cursor(style.CursorPointer)).Label(label)
-	if selected {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		line.Background(theme.RowSelected(dark))
+	attrs := []style.Attr{
+		style.Width(style.Fill), style.Height(RowHeight), style.NoShrink(true),
+		style.Radius(RowRadius), style.Padding(0, RowPadX), style.Gap(IndicatorGap),
+		style.Align(style.Center), style.Cursor(style.CursorPointer),
 	}
+	if selected {
+		attrs = append(attrs, style.Background(theme.RowSelected(dark)))
+	}
+	line := ui.ButtonBase().Style(attrs...).Label(label)
 	line.OnClick(func() {
 		if row.OnClick != nil {
 			row.OnClick()
@@ -410,15 +440,17 @@ func drawRow(frame Frame, row Row, selected bool, index int, narrow bool, state 
 				TextMuted), style.NoShrink(true))
 		}
 	})
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if index >= 0 && line.Hovered() && !selected && frame.OnSelect != nil {
+	if index >= 0 && !selected && frame.OnSelect != nil {
 		// The pointer's row and the keyboard's row are one state (§picker
 		// family): hovering asks the surface for that index.
-		frame.OnSelect(index)
+		line.OnHover(func(in bool) {
+			if in {
+				frame.OnSelect(index)
+			}
+		})
 	}
 	if state.reveal && selected {
-		// TODO(mygo 1.0): .ScrollIntoView takes ui.ScrollIntoViewOptions{Align: …} in 1.0 (zero: as little as shows it) and returns nothing
-		line.ScrollIntoView()
+		line.ScrollIntoView(ui.ScrollIntoViewOptions{})
 		state.reveal = false
 	}
 }
@@ -440,8 +472,8 @@ func previewColumn(card PreviewCard, empty string, state *State, dark bool) {
 			})
 			return
 		}
-		body := scroll.MutedScroll(&state.Preview, &state.PreviewBar).
-			FillWidth().Grow(1).MinHeight(0)
+		body := scroll.MutedScroll(state.Preview, &state.PreviewBar).
+			Style(style.Width(style.Fill), style.Grow(1), style.MinHeight(0))
 		body.Children(func() {
 			ui.Column().Style(style.Width(style.Fill), style.Padding(PreviewPadding)).Children(func() {
 				ui.Text(card.Title).Style(style.FontSize(PreviewTitleSize), style.FontWeight(style.Weight(
@@ -505,19 +537,13 @@ func renderFooter(frame Frame, layout Layout, dark bool) {
 // textAction is §24c's scene verb: words, no icon, no fill at rest. It is a
 // quiet control, not the accent pill the old preview used.
 func textAction(action Action, t *ui.Theme) {
-	button := ui.ButtonBase().Style(style.Height(ActionHeight), style.Radius(ActionRadius), style.Padding(0, ActionPadX), style.NoShrink(true), style.Cursor(style.CursorPointer)).Label(action.Label)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if button.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		button.Background(theme.RowHover(t.SurfaceHover))
-	}
+	button := ui.ButtonBase().Style(style.Height(ActionHeight), style.Radius(ActionRadius), style.Padding(0, ActionPadX), style.NoShrink(true), style.Cursor(style.CursorPointer), style.Hover(style.Background(theme.RowHover(t.SurfaceHover)))).Label(action.Label)
 	button.OnClick(func() {
 		if action.Run != nil {
 			action.Run()
 		}
 	})
 	button.Children(func() {
-		// TODO(mygo 1.0): .TextColor(t.Text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(action.Label).Style(style.FontSize(ActionSize), style.FontWeight(style.Weight(ActionWeight)), style.TextColor(t.Text), style.SingleLine(true))
 	})
 }

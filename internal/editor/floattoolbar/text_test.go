@@ -74,7 +74,7 @@ func TestATextChipIsMeasuredNamedAndSelected(t *testing.T) {
 	if !tt.HasText("mermaid") || !tt.HasText("Preview") {
 		t.Fatalf("the bar drew no words; texts=%v", tt.Texts())
 	}
-	lang, ok := tt.Access("Language")
+	lang, ok := tt.AccessNamed("Language")
 	if !ok {
 		t.Fatalf("the chip has no accessible name Language; texts=%v", tt.Texts())
 	}
@@ -159,7 +159,7 @@ func TestATextChipHoversAndPressesLikeAMark(t *testing.T) {
 	}
 
 	cx, cy := info.Bounds.X+info.Bounds.W/2, info.Bounds.Y+info.Bounds.H/2
-	tt.Move(cx, cy)
+	tt.MoveTo(ui.Point{X: cx, Y: cy})
 	tt.Frame()
 	hover := at(tt.Image(), x, y)
 	row := theme.RowSelected(true)
@@ -168,7 +168,7 @@ func TestATextChipHoversAndPressesLikeAMark(t *testing.T) {
 		t.Fatalf("hovered chip = %+v, want the row wash %+v", hover, wantHover)
 	}
 
-	tt.Press(cx, cy)
+	tt.Press(ui.Point{X: cx, Y: cy}, 0)
 	tt.Frame()
 	press := at(tt.Image(), x, y)
 	sel := theme.SidebarSelected(true)
@@ -176,7 +176,7 @@ func TestATextChipHoversAndPressesLikeAMark(t *testing.T) {
 	if !nearRGB(press, rgb{wantPress.R, wantPress.G, wantPress.B}) {
 		t.Fatalf("pressed chip = %+v, want the selected wash %+v", press, wantPress)
 	}
-	tt.Release(cx, cy)
+	tt.Release(ui.Point{X: cx, Y: cy})
 }
 
 // TestADangerTextChipKeepsItsWordReadable: on the bar's Slot(true) the theme's
@@ -211,14 +211,14 @@ func TestADangerTextChipKeepsItsWordReadable(t *testing.T) {
 	check("resting", dangerTextRestTint)
 
 	cx, cy := info.Bounds.X+info.Bounds.W/2, info.Bounds.Y+info.Bounds.H/2
-	tt.Move(cx, cy)
+	tt.MoveTo(ui.Point{X: cx, Y: cy})
 	tt.Frame()
 	check("hovered", dangerTextHoverTint)
 
-	tt.Press(cx, cy)
+	tt.Press(ui.Point{X: cx, Y: cy}, 0)
 	tt.Frame()
 	check("pressed", dangerTextPressedTint)
-	tt.Release(cx, cy)
+	tt.Release(ui.Point{X: cx, Y: cy})
 }
 
 // contrast is the WCAG relative-luminance ratio of two opaque colours.

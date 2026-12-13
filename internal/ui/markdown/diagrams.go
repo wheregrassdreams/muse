@@ -37,7 +37,6 @@ func drawPie(p *ui.Painter, r ui.Rect, t *ui.Theme, chart *diagrams.PieChart) {
 	if chart.Title != "" {
 		titleH = 26
 		sp := ui.Span{Text: chart.Title, Style: style.Of(style.FontSize(13), style.TextColor(t.Text))}
-		// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
 		tw, _ := p.MeasureText(0, sp)
 		p.RichText(r.X+(r.W-tw)/2, r.Y+8, 0, sp)
 	}
@@ -88,7 +87,6 @@ func drawPie(p *ui.Painter, r ui.Rect, t *ui.Theme, chart *diagrams.PieChart) {
 func renderGantt(chart *diagrams.GanttChart) {
 	c := ui.Current()
 	t := c.Theme()
-	// TODO(mygo 1.0): .Height(chart.Height()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Box().Style(style.Width(style.Fill), style.Height(chart.Height())).Draw(func(p *ui.Painter, r ui.Rect) { drawGantt(p, r, t, chart) })
 }
 
@@ -202,7 +200,6 @@ func (d *sketchDiagram) draw(p *ui.Painter, r ui.Rect, t *ui.Theme) {
 		p.Image(bmp, ui.Rect{X: x0, Y: y0, W: w * scale, H: h * scale}, ui.Contain)
 	}
 	for _, tx := range d.result.Labels {
-		// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
 		c := style.Color{R: tx.Color.R, G: tx.Color.G, B: tx.Color.B, A: tx.Color.A}
 		if c == (style.Color{}) {
 			c = t.Text
@@ -212,7 +209,6 @@ func (d *sketchDiagram) draw(p *ui.Painter, r ui.Rect, t *ui.Theme) {
 			sp.Weight = 700
 		}
 		labelX := x0 + tx.X*scale
-		// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
 		textWidth, _ := p.MeasureText(0, sp)
 		switch tx.Anchor {
 		case 1:
@@ -251,7 +247,6 @@ func (d *sketchDiagram) shapeBitmap(w, h int, scale float32) *ui.Bitmap {
 func renderSequence(graph *diagrams.SequenceDiagram) {
 	c := ui.Current()
 	t := c.Theme()
-	// TODO(mygo 1.0): .Height(graph.Height()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Box().Style(style.Width(style.Fill), style.Height(graph.Height())).Draw(func(p *ui.Painter, r ui.Rect) { drawSequence(p, r, t, graph) })
 }
 
@@ -267,7 +262,6 @@ func drawSequence(p *ui.Painter, r ui.Rect, t *ui.Theme, graph *diagrams.Sequenc
 		p.Fill(box, t.Surface, 6)
 		p.Border(box, t.Border, 1, 6)
 		sp := ui.Span{Text: part.Label, Style: style.Of(style.FontSize(12), style.TextColor(t.Text))}
-		// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
 		tw, th := p.MeasureText(box.W-12, sp)
 		p.RichText(box.X+(box.W-tw)/2, box.Y+(box.H-th)/2, box.W-12, sp)
 		for y := box.Y + box.H + 6; y < r.Y+r.H-12; y += 7 {
@@ -329,7 +323,6 @@ func drawSeqMessage(p *ui.Painter, t *ui.Theme, x1, x2, y float32, text string, 
 		arrowLeft(p, x2, y, color)
 	}
 	sp := ui.Span{Text: text, Style: style.Of(style.FontSize(10.5), style.TextColor(t.Text))}
-	// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
 	tw, _ := p.MeasureText(0, sp)
 	p.RichText((x1+x2)/2-tw/2, y-15, 0, sp)
 }
@@ -443,7 +436,6 @@ func renderDiagram(d Diagram, s rstyle) {
 		return
 	}
 	t := c.Theme()
-	// TODO(mygo 1.0): .Height(boxH) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Box().Style(style.Width(style.Fill), style.Height(boxH)).Draw(func(p *ui.Painter, r ui.Rect) {
 		x := r.X + max((r.W-nw*final)/2, 0)
 		p.Transform(ui.Scaling(final, final).Around(x, r.Y), func() {
@@ -548,7 +540,6 @@ func (g *mermaidGraph) height() float32 { return g.model.Height() }
 func renderMermaid(g *mermaidGraph, _ rstyle) {
 	c := ui.Current()
 	t := c.Theme()
-	// TODO(mygo 1.0): .Height(g.height()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Box().Style(style.Width(style.Fill), style.Height(g.height())).Draw(func(p *ui.Painter, r ui.Rect) { g.draw(p, r, t) })
 }
 
@@ -569,7 +560,6 @@ func (g *mermaidGraph) draw(p *ui.Painter, r ui.Rect, t *ui.Theme) {
 		p.Fill(rect, t.Surface, 7)
 		p.Border(rect, t.Border, 1, 7)
 		sp := ui.Span{Text: node.label, Style: style.Of(style.FontSize(12.5), style.TextColor(t.Text))}
-		// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
 		tw, th := p.MeasureText(rect.W-16, sp)
 		p.RichText(rect.X+(rect.W-tw)/2, rect.Y+(rect.H-th)/2, rect.W-16, sp)
 	}
@@ -595,7 +585,6 @@ func (g *mermaidGraph) drawEdge(p *ui.Painter, e mermaidEdge, t *ui.Theme) {
 			p.Line(x2, y2, x2+4, y2+6, 1.4, color)
 			if e.label != "" {
 				sp := ui.Span{Text: e.label, Style: style.Of(style.FontSize(10.5), style.TextColor(t.TextMuted))}
-				// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
 				tw, _ := p.MeasureText(0, sp)
 				p.RichText((x0+x2)/2-tw/2, mid+4, 0, sp)
 			}
@@ -746,14 +735,11 @@ func drawMathBlock(visual *MathVisual, s rstyle) {
 	}
 	row := ui.Row().Style(style.Width(style.Fill), style.Justify(style.Center), style.Align(style.Center))
 	if band > 0 {
-		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 		row = row.Height(band)
 	} else {
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 		row = row.Padding(8, 0)
 	}
 	row.Children(func() {
-		// TODO(mygo 1.0): .Size(fw) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Style(style.Width(fw), style.Height(fh)).Draw(func(p *ui.Painter, r ui.Rect) { visual.Draw(p, r) })
 	})
 }

@@ -88,19 +88,19 @@ func TestZoneTakesOnlyTheFamiliesItNames(t *testing.T) {
 
 // dragWith presses on from, moves to to, and releases there.
 func dragWith(tester *ui.Tester, from, to rect) {
-	tester.Press(from.x, from.y)
+	tester.Press(ui.Point{X: from.x, Y: from.y}, 0)
 	for step := 1; step <= 4; step++ {
 		f := float32(step) / 4
-		tester.Move(from.x+(to.x-from.x)*f, from.y+(to.y-from.y)*f)
+		tester.MoveTo(ui.Point{X: from.x + (to.x-from.x)*f, Y: from.y + (to.y-from.y)*f})
 	}
-	tester.Release(to.x, to.y)
+	tester.Release(ui.Point{X: to.x, Y: to.y})
 }
 
 type rect struct{ x, y float32 }
 
 func TestCarriesHandsTheItemToTheZone(t *testing.T) {
 	var dropped []Carried
-	var over bool
+	var over *ui.Signal[bool]
 	tester := ui.NewTester(func() {
 		ui.Row().Style(s.Gap(20), s.Padding(20)).Children(func() {
 			Carries(ui.Box().Style(s.Width(90), s.Height(40)).Label("card"), Item{Kind: Note, ID: "notes/home.md", Label: "Home"}, "overview")
@@ -125,7 +125,7 @@ func TestCarriesHandsTheItemToTheZone(t *testing.T) {
 	if got.ID != "notes/home.md" || got.Kind != Note || got.From != "overview" {
 		t.Fatalf("dropped %+v, want the note from the overview", got)
 	}
-	if over {
+	if over == nil || over.Get() {
 		t.Fatal("the zone still reports the item over it after the drop")
 	}
 }
@@ -151,16 +151,16 @@ func TestZoneIgnoresKindsItDoesNotTake(t *testing.T) {
 	}
 }
 
-// Dropped is a peek, not the drop: a surface that settles its place before it
-// asks still has the value when Takes runs, and the drop happens once.
-func TestDroppedPeekingKeepsTheDropForTakes(t *testing.T) {
+// Over follows the carry as it comes over the zone, and a drop happens once
+// even though Over is also listening to the drag.
+func TestOverFollowsTheCarryUntilTheDrop(t *testing.T) {
 	var dropped []Carried
-	var peeked []bool
+	var over *ui.Signal[Carried]
 	tester := ui.NewTester(func() {
 		ui.Row().Style(s.Gap(20), s.Padding(20)).Children(func() {
 			Carries(ui.Box().Style(s.Width(90), s.Height(40)).Label("card"), Item{Kind: Note, ID: "notes/home.md"}, "overview")
 			zone := ui.Box().Style(s.Width(200), s.Height(90)).Label("strip")
-			peeked = append(peeked, Dropped(zone))
+			over = Over(zone)
 			Takes(zone, Zone{
 				Accepts: []Kind{Note},
 				Drop:    func(carried Carried) { dropped = append(dropped, carried) },
@@ -171,18 +171,25 @@ func TestDroppedPeekingKeepsTheDropForTakes(t *testing.T) {
 
 	card, _ := tester.Find("card")
 	strip, _ := tester.Find("strip")
-	peeked = nil
-	dragWith(tester, rect{card.X + 20, card.Y + 10}, rect{strip.X + 40, strip.Y + 30})
+	tester.Press(ui.Point{X: card.X + 20, Y: card.Y + 10}, 0)
+	for step := 1; step <= 4; step++ {
+		f := float32(step) / 4
+		tester.MoveTo(ui.Point{
+			X: card.X + 20 + (strip.X+40-(card.X+20))*f,
+			Y: card.Y + 10 + (strip.Y+30-(card.Y+10))*f,
+		})
+	}
+	tester.Frame()
+	if got := over.Get(); got.ID != "notes/home.md" {
+		t.Fatalf("over carries %+v, want the note over the strip", got)
+	}
+	tester.Release(ui.Point{X: strip.X + 40, Y: strip.Y + 30})
 	tester.Frame()
 
 	if len(dropped) != 1 || dropped[0].ID != "notes/home.md" {
-		t.Fatalf("dropped %+v after a peek, want the note once", dropped)
+		t.Fatalf("dropped %+v, want the note once", dropped)
 	}
-	sawDrop := false
-	for _, ok := range peeked {
-		sawDrop = sawDrop || ok
-	}
-	if !sawDrop {
-		t.Fatal("the peek never saw the drop it was looking for")
+	if got := over.Get(); got.Kind != 0 {
+		t.Fatalf("over still carries %+v after the drop", got)
 	}
 }

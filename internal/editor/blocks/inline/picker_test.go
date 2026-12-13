@@ -161,14 +161,14 @@ func TestMiddleEllipsisKeepsTheTail(t *testing.T) {
 func TestClickOnEmptySpaceDoesNotAccept(t *testing.T) {
 	items := suggestions(3)
 	tt, bounds, actions := showPicker(t, true, items, 0, "note", ui.Rect{W: 900, H: 700}, ui.Rect{X: 100, Y: 100, W: 2, H: 18})
-	tt.ClickAt(bounds.X+2, bounds.Y+picker.padding+picker.rowH/2)
+	tt.ClickAt(ui.Point{X: bounds.X + 2, Y: bounds.Y + picker.padding + picker.rowH/2})
 	tt.Frame()
 	for _, action := range *actions {
 		if action.Kind == ActionAccept || action.Kind == ActionCreate {
 			t.Fatalf("a click on the panel's padding accepted: %+v", action)
 		}
 	}
-	tt.ClickAt(bounds.X+bounds.W/2, bounds.Y+picker.padding+picker.rowH/2)
+	tt.ClickAt(ui.Point{X: bounds.X + bounds.W/2, Y: bounds.Y + picker.padding + picker.rowH/2})
 	tt.Frame()
 	accepts := 0
 	for _, action := range *actions {
@@ -211,7 +211,7 @@ func TestCreateStateOffersTheQueryAndDispatchesCreate(t *testing.T) {
 		t.Fatalf("create row is missing: %q", tt.Texts())
 	}
 	bounds := frame.bounds
-	tt.ClickAt(bounds.X+bounds.W/2, bounds.Y+picker.padding+picker.rowH/2)
+	tt.ClickAt(ui.Point{X: bounds.X + bounds.W/2, Y: bounds.Y + picker.padding + picker.rowH/2})
 	tt.Frame()
 	if len(actions) == 0 || actions[len(actions)-1].Kind != ActionCreate {
 		t.Fatalf("press on the create row = %+v, want ActionCreate", actions)
@@ -366,8 +366,8 @@ func TestShortSpaceShrinksThePanelAndTheListScrolls(t *testing.T) {
 	for i := 0; i < 4; i++ {
 		tt.Frame()
 	}
-	if rt := frame.runtime; rt.scroll.MaxY <= 0 {
-		t.Fatalf("the capped list does not scroll: MaxY %v", rt.scroll.MaxY)
+	if rt := frame.runtime; rt.scroll.MaxY() <= 0 {
+		t.Fatalf("the capped list does not scroll: MaxY %v", rt.scroll.MaxY())
 	}
 	mid := ui.Point{X: anchor.Line.X + anchor.Line.W/2, Y: anchor.Line.Y + anchor.Line.H/2}
 	if got, want := dipPixel(tt.Image(), mid.X, mid.Y), theme.Canvas(true); !nearColor(got, want, 2) {
@@ -482,7 +482,7 @@ func TestCappedPanelRendersWholeRows(t *testing.T) {
 				// TODO(mygo 1.0): .Background(theme.Canvas(dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Canvas(dark)))
 				Render(frame, nil)
-			}, int(viewport.W), int(viewport.H), ui.TesterOptions{Dark: dark})
+			}, viewport.W, viewport.H, ui.TesterOptions{Dark: dark})
 			tt.SetScale(2)
 			for i := 0; i < 4; i++ {
 				tt.Frame()
@@ -620,7 +620,7 @@ func showPicker(t *testing.T, dark bool, items []Suggestion, selected int, query
 	tt := ui.NewTesterWith(func() {
 		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Canvas(dark)))
 		Render(frame, func(a Action) { *actions = append(*actions, a) })
-	}, int(viewport.W), int(viewport.H), ui.TesterOptions{Dark: dark})
+	}, viewport.W, viewport.H, ui.TesterOptions{Dark: dark})
 	tt.SetScale(2)
 	tt.Frame()
 	tt.Frame()
@@ -669,8 +669,8 @@ func TestScrollLaneBelongsToOverflowOnly(t *testing.T) {
 		}
 		return frame.runtime
 	}
-	if rt := fitting(); rt.scroll.MaxY != 0 || rt.scroll.Y != 0 {
-		t.Fatalf("a fitting list scrolls: Y %v MaxY %v", rt.scroll.Y, rt.scroll.MaxY)
+	if rt := fitting(); rt.scroll.MaxY() != 0 || rt.scroll.Y() != 0 {
+		t.Fatalf("a fitting list scrolls: Y %v MaxY %v", rt.scroll.Y(), rt.scroll.MaxY())
 	}
 
 	var popup Popup
@@ -684,8 +684,8 @@ func TestScrollLaneBelongsToOverflowOnly(t *testing.T) {
 		tt.Frame()
 	}
 	rt := frame.runtime
-	if rt.scroll.MaxY <= 0 || rt.scroll.Y <= 0 {
-		t.Fatalf("an overflowing list did not scroll to the selected row: Y %v MaxY %v", rt.scroll.Y, rt.scroll.MaxY)
+	if rt.scroll.MaxY() <= 0 || rt.scroll.Y() <= 0 {
+		t.Fatalf("an overflowing list did not scroll to the selected row: Y %v MaxY %v", rt.scroll.Y(), rt.scroll.MaxY())
 	}
 	if rt.indicator.Remaining(time.Now()) <= 0 {
 		t.Fatal("a programmatic scroll did not open the scroll indicator's window")
@@ -699,7 +699,13 @@ func TestHitTestFollowsTheScrolledRows(t *testing.T) {
 	popup.Replace("note", 0, 4, suggestions(8))
 	popup.SetBounds(Bounds(ui.Rect{W: 900, H: 260}, Anchor{Token: ui.Rect{X: 100, Y: 100, W: 2, H: 18}}, 0, 8))
 	frame := popup.Frame()
-	frame.runtime.scroll.Y = 2 * picker.rowH
+	// Scroll the list by two rows, then let a frame lay it out: a
+	// ScrollState holds a requested offset until its container reads it.
+	frame.runtime.scroll.ScrollTo(0, 2*picker.rowH)
+	tt := ui.NewTesterWith(func() { Render(frame, nil) }, 900, 260, ui.TesterOptions{})
+	for i := 0; i < 2; i++ {
+		tt.Frame()
+	}
 	top := frame.bounds.Y + picker.padding
 	i, ok := popup.HitTest(frame.bounds.X+40, top+picker.rowH/2)
 	if !ok || i != 2 {
@@ -773,7 +779,7 @@ func livePicker(t *testing.T, items []Suggestion) (*ui.Tester, *Popup) {
 	tt := ui.NewTesterWith(func() {
 		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Canvas(true)))
 		Render(popup.Frame(), apply)
-	}, int(viewport.W), int(viewport.H), ui.TesterOptions{Dark: true})
+	}, viewport.W, viewport.H, ui.TesterOptions{Dark: true})
 	tt.SetScale(2)
 	frames(tt)
 	return tt, popup
@@ -797,7 +803,7 @@ func TestKeyboardSelectionSurvivesAStillPointer(t *testing.T) {
 	}
 
 	// A pointer move is the pointer's own navigation.
-	tt.Move(b.X+40, rowY(2))
+	tt.MoveTo(ui.Point{X: b.X + 40, Y: rowY(2)})
 	frames(tt)
 	if got := popup.Frame().Selected(); got != 2 {
 		t.Fatalf("the pointer's move selected row %d, want 2", got)
@@ -816,7 +822,7 @@ func TestKeyboardSelectionSurvivesAStillPointer(t *testing.T) {
 	}
 
 	// A real move claims again; the next key continues from the pointer's row.
-	tt.Move(b.X+40, rowY(1))
+	tt.MoveTo(ui.Point{X: b.X + 40, Y: rowY(1)})
 	frames(tt)
 	if got := popup.Frame().Selected(); got != 1 {
 		t.Fatalf("the pointer's second move selected row %d, want 1", got)
