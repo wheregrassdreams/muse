@@ -952,3 +952,80 @@ App 知道 domain、document、settings、platform，但它不应该知道“tab
 - `internal/shell/features/*` 不得 import `internal/shell/geometry`、`internal/shell/workbench`；
 - `internal/ui/*` 不得 import `internal/shell/*`；
 - 只有 `internal/shell/workbench` 和 `internal/shell/app` 可以同时依赖 geometry 与 features。
+
+## 14. 命名审查与最终命名
+
+命名原则：
+
+1. **方向中性**：布局用 `Leading/Trailing`，不用 `Left/Right`；`Left/Right` 只保留给 mygo 的物理字段。
+2. **枚举优先于布尔**：能有两种以上含义的，不用 bool。
+3. **通用层不放产品词**：`brand` / `caption` / `inspector` 不进入 titlebar/geometry 的通用契约。
+4. **区分系统与 App**：原生窗口控件是 `System`，App 自己放的是 `Slot`。
+5. **页面不叫 editor**：note 和 image 都是 document content，image 不是 page kind。
+6. **避免 package 名 stutter**：包已经叫 `geometry`，类型不再叫 `Geometry`。
+
+### 14.1 推荐命名表
+
+| 现在/草案 | 建议 | 理由 |
+| --- | --- | --- |
+| `LayoutModel` | `WorkspaceLayout` | 包含 window/panel/page/tabs，不只是“layout model” |
+| `ChromeLayout` | `TitleLayout` | 实际只描述 title bar |
+| `TitleZones` | `TitleLayout` | zones + rects 是同一结果 |
+| `ComputeChrome` | `ComputeTitleLayout` | 明确计算对象 |
+| `TabsInside bool` | `TabStripDock` enum | bool 语义反直觉；以后可能有第三种位置 |
+| `TabStripDock` 值 | `DockTitleBar`（默认）/ `DockPageHeader` | 直接说停靠位置 |
+| `PageKind` | `PageMode` | 不是“页面类型”而是展示模式 |
+| `PageEditor` | `PageDocument` | image 也是 document，不是 editor |
+| `PageHome` | `PageOverview` | 和产品语义一致 |
+| `PageFlat bool` | `PageDress` enum | `Card` / `Flat`，以后可扩展 |
+| `Panel`（新模型） | `Sidebar` | 产品语言是 sidebar；panel 太泛 |
+| `PanelOpen` | `LeadingSidebarOpen` | 方向明确；右侧可有另一个 sidebar |
+| `PanelWidth` | `LeadingSidebarWidth` | 同上 |
+| `TrailingSidebar` | inspector/右侧 sidebar | 不再混用 panel/inspector |
+| `PanelFrame` | `SidebarFrame` | 只给 sidebar 内容 |
+| `PanelContent` | `SidebarContent` | 同上 |
+| `PageContent` | `PageParts` | Header/Body 是 parts，不是 content 数据 |
+| `Slot` | `TitleSlot` | 通用词加限定 |
+| `SlotWidth` | `TitleSlotSize` | 含 fixed/min/max/flex |
+| `LeadingNative` | `LeadingSystem` | 原生窗口控件 |
+| `TrailingNative` | `TrailingSystem` | 同上 |
+| `LeadingAccessory` | `LeadingApp` / `LeadingSlotZone` | App 自己的槽位 |
+| `TrailingAccessory` | `TrailingApp` | 同上 |
+| `ControlsClear` | `SystemHitAreas` | 不可绘制/不可命中区 |
+| `Drag []Rect` | `DragRegions` | 复数，明确 |
+| `PageLeading` | `ContentLeading` | 同时用于 page/tab，不只 page |
+| `StripLeading` | `TabStripLeading` | 明确对象 |
+
+### 14.2 为什么 `TabStripDock` 比 `TabsInside` 好
+
+`TabsInside=false` 需要读者记住“false 是外面”，非常容易写反；实际已经出现过一次 `TabsOutside/TabsInside` 混淆。
+
+```go
+type TabStripDock uint8
+
+const (
+    DockTitleBar TabStripDock = iota // default
+    DockPageHeader
+)
+```
+
+- 默认值就是 `DockTitleBar`，不需要“false 代表什么”；
+- 第三个位置（例如底部）可以直接加值；
+- 日志里打印 `DockTitleBar` 比 `false` 可读。
+
+### 14.3 为什么 `PageDocument` 而不是 `PageEditor`
+
+- image viewer 不是 editor，但它和 note 共享 PageShell；
+- `PageDocument` 表示“文档内容页”，内容可以是 note/image；
+- `PageOverview` 表示 collection home；
+- `Image` 不进入 PageMode，避免再次分叉。
+
+### 14.4 为什么保留 `Leading/Trailing`
+
+- macOS/Windows 的物理位置不同，但逻辑上都是“前/后”；
+- RTL 时 `Leading` 自然映射到右侧；
+- 物理 API 的 `Left/Right/ControlsLeft/ControlsRight` 保持原名，只在 `ComputeTitleLayout` 入口转换一次。
+
+### 14.5 建议冻结
+
+Phase A 开始前先冻结这些名字，后续不再重命名。重命名成本远低于语义混淆成本。
