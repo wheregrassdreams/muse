@@ -169,7 +169,7 @@ func TestSelectedResultIsNotAHover(t *testing.T) {
 				t.Fatalf("the media slot is empty: %+v", tile)
 			}
 
-			tester.Move(other.X+other.W/2, other.Y+other.H/2)
+			tester.MoveTo(ui.Point{X: other.X + other.W/2, Y: other.Y + other.H/2})
 			tester.Frame()
 			img = tester.Image()
 			hover := pixel(img, int(other.X)-2, int(other.Y+other.H/2))
@@ -452,19 +452,16 @@ func TestTheFieldTakesTheCaretOnTheFirstFrame(t *testing.T) {
 		t.Run(fmt.Sprintf("dark=%v", dark), func(t *testing.T) {
 			st := newState()
 			st.show()
-			var ctx *ui.Context
 			view := View{
 				Availability: Ready, CanChangeMode: true, VaultName: "Data Vault",
 				Recent: []RecentItem{{Path: "Home.md", Title: "Home", PathLabel: "Home.md"}},
 			}
 			tt := ui.NewTesterWith(func() {
-				c := ui.Current()
-				ctx = c
 				render(&st, view, func(Action) {})
 			}, 1200, 800, ui.TesterOptions{Dark: dark})
 			tt.Frame()
 
-			if !st.inputFocus.Focused(ctx) {
+			if !st.inputFocus.Focused() {
 				t.Fatal("the query field does not hold the focus on the pane's first frame")
 			}
 			if _, hint := tt.Find(i18n.SearchFieldPlaceholder()); hint {
@@ -472,7 +469,7 @@ func TestTheFieldTakesTheCaretOnTheFirstFrame(t *testing.T) {
 			}
 			// The caret sits on the field's leading edge, above the empty
 			// input and the pane, not under the hint's word.
-			r := st.inputFocus.Bounds(ctx)
+			r := st.inputFocus.Bounds()
 			img := tt.Image()
 			caret := 0
 			for x := int(r.X); x <= int(r.X)+8; x++ {
@@ -498,7 +495,7 @@ func TestTheFieldTakesTheCaretOnTheFirstFrame(t *testing.T) {
 			// Mid-animation, the same element must still own the keyboard.
 			tt.Advance(40 * time.Millisecond)
 			tt.Frame()
-			if !st.inputFocus.Focused(ctx) {
+			if !st.inputFocus.Focused() {
 				t.Fatal("the open animation moved the focus away from the field")
 			}
 			if _, hint := tt.Find(i18n.SearchFieldPlaceholder()); hint {
@@ -515,16 +512,13 @@ func TestTheFieldTakesTheCaretOnTheFirstFrame(t *testing.T) {
 func TestReopeningThePaneKeepsTheField(t *testing.T) {
 	st := newState()
 	st.show()
-	var ctx *ui.Context
 	view := View{Availability: Ready, VaultName: "Data Vault",
 		Recent: []RecentItem{{Path: "Home.md", Title: "Home", PathLabel: "Home.md"}}}
 	tt := ui.NewTester(func() {
-		c := ui.Current()
-		ctx = c
 		render(&st, view, func(Action) {})
 	}, 1200, 800)
 	tt.Frame()
-	if !st.inputFocus.Focused(ctx) {
+	if !st.inputFocus.Focused() {
 		t.Fatal("the first open left the field unfocused")
 	}
 
@@ -533,7 +527,7 @@ func TestReopeningThePaneKeepsTheField(t *testing.T) {
 	tt.Frame()
 	st.show()
 	tt.Frame()
-	if !st.inputFocus.Focused(ctx) {
+	if !st.inputFocus.Focused() {
 		t.Fatal("a reopen during the close lost the field")
 	}
 	tt.Type("a")
@@ -553,7 +547,7 @@ func TestReopeningThePaneKeepsTheField(t *testing.T) {
 	}
 	st.show()
 	tt.Frame()
-	if !st.inputFocus.Focused(ctx) {
+	if !st.inputFocus.Focused() {
 		t.Fatal("a reopen after the close left the field unfocused")
 	}
 	tt.Type("b")

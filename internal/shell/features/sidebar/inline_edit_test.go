@@ -133,7 +133,7 @@ func TestTreeRenameFieldTypesAndCommits(t *testing.T) {
 		})
 	}, 320, 640, ui.TesterOptions{})
 	tester.Frame()
-	field, ok := tester.Access(i18n.FilesRenameTitle())
+	field, ok := accessNamed(tester, i18n.FilesRenameTitle())
 	if !ok || field.Value != "Roadmap" || !field.Focused {
 		t.Fatalf("rename field = %+v (present=%v), want a focused field holding Roadmap", field, ok)
 	}
@@ -142,7 +142,7 @@ func TestTreeRenameFieldTypesAndCommits(t *testing.T) {
 	tester.Key(ui.Cmd, ui.KeyA)
 	tester.Type("Atlas")
 	tester.Frame()
-	if field, ok := tester.Access(i18n.FilesRenameTitle()); !ok || field.Value != "Atlas" {
+	if field, ok := accessNamed(tester, i18n.FilesRenameTitle()); !ok || field.Value != "Atlas" {
 		t.Fatalf("typing left %+v (present=%v), want Atlas (select-all was not applied)", field.Value, ok)
 	}
 	tester.Key(0, ui.KeyEnter)
@@ -184,14 +184,14 @@ func TestVaultRenameFieldEditsInPlace(t *testing.T) {
 		})
 	}, 320, 640, ui.TesterOptions{})
 	tester.Frame()
-	field, ok := tester.Access(i18n.FilesRenameTitle())
+	field, ok := accessNamed(tester, i18n.FilesRenameTitle())
 	if !ok || field.Value != "Notes" || !field.Focused {
 		t.Fatalf("vault field = %+v (present=%v), want a focused field holding Notes", field, ok)
 	}
 	tester.Key(ui.Cmd, ui.KeyA)
 	tester.Type("Atlas")
 	tester.Frame()
-	if field, ok := tester.Access(i18n.FilesRenameTitle()); !ok || field.Value != "Atlas" {
+	if field, ok := accessNamed(tester, i18n.FilesRenameTitle()); !ok || field.Value != "Atlas" {
 		t.Fatalf("typing left %+v (present=%v), want Atlas", field.Value, ok)
 	}
 	tester.Key(0, ui.KeyEnter)
@@ -235,7 +235,7 @@ func TestRenameMenusOpenTheRowInPlace(t *testing.T) {
 			tester, actions := render(t, testModel(), false)
 			if tc.name == "vault" {
 				// The brand pill is a menu button: the pointer goes down on it.
-				tester.ClickAt(60, 68)
+				tester.ClickAt(ui.Point{X: 60, Y: 68})
 			} else if err := tester.RightClick(tc.click); err != nil {
 				t.Fatalf("right click %q: %v", tc.click, err)
 			}
@@ -261,7 +261,7 @@ func TestRenameFieldCommitsOnClickAway(t *testing.T) {
 	model := testModel()
 	model.Rename = &RenameEdit{Kind: RenameKindType, ID: "projects", Draft: "Bets"}
 	tester, actions := render(t, model, false)
-	tester.ClickAt(300, 120)
+	tester.ClickAt(ui.Point{X: 300, Y: 120})
 	tester.Frame()
 	want := Action{Kind: CommitRename, CollectionID: "projects", Label: "Bets"}
 	commits := 0

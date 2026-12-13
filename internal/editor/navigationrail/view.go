@@ -53,26 +53,30 @@ type state struct {
 	Ticks    []tickMotion
 	Anim     bool
 	Panel    panelState
-	// rail is the last element drawn for the column: a delayed repaint (the
-	// panel's dwell or grace) paints it without rebuilding the view.
-	rail ui.Element
+	bounds   ui.Rect
+	frame    Frame
+	panel    Panel
+	preview  func(int) Preview
+	jump     func(uint64, int)
 }
 
 func newState() state { return state{Hover: -1, Active: -1} }
-
-// paintRail repaints the column without rebuilding it: the host's frame loop
-// advances the springs, and a deadline only asks for the next paint.
-func (s *state) paintRail() {
-	if s != nil {
-		s.rail.Repaint()
-	}
-}
 
 func (s *state) Reset() {
 	if s == nil {
 		return
 	}
 	*s = newState()
+}
+
+// wake asks for the frame that carries a hover change into the rail's panel
+// animation. The rail's state is plain Go read by Draw, so a handler that
+// changes it must ask the window for the next frame itself.
+func (s *state) wake() {
+	if s == nil {
+		return
+	}
+	motion.Frame(true)
 }
 
 // ensureTicks keeps one spring bundle per heading. A row that appears with a
@@ -102,10 +106,19 @@ func (s *state) Draw(bounds ui.Rect, frame Frame, panel Panel, preview func(int)
 		s.Panel = panelState{}
 		return
 	}
-	if s.Revision != frame.Revision {
-		s.Hover = -1
-		s.Revision = frame.Revision
-	}
+	s.bounds, s.frame, s.panel, s.preview, s.jump = bounds, frame, panel, preview, jump
+	s.build()
+	wasMoving := s.Anim
+	_, moving := s.panelWait(ctx.Now())
+	motion.Frame(wasMoving || moving)
+}
+
+// build draws one frame of the rail from the state the Draw call and the
+// frame loop left.
+func (s *state) build() {
+	ctx := ui.Current()
+	frame, bounds, panel, jump := s.frame, s.bounds, s.panel, s.jump
+	_ = s.preview
 	s.Anim = false
 	s.Active = frame.Active
 	now := ctx.Now()
@@ -127,17 +140,12 @@ func (s *state) Draw(bounds ui.Rect, frame Frame, panel Panel, preview func(int)
 	// (as it did before) put the whole column above every page surface,
 	// including the header and the card's clip its shadow must respect.
 	zlayers.Build(zlayers.PageRail, func() {
-		// TODO(mygo 1.0): .Left(strip.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Top(strip.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Width(strip.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Height(strip.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// A drag crossing the rail is not a hover: the card would light a
 		// heading the hand is not pointing at. v1 sends unpressed moves to
 		// OnPointerMove and press moves to what was pressed, so a drag never
 		// enters here and the old HoverSuppressed guard is not needed.
 		// The rail's surface is the teeth's band, not the column behind them.
-		var rail ui.Element
-		rail = ui.Box().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(strip.X), mygostyle.Top(strip.Y), mygostyle.Width(strip.W), mygostyle.Height(strip.H), mygostyle.Cursor(mygostyle.CursorPointer)).Label(i18n.EditorHeadingNavigation()).
+		ui.Box().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(strip.X), mygostyle.Top(strip.Y), mygostyle.Width(strip.W), mygostyle.Height(strip.H), mygostyle.Cursor(mygostyle.CursorPointer)).Label(i18n.EditorHeadingNavigation()).
 			OnPointerMove(func(x, y float32) {
 				hover := -1
 				if InTrigger(s.Ys, y) {
@@ -147,13 +155,10 @@ func (s *state) Draw(bounds ui.Rect, frame Frame, panel Panel, preview func(int)
 					return
 				}
 				s.Hover = hover
-				// The ticks advance in Draw: a hover asks the rail to paint
-				// again, and the host's frame loop carries the springs.
-				rail.Repaint()
 			}).OnHover(func(in bool) {
 			if !in && s.Hover != -1 {
 				s.Hover = -1
-				rail.Repaint()
+				s.wake()
 			}
 		}).OnClick(func() {
 			// While the panel is open it owns every press in its own box;
@@ -167,7 +172,6 @@ func (s *state) Draw(bounds ui.Rect, frame Frame, panel Panel, preview func(int)
 				drawTicks(p, r, s.Ys, s.Pitch, s.Ticks)
 			})
 		railHover := s.Hover >= 0
-		s.rail = rail
 		s.advancePanel(frame, panel, now, still, railHover)
 		// The panel is the rail's only hover surface: the old single-heading
 		// card is retired (see DrawPreview), so nothing is painted here until
@@ -176,16 +180,6 @@ func (s *state) Draw(bounds ui.Rect, frame Frame, panel Panel, preview func(int)
 			s.drawPanel(bounds, frame, panel, jump, now)
 		}
 	})
-	// Ask for the earliest frame anyone is waiting on: a display frame while
-	// the panel's springs or the ticks move, or the panel's dwell or grace
-	// deadline.
-	wait, moving := s.panelWait(now)
-	motion.Frame(moving)
-	if wait > 0 {
-		// The dwell or grace deadline paints the rail again when it lands;
-		// the springs themselves ask for frames through motion.Frame.
-		ctx.After(wait, func() { s.paintRail() })
-	}
 }
 
 // RailSnapshot exposes a detached view of the current rail presentation for host

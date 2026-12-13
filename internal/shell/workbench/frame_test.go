@@ -12,7 +12,7 @@ func TestLayoutAppliesShellCursorPolicy(t *testing.T) {
 		Frame: func() Frame { return Frame{HideMouseCursor: true} },
 	})
 	tester := ui.NewTester(layout.Render, 800, 600)
-	tester.Move(400, 300)
+	tester.MoveTo(ui.Point{X: 400, Y: 300})
 	tester.Frame()
 	if got := tester.Cursor(); got != s.CursorNone {
 		t.Fatalf("hidden cursor = %v, want none", got)

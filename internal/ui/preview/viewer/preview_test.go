@@ -521,8 +521,11 @@ func TestDoubleClickResetIsOptIn(t *testing.T) {
 		Policy: Policy{NoFit: true, DoubleClickReset: true}}
 	tt, actions := renderFakePreview(t, &m)
 	*actions = (*actions)[:0]
+	// A double click is one press whose Clicks is 2: the retained tester no
+	// longer counts clicks itself.
 	tt.ClickAt(ui.Point{X: 450, Y: 300})
-	tt.ClickAt(ui.Point{X: 450, Y: 300})
+	tt.PressButton(ui.Point{X: 450, Y: 300}, 0, 2)
+	tt.ReleaseButton(ui.Point{X: 450, Y: 300}, 0)
 	tt.Frame()
 	found := false
 	for _, a := range *actions {

@@ -84,8 +84,8 @@ func TestSelectIDMaintainsAnchorFocusAndModifiers(t *testing.T) {
 			t.Errorf("shift selection omitted %q: %v", id, state.SelectedIDs())
 		}
 	}
-	if state.FocusID() != "d" || *state.list.Selected != 3 {
-		t.Fatalf("focus/list index = %q/%d, want d/3", state.FocusID(), *state.list.Selected)
+	if state.FocusID() != "d" || state.listSelected != 3 {
+		t.Fatalf("focus/list index = %q/%d, want d/3", state.FocusID(), state.listSelected)
 	}
 
 	state.SelectID("c", ui.Cmd, entries)
@@ -255,8 +255,8 @@ func TestRemapIDsPreservesAndDeduplicatesPresentationState(t *testing.T) {
 	if got := state.SelectedIDs(); len(got) != 2 || !state.IsSelected("renamed") || !state.IsSelected("keep") || state.IsSelected("drop") {
 		t.Fatalf("selected IDs = %v, want deduplicated renamed and keep", got)
 	}
-	if state.FocusID() != "renamed" || state.selectionAnchor != "renamed" || *state.list.Selected != 0 {
-		t.Fatalf("focus/anchor/list = %q/%q/%d, want renamed/renamed/0", state.FocusID(), state.selectionAnchor, *state.list.Selected)
+	if state.FocusID() != "renamed" || state.selectionAnchor != "renamed" || state.listSelected != 0 {
+		t.Fatalf("focus/anchor/list = %q/%q/%d, want renamed/renamed/0", state.FocusID(), state.selectionAnchor, state.listSelected)
 	}
 	if clip := state.Clipboard(); clip.Kind != ClipboardCut || len(clip.IDs) != 1 || clip.IDs[0] != "renamed" {
 		t.Fatalf("clipboard = %+v, want one renamed cut ID", clip)
@@ -290,8 +290,8 @@ func TestRemapIDsClearsReferencesMappedToEmpty(t *testing.T) {
 	state.SetDropHover(DropHoverState{TargetID: "gone", EnteredAt: time.Now(), AutoExpandAt: time.Now()})
 	state.SetDropTargetRange("gone", 0, 1)
 	state.RemapIDs(func(string) string { return "" })
-	if state.FocusID() != "" || state.PreviewID() != "" || state.PreviewBounds() != (ui.Rect{}) || len(state.SelectedIDs()) != 0 || state.Clipboard().Kind != 0 || state.DragPreview().ItemID != "" || state.DropHover() != (DropHoverState{}) || state.DropTargetRange() != (DropTargetRange{}) || *state.list.Selected != -1 {
-		t.Fatalf("empty remap retained stale state: selected=%v focus=%q preview=%q drag=%+v drop=%+v range=%+v clip=%+v list=%d", state.SelectedIDs(), state.FocusID(), state.PreviewID(), state.DragPreview(), state.DropHover(), state.DropTargetRange(), state.Clipboard(), *state.list.Selected)
+	if state.FocusID() != "" || state.PreviewID() != "" || state.PreviewBounds() != (ui.Rect{}) || len(state.SelectedIDs()) != 0 || state.Clipboard().Kind != 0 || state.DragPreview().ItemID != "" || state.DropHover() != (DropHoverState{}) || state.DropTargetRange() != (DropTargetRange{}) || state.listSelected != -1 {
+		t.Fatalf("empty remap retained stale state: selected=%v focus=%q preview=%q drag=%+v drop=%+v range=%+v clip=%+v list=%d", state.SelectedIDs(), state.FocusID(), state.PreviewID(), state.DragPreview(), state.DropHover(), state.DropTargetRange(), state.Clipboard(), state.listSelected)
 	}
 }
 

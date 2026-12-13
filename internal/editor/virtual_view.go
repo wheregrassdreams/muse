@@ -135,7 +135,7 @@ type laid struct {
 // when the viewport leaves it, and then the newly exposed viewport is shaped
 // once.
 func (e *Editor) shapedBand() (top, bottom float32) {
-	return e.scroll.Y - e.viewH, e.scroll.Y + 2*e.viewH
+	return e.scroll.Y() - e.viewH, e.scroll.Y() + 2*e.viewH
 }
 
 // layoutIfNeeded lays the document out again when what it shows changed:
@@ -184,7 +184,7 @@ func (e *Editor) layoutIfNeeded() {
 		linkDrop:            e.dropInline(),
 	}
 	if virtual {
-		k.scrollY, k.viewH = e.scroll.Y, e.viewH
+		k.scrollY, k.viewH = e.scroll.Y(), e.viewH
 	}
 	// A prior height correction can expose estimated paragraphs while the
 	// viewport remains inside the same cached scroll band. Check this invariant
@@ -220,8 +220,8 @@ func (e *Editor) layoutIfNeeded() {
 		previous := e.laidKey
 		withoutScroll := k
 		withoutScroll.scrollY = previous.scrollY
-		if withoutScroll == previous && e.scroll.Y >= coverageTop && e.scroll.Y+e.viewH <= coverageBottom {
-			e.laidKey.scrollY = e.scroll.Y
+		if withoutScroll == previous && e.scroll.Y() >= coverageTop && e.scroll.Y()+e.viewH <= coverageBottom {
+			e.laidKey.scrollY = e.scroll.Y()
 			e.viewTop, e.viewBottom = coverageTop, coverageBottom
 			return
 		}
@@ -283,7 +283,7 @@ func (e *Editor) visibleLeafNeedsShape() bool {
 	if e.viewH <= 0 || len(e.visibleLeaves) == 0 {
 		return false
 	}
-	top, bottom := e.scroll.Y, e.scroll.Y+e.viewH
+	top, bottom := e.scroll.Y(), e.scroll.Y()+e.viewH
 	for _, l := range e.paintVisibleSpan(top, bottom) {
 		needsShape := l.view == nil || e.sourceRevealStale(l)
 		if l.kind == kTable {
@@ -304,7 +304,7 @@ func (e *Editor) visibleLeafNeedsShape() bool {
 // valid; a changed height falls back to the normal layout pass below.
 func (e *Editor) refreshVisibleSourceViews() (changed, stableGeometry bool) {
 	stableGeometry = true
-	for _, l := range e.paintVisibleSpan(e.scroll.Y, e.scroll.Y+e.viewH) {
+	for _, l := range e.paintVisibleSpan(e.scroll.Y(), e.scroll.Y()+e.viewH) {
 		if !e.sourceRevealStale(l) {
 			continue
 		}
@@ -381,7 +381,7 @@ func (e *Editor) layoutVirtualBand() bool {
 			if l.kind == kBlank || l.view != nil && !stale {
 				continue
 			}
-			outsideViewport := l.y > e.scroll.Y+e.viewH || l.y+l.h < e.scroll.Y
+			outsideViewport := l.y > e.scroll.Y()+e.viewH || l.y+l.h < e.scroll.Y()
 			imageCandidate := l.view != nil && l.view.hasImageAsset() || leafMayContainImage(e.Source(), l)
 			if imageCandidate && outsideViewport && !stale && !sourceRangeTargeted(e, l.lineStart, blockEnd(e.Source(), l), false) {
 				continue
@@ -424,7 +424,7 @@ func (e *Editor) dropFarImageViews() {
 		return
 	}
 	margin := max(e.viewH*2, e.lk.size*24)
-	top, bottom := e.scroll.Y-margin, e.scroll.Y+e.viewH+margin
+	top, bottom := e.scroll.Y()-margin, e.scroll.Y()+e.viewH+margin
 	for _, l := range e.visibleLeaves {
 		if l.view == nil || !l.view.hasImageAsset() || l.y+l.h >= top && l.y <= bottom {
 			continue
@@ -694,9 +694,9 @@ func (e *Editor) View() ui.Element {
 	// instead of discarding it (see scroll_cause.go). A reader's scroll already
 	// owns a frame that starts with one: the anchor must not drag it back.
 	if !e.readerOwnsScroll() {
-		before := e.scroll.Y
+		before := e.scroll.Y()
 		e.settleScrollAnchor()
-		if delta := e.scroll.Y - before; delta != 0 {
+		if delta := e.scroll.Y() - before; delta != 0 {
 			e.claimScrollCompensation(delta)
 		}
 	}
@@ -706,13 +706,13 @@ func (e *Editor) View() ui.Element {
 
 	e.captureScrollAnchor()
 	h := max(e.docH, e.viewH)
-	showBar := e.scrollIndicator.Visible(c.Now(), e.scroll.X, e.scroll.Y)
+	showBar := e.scrollIndicator.Visible(c.Now(), e.scroll.X(), e.scroll.Y())
 	if showBar {
 		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 		c.After(e.scrollIndicator.Remaining(c.Now()))
 	}
 	var scrollbarAnimating bool
-	e.scrollbarShown, scrollbarAnimating = e.scrollbarThumb.update(c.Now(), e.scroll.Y, e.viewH, h, showBar)
+	e.scrollbarShown, scrollbarAnimating = e.scrollbarThumb.update(c.Now(), e.scroll.Y(), e.viewH, h, showBar)
 	motion.Frame(scrollbarAnimating)
 	root := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill))
 	root.Children(func() {
@@ -721,8 +721,8 @@ func (e *Editor) View() ui.Element {
 		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
 		page := ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).Scrollbars(false).TrackScroll(&e.scroll).Bind(&e.scrollHandle)
 		sc := page
-		if e.opts.Edge != nil && e.scroll.Y > 0.5 {
-			e.opts.Edge(b, e.scroll.Y)
+		if e.opts.Edge != nil && e.scroll.Y() > 0.5 {
+			e.opts.Edge(b, e.scroll.Y())
 		}
 		// text is the document surface, where the pointer's shape belongs.
 		var text ui.Element
@@ -806,13 +806,13 @@ func (e *Editor) View() ui.Element {
 					// Counter the Scroll content transform so this pass stays a
 					// viewport-sized overlay, rather than invalidating the entire
 					// document-height element on each animation frame.
-					// TODO(mygo 1.0): .Top(e.scroll.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .Top(e.scroll.Y()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					// TODO(mygo 1.0): .Width(e.elemW) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					// TODO(mygo 1.0): .Height(e.viewH) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Box().Style(style.Position(style.Absolute), style.Top(e.scroll.Y), style.Left(0), style.Width(e.elemW), style.Height(e.viewH)).PassThrough(true).Draw(func(p *ui.Painter, bounds ui.Rect) {
+					ui.Box().Style(style.Position(style.Absolute), style.Top(e.scroll.Y()), style.Left(0), style.Width(e.elemW), style.Height(e.viewH)).PassThrough(true).Draw(func(p *ui.Painter, bounds ui.Rect) {
 						e.paintMu.Lock()
 						defer e.paintMu.Unlock()
-						e.paintCaretLayer(p, bounds.X, bounds.Y-e.scroll.Y)
+						e.paintCaretLayer(p, bounds.X, bounds.Y-e.scroll.Y())
 					})
 				}
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -858,7 +858,7 @@ func (e *Editor) View() ui.Element {
 			// current scroll. A cached document Y can otherwise appear outside
 			// the viewport and start a self-sustaining selection autoscroll.
 			px, py, _ := sc.PointerPosition()
-			e.pointerX, e.pointerY = px, py+e.scroll.Y
+			e.pointerX, e.pointerY = px, py+e.scroll.Y()
 		}
 		motion.Frame(e.autoScroll())
 		// The image and table under the pointer carry the shared block action
@@ -948,7 +948,7 @@ func (e *Editor) imageActionsView(viewport ui.Rect) {
 	}
 	bounds := ui.Rect{
 		X: viewport.X + box.X,
-		Y: viewport.Y - e.scroll.Y + box.Y,
+		Y: viewport.Y - e.scroll.Y() + box.Y,
 		W: box.W,
 		H: box.H,
 	}
@@ -1005,7 +1005,7 @@ func (e *Editor) tableSourceActionsView(viewport ui.Rect) {
 		}
 		bounds := ui.Rect{
 			X: viewport.X + box.X,
-			Y: viewport.Y + box.Y - e.scroll.Y,
+			Y: viewport.Y + box.Y - e.scroll.Y(),
 			W: box.W,
 			H: box.H,
 		}
@@ -1067,7 +1067,7 @@ func (e *Editor) fencedActionsView(viewport ui.Rect) {
 		}
 		bounds := ui.Rect{
 			X: viewport.X + box.X,
-			Y: viewport.Y + box.Y - e.scroll.Y,
+			Y: viewport.Y + box.Y - e.scroll.Y(),
 			W: box.W,
 			H: box.H,
 		}
@@ -1134,7 +1134,7 @@ func (e *Editor) mathActionsView(viewport ui.Rect) {
 		}
 		bounds := ui.Rect{
 			X: viewport.X + box.X,
-			Y: viewport.Y + box.Y - e.scroll.Y,
+			Y: viewport.Y + box.Y - e.scroll.Y(),
 			W: box.W,
 			H: box.H,
 		}
@@ -1343,7 +1343,7 @@ func (e *Editor) scrollIntoView() {
 			if e.pageJump {
 				e.scrollToTarget(target)
 			} else {
-				e.scroll.Y = target
+				e.scroll.ScrollTo(e.scroll.X(), target)
 			}
 		}
 		e.pageJump = false
@@ -1371,14 +1371,14 @@ func (e *Editor) scrollIntoView() {
 	}
 	margin := min(e.lk.size*3, e.viewH/4)
 	topMargin := max(margin, e.opts.TopInset+8)
-	before := e.scroll.Y
+	before := e.scroll.Y()
 	switch {
-	case r.Y < e.scroll.Y+topMargin:
-		e.scroll.Y = e.revealTarget(max(r.Y-topMargin, 0))
-	case r.Y+r.H > e.scroll.Y+e.viewH-margin:
-		e.scroll.Y = e.revealTarget(r.Y + r.H - e.viewH + margin)
+	case r.Y < e.scroll.Y()+topMargin:
+		e.scroll.ScrollTo(e.scroll.X(), e.revealTarget(max(r.Y-topMargin, 0)))
+	case r.Y+r.H > e.scroll.Y()+e.viewH-margin:
+		e.scroll.ScrollTo(e.scroll.X(), e.revealTarget(r.Y+r.H-e.viewH+margin))
 	}
-	if e.scroll.Y != before {
+	if e.scroll.Y() != before {
 		// The viewport moved after the band was laid out for the old one: the
 		// blocks the new scroll exposes were never shaped, so they keep their
 		// estimate and the document's height moves on its own. Drop the layout
@@ -1387,7 +1387,7 @@ func (e *Editor) scrollIntoView() {
 		e.invalidate()
 	}
 	revealDebug("reveal caret=%d rect=(x%.0f y%.0f h%.0f) scroll %.0f->%.0f viewH=%.0f docH=%.0f",
-		e.selectionFocus(), r.X, r.Y, r.H, before, e.scroll.Y, e.viewH, e.docH)
+		e.selectionFocus(), r.X, r.Y, r.H, before, e.scroll.Y(), e.viewH, e.docH)
 }
 
 // revealTarget adds the anchor's correction from this frame to a caret
@@ -1461,7 +1461,7 @@ func (e *Editor) revealBounds(r ui.Rect, align revealAlign, duration time.Durati
 	}
 	target := revealOffset(r.Y, r.H, e.viewH, max(e.docH-e.viewH, 0), margin, align)
 	if duration > 0 {
-		e.scroll.ScrollTo(e.scroll.X, target, ui.Animation{Duration: duration, Ease: ui.EaseInOut})
+		e.scroll.ScrollTo(e.scroll.X(), target, ui.Animation{Duration: duration, Ease: ui.EaseInOut})
 		return
 	}
 	e.scrollToTarget(target)
@@ -1521,7 +1521,7 @@ func (e *Editor) onFirstLine(off int) bool {
 // the viewport back to the top. Mouse caret placement never calls this, and a
 // view already at the top is left alone.
 func (e *Editor) armFirstLineReveal() {
-	if e.scroll.Y <= 0 || !e.onFirstLine(e.Caret()) {
+	if e.scroll.Y() <= 0 || !e.onFirstLine(e.Caret()) {
 		e.revealFirstLine = false
 		return
 	}
@@ -1544,10 +1544,10 @@ func (e *Editor) pendingScrollTarget(r ui.Rect) float32 {
 		case layout.PageJumpNearest:
 			topMargin := max(min(e.lk.size*3, e.viewH/4), e.opts.TopInset+8)
 			bottomMargin := min(e.lk.size*3, e.viewH/4)
-			target = e.scroll.Y
-			if r.Y < e.scroll.Y+topMargin {
+			target = e.scroll.Y()
+			if r.Y < e.scroll.Y()+topMargin {
 				target = r.Y - topMargin
-			} else if r.Y+r.H > e.scroll.Y+e.viewH-bottomMargin {
+			} else if r.Y+r.H > e.scroll.Y()+e.viewH-bottomMargin {
 				target = r.Y + r.H - e.viewH + bottomMargin
 			}
 		default:
@@ -1599,18 +1599,18 @@ func pageJumpAnimationDuration(distance, viewH float32, leaves int, enabled bool
 }
 
 func (e *Editor) scrollToTarget(target float32) {
-	distance := float32(math.Abs(float64(target - e.scroll.Y)))
+	distance := float32(math.Abs(float64(target - e.scroll.Y())))
 	duration := pageJumpAnimationDuration(distance, e.viewH, len(e.leaves), e.opts.SmoothPageJumps)
 	if duration > 0 {
-		e.scroll.ScrollTo(e.scroll.X, target, ui.Animation{Duration: duration, Ease: ui.EaseInOut})
+		e.scroll.ScrollTo(e.scroll.X(), target, ui.Animation{Duration: duration, Ease: ui.EaseInOut})
 		return
 	}
 	if e.scroll.Scrolling() {
 		// Retarget an in-flight page glide with a one-tick linear transition;
 		// ScrollState has no separate cancel operation.
-		e.scroll.ScrollTo(e.scroll.X, target, ui.Animation{Duration: time.Nanosecond, Ease: ui.Linear})
+		e.scroll.ScrollTo(e.scroll.X(), target, ui.Animation{Duration: time.Nanosecond, Ease: ui.Linear})
 	} else {
-		e.scroll.Y = target
+		e.scroll.ScrollTo(e.scroll.X(), target)
 	}
 }
 

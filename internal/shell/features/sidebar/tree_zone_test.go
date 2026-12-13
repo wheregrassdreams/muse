@@ -49,13 +49,13 @@ func TestADropAnywhereInAnExpandedFoldersSubtreeLandsInTheFolder(t *testing.T) {
 	dragOver(tester, source.X+40, source.Y+source.H-2, deep.X+40, deep.Y+deep.H/2)
 	tester.Frame()
 	tester.Frame()
-	tester.Release(deep.X+40, deep.Y+deep.H/2)
+	tester.Release(ui.Point{X: deep.X + 40, Y: deep.Y + deep.H/2})
 	tester.Frame()
 
 	// Onto the expanded folder row's inside band: the row's own precision.
 	dragOver(tester, source.X+40, source.Y+source.H-2, folder.X+40, folder.Y+folder.H/2)
 	tester.Frame()
-	tester.Release(folder.X+40, folder.Y+folder.H/2)
+	tester.Release(ui.Point{X: folder.X + 40, Y: folder.Y + folder.H/2})
 	tester.Frame()
 
 	var got []Action
@@ -81,7 +81,7 @@ func TestADropAnywhereInAnExpandedFoldersSubtreeLandsInTheFolder(t *testing.T) {
 	// scope refuses it and nothing is asked.
 	dragOver(tester, folder.X+40, folder.Y+2, deep.X+40, deep.Y+deep.H/2)
 	tester.Frame()
-	tester.Release(deep.X+40, deep.Y+deep.H/2)
+	tester.Release(ui.Point{X: deep.X + 40, Y: deep.Y + deep.H/2})
 	tester.Frame()
 	for _, action := range *actions {
 		if action.Kind == MoveInto && action.Path == "Projects" {
@@ -116,7 +116,7 @@ func TestTheSubtreeScopePaintsWhileTheDragIsOverIt(t *testing.T) {
 		t.Fatalf("the subtree scope did not paint over the descendant row: %v", over)
 	}
 	// Away from the subtree the scope is off again.
-	tester.Move(journal.X+40, journal.Y+14)
+	tester.MoveTo(ui.Point{X: journal.X + 40, Y: journal.Y + 14})
 	tester.Frame()
 	after := tester.Image().RGBAAt(int(deep.X+60), int(deep.Y+deep.H/2))
 	if after != rest {
@@ -308,14 +308,14 @@ func TestTheGutterLeftOfAScopeIsTheFolderAroundIt(t *testing.T) {
 	}
 	// Into the gutter the level changes: the folder around it answers, and
 	// its scope paints from the tree's edge, so the gutter lights.
-	tester.Move(float32(gutterX), overview.Y+overview.H/2)
+	tester.MoveTo(ui.Point{X: float32(gutterX), Y: overview.Y + overview.H/2})
 	tester.Frame()
 	tester.Frame()
 	if tester.Image().RGBAAt(gutterX, gutterY(atlas.Y+atlas.H/2)) == rest {
 		t.Fatal("the folder around it did not light over the gutter")
 	}
 	// And the release lands there, not in the folder whose gutter it is.
-	tester.Release(float32(gutterX), overview.Y+overview.H/2)
+	tester.Release(ui.Point{X: float32(gutterX), Y: overview.Y + overview.H/2})
 	tester.Frame()
 	for _, action := range *actions {
 		if action.Kind == MoveInto && action.TargetPath == "Projects/Atlas" {
@@ -356,7 +356,7 @@ func TestAGutterPointerBesideAFolderRowIsTheFolderAroundIt(t *testing.T) {
 	dragOver(tester, home.X+40, home.Y+home.H-2, gutterX, basel.Y+basel.H/2)
 	tester.Frame()
 	tester.Frame()
-	tester.Release(gutterX, basel.Y+basel.H/2)
+	tester.Release(ui.Point{X: gutterX, Y: basel.Y + basel.H/2})
 	tester.Frame()
 	for _, action := range *actions {
 		if action.Kind == MoveInto && action.Path == "Home.md" &&
@@ -379,7 +379,7 @@ func TestAGutterPointerBesideAFolderRowIsTheFolderAroundIt(t *testing.T) {
 	dragOver(tester, home.X+40, home.Y+home.H-2, basel.X+40, basel.Y+basel.H/2)
 	tester.Frame()
 	tester.Frame()
-	tester.Release(basel.X+40, basel.Y+basel.H/2)
+	tester.Release(ui.Point{X: basel.X + 40, Y: basel.Y + basel.H/2})
 	tester.Frame()
 	found = false
 	for _, action := range *actions {

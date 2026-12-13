@@ -1001,7 +1001,7 @@ func (e *Editor) blockDragFrame(page ui.Element) {
 		// when the pointer is above the first block or below the last. The
 		// block's own place still refuses the drop, but the bar shows where
 		// the nearest boundary is: a drag always has one.
-		if bar, ok := e.blockDragBar(py + e.scroll.Y); ok {
+		if bar, ok := e.blockDragBar(py + e.scroll.Y()); ok {
 			e.blockDrag.bar = bar
 		}
 	}

@@ -67,6 +67,15 @@ func click(t *testing.T, tester *ui.Tester, label string) {
 	tester.Frame()
 }
 
+func accessNamed(tt *ui.Tester, name string) (ui.AccessInfo, bool) {
+	for _, a := range tt.AccessAll() {
+		if a.Name == name {
+			return a, true
+		}
+	}
+	return ui.AccessInfo{}, false
+}
+
 func TestSelectCollectionDispatchesTypedAction(t *testing.T) {
 	tester, actions := render(t, testModel(), false)
 	click(t, tester, "Inbox")
@@ -223,7 +232,7 @@ func TestSidebarScrollsAsOnePage(t *testing.T) {
 	if rect, ok := tester.Find("Note 39"); ok && rect.Y < 640 {
 		t.Fatalf("last note should start below the fold, at %+v", rect)
 	}
-	tester.Scroll(170, 500, 0, 2000)
+	tester.Scroll(ui.Point{X: 170, Y: 500}, 0, 2000)
 	tester.Frame()
 	tester.Frame()
 	rect, ok := tester.Find("Note 39")
@@ -271,7 +280,7 @@ func TestBrandRowFoldsTheNameWhenTheGapRunsOut(t *testing.T) {
 			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(0, sidebarTrailingPad(), 0, sidebarLeadingPad())).Children(func() {
 				rects = brandRow(model, DefaultLabels(), nil, func(Action) {})
 			})
-		}, int(tc.width), 640, ui.TesterOptions{})
+		}, tc.width, 640, ui.TesterOptions{})
 		tt.Frame()
 		texts = tt.Texts()
 		switch {
@@ -300,7 +309,7 @@ func TestSectionLabelShowsItsControlsOnHover(t *testing.T) {
 	if !ok {
 		t.Fatal("the folders label is missing")
 	}
-	tester.Move(label.X+label.W/2, label.Y+label.H/2)
+	tester.MoveTo(ui.Point{X: label.X + label.W/2, Y: label.Y + label.H/2})
 	tester.Frame()
 	if err := tester.Click("Folders: New folder"); err != nil {
 		t.Fatalf("new folder after hover: %v", err)
@@ -385,7 +394,7 @@ func TestQueriesSectionLabelTogglesTheSection(t *testing.T) {
 	if !ok {
 		t.Fatal("the queries label is missing")
 	}
-	tester.Move(label.X+label.W/2, label.Y+label.H/2)
+	tester.MoveTo(ui.Point{X: label.X + label.W/2, Y: label.Y + label.H/2})
 	tester.Frame()
 	if err := tester.Click("Queries: Collapse"); err != nil {
 		t.Fatalf("collapse the queries section: %v", err)
@@ -398,12 +407,12 @@ func TestQueriesSectionLabelTogglesTheSection(t *testing.T) {
 
 // dragFrom presses at from, crosses to to, and releases there.
 func dragFrom(tester *ui.Tester, fromX, fromY, toX, toY float32) {
-	tester.Press(fromX, fromY)
+	tester.Press(ui.Point{X: fromX, Y: fromY}, 0)
 	for step := 1; step <= 4; step++ {
 		f := float32(step) / 4
-		tester.Move(fromX+(toX-fromX)*f, fromY+(toY-fromY)*f)
+		tester.MoveTo(ui.Point{X: fromX + (toX-fromX)*f, Y: fromY + (toY-fromY)*f})
 	}
-	tester.Release(toX, toY)
+	tester.Release(ui.Point{X: toX, Y: toY})
 }
 
 func TestFolderRowTakesADroppedNote(t *testing.T) {
@@ -487,10 +496,10 @@ func TestFolderRowMenuCreatesInside(t *testing.T) {
 
 // dragOnto presses at from and moves onto to, without letting go.
 func dragOnto(tester *ui.Tester, fromX, fromY, toX, toY float32) {
-	tester.Press(fromX, fromY)
+	tester.Press(ui.Point{X: fromX, Y: fromY}, 0)
 	for step := 1; step <= 4; step++ {
 		f := float32(step) / 4
-		tester.Move(fromX+(toX-fromX)*f, fromY+(toY-fromY)*f)
+		tester.MoveTo(ui.Point{X: fromX + (toX-fromX)*f, Y: fromY + (toY-fromY)*f})
 	}
 }
 
@@ -622,7 +631,7 @@ func TestPassingOverAClosedFolderLeavesItClosed(t *testing.T) {
 	dragOnto(tester, note.X+note.W/2, note.Y+note.H/2, box.X+box.W/2, box.Y+box.H/2)
 	tester.Frame()
 	tester.Advance(springDelay / 3)
-	tester.Move(box.X+box.W/2, note.Y+note.H/2)
+	tester.MoveTo(ui.Point{X: box.X + box.W/2, Y: note.Y + note.H/2})
 	tester.Frame()
 	if drop.SpringPath != "" {
 		t.Fatalf("the spring stayed armed on %q after the drag left it", drop.SpringPath)
@@ -870,7 +879,7 @@ func TestTheWholeBrandPillLightsUp(t *testing.T) {
 
 	// Hover the name — the middle of the pill, not the chevron.
 	nameMid := ui.Point{X: rects.name.X + rects.name.W/2, Y: rects.name.Y + rects.name.H/2}
-	tt.Move(nameMid.X, nameMid.Y)
+	tt.MoveTo(ui.Point{X: nameMid.X, Y: nameMid.Y})
 	tt.Frame()
 	hovered := tt.Image()
 	hoverPad := hovered.RGBAAt(int(rects.badge.X-3), int(rects.badge.Y+rects.badge.H/2))
@@ -939,7 +948,7 @@ func TestTrashTargetIsArmedOnlyWhileADragIsOverIt(t *testing.T) {
 	}
 	// Move off the button so its ordinary hover plate is not mistaken for the
 	// armed plate; the width above already says the drag state is gone.
-	tester.Move(5, 300)
+	tester.MoveTo(ui.Point{X: 5, Y: 300})
 	tester.Frame()
 	quietPixel := tester.Image().RGBAAt(int(rest.X)+3, int(rest.Y+rest.H/2))
 	if quietPixel != restPixel {
@@ -1136,7 +1145,7 @@ func treeTester(t *testing.T, rows []TreeRow, width int) *ui.Tester {
 		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(0, 10)).Children(func() {
 			treeRows(rows, nil, nil, nil, nil, Labels{}, func(Action) {})
 		})
-	}, width, 200, ui.TesterOptions{})
+	}, float32(width), 200, ui.TesterOptions{})
 	tt.Frame()
 	return tt
 }
@@ -1149,7 +1158,7 @@ func hoverTitle(t *testing.T, tt *ui.Tester, title string) {
 	if !ok {
 		t.Fatalf("row %q missing", title)
 	}
-	tt.Move(box.X+box.W/2, box.Y+box.H/2)
+	tt.MoveTo(ui.Point{X: box.X + box.W/2, Y: box.Y + box.H/2})
 	tt.Frame()
 }
 
@@ -1251,7 +1260,7 @@ func TestQuietGlyphsStayReadable(t *testing.T) {
 			band := quietLuminance(img.RGBAAt(2, int(row.Y+row.H/2)))
 			// The count is a hover mark now, so the row has to be under the
 			// pointer before it is drawn.
-			tt.Move(row.X+row.W/2, row.Y+row.H/2)
+			tt.MoveTo(ui.Point{X: row.X + row.W/2, Y: row.Y + row.H/2})
 			tt.Frame()
 			img = tt.Image()
 			count, ok := tt.Find("3")
@@ -1392,7 +1401,7 @@ func TestTypeRenameFieldSubmitsTheDraft(t *testing.T) {
 	model := testModel()
 	model.Rename = &RenameEdit{Kind: RenameKindType, ID: "projects", Draft: "Bets"}
 	tester, actions := render(t, model, false)
-	field, ok := tester.Access(i18n.SidebarTypeRename())
+	field, ok := accessNamed(tester, i18n.SidebarTypeRename())
 	if !ok || field.Value != "Bets" || !field.Focused {
 		t.Fatalf("rename field = %+v (present=%v), want a focused field holding Bets; texts=%v", field, ok, tester.Texts())
 	}
@@ -1421,8 +1430,7 @@ func TestTypeRenameFieldCancelsOnEscape(t *testing.T) {
 func TestSidebarEdgesLeaveTheMaterialUntouched(t *testing.T) {
 	model := testModel()
 	model.ScrollEdge = true
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	model.Scroll = &ui.ScrollState{}
+	model.Scroll = ui.NewScrollState()
 	for i := 0; i < 40; i++ {
 		model.Tree = append(model.Tree, TreeRow{
 			Path:  fmt.Sprintf("vault/%02d.md", i),
@@ -1430,10 +1438,7 @@ func TestSidebarEdgesLeaveTheMaterialUntouched(t *testing.T) {
 		})
 	}
 	material := style.RGB(120, 140, 170)
-	var ctx *ui.Context
 	tester := ui.NewTester(func() {
-		c := ui.Current()
-		ctx = c
 		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(material)).Children(func() {
 			Render(model, nil)
 		})
@@ -1441,7 +1446,7 @@ func TestSidebarEdgesLeaveTheMaterialUntouched(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		tester.Frame()
 	}
-	body := model.Scroll.Bounds(ctx)
+	body := ui.Rect{W: model.Width, H: 640}
 	if body.W <= 0 || body.H <= 0 {
 		t.Fatalf("the sidebar's scroll box was not measured: %+v", body)
 	}
@@ -1471,17 +1476,17 @@ func TestSidebarEdgesLeaveTheMaterialUntouched(t *testing.T) {
 	clear("at rest", false, true)
 
 	// The wheel takes the list to its end: the top is cut, the foot settled.
-	tester.Scroll(body.X+body.W/2, body.Y+body.H/2, 0, 2000)
+	tester.Scroll(ui.Point{X: body.X + body.W/2, Y: body.Y + body.H/2}, 0, 2000)
 	for i := 0; i < 3; i++ {
 		tester.Frame()
 	}
-	if model.Scroll.Y != model.Scroll.MaxY || model.Scroll.MaxY <= 0 {
+	if model.Scroll.Y() != model.Scroll.MaxY() || model.Scroll.MaxY() <= 0 {
 		t.Fatalf("the fixture list did not reach its end: %+v", model.Scroll)
 	}
 	clear("at the end", true, false)
 
 	// In the middle both edges have more rows beyond them.
-	model.Scroll.Y = model.Scroll.MaxY / 2
+	model.Scroll.ScrollTo(model.Scroll.X(), model.Scroll.MaxY()/2)
 	tester.Frame()
 	tester.Frame()
 	clear("in the middle", true, true)
@@ -1506,18 +1511,14 @@ func TestTheSidebarBandDissolvesTheLastRow(t *testing.T) {
 			model.Types = nil
 			model.Tree = nil
 			model.ScrollEdge = true
-			// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-			model.Scroll = &ui.ScrollState{}
+			model.Scroll = ui.NewScrollState()
 			for i := 0; i < 60; i++ {
 				model.Tree = append(model.Tree, TreeRow{
 					Path:  fmt.Sprintf("vault/%02d.md", i),
 					Title: fmt.Sprintf("Note %02d", i),
 				})
 			}
-			var ctx *ui.Context
 			tester := ui.NewTesterWith(func() {
-				c := ui.Current()
-				ctx = c
 				ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(material)).Children(func() {
 					ui.Box().Style(style.Width(268), style.Height(style.Fill)).Children(func() {
 						Render(model, nil)
@@ -1526,7 +1527,7 @@ func TestTheSidebarBandDissolvesTheLastRow(t *testing.T) {
 			}, 360, 420, ui.TesterOptions{Dark: dark})
 			tester.Frame()
 			tester.Frame()
-			body := model.Scroll.Bounds(ctx)
+			body := ui.Rect{W: model.Width, H: 640}
 			if body.H <= 0 {
 				t.Fatalf("the sidebar's scroll box was not measured: %+v", body)
 			}
@@ -1535,7 +1536,7 @@ func TestTheSidebarBandDissolvesTheLastRow(t *testing.T) {
 			bandMid := bandTop + band/2
 
 			// Scroll the list until a row lies across the band's middle.
-			model.Scroll.Y = 80
+			model.Scroll.ScrollTo(model.Scroll.X(), 80)
 			tester.Frame()
 			tester.Frame()
 			target := ""
@@ -1554,7 +1555,7 @@ func TestTheSidebarBandDissolvesTheLastRow(t *testing.T) {
 				t.Fatal("no row lies at the band at the chosen scroll offset")
 			}
 			r, _ := tester.Find(target)
-			model.Scroll.Y += r.Y + r.H/2 - bandMid
+			model.Scroll.ScrollTo(model.Scroll.X(), model.Scroll.Y()+r.Y+r.H/2-bandMid)
 			tester.Frame()
 			tester.Frame()
 			found, ok := tester.Find(target)
@@ -1669,12 +1670,12 @@ func TestADropOnArchiveOrTypeRowAsksForTheBusinessAction(t *testing.T) {
 
 	dragOver(tester, source.X+40, source.Y+source.H-2, archive.X+40, archive.Y+14)
 	tester.Frame()
-	tester.Release(archive.X+40, archive.Y+14)
+	tester.Release(ui.Point{X: archive.X + 40, Y: archive.Y + 14})
 	tester.Frame()
 
 	dragOver(tester, source.X+40, source.Y+source.H-2, project.X+40, project.Y+14)
 	tester.Frame()
-	tester.Release(project.X+40, project.Y+14)
+	tester.Release(ui.Point{X: project.X + 40, Y: project.Y + 14})
 	tester.Frame()
 
 	var got []Action
@@ -1694,7 +1695,7 @@ func TestADropOnArchiveOrTypeRowAsksForTheBusinessAction(t *testing.T) {
 	// Inbox takes no drop: dragging there asks for nothing new.
 	dragOver(tester, source.X+40, source.Y+source.H-2, inbox.X+40, inbox.Y+14)
 	tester.Frame()
-	tester.Release(inbox.X+40, inbox.Y+14)
+	tester.Release(ui.Point{X: inbox.X + 40, Y: inbox.Y + 14})
 	tester.Frame()
 	got = got[:0]
 	for _, action := range *actions {

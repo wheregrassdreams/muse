@@ -75,7 +75,6 @@ func measureStripWidths(t *testing.T, tabs []Tab) []float32 {
 	return widths
 }
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 func sweepStrip(t *testing.T, width int, tabs []Tab, dragged int, scroll *ui.ScrollState, step float32) (positions int) {
 	t.Helper()
 	dropGapProbe = "tab-drop-gap"
@@ -88,7 +87,7 @@ func sweepStrip(t *testing.T, width int, tabs []Tab, dragged int, scroll *ui.Scr
 		ui.Column().Style(s.Padding(0)).Children(func() {
 			Render(model, func(action Action) { actions = append(actions, action) })
 		})
-	}, width, 120, ui.TesterOptions{})
+	}, float32(width), 120, ui.TesterOptions{})
 	tester.Frame()
 
 	widths := measureStripWidths(t, tabs)
@@ -113,15 +112,15 @@ func sweepStrip(t *testing.T, width int, tabs []Tab, dragged int, scroll *ui.Scr
 		actions = nil
 		tester.Frame()
 
-		tester.Press(pressX, pressY)
+		tester.Press(ui.Point{X: pressX, Y: pressY}, 0)
 		// Cross the drag threshold on the way to x, so the direction of travel
 		// is the one a hand approaching x from this side would have.
 		if x >= pressX {
-			tester.Move(pressX+8, pressY)
+			tester.MoveTo(ui.Point{X: pressX + 8, Y: pressY})
 		} else {
-			tester.Move(pressX-8, pressY)
+			tester.MoveTo(ui.Point{X: pressX - 8, Y: pressY})
 		}
-		tester.Move(x, pressY)
+		tester.MoveTo(ui.Point{X: x, Y: pressY})
 
 		promised, visible := gapPlace(t, tester, tabs, widths, dragged, origin)
 		if drag.Index < 0 {
@@ -156,7 +155,7 @@ func sweepStrip(t *testing.T, width int, tabs []Tab, dragged int, scroll *ui.Scr
 			}
 		}
 
-		tester.Release(x, pressY)
+		tester.Release(ui.Point{X: x, Y: pressY})
 		tester.Frame()
 		if len(actions) != 1 || actions[0].Kind != MoveTab {
 			t.Fatalf("at x=%.0f the release asked for %+v, want one MoveTab", x, actions)
@@ -212,11 +211,10 @@ func TestTheScrolledStripReleasesAtTheGap(t *testing.T) {
 		{ID: "e", Title: "Epsilon"},
 		{ID: "f", Title: "Zeta"},
 	}
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	scroll := &ui.ScrollState{X: 100}
+	scroll := ui.NewScrollState()
 	const width, dragged = 420, 3
 	n := sweepStrip(t, width, tabs, dragged, scroll, 6)
-	t.Logf("%d pointer positions with the strip scrolled by %.0f: the two places agreed at every one", n, scroll.X)
+	t.Logf("%d pointer positions with the strip scrolled by %.0f: the two places agreed at every one", n, scroll.X())
 }
 
 // TestAReleaseKeepsTheSwapTheGapShows is the hand's own case: drag Beta over
@@ -261,12 +259,12 @@ func TestAReleaseKeepsTheSwapTheGapShows(t *testing.T) {
 	ownX, ownY := beta.X+beta.W/2, beta.Y+beta.H/2
 	overX := gamma.X + gamma.W/2
 
-	tester.Press(ownX, ownY)
-	tester.Move(overX, ownY)
+	tester.Press(ui.Point{X: ownX, Y: ownY}, 0)
+	tester.MoveTo(ui.Point{X: overX, Y: ownY})
 	tester.Frame()
 	// One more move inside Gamma, so the frame after the strip first sees the
 	// drag paints the gap: a pointer that stops dead may not ask for another.
-	tester.Move(overX+1, ownY)
+	tester.MoveTo(ui.Point{X: overX + 1, Y: ownY})
 	promised, visible := gapPlace(t, tester, tabs, widths, 1, origin)
 	if !visible || promised != 2 || drag.Index != 2 {
 		t.Fatalf("the gap shows place %d (visible=%v), stored %d, want the swap at 2", promised, visible, drag.Index)
@@ -274,7 +272,7 @@ func TestAReleaseKeepsTheSwapTheGapShows(t *testing.T) {
 
 	// Let go back over Beta's own slot: the release point alone says "stay",
 	// the gap already says "swap".
-	tester.Release(ownX, ownY)
+	tester.Release(ui.Point{X: ownX, Y: ownY})
 	tester.Frame()
 	if len(actions) != 1 || actions[0].Kind != MoveTab || actions[0].TabID != "b" {
 		t.Fatalf("actions = %+v, want one MoveTab of b", actions)
@@ -319,15 +317,15 @@ func TestADropOnTheTabsOwnPlaceChangesNothing(t *testing.T) {
 	beta := rects(tester, "Beta")["Beta"]
 	x, y := beta.X+beta.W/2, beta.Y+beta.H/2
 
-	tester.Press(x, y)
-	tester.Move(x+8, y)
-	tester.Move(x, y)
+	tester.Press(ui.Point{X: x, Y: y}, 0)
+	tester.MoveTo(ui.Point{X: x + 8, Y: y})
+	tester.MoveTo(ui.Point{X: x, Y: y})
 	promised, visible := gapPlace(t, tester, tabs, widths, 1, origin)
 	if !visible || promised != 1 {
 		t.Fatalf("the gap shows place %d (visible=%v), want Beta's own place 1", promised, visible)
 	}
 
-	tester.Release(x, y)
+	tester.Release(ui.Point{X: x, Y: y})
 	tester.Frame()
 	if len(actions) != 1 || actions[0].Kind != MoveTab || actions[0].Index != 1 {
 		t.Fatalf("actions = %+v, want one MoveTab to 1", actions)

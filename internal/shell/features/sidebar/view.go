@@ -529,23 +529,20 @@ func Render(model ViewModel, dispatch func(Action)) {
 		if model.Scroll != nil {
 			body = body.TrackScroll(model.Scroll)
 		}
-		// TODO(mygo 1.0): .MinHeight is an attribute now: put s.MinHeight(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .FillWidth is an attribute now: put s.Width(s.Fill) in the element's Style, given a signal or a function of the state
-		body = body.FillWidth().Grow(1).MinHeight(0)
+		body = body.Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0))
 		if model.ScrollEdge && model.Scroll != nil {
 			// Rows dissolve into the sidebar's material where the scroll still
 			// has somewhere to go: a short reach, so the signal costs no row.
 			// It is a mask, not a painted tint: the sidebar is transparent, so
 			// any tint would add light to the window material behind it. The
 			// container's own bar paints after the mask, so it stays clear.
-			top, bottom := edgefade.Cut(model.Scroll.Y, model.Scroll.MaxY, model.Scroll.MaxY > 0.5)
-			viewport := model.Scroll.Bounds()
+			top, bottom := edgefade.Cut(model.Scroll.Y(), model.Scroll.MaxY(), model.Scroll.MaxY() > 0.5)
+			size := body.Size().Peek()
+			viewport := ui.Rect{W: size.Width, H: size.Height}
 			if viewport.H <= 0 {
 				// The container has not committed a box yet; ask for the frame
 				// that measures it, so the mask lands on the next pass.
-				// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-				c.After(16 * time.Millisecond)
+				c.After(16*time.Millisecond, func() { body.Repaint() })
 			}
 			body = edgefade.ScrollEdge{
 				Edges:     edgefade.Edges{Top: top, Bottom: bottom},
@@ -602,8 +599,7 @@ func dragRow() {
 	// The window's title band: the one band the sidebar owns, and the reason
 	// the identity row starts on the frame's floor rather than on its rim.
 	c := ui.Current()
-	// TODO(mygo 1.0): c.TitleBar() returns a ui.Reader[ui.TitleBar] in 1.0: read it with Get in a binding to follow it
-	bar := c.TitleBar()
+	bar := c.TitleBar().Get()
 	band := chrome.Window()
 	band.Rim(chrome.Spec{
 		Leading: bar.Left, Trailing: bar.Right, Drag: true,
@@ -629,8 +625,7 @@ func brandRow(model ViewModel, labels Labels, rename *RenameEdit, dispatch func(
 	// in, so a short name keeps its width and a long one knows what the cut
 	// costs.
 	label := vaultLabel(model)
-	// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
-	textWidth, _ := c.MeasureText(0, ui.Span{Text: label, Style: s.Of(s.FontSize(brandTypeSize), s.FontWeight(500))})
+	textWidth := c.ShapeText(label, s.Of(s.FontSize(brandTypeSize), s.FontWeight(500)), 0).Width
 	layout := brandNameAt(brandRowWidth(model.Width), brandActionWidth(model.ShowAI), textWidth)
 	rects.nameShown = layout.Shown
 	// The row clips to its own box. Its height is 44 and its content 28, and
@@ -638,8 +633,7 @@ func brandRow(model ViewModel, labels Labels, rename *RenameEdit, dispatch func(
 	// arithmetic above keeps the name inside the row, and the clip is the
 	// guarantee that the row never lends its ink to a neighbour.
 	chrome.Window().Row(chrome.Spec{Center: true}).
-		Margin(0, -brandTrailingShift, 0, 0).
-		Padding(0, 0, 0, brandInset).Clip().Children(func() {
+		Style(s.Margin(0, -brandTrailingShift, 0, 0), s.Padding(0, 0, 0, brandInset), s.Overflow(s.Clip)).Children(func() {
 		// The badge, the name and the menu are one control, as a vault switcher
 		// is: the pointer anywhere in it lights the whole pill, and a click
 		// opens the menu the chevron points at. Lighting only the chevron would
@@ -656,11 +650,7 @@ func brandRow(model ViewModel, labels Labels, rename *RenameEdit, dispatch func(
 			pill.Label(labels.SwitchVault).Tooltip(brandTooltip(model))
 			pill.Menu(func(menu *ui.Menu) { vaultMenuItems(menu, model, labels, dispatch) })
 		}
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		if pill.Hovered() {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			pill.Background(hoverFill(t))
-		}
+		pill.Style(s.Hover(s.Background(hoverFill(t))))
 		pill.Children(func() {
 			rects.badge = logo(dark)
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -709,8 +699,7 @@ func brandRow(model ViewModel, labels Labels, rename *RenameEdit, dispatch func(
 		// gap, so the row still lays out a positive width. Their hit boxes
 		// overlap by that much, which is the price of the mark reading as one
 		// control; the clickable split can be redrawn later without moving it.
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		ui.Box().Translate(brandNewMenuShift, 0).Style(s.NoShrink(true)).Children(func() {
+		ui.Box().Style(s.Translate(brandNewMenuShift, 0), s.NoShrink(true)).Children(func() {
 			newNoteMenu(dark, labels, dispatch)
 		})
 	})
@@ -884,9 +873,10 @@ func vaultMenuItems(menu *ui.Menu, model ViewModel, labels Labels, dispatch func
 	menu.Item(labels.NewFolder).OnClick(func() {
 		emit(dispatch, Action{Kind: NewFolder})
 	})
-	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-	if model.ShowAI && menu.Item(labels.AI).Chosen() {
-		emit(dispatch, Action{Kind: ToggleAI})
+	if model.ShowAI {
+		menu.Item(labels.AI).OnClick(func() {
+			emit(dispatch, Action{Kind: ToggleAI})
+		})
 	}
 }
 
@@ -905,11 +895,7 @@ func newNoteMenu(dark bool, labels Labels, dispatch func(Action)) {
 			emit(dispatch, Action{Kind: NewFolder})
 		})
 	})
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if button.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		button.Background(hoverFill(c.Theme()))
-	}
+	button.Style(s.Hover(s.Background(hoverFill(c.Theme()))))
 	button.Children(func() {
 		// The corner is the second half of one control: like the reference,
 		// it is smaller and quieter than the mark it hangs from.
@@ -940,10 +926,8 @@ func iconButtonSized(icon *ui.SVG, label string, tint s.Color, size float32, onC
 	c := ui.Current()
 	button := ui.ButtonBase().Style(s.Width(chromeButtonSize), s.Height(chromeButtonSize), s.NoShrink(true), s.Radius(7), s.Padding(0), s.Justify(s.Center), s.Align(s.Center), s.Cursor(s.CursorPointer)).
 		Label(label).Tooltip(label)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if button.Hovered() && onClick != nil {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		button.Background(hoverFill(c.Theme()))
+	if onClick != nil {
+		button.Style(s.Hover(s.Background(hoverFill(c.Theme()))))
 	}
 	if onClick != nil {
 		button.OnClick(onClick)
@@ -1032,9 +1016,9 @@ func typeRenameRow(row Collection, rename *RenameEdit, labels Labels, dispatch f
 	switch {
 	case row.Selected:
 		rowWash(line, theme.RowSelected(dark), rowRadius, t)
-	case line.Hovered():
+	default:
 		// The row keeps the fill it had at rest; only the ring is new.
-		rowWash(line, hoverFill(t), rowRadius, t)
+		line.Style(s.Hover(s.Background(hoverFill(t))))
 	}
 	labelInk, labelWeight := theme.SidebarTextQuiet(dark), 450
 	if row.Selected {
@@ -1111,8 +1095,8 @@ func navRow(icon *ui.SVG, label string, selected bool, onClick func(), opts navR
 	switch {
 	case selected:
 		rowWash(row, theme.RowSelected(dark), rowRadius, t)
-	case row.Hovered():
-		rowWash(row, hoverFill(t), rowRadius, t)
+	default:
+		row.Style(s.Hover(s.Background(hoverFill(t))))
 	}
 	if opts.Menu != nil {
 		row.ContextMenu(opts.Menu)
@@ -1124,7 +1108,7 @@ func navRow(icon *ui.SVG, label string, selected bool, onClick func(), opts navR
 	// takes a file: the zone accepts, the dashed overlay names the row while
 	// the pointer is over it, and the drop becomes one action the host
 	// dispatches. The row itself stays a plain click target.
-	dropping := false
+	var dropping *ui.Signal[bool]
 	if opts.Drop != nil {
 		dropping = dnd.Takes(row, dnd.Zone{
 			Accepts: []dnd.Kind{dnd.Note},
@@ -1157,12 +1141,14 @@ func navRow(icon *ui.SVG, label string, selected bool, onClick func(), opts navR
 			drawRowCount(opts.Count, dark)
 		}
 	})
-	if dropping {
+	if dropping != nil {
 		// The same dashed overlay a folder row shows: the row names itself as
 		// the place a drop would land. Its box is the row's own; the row's
 		// padding is the band's inner air.
-		row.DrawOver(func(p *ui.Painter, box ui.Rect) {
-			dnd.DropOverlay(p, box, rowRadius, dark)
+		ui.Show(dropping, func() {
+			row.DrawOver(func(p *ui.Painter, box ui.Rect) {
+				dnd.DropOverlay(p, box, rowRadius, dark)
+			})
 		})
 	}
 	return row
@@ -1223,8 +1209,9 @@ func renderTreeRuns(rows []TreeRow, from, childDepth int, now time.Time, rename 
 		// hand is not on — the scope lights a folder the drop would never
 		// land in. During the drag the rows take their places at once.
 		dy := float32(0)
-		// TODO(mygo 1.0): c.HoverSuppressed is not in 1.0's *ui.Context
-		if reflow != nil && !c.HoverSuppressed() {
+		// A drag suppresses hover in v1: only the element the press began on
+		// hovers, so the rows no longer need a per-frame suppression guard.
+		if reflow != nil {
 			dy = reflow.Slide(now, row.Path, float32(i)*(rowHeight+1))
 		}
 		// An expanded folder's whole visible body — its row and its
@@ -1237,15 +1224,15 @@ func renderTreeRuns(rows []TreeRow, from, childDepth int, now time.Time, rename 
 		if row.Directory && row.Expanded && i+1 < len(rows) && rows[i+1].Depth > row.Depth {
 			folder := row
 			place := treeDropPlace{target: folder.Path, inside: true}
-			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-			box := ui.Box().Translate(0, dy).Style(s.Width(s.Fill))
+			box := ui.Box().Style(s.Translate(0, dy), s.Width(s.Fill))
 			// The box lays out the rows full-width, but its scope paints from
 			// the folder's own indent column (§24p). The clip makes the hit
 			// region that same shape: a pointer in the gutter left of the box
 			// is the folder around it's to answer, at the level the eye
 			// already reads — depth by indent, not by height alone.
-			// TODO(mygo 1.0): .DropClip is not in 1.0: see docs/ui/migration.md
-			box.DropClip(func(x, _ float32) bool { return x >= folderScopeLeft(folder.Depth) })
+			// The scope takes the pointer only inside the folder's own indent
+			// column; the gutter to its left belongs to the folder around it.
+			box.HitTest(func(x, _ float32, _ ui.Rect) bool { return x >= folderScopeLeft(folder.Depth) })
 			// The container takes the drop for its whole visible body: a
 			// file row holds nothing, so a drop resting on a child note is
 			// the folder's to answer — the file rows themselves take no
@@ -1271,9 +1258,11 @@ func renderTreeRuns(rows []TreeRow, from, childDepth int, now time.Time, rename 
 			// in this folder. Children build after and write over it wherever
 			// one of their rows holds the pointer, so the innermost answer —
 			// a row's band or a nested folder's box — is the one that stays.
-			if dropping && drop != nil {
-				drop.OverPath, drop.OverInside = folder.Path, true
-			}
+			ui.Effect(func() {
+				if dropping.Get() && drop != nil {
+					drop.OverPath, drop.OverInside = folder.Path, true
+				}
+			})
 			box.Children(func() {
 				// The folder row itself is inside the scope, the way the box
 				// reads: the row first, then the run of descendants.
@@ -1296,7 +1285,7 @@ func renderTreeRuns(rows []TreeRow, from, childDepth int, now time.Time, rename 
 			onRow := drop != nil && drop.OverPath == folder.Path && drop.OverInside
 			onChildBeside := drop != nil && !drop.OverInside &&
 				path.Dir(drop.OverPath) == folder.Path
-			if dropping || onRow || onChildBeside {
+			ui.Show(func() bool { return dropping.Get() || onRow || onChildBeside }, func() {
 				// The dashed box is the folder's whole visible body — its
 				// row and its descendants — painted in this element's own
 				// space, where the rect and the painter cannot disagree.
@@ -1311,10 +1300,10 @@ func renderTreeRuns(rows []TreeRow, from, childDepth int, now time.Time, rename 
 					}
 					dnd.DropOverlay(p, scope, rowRadius, c.Theme().Dark)
 				})
-			}
+			})
 			continue
 		}
-		ui.Box().Translate(0, dy).Children(func() {
+		ui.Box().Style(s.Translate(0, dy)).Children(func() {
 			if rename != nil && rename.Kind == RenameKindTree && rename.ID == row.Path {
 				treeRenameRow(row, rename, labels, dispatch)
 				return
@@ -1418,13 +1407,17 @@ func springOpen(drop *DropState, row TreeRow, dispatch func(Action)) {
 	drop.seen = true
 	if drop.SpringPath != row.Path {
 		drop.SpringPath, drop.SpringAt = row.Path, now
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(springDelay)
-		return
 	}
 	if waited := now.Sub(drop.SpringAt); waited < springDelay {
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(springDelay - waited)
+		// The wait is a timer now: the callback checks the hand is still on
+		// the same folder before it opens it.
+		c.After(springDelay-waited, func() {
+			if drop.SpringPath != row.Path {
+				return
+			}
+			drop.SpringPath, drop.SpringAt = "", time.Time{}
+			emit(dispatch, Action{Kind: ExpandFolder, Path: row.Path})
+		})
 		return
 	}
 	drop.SpringPath, drop.SpringAt = "", time.Time{}
@@ -1441,14 +1434,13 @@ func treeRenameRow(row TreeRow, rename *RenameEdit, labels Labels, dispatch func
 	indent := float32(max(row.Depth, 0)) * rowIndent
 	// TODO(mygo 1.0): .Padding(8 + indent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	line := ui.Row().Key("sidebar-tree-rename").Style(s.Width(s.Fill), s.Height(rowHeight), s.NoShrink(true), s.Radius(rowRadius), s.Padding(0, 8, 0, 8+indent), s.Gap(6), s.Align(s.Center))
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+	hovered := ui.NewSignal(false)
+	line.OnHover(hovered.Set)
 	switch {
 	case row.Selected:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		line.Background(theme.RowSelected(dark))
-	case line.Hovered():
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		line.Background(hoverFill(t))
+		line.Style(s.Background(theme.RowSelected(dark)))
+	default:
+		line.Style(s.Hover(s.Background(hoverFill(t))))
 	}
 	ink, weight := theme.SidebarTextQuiet(dark), 450
 	iconInk := theme.SidebarIcon(dark)
@@ -1486,9 +1478,8 @@ func treeRenameRow(row TreeRow, rename *RenameEdit, labels Labels, dispatch func
 				},
 			})
 		})
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		if row.Directory && row.Count > 0 && line.Hovered() {
-			drawRowCount(row.Count, dark)
+		if row.Directory && row.Count > 0 {
+			ui.Show(hovered, func() { drawRowCount(row.Count, dark) })
 		}
 	})
 	return line
@@ -1507,6 +1498,8 @@ func treeRow(row TreeRow, rowIdx int, drop *DropState, moveFolders func() []stri
 	indent := float32(max(row.Depth, 0)) * rowIndent
 	// TODO(mygo 1.0): .Padding(8 + indent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	line := ui.ButtonBase().Label(title).Style(s.Width(s.Fill), s.Height(rowHeight), s.NoShrink(true), s.Radius(rowRadius), s.Padding(0, 8, 0, 8+indent), s.Gap(6), s.Align(s.Center), s.Cursor(s.CursorPointer))
+	hovered := ui.NewSignal(false)
+	line.OnHover(hovered.Set)
 	// Every row can be dragged: a note into a folder, a folder onto another
 	// folder, a file anywhere a zone takes files.
 	kind := dnd.File
@@ -1525,7 +1518,7 @@ func treeRow(row TreeRow, rowIdx int, drop *DropState, moveFolders func() []stri
 	// can never steal the judgment from the folder that owns the subtree.
 	place := treeDropPlace{}
 	judged, accepted := false, false
-	var dropping bool
+	var dropping *ui.Signal[bool]
 	// A file row deeper than the root takes no zone: it holds nothing, and
 	// a drop resting on it belongs to the expanded folder whose subtree it
 	// sits in — that folder's container is the innermost zone there, and
@@ -1538,9 +1531,15 @@ func treeRow(row TreeRow, rowIdx int, drop *DropState, moveFolders func() []stri
 		// gutter, the level the eye reads there — the same edge the row's
 		// dashed target and its scope's box paint from (§24p).
 		if row.Directory && row.Depth > 0 {
-			// TODO(mygo 1.0): .DropClip is not in 1.0: see docs/ui/migration.md
-			line.DropClip(func(x, _ float32) bool { return x >= folderScopeLeft(row.Depth) })
+			line.HitTest(func(x, _ float32, _ ui.Rect) bool { return x >= folderScopeLeft(row.Depth) })
 		}
+		var dragY float32
+		var dragOver bool
+		line.OnDragMove(func(_ dnd.Carried, at ui.Point) {
+			if _, y, ok := line.WindowToLocal(at.X, at.Y); ok {
+				dragY, dragOver = y, true
+			}
+		})
 		decide := func(carried dnd.Carried) bool {
 			// A zone is asked before its kinds are: a tab names no path to move.
 			if carried.Kind != dnd.Note && carried.Kind != dnd.File && carried.Kind != dnd.Folder {
@@ -1548,8 +1547,7 @@ func treeRow(row TreeRow, rowIdx int, drop *DropState, moveFolders func() []stri
 			}
 			if !judged {
 				judged = true
-				// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
-				_, y, over := line.PointerPosition()
+				y, over := dragY, dragOver
 				if !over {
 					return true
 				}
@@ -1593,28 +1591,33 @@ func treeRow(row TreeRow, rowIdx int, drop *DropState, moveFolders func() []stri
 			},
 		})
 	}
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+	inside := func() bool { return dropping != nil && dropping.Get() && place.inside && !row.Expanded }
 	switch {
-	case dropping && place.inside && !row.Expanded:
-		rowWash(line, theme.RowSelected(dark), rowRadius, t)
-		// A collapsed folder's dashed target: the only "into this folder"
-		// indicator a closed folder has. An expanded folder's container
-		// paints its whole body over the row, so painting this too would
-		// stack two boxes on one meaning.
-		line.DrawOver(func(p *ui.Painter, box ui.Rect) {
-			// The same left edge the expanded scope uses — the folder's own
-			// indent column — so toggling a folder changes the box's height
-			// alone and the frame never jumps sideways.
-			left := folderScopeLeft(row.Depth)
-			dnd.DropOverlay(p, ui.Rect{
-				X: box.X + left, Y: box.Y,
-				W: max(box.W-left-rowWashInset(t), 0), H: box.H,
-			}, rowRadius, dark)
-		})
 	case row.Selected:
 		rowWash(line, theme.RowSelected(dark), rowRadius, t)
-	case line.Hovered():
-		rowWash(line, hoverFill(t), rowRadius, t)
+	default:
+		line.Style(s.Hover(s.Background(hoverFill(t))))
+	}
+	// A collapsed folder's dashed target: the only "into this folder"
+	// indicator a closed folder has. An expanded folder's container paints
+	// its whole body over the row, so painting this too would stack two
+	// boxes on one meaning.
+	if dropping != nil {
+		line.Style(s.Dynamic(func() s.Attr {
+			if inside() {
+				return s.Background(theme.RowSelected(dark))
+			}
+			return s.Attr{}
+		}))
+		ui.Show(inside, func() {
+			line.DrawOver(func(p *ui.Painter, box ui.Rect) {
+				left := folderScopeLeft(row.Depth)
+				dnd.DropOverlay(p, ui.Rect{
+					X: box.X + left, Y: box.Y,
+					W: max(box.W-left-rowWashInset(t), 0), H: box.H,
+				}, rowRadius, dark)
+			})
+		})
 	}
 	if row.Directory {
 		line.OnClick(func() {
@@ -1655,9 +1658,10 @@ func treeRow(row TreeRow, rowIdx int, drop *DropState, moveFolders func() []stri
 		moveToMenu(m, row.Path, row.Directory, moveFolders, dispatch)
 		m.Separator()
 		// A folder is a place, not a target: it has no link to copy.
-		// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-		if !row.Directory && m.Item(i18n.CommonCopyLink()).Chosen() {
-			emit(dispatch, Action{Kind: CopyLink, Path: row.Path, Label: title})
+		if !row.Directory {
+			m.Item(i18n.CommonCopyLink()).OnClick(func() {
+				emit(dispatch, Action{Kind: CopyLink, Path: row.Path, Label: title})
+			})
 		}
 		m.Item(i18n.DocumentCopyPathMenu()).OnClick(func() {
 			emit(dispatch, Action{Kind: CopyPath, Path: row.Path})
@@ -1666,9 +1670,12 @@ func treeRow(row TreeRow, rowIdx int, drop *DropState, moveFolders func() []stri
 		for _, command := range row.ContextCommands {
 			command := command
 			m.Separator()
-			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-			if m.Item(command.Label).Disabled(!command.Enabled).Chosen() && command.Enabled {
-				emit(dispatch, Action{Kind: InvokeContextCommand, Path: row.Path, CommandID: command.ID})
+			if command.Enabled {
+				m.Item(command.Label).OnClick(func() {
+					emit(dispatch, Action{Kind: InvokeContextCommand, Path: row.Path, CommandID: command.ID})
+				})
+			} else {
+				m.Item(command.Label).Disabled(true)
 			}
 		}
 		// Trash stays the last item: it takes the row away, so it must not sit
@@ -1682,16 +1689,17 @@ func treeRow(row TreeRow, rowIdx int, drop *DropState, moveFolders func() []stri
 		row.Anchor(line)
 	}
 	line.Children(func() {
-		if dropping && !place.inside {
-			// A line at the row's edge says the item joins this level, and the
-			// line's indent says which level that is.
-			y := float32(0)
-			if place.below {
-				y = rowHeight - 2
-			}
-			// TODO(mygo 1.0): .Left(4 + indent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Style(s.Position(s.Absolute), s.Top(y), s.Left(4+indent), s.Right(6), s.Height(2), s.Radius(1), s.Background(s.Palette.
-				Accent))
+		if dropping != nil {
+			ui.Show(func() bool { return dropping.Get() && !place.inside }, func() {
+				// A line at the row's edge says the item joins this level, and the
+				// line's indent says which level that is.
+				y := float32(0)
+				if place.below {
+					y = rowHeight - 2
+				}
+				// TODO(mygo 1.0): .Left(4 + indent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Style(s.Position(s.Absolute), s.Top(y), s.Left(4+indent), s.Right(6), s.Height(2), s.Radius(1), s.Background(s.Palette.Accent))
+			})
 		}
 		// The chevron rides in the row's own left padding, over the indent the
 		// row already spent, so a folder's icon keeps the collections' column
@@ -1730,12 +1738,11 @@ func treeRow(row TreeRow, rowIdx int, drop *DropState, moveFolders func() []stri
 			}
 			ui.Text(title).Style(s.FontSize(12.5), s.FontWeight(s.Weight(weight)), s.TextColor(ink), s.SingleLine(true), s.Ellipsis("…"))
 		})
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		if row.Directory && row.Count > 0 && line.Hovered() {
+		if row.Directory && row.Count > 0 {
 			// What the folder holds, quiet at its edge and only while the row is
 			// under the pointer: fixed width, so the title takes the trim and the
 			// number never moves.
-			drawRowCount(row.Count, dark)
+			ui.Show(hovered, func() { drawRowCount(row.Count, dark) })
 		}
 	})
 	return line
@@ -1810,8 +1817,10 @@ func moveToMenu(m *ui.Menu, rowPath string, directory bool, moveFolders func() [
 				label = i18n.CommonVaultRoot()
 			}
 			item := sub.Item(label).Disabled(target == parent)
-			if item.Chosen() && target != parent {
-				emit(dispatch, Action{Kind: MoveInto, Path: rowPath, TargetPath: target})
+			if target != parent {
+				item.OnClick(func() {
+					emit(dispatch, Action{Kind: MoveInto, Path: rowPath, TargetPath: target})
+				})
 			}
 		}
 	})
@@ -1836,12 +1845,10 @@ func footer(labels Labels, dispatch func(Action)) {
 func trashTarget(labels Labels, dispatch func(Action)) {
 	c := ui.Current()
 	t := c.Theme()
-	button := ui.ButtonBase().Style(s.Height(28), s.NoShrink(true), s.Radius(7), s.Align(s.Center), s.Gap(6), s.Cursor(s.CursorPointer)).Label(labels.Trash).Tooltip(labels.Trash)
+	button := ui.ButtonBase().Style(s.Height(28), s.NoShrink(true), s.Radius(7), s.Align(s.Center), s.Gap(6), s.Cursor(s.CursorPointer), s.Hover(s.Background(hoverFill(t)))).Label(labels.Trash).Tooltip(labels.Trash)
 	// The trash keeps its place in the footer so nothing moves when a drag
 	// starts, and shows itself only while one is in flight: at rest there is
 	// nothing to drop, and a quiet footer says so.
-	// TODO(mygo 1.0): c.Drag is not in 1.0's *ui.Context
-	_, dragging := c.Drag()
 	over := dnd.Takes(button, dnd.Zone{
 		// The row drag and the tab strip both carry dnd.Carried; the strip's
 		// note is the same Note kind, so one zone takes both.
@@ -1856,40 +1863,31 @@ func trashTarget(labels Labels, dispatch func(Action)) {
 			emit(dispatch, Action{Kind: Trash, Path: carried.ID})
 		},
 	})
-	tint := theme.SidebarIconQuiet(t.Dark)
-	if !dragging && !over {
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		button = button.Style(ui.LiveOpacity(0))
-	}
-	label := ""
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	switch {
-	case over:
-		// The pointer is holding something this target can take: name what
-		// letting go does, in the colour that marks a destructive action.
-		tint = s.Palette.Danger
-		label = labels.Trash
-		// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
-		width, _ := c.MeasureText(0, ui.Span{Text: label, Style: s.Of(s.FontSize(11), s.FontWeight(500))})
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-		button = button.Width(28+6+width+12).Padding(0, 8).
-			Background(s.Palette.Danger.Alpha(0.12))
-	case button.Hovered():
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		button.Background(hoverFill(t))
-	}
-	if !over {
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Size is an attribute now: put s.Width(…), s.Height(…) in the element's Style, given a signal or a function of the state
-		button = button.Size(28, 28).Padding(0)
-	}
-	button.Children(func() {
-		ui.Icon(icons.TrashOpen()).Style(s.Width(16), s.Height(16), s.TextColor(tint))
-		if label != "" {
-			ui.Text(label).Style(s.FontSize(11), s.FontWeight(500), s.TextColor(tint), s.SingleLine(true), s.Ellipsis("…"))
+	button.Style(s.Opacity(func() float32 {
+		if over.Get() {
+			return 1
 		}
+		return 0
+	}))
+	label := labels.Trash
+	width := c.ShapeText(label, s.Of(s.FontSize(11), s.FontWeight(500)), 0).Width
+	button.Style(s.Dynamic(func() s.Attr {
+		if over.Get() {
+			return s.Of(s.Width(28+6+width+12), s.Padding(0, 8), s.Background(s.Palette.Danger.Alpha(0.12)))
+		}
+		return s.Of(s.Width(28), s.Height(28), s.Padding(0))
+	}))
+	button.Children(func() {
+		tint := func() s.Color {
+			if over.Get() {
+				return s.Palette.Danger
+			}
+			return theme.SidebarIconQuiet(t.Dark)
+		}
+		ui.Icon(icons.TrashOpen()).Style(s.Width(16), s.Height(16), s.TextColor(tint))
+		ui.Show(over, func() {
+			ui.Text(label).Style(s.FontSize(11), s.FontWeight(500), s.TextColor(s.Palette.Danger), s.SingleLine(true), s.Ellipsis("…"))
+		})
 	})
 }
 
@@ -1915,22 +1913,25 @@ func eyebrow(label string, controls eyebrowControls) {
 	row := ui.Row().Style(s.Width(s.Fill), s.NoShrink(true), s.Height(eyebrowHeight), s.Radius(eyebrowRadius), s.Padding(0, 6, 0, 8), s.Gap(2), s.Align(s.Center))
 	// A drag crossing the label does not light it: the controls are a hover,
 	// and a hover is not the drop the drag is showing.
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	shown := row.Hovered()
-	if shown {
-		rowWash(row, hoverFill(t), eyebrowRadius, t)
-	}
+	shown := ui.NewSignal(false)
+	row.OnHover(shown.Set)
+	row.Style(s.Dynamic(func() s.Attr {
+		if shown.Get() {
+			return s.Background(hoverFill(t))
+		}
+		return s.Attr{}
+	}))
 	row.Children(func() {
 		ui.Text(label).Style(s.FontSize(10.5), s.FontWeight(650), s.TextColor(theme.SectionLabel(dark)), s.SingleLine(true), s.Ellipsis("…"), s.Grow(1))
 		if controls.onNew != nil {
-			eyebrowButton(label, icons.Plus(), controls.newLabel, shown, controls.onNew)
+			ui.Show(shown, func() { eyebrowButton(label, icons.Plus(), controls.newLabel, true, controls.onNew) })
 		}
 		if controls.onToggle != nil {
 			glyph, name := icons.ChevronDown(), controls.collapseLabel
 			if controls.collapsed {
 				glyph, name = icons.Chevron(), controls.expandLabel
 			}
-			eyebrowButton(label, glyph, name, shown, controls.onToggle)
+			ui.Show(shown, func() { eyebrowButton(label, glyph, name, true, controls.onToggle) })
 		}
 	})
 }
@@ -1941,9 +1942,7 @@ func eyebrow(label string, controls eyebrowControls) {
 func eyebrowButton(section string, glyph *ui.SVG, name string, shown bool, onClick func()) {
 	c := ui.Current()
 	b := reveal.Control(ui.ButtonBase().Style(s.Width(eyebrowButtonSize), s.Height(eyebrowButtonSize), s.NoShrink(true), s.Padding(0), s.Radius(5)).Label(section+": "+name).Tooltip(name), shown)
-	if b.Hovered() {
-		b.Background(s.Palette.SurfaceHover)
-	}
+	b.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
 	b.OnClick(onClick)
 	b.Children(func() {
 		// TODO(mygo 1.0): .TextColor(theme.SidebarIconQuiet(c.Theme().Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -1981,10 +1980,9 @@ func listBar(model ViewModel) {
 	if state == nil || ind == nil {
 		return
 	}
-	show := ind.Visible(c.Now(), state.X, state.Y)
+	show := ind.Visible(c.Now(), state.X(), state.Y())
 	if show {
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(ind.Remaining(c.Now()))
+		c.After(ind.Remaining(c.Now()), func() {})
 	}
 	drag := model.ScrollBar
 	if drag != nil && drag.Dragging {
@@ -1993,23 +1991,23 @@ func listBar(model ViewModel) {
 	if !show {
 		return
 	}
-	viewport := state.Bounds()
+	height := c.Size().Get().Height - chrome.Window().Band - footerHeight
+	viewport := ui.Rect{Y: 0, H: max(height, 0)}
 	if viewport.H <= 0 {
 		return
 	}
 	style := ui.ScrollbarStyle{}.Resolve(c.Theme())
 	bar := ui.Scrollbar{
 		Box:  ui.Rect{W: style.TrackWidth, H: viewport.H},
-		View: viewport.H, Content: viewport.H + state.MaxY, Offset: state.Y, Style: style,
+		View: viewport.H, Content: viewport.H + state.MaxY(), Offset: state.Y(), Style: style,
 	}
-	// TODO(mygo 1.0): .Top(viewport.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Width(style.TrackWidth) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Height(viewport.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	el := ui.Box().Style(s.Position(s.Absolute), s.Background(s.Transparent), s.Right(0), s.Top(viewport.Y), s.Width(style.TrackWidth), s.Height(viewport.H))
 	if drag != nil {
-		// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-		el.HandleInput(func(ev ui.InputEvent) bool {
-			return listBarInput(ev, state, ind, drag, bar)
+		el.OnPointer(func(ev ui.PointerEvent) {
+			listBarInput(ev, state, ind, drag, bar)
+		})
+		el.OnScroll(func(ev ui.ScrollEvent) bool {
+			return listBarScroll(ev, state, ind)
 		})
 	}
 	el.Draw(func(p *ui.Painter, r ui.Rect) {
@@ -2019,55 +2017,57 @@ func listBar(model ViewModel) {
 	})
 }
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-// listBarInput handles the overlay's presses, drags and wheel. The event
-// coordinates are local to the bar, whose box spans the track's width and the
-// list's viewport.
-func listBarInput(ev ui.InputEvent, state *ui.ScrollState, ind *scrollbar.Indicator, drag *BarDrag, bar ui.Scrollbar) bool {
+// listBarInput handles the overlay's pointer: pressing the thumb grabs it,
+// pressing the track jumps there, and moving a held pointer drags the thumb.
+// The event coordinates are local to the bar, whose box spans the track's
+// width and the list's viewport.
+func listBarInput(ev ui.PointerEvent, state *ui.ScrollState, ind *scrollbar.Indicator, drag *BarDrag, bar ui.Scrollbar) {
 	c := ui.Current()
 	redraw := func() {
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(time.Millisecond)
+		c.After(time.Millisecond, func() {})
 	}
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	switch ev.Kind {
-	case ui.InputPointerDown:
+	case ui.PointerPress:
 		if ev.Button != 0 {
-			return false
+			return
 		}
 		start, length := bar.Thumb()
 		if ev.Y >= start && ev.Y <= start+length {
 			drag.Grab = ev.Y - start
 		} else {
-			state.Y = bar.OffsetAt(ev.Y)
+			state.ScrollTo(state.X(), bar.OffsetAt(ev.Y))
 			drag.Grab = length / 2
 		}
 		drag.Dragging = true
 		ind.Hold(c.Now())
 		redraw()
-		return true
-	case ui.InputPointerMove:
+	case ui.PointerMove:
 		if !drag.Dragging {
-			return false
+			return
 		}
-		state.Y = bar.OffsetAt(ev.Y - drag.Grab)
+		state.ScrollTo(state.X(), bar.OffsetAt(ev.Y-drag.Grab))
 		ind.Hold(c.Now())
 		redraw()
-		return true
-	case ui.InputPointerUp:
+	case ui.PointerRelease, ui.PointerCancel:
 		if !drag.Dragging {
-			return false
+			return
 		}
 		drag.Dragging = false
 		ind.Hold(c.Now())
 		redraw()
-		return true
-	case ui.InputScroll:
-		state.Y = min(max(state.Y+ev.DY, 0), state.MaxY)
-		redraw()
-		return true
 	}
-	return false
+}
+
+// listBarScroll is the wheel over the bar: it moves the list by the event's
+// vertical distance, clamped to its range.
+func listBarScroll(ev ui.ScrollEvent, state *ui.ScrollState, ind *scrollbar.Indicator) bool {
+	_, dy := ev.Distance()
+	if dy == 0 {
+		return false
+	}
+	state.ScrollTo(state.X(), min(max(state.Y()+dy, 0), state.MaxY()))
+	ind.Hold(ui.Current().Now())
+	return true
 }
 
 // hoverFill is the row hover the whole app shares (theme.RowHover): one

@@ -23,7 +23,6 @@ const (
 // the row's box is 274 DIP at every moment — fit, overflow, bar up, bar
 // hidden — and the first frame is no different.
 func TestSidebarRowsKeepTheirWidthInEveryState(t *testing.T) {
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	fit := func(scroll *ui.ScrollState, indicator *scrollbar.Indicator) ViewModel {
 		return ViewModel{
 			Collections: []Collection{
@@ -45,7 +44,7 @@ func TestSidebarRowsKeepTheirWidthInEveryState(t *testing.T) {
 		{name: "overflowing", overflow: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			scroll, indicator := &ui.ScrollState{}, &scrollbar.Indicator{}
+			scroll, indicator := ui.NewScrollState(), &scrollbar.Indicator{}
 			model := fit(scroll, indicator)
 			if tc.overflow {
 				model = overflowSidebar(scroll, indicator)
@@ -67,7 +66,7 @@ func TestSidebarRowsKeepTheirWidthInEveryState(t *testing.T) {
 				t.Fatalf("hovered row ends at %.1f", got)
 			}
 			// One wheel move: the bar is up, the row is the same width.
-			tt.Scroll(acceptanceW/2, 200, 0, 48)
+			tt.Scroll(ui.Point{X: acceptanceW / 2, Y: 200}, 0, 48)
 			tt.Frame()
 			if got := rowRight(t, tt, "Inbox"); got != acceptanceW-sidebarTrailingPad() {
 				t.Fatalf("row ends at %.1f while the bar is up", got)
@@ -78,8 +77,8 @@ func TestSidebarRowsKeepTheirWidthInEveryState(t *testing.T) {
 			if got := rowRight(t, tt, "Inbox"); got != acceptanceW-sidebarTrailingPad() {
 				t.Fatalf("row ends at %.1f after decay", got)
 			}
-			if tc.overflow != (scroll.MaxY > 0.5) {
-				t.Fatalf("overflow=%v, MaxY=%v", tc.overflow, scroll.MaxY)
+			if tc.overflow != (scroll.MaxY() > 0.5) {
+				t.Fatalf("overflow=%v, MaxY=%v", tc.overflow, scroll.MaxY())
 			}
 		})
 	}
@@ -90,8 +89,7 @@ func TestSidebarRowsKeepTheirWidthInEveryState(t *testing.T) {
 // between 271 and 277, the count ends left of the thumb, and the panel edge
 // is 280. Every row's box still ends at 274.
 func TestSidebarBarIsAThumbInThePanelMargin(t *testing.T) {
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	scroll, indicator := &ui.ScrollState{}, &scrollbar.Indicator{}
+	scroll, indicator := ui.NewScrollState(), &scrollbar.Indicator{}
 	model := overflowSidebar(scroll, indicator)
 	tt := ui.NewTesterWith(func() { Render(model, nil) },
 		acceptanceW, acceptanceH, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
@@ -130,7 +128,7 @@ func TestSidebarBarIsAThumbInThePanelMargin(t *testing.T) {
 	}
 
 	// Scrolling: the only ink past the wash is the thumb, 271..277 DIP.
-	tt.Scroll(acceptanceW/2, 200, 0, 48)
+	tt.Scroll(ui.Point{X: acceptanceW / 2, Y: 200}, 0, 48)
 	tt.Frame()
 	img = tt.Image()
 	x0, x1 := thumbSpanInMargin(t, img)
@@ -170,15 +168,14 @@ func TestSidebarBarIsAThumbInThePanelMargin(t *testing.T) {
 // bar are identical with the bar up and after it fades, so a title that
 // ellipsised at rest ellipsises at the same character.
 func TestSidebarBarDoesNotChangeTheText(t *testing.T) {
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	scroll, indicator := &ui.ScrollState{}, &scrollbar.Indicator{}
+	scroll, indicator := ui.NewScrollState(), &scrollbar.Indicator{}
 	model := overflowSidebar(scroll, indicator)
 	model.Collections[0].Label = "A collection title long enough to be trimmed at the row's end"
 	tt := ui.NewTesterWith(func() { Render(model, nil) },
 		acceptanceW, acceptanceH, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.SetScale(2)
 	tt.Frame()
-	tt.Scroll(acceptanceW/2, 200, 0, 48)
+	tt.Scroll(ui.Point{X: acceptanceW / 2, Y: 200}, 0, 48)
 	tt.Frame()
 	during := scrollcheck.Grab(tt)
 	tt.Advance(scrollbar.VisibleFor + 200*time.Millisecond)
@@ -195,13 +192,12 @@ func TestSidebarBarDoesNotChangeTheText(t *testing.T) {
 // TestSidebarBarOnlyWhileScrolling pins the indicator's window: no bar on
 // hover, one while the wheel moves the list, none after the window.
 func TestSidebarBarOnlyWhileScrolling(t *testing.T) {
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	scroll, indicator := &ui.ScrollState{}, &scrollbar.Indicator{}
+	scroll, indicator := ui.NewScrollState(), &scrollbar.Indicator{}
 	model := overflowSidebar(scroll, indicator)
 	tt := ui.NewTester(func() { Render(model, nil) }, acceptanceW, acceptanceH)
 	strip := image.Rect(271, 80, 277, 360)
 	scrollcheck.Probe(t, tt, ui.Point{X: acceptanceW / 2, Y: 200}, strip, func() bool {
-		return scroll.Y > 0
+		return scroll.Y() > 0
 	})
 }
 
@@ -209,46 +205,45 @@ func TestSidebarBarOnlyWhileScrolling(t *testing.T) {
 // container's box, in the panel margin, and still drags the list.
 func TestSidebarBarTakesAPressInTheMargin(t *testing.T) {
 	const w, h = acceptanceW, acceptanceH
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	scroll, indicator := &ui.ScrollState{}, &scrollbar.Indicator{}
+	scroll, indicator := ui.NewScrollState(), &scrollbar.Indicator{}
 	model := overflowSidebar(scroll, indicator)
 	tt := ui.NewTesterWith(func() { Render(model, nil) }, w, h,
 		ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.Frame()
-	tt.Scroll(w/2, 200, 0, 200)
+	tt.Scroll(ui.Point{X: w / 2, Y: 200}, 0, 200)
 	tt.Frame()
-	if scroll.Y <= 0 {
+	if scroll.Y() <= 0 {
 		t.Fatal("the wheel did not scroll the list")
 	}
 	view := float32(h - 2*2 - 44 - 44 - 32)
-	content := view + scroll.MaxY
+	content := view + scroll.MaxY()
 	thumb := max(min((view-4)*view/content, view-4), 24)
 	travel := (view - 4) - thumb
-	start := float32(2+44+44) + 2 + travel*scroll.Y/(content-view)
+	start := float32(2+44+44) + 2 + travel*scroll.Y()/(content-view)
 	y := start + thumb/2
-	before := scroll.Y
-	tt.Press(275, y)
-	tt.Move(275, y+40)
-	tt.Release(275, y+40)
+	before := scroll.Y()
+	tt.Press(ui.Point{X: 275, Y: y}, 0)
+	tt.MoveTo(ui.Point{X: 275, Y: y + 40})
+	tt.Release(ui.Point{X: 275, Y: y + 40})
 	tt.Frame()
-	if scroll.Y <= before {
-		t.Fatalf("dragging the thumb in the margin left the offset at %v (was %v)", scroll.Y, before)
+	if scroll.Y() <= before {
+		t.Fatalf("dragging the thumb in the margin left the offset at %v (was %v)", scroll.Y(), before)
 	}
 }
 
 func hoverRow(t *testing.T, tt *ui.Tester, label string) {
 	t.Helper()
-	row, ok := tt.Access(label)
+	row, ok := accessNamed(tt, label)
 	if !ok {
 		t.Fatalf("row %q missing; texts=%q", label, tt.Texts())
 	}
-	tt.Move(row.Bounds.X+row.Bounds.W/2, row.Bounds.Y+row.Bounds.H/2)
+	tt.MoveTo(ui.Point{X: row.Bounds.X + row.Bounds.W/2, Y: row.Bounds.Y + row.Bounds.H/2})
 	tt.Frame()
 }
 
 func rowRight(t *testing.T, tt *ui.Tester, label string) float32 {
 	t.Helper()
-	row, ok := tt.Access(label)
+	row, ok := accessNamed(tt, label)
 	if !ok {
 		t.Fatalf("row %q missing; texts=%q", label, tt.Texts())
 	}
@@ -257,7 +252,7 @@ func rowRight(t *testing.T, tt *ui.Tester, label string) float32 {
 
 func rowCenterY(t *testing.T, tt *ui.Tester, label string) int {
 	t.Helper()
-	row, ok := tt.Access(label)
+	row, ok := accessNamed(tt, label)
 	if !ok {
 		t.Fatalf("row %q missing; texts=%q", label, tt.Texts())
 	}
@@ -310,7 +305,6 @@ func thumbSpanInMargin(t *testing.T, img *image.RGBA) (int, int) {
 	return x0, x1
 }
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // overflowSidebar is a list long enough to scroll: Inbox carries a count and
 // the numbered rows push the list past its viewport.
 func overflowSidebar(scroll *ui.ScrollState, indicator *scrollbar.Indicator) ViewModel {

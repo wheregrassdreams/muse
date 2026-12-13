@@ -978,21 +978,35 @@ func (e *Editor) linkDropFrame(page, text ui.Element) {
 	before := e.dropInline()
 	defer func() {
 		if e.dropInline() != before {
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(16 * time.Millisecond)
+			c.After(16*time.Millisecond, func() {})
 		}
 	}()
 	now := c.Now()
 	place := linkDropPlace{offset: -1}
 	link := ""
+	// The pointer is a signal: a drag reports its place through OnDragMove,
+	// and reading it later does not need a per-frame poll.
+	dragPoint := ui.NewSignal(ui.Point{})
+	dragOK := ui.NewSignal(false)
+	page.OnDragMove(func(_ dnd.Carried, at ui.Point) {
+		dragPoint.Set(at)
+		dragOK.Set(true)
+	})
+	page.OnDragOver(func(_ dnd.Carried, in bool) {
+		if !in {
+			dragOK.Set(false)
+		}
+	})
 	over := dnd.Takes(page, dnd.Zone{
 		Accepts: []dnd.Kind{dnd.Note, dnd.File},
 		Refuse: func(carried dnd.Carried) bool {
 			if carried.ID == "" {
 				return true
 			}
-			// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
-			x, y, inside := page.PointerPosition()
+			if !dragOK.Get() {
+				return true
+			}
+			x, y, inside := page.WindowToLocal(dragPoint.Get().X, dragPoint.Get().Y)
 			if !inside {
 				return true
 			}
@@ -1000,7 +1014,7 @@ func (e *Editor) linkDropFrame(page, text ui.Element) {
 			if written == "" {
 				return true
 			}
-			landed, legal := e.linkDropPlaceAt(ui.Point{X: x, Y: y + e.scroll.Y})
+			landed, legal := e.linkDropPlaceAt(ui.Point{X: x, Y: y + e.scroll.Y()})
 			if !legal {
 				return true
 			}
@@ -1014,21 +1028,22 @@ func (e *Editor) linkDropFrame(page, text ui.Element) {
 			e.linkPreview = linkDropPreview{offset: -1}
 		},
 	})
-	if !over {
-		e.linkPreview = linkDropPreview{offset: -1}
-		// Takes reports only what the zone takes, so a refusal and a pointer
-		// off the page look alike here. Ask the page itself: a drag it could
-		// take, over a place it refuses, is the pointer's to refuse too.
-		// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if _, carried := ui.DragOver[dnd.Carried](page); carried {
-			// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-			text.Cursor(s.CursorNotAllowed)
+	// Takes reports only what the zone takes, so a refusal and a pointer off
+	// the page look alike here. The cursor follows the zone and the carry as
+	// bindings, so the pointer's shape stays with the state without a poll.
+	text.Style(s.Cursor(func() s.CursorShape {
+		if !over.Get() && dragOK.Get() {
+			return s.CursorNotAllowed
 		}
+		return s.CursorDefault
+	}))
+	if !over.Get() {
+		e.linkPreview = linkDropPreview{offset: -1}
 		return
 	}
-	x, y, _ := page.PointerPosition()
-	point := ui.Point{X: x, Y: y + e.scroll.Y}
+	at := dragPoint.Get()
+	x, y, _ := page.WindowToLocal(at.X, at.Y)
+	point := ui.Point{X: x, Y: y + e.scroll.Y()}
 	// A settled placeholder moves the text the pointer rests on, so the hit
 	// test can land on another character without the pointer moving at all.
 	// The place the pointer chose is the one to judge until it moves again;
@@ -1058,16 +1073,14 @@ func (e *Editor) linkDropFrame(page, text ui.Element) {
 			preview.width = e.linkDropWidth(link)
 		}
 		e.linkPreview = preview
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(linkDropDwell)
+		c.After(linkDropDwell, func() {})
 		return
 	}
 	// Stillness opens the gap; the width is a function of when the pointer
 	// stopped, so a dropped frame moves the animation on rather than losing it.
 	rested := now.Sub(e.linkPreview.settled) - linkDropDwell
 	if rested < 0 {
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(-rested)
+		c.After(-rested, func() {})
 		return
 	}
 	open := min(1, float32(rested)/float32(linkDropOpenFor))
@@ -1138,9 +1151,7 @@ func (e *Editor) linkDropWidth(text string) float32 {
 	if font == "" {
 		font = e.lk.font
 	}
-	// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
-	width, _ := c.MeasureText(0, ui.Span{Text: text, Style: s.Of(s.FontSize(size), s.Font(font))})
-	return width
+	return c.ShapeText(text, s.Of(s.FontSize(size), s.Font(font)), 0).Width
 }
 
 // linkDropRect is the box the preview marks: the caret at an inline place, or

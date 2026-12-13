@@ -87,7 +87,7 @@ func newInspectorMotionBench(t *testing.T, open *bool, width, height int, tabsOu
 				Style(s.Width(340), s.Height(s.Fill), s.Background(inspectorPaper))
 		},
 	})
-	b.tester = ui.NewTester(b.layout.Render, width, height)
+	b.tester = ui.NewTester(b.layout.Render, float32(width), float32(height))
 	return b
 }
 

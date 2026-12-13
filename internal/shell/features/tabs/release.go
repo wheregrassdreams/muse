@@ -35,7 +35,7 @@ type ReleaseDecision struct {
 // there is nothing for another window to open.
 func DecideRelease(tab Tab, at ui.Point, window ui.Rect) ReleaseDecision {
 	decision := ReleaseDecision{TabID: tab.ID, Path: tab.Path, At: at}
-	if window.W <= 0 || window.H <= 0 || window.Contains(at.X, at.Y) {
+	if window.W <= 0 || window.H <= 0 || window.Contains(at) {
 		decision.Kind = ReleaseReorder
 		return decision
 	}

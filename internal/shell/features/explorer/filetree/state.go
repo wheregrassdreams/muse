@@ -11,8 +11,6 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // state owns transient file-tree presentation state. The catalog and all
 // filesystem operations remain with the host application.
 type state struct {
@@ -36,8 +34,8 @@ type state struct {
 	trashTargetActive bool
 	dragOperation     DragOperationDisplay
 	clipboard         Clipboard
-	list              ui.ListState
-	scroll            ui.ScrollState
+	listSelected      int
+	scroll            *ui.ScrollState
 	indicator         scrollbar.Indicator
 	rows              []Row
 	rowsRoot          string
@@ -155,8 +153,7 @@ func (d DragOperationDisplay) Label() string {
 
 func newState() *state {
 	selected := -1
-	// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-	return &state{expanded: make(map[string]bool), selected: make(map[string]struct{}), list: ui.ListState{Selected: &selected}}
+	return &state{expanded: make(map[string]bool), selected: make(map[string]struct{}), listSelected: selected, scroll: ui.NewScrollState()}
 }
 
 func (s *state) IsExpanded(id string) bool { return s != nil && s.expanded[id] }
@@ -700,10 +697,8 @@ func (s *state) endDragFrame(tracked bool) {
 		if item, ok := s.drag.Carried(); ok {
 			preview.ItemID = item.ID
 		}
-		// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
-		if x, y, over := c.Root().PointerPosition(); over {
-			preview.Pointer = ui.Point{X: x, Y: y}
-		}
+		// v1 has no window pointer to read: the preview's pointer is kept
+		// as the view reported it through SetDragPreview.
 		s.dragPreview = preview
 	} else {
 		s.dragPreview = DragPreviewState{}
@@ -853,11 +848,11 @@ func (s *state) ScrollOffset() ui.Point {
 	if s == nil {
 		return ui.Point{}
 	}
-	return ui.Point{X: s.scroll.X, Y: s.scroll.Y}
+	return ui.Point{X: s.scroll.X(), Y: s.scroll.Y()}
 }
 func (s *state) SetScrollOffset(offset ui.Point) {
 	if s != nil {
-		s.scroll.X, s.scroll.Y = offset.X, offset.Y
+		s.scroll.ScrollTo(offset.X, offset.Y)
 	}
 }
 
@@ -966,26 +961,25 @@ func (s *state) initialize() {
 	if s.selected == nil {
 		s.selected = make(map[string]struct{})
 	}
-	if s.list.Selected == nil {
-		selected := -1
-		s.list.Selected = &selected
+	if s.scroll == nil {
+		s.scroll = ui.NewScrollState()
 	}
 }
 
 func (s *state) syncListFocus() {
-	if s == nil || s.list.Selected == nil {
+	if s == nil {
 		return
 	}
-	*s.list.Selected = -1
+	s.listSelected = -1
 	for i, id := range s.visibleIDs {
 		if id == s.focusID && id != "" {
-			*s.list.Selected = i
+			s.listSelected = i
 			return
 		}
 	}
 	for i, id := range s.visibleIDs {
 		if _, selected := s.selected[id]; selected {
-			*s.list.Selected = i
+			s.listSelected = i
 			return
 		}
 	}

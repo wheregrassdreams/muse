@@ -457,13 +457,16 @@ func drawPanelList(frame Frame, panel Panel, width, height float32, p *panelStat
 	// The pointer's row is read from the scroller's own position: one frame
 	// behind the hand, which is invisible, and it needs no per-row state.
 	scroller = scroller.OnPointerMove(func(x, py float32) {
-		if len(frame.Items) == 0 {
-			p.HoverRow = -1
+		row := -1
+		if len(frame.Items) > 0 {
+			row = min(max(int((py+p.scrollState().Y())/PanelRowHeight), 0), len(frame.Items)-1)
+		}
+		if row == p.HoverRow {
 			return
 		}
-		p.HoverRow = min(max(int((py+p.scrollState().Y())/PanelRowHeight), 0), len(frame.Items)-1)
+		p.HoverRow = row
 	}).OnHover(func(in bool) {
-		if !in {
+		if !in && p.HoverRow != -1 {
 			p.HoverRow = -1
 		}
 	})

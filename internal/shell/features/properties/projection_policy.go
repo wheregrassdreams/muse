@@ -4,8 +4,8 @@ import (
 	"sort"
 	"strings"
 
-	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/document"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
 )
 
 // PropertyPreference contains backend-neutral per-property presentation

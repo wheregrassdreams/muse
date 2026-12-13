@@ -26,6 +26,6 @@ func TestAgentBarOnlyWhileScrolling(t *testing.T) {
 
 	strip := image.Rect(w-12, 20, w-1, h/4)
 	scrollcheck.Probe(t, tt, ui.Point{X: w / 2, Y: h / 3}, strip, func() bool {
-		return handle.state.scroll.Y > 0
+		return handle.state.scroll.Y() > 0
 	})
 }

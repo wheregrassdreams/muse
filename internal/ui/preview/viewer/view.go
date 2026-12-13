@@ -49,12 +49,16 @@ func Render(m Model, dispatch func(Action)) {
 		gesture := viewport.Transform{Dragging: m.Dragging, DragX: m.DragX, DragY: m.DragY}
 		pressX, pressY, pressOnContent := m.PressX, m.PressY, m.PressOnContent
 		selecting := m.Selection.Dragging
+		// selection mirrors the caller's, which the actions change after the
+		// view is made: the menu copied what the caller had at build time
+		// before, which made a drag and then Copy lose the drag.
+		selection := m.Selection
 
 		ui.Overlay(func() {
 			root := ui.Box().Key(key).Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Background(scrim)).Focusable().AutoFocus().
 				ContextMenu(func(menu *ui.Menu) {
 					menu.Item(i18n.CommonCopyAction()).OnClick(func() {
-						if layer != nil && layer.Copy(m.Selection) {
+						if layer != nil && layer.Copy(selection) {
 							return
 						}
 						emit(Action{Kind: Copy, Source: m.Source})
@@ -126,10 +130,12 @@ func Render(m Model, dispatch func(Action)) {
 							caret := layer.CaretAt(cx, cy)
 							selecting = true
 							pressX, pressY, pressOnContent = ev.X, ev.Y, true
-							emit(Action{
+							act := Action{
 								Kind: SelectBegin, PointerX: ev.X, PointerY: ev.Y,
 								Caret: caret, HasCaret: true,
-							})
+							}
+							selection.Apply(act)
+							emit(act)
 							return
 						}
 						emit(Action{Kind: BeginDrag, PointerX: ev.X, PointerY: ev.Y, OnContent: inContent})
@@ -142,7 +148,9 @@ func Render(m Model, dispatch func(Action)) {
 						if selecting {
 							if layer != nil {
 								cx, cy := frame.ContentPoint(ev.X, ev.Y)
-								emit(Action{Kind: SelectTo, Caret: layer.CaretAt(cx, cy), HasCaret: true})
+								act := Action{Kind: SelectTo, Caret: layer.CaretAt(cx, cy), HasCaret: true}
+								selection.Apply(act)
+								emit(act)
 							}
 							return
 						}
@@ -153,6 +161,7 @@ func Render(m Model, dispatch func(Action)) {
 					case ui.PointerRelease:
 						if selecting {
 							selecting = false
+							selection.Apply(Action{Kind: SelectEnd})
 							emit(Action{Kind: SelectEnd})
 							return
 						}
@@ -170,6 +179,7 @@ func Render(m Model, dispatch func(Action)) {
 						// dismissing the preview, as the old Canceled did.
 						if selecting {
 							selecting = false
+							selection.Apply(Action{Kind: SelectEnd})
 							emit(Action{Kind: SelectEnd})
 						} else if gesture.Dragging {
 							emit(Action{Kind: EndDrag})
@@ -178,7 +188,7 @@ func Render(m Model, dispatch func(Action)) {
 					}
 				})
 			root.Children(func() {
-				renderCanvas(m, key, frame, emit)
+				renderCanvas(m, selection, key, frame, emit)
 				renderToolbar(m, key, winW, emit)
 			})
 		})
@@ -187,7 +197,7 @@ func Render(m Model, dispatch func(Action)) {
 
 // renderCanvas draws, bottom to top: the opaque plate, the content, the text
 // selection, and the overflow fades. The chrome is drawn after them.
-func renderCanvas(m Model, key string, frame Frame, emit func(Action)) {
+func renderCanvas(m Model, selection Selection, key string, frame Frame, emit func(Action)) {
 	c := ui.Current()
 	canvasBox := func() ui.Element {
 		return ui.Box().Style(s.Position(s.Absolute), s.Left(frame.Canvas.X), s.Top(frame.Canvas.Y), s.Width(frame.Canvas.W), s.Height(frame.Canvas.H)).IgnoreInput(true)
@@ -230,14 +240,14 @@ func renderCanvas(m Model, key string, frame Frame, emit func(Action)) {
 		}
 	}
 
-	if layer := m.textLayer(); layer != nil && !m.Selection.Empty() {
+	if layer := m.textLayer(); layer != nil && !selection.Empty() {
 		canvasBox().Key(key + "-selection").Draw(func(p *ui.Painter, r ui.Rect) {
 			sel := s.Palette.Selection
 			if sel == s.Transparent {
 				sel = s.RGBA(0, 0, 0, 0.22)
 			}
 			p.Clip(frame.Canvas, 0, func() {
-				for _, highlight := range layer.HighlightRects(m.Selection) {
+				for _, highlight := range layer.HighlightRects(selection) {
 					p.Fill(frame.WindowRect(highlight), sel, 2)
 				}
 			})

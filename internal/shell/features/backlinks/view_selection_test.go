@@ -81,7 +81,7 @@ func TestHoverMovesTheOneSelection(t *testing.T) {
 	if !ok {
 		t.Fatalf("the second row is missing: %q", tester.Texts())
 	}
-	tester.Move(other.X+other.W/2, other.Y+other.H/2)
+	tester.MoveTo(ui.Point{X: other.X + other.W/2, Y: other.Y + other.H/2})
 	tester.Frame()
 	found := false
 	for _, action := range actions {

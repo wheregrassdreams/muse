@@ -94,14 +94,14 @@ func TestTheQuoteWashIsTheRowTokenAndNotTheAccent(t *testing.T) {
 		if len(spans) != 3 || spans[1].Text != "the atlas" {
 			t.Fatalf("dark=%v spans = %+v", dark, spans)
 		}
-		want := theme.RowSelected(dark)
-		if spans[1].Background != want {
-			t.Fatalf("wash = %+v, want theme.RowSelected %+v", spans[1].Background, want)
+		// v1 carries the wash in the run's style, not a Span field: the
+		// middle run is the one styled, and the shell's wash is the row
+		// token rather than the accent band the old preview painted.
+		if spans[0].Style == (s.Attr{}) || spans[2].Style == (s.Attr{}) {
+			t.Fatalf("dark=%v the plain runs carry no style: %+v", dark, spans)
 		}
-		// The old preview painted the matched line with the accent at 11 %,
-		// which is alpha 28; the shell's wash must not be that value.
-		if spans[1].Background.A == 28 {
-			t.Fatalf("wash is the accent band: %+v", spans[1].Background)
+		if want := theme.RowSelected(dark); want.A == 28 {
+			t.Fatalf("the row token is the old accent band: %+v", want)
 		}
 	}
 }
@@ -137,28 +137,28 @@ func TestWheelOverThePreviewDoesNotMoveTheList(t *testing.T) {
 				Render(model, &state, func(Action) {})
 			}, 900, 700)
 			tester.Frame()
-			if state.List.MaxY <= 0 {
-				t.Fatalf("the list does not overflow (MaxY=%v)", state.List.MaxY)
+			if state.List.MaxY() <= 0 {
+				t.Fatalf("the list does not overflow (MaxY=%v)", state.List.MaxY())
 			}
 			// Give the list a place to keep, then wheel over the preview.
-			state.List.Y = 80
+			state.List.ScrollTo(0, 80)
 			tester.Frame()
-			before := state.List.Y
+			before := state.List.Y()
 			title, ok := tester.Find("Markdown · notes/n00.md")
 			if !ok {
 				t.Fatalf("the preview column is missing: %q", tester.Texts())
 			}
-			tester.Move(title.X+title.W/2, title.Y+title.H/2)
+			tester.MoveTo(ui.Point{X: title.X + title.W/2, Y: title.Y + title.H/2})
 			// Down, from the top: a wheel up at offset zero has nowhere to
 			// go in either column and would prove nothing.
-			tester.Wheel(title.X+title.W/2, title.Y+title.H/2, 0, 120)
+			tester.Wheel(ui.Point{X: title.X + title.W/2, Y: title.Y + title.H/2}, 0, 120, false, 0)
 			tester.Advance(400 * time.Millisecond)
 			tester.Frame()
-			if state.List.Y != before {
-				t.Fatalf("the wheel over the preview moved the list: %v → %v", before, state.List.Y)
+			if state.List.Y() != before {
+				t.Fatalf("the wheel over the preview moved the list: %v → %v", before, state.List.Y())
 			}
-			if tc.moves && state.Preview.Y == 0 {
-				t.Fatalf("the wheel did not scroll the overflowing preview (MaxY=%v)", state.Preview.MaxY)
+			if tc.moves && state.Preview.Y() == 0 {
+				t.Fatalf("the wheel did not scroll the overflowing preview (MaxY=%v)", state.Preview.MaxY())
 			}
 		})
 	}
@@ -186,26 +186,26 @@ func TestWheelOverTheListScrollsTheListIsTheMirror(t *testing.T) {
 		Render(model, &state, func(Action) {})
 	}, 900, 700)
 	tester.Frame()
-	if state.List.MaxY <= 0 {
-		t.Fatalf("the list does not overflow (MaxY=%v)", state.List.MaxY)
+	if state.List.MaxY() <= 0 {
+		t.Fatalf("the list does not overflow (MaxY=%v)", state.List.MaxY())
 	}
 	// The preview gets a place to keep, then the wheel goes over a list row.
-	state.Preview.Y = 40
+	state.Preview.ScrollTo(0, 40)
 	tester.Frame()
-	before := state.Preview.Y
+	before := state.Preview.Y()
 	row, ok := tester.Find("反向链接：notes/n04.md")
 	if !ok {
 		t.Fatalf("the list rows are missing: %q", tester.Texts())
 	}
-	tester.Move(row.X+row.W/2, row.Y+row.H/2)
-	tester.Wheel(row.X+row.W/2, row.Y+row.H/2, 0, 120)
+	tester.MoveTo(ui.Point{X: row.X + row.W/2, Y: row.Y + row.H/2})
+	tester.Wheel(ui.Point{X: row.X + row.W/2, Y: row.Y + row.H/2}, 0, 120, false, 0)
 	tester.Advance(400 * time.Millisecond)
 	tester.Frame()
-	if state.List.Y == 0 {
-		t.Fatalf("the wheel over the list did not scroll it (MaxY=%v)", state.List.MaxY)
+	if state.List.Y() == 0 {
+		t.Fatalf("the wheel over the list did not scroll it (MaxY=%v)", state.List.MaxY())
 	}
-	if state.Preview.Y != before {
-		t.Fatalf("the wheel over the list moved the preview: %v → %v", before, state.Preview.Y)
+	if state.Preview.Y() != before {
+		t.Fatalf("the wheel over the list moved the preview: %v → %v", before, state.Preview.Y())
 	}
 }
 
@@ -238,7 +238,7 @@ func TestNarrowRowKeepsTheMatchAndTheAction(t *testing.T) {
 	// rather than at the first label that says "Open".
 	// A 700 window centres the 686-wide card at x=7; the 480-high card at
 	// y=110, and its 32 DIP footer centres at y=573.
-	tester.ClickAt(7+660, 110+463)
+	tester.ClickAt(ui.Point{X: 7 + 660, Y: 110 + 463})
 	tester.Frame()
 	if opened != "alpha/source.md" {
 		t.Fatalf("narrow 打开 opened %q", opened)

@@ -36,7 +36,7 @@ func TestDrawerHandleReadsTheSharedGripRamp(t *testing.T) {
 		t.Fatal("panel resize edge is missing")
 	}
 	x, y := edge.X+edge.W/2, edge.Y+edge.H/2
-	tester.Move(x, y)
+	tester.MoveTo(ui.Point{X: x, Y: y})
 	tester.Frame()
 	capsule, ok := tester.Find("侧栏把手")
 	if !ok || capsule.H < 39 {
@@ -47,9 +47,9 @@ func TestDrawerHandleReadsTheSharedGripRamp(t *testing.T) {
 	}
 	// A press alone is the folded panel's louder pull; a drag is the held
 	// ramp this handle shares with the grip, so drag before sampling.
-	tester.Press(x, y)
+	tester.Press(ui.Point{X: x, Y: y}, 0)
 	tester.Frame()
-	tester.Move(x+4, y)
+	tester.MoveTo(ui.Point{X: x + 4, Y: y})
 	tester.Frame()
 	tester.Advance(250 * time.Millisecond)
 	capsule, ok = tester.Find("侧栏把手")

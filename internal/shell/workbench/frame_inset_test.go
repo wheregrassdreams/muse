@@ -102,11 +102,11 @@ func probeFrame(t *testing.T, w, h float32, home, inspector bool) frameProbe {
 			}
 		},
 	})
-	tester := ui.NewTester(layout.Render, int(w), int(h))
+	tester := ui.NewTester(layout.Render, w, h)
 	tester.Frame()
 	tester.Frame()
 
-	row, ok := tester.Access("Inbox")
+	row, ok := tester.AccessNamed("Inbox")
 	if !ok {
 		t.Fatalf("the sidebar did not draw its first row")
 	}

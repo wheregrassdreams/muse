@@ -53,6 +53,10 @@ const SlotSize float32 = 40
 // hits keep the strip inside the pane.
 const maxScopeChips = 4
 
+// surfaceRows is how many result rows the settled pane shows: its fixed
+// frame holds eight 56 DIP rows.
+const surfaceRows = 8
+
 var surface = surfaceMetrics{
 	paneW: 686, paneH: 640, paneRadius: 16,
 

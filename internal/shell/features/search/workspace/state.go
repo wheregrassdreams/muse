@@ -9,9 +9,6 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 // state owns only transient presentation state for the workspace-search
 // surface. The application supplies recent notes and matched results in View.
 type state struct {
@@ -26,13 +23,73 @@ type state struct {
 	sort            SortMode
 	selected        int
 	revealSelection bool
-	scroll          ui.ScrollState
-	results         ui.ListState
+	visibleCount    int
+	scroll          *ui.ScrollState
 	indicator       scrollbar.Indicator
-	inputFocus      ui.Handle
+	inputFocus      ui.Element
+	// The signals the retained view follows: the state stays the one
+	// source the host reads, and these mirror it for the elements.
+	visibleSig *ui.Signal[bool]
+	querySig   *ui.Signal[string]
+	modeSig    *ui.Signal[Mode]
+	scopeSig   *ui.Signal[string]
+	sortSig    *ui.Signal[SortMode]
+	selSig     *ui.Signal[int]
+	// revSig changes whenever the row order can: a query, scope, sort or
+	// mode change rebuilds the results.
+	revSig *ui.Signal[uint64]
+	// alphaSig and scaleSig carry the surface's open/close motion.
+	alphaSig *ui.Signal[float32]
+	scaleSig *ui.Signal[float32]
 }
 
-func newState() state { return state{mode: FullText} }
+func newState() state {
+	return state{
+		mode:       FullText,
+		scroll:     ui.NewScrollState(),
+		visibleSig: ui.NewSignal(false),
+		querySig:   ui.NewSignal(""),
+		modeSig:    ui.NewSignal(FullText),
+		scopeSig:   ui.NewSignal(""),
+		sortSig:    ui.NewSignal(SortNatural),
+		selSig:     ui.NewSignal(0),
+		revSig:     ui.NewSignal(uint64(0)),
+		alphaSig:   ui.NewSignal(float32(1)),
+		scaleSig:   ui.NewSignal(float32(1)),
+	}
+}
+
+// syncSignals copies the state's fields into its signals. Tests and hosts
+// may set a field directly before the view is made; this is what the
+// retained elements read.
+func (s *state) syncSignals() {
+	if s.visibleSig == nil {
+		*s = newState()
+		return
+	}
+	// The dialog opens last: its content reads the other signals, and an
+	// open before they are set made the field take the last query again.
+	s.querySig.Set(s.query)
+	s.modeSig.Set(s.mode)
+	s.scopeSig.Set(s.scope)
+	s.sortSig.Set(s.sort)
+	s.selSig.Set(s.selected)
+	s.visibleSig.Set(s.visible)
+}
+
+// bumpRows tells the view's result list that the row order changed.
+func (s *state) bumpRows() {
+	if s.revSig != nil {
+		s.revSig.Set(s.revSig.Peek() + 1)
+	}
+}
+
+func (s *state) selectedNow() int {
+	if s.selSig == nil {
+		return s.selected
+	}
+	return s.selSig.Peek()
+}
 
 func (s *state) show() {
 	if s == nil {
@@ -48,11 +105,10 @@ func (s *state) show() {
 	s.sort = SortNatural
 	s.selected = 0
 	s.revealSelection = false
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	s.scroll = ui.ScrollState{}
-	// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-	s.results = ui.ListState{}
+	s.scroll = ui.NewScrollState()
 	s.indicator = scrollbar.Indicator{}
+	s.syncSignals()
+	s.bumpRows()
 }
 
 // close starts the surface's exit. It stays visible until the motion reaches
@@ -121,11 +177,10 @@ func (s *state) setQuery(query string) {
 	s.scope = ""
 	s.selected = 0
 	s.revealSelection = false
-	// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-	s.results = ui.ListState{}
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	s.scroll = ui.ScrollState{}
+	s.scroll = ui.NewScrollState()
 	s.indicator = scrollbar.Indicator{}
+	s.syncSignals()
+	s.bumpRows()
 }
 
 func (s *state) setScope(scope string) {
@@ -135,11 +190,10 @@ func (s *state) setScope(scope string) {
 	s.scope = scope
 	s.selected = 0
 	s.revealSelection = false
-	// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-	s.results = ui.ListState{}
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	s.scroll = ui.ScrollState{}
+	s.scroll = ui.NewScrollState()
 	s.indicator = scrollbar.Indicator{}
+	s.syncSignals()
+	s.bumpRows()
 }
 
 func (s *state) toggleSort() {
@@ -153,20 +207,30 @@ func (s *state) toggleSort() {
 	}
 	s.selected = 0
 	s.revealSelection = false
-	// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-	s.results = ui.ListState{}
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	s.scroll = ui.ScrollState{}
+	s.scroll = ui.NewScrollState()
 	s.indicator = scrollbar.Indicator{}
+	s.syncSignals()
+	s.bumpRows()
 }
 
 func (s *state) focusInput() {
-	if s != nil {
+	if s != nil && s.inputFocus.Valid() {
 		s.inputFocus.Focus()
 	}
 }
 
-func (s state) visibleResults() (first, last int) { return s.results.Visible() }
+// visibleResults estimates the rows the list shows from its scroll offset:
+// the list's row height is fixed (surface.rowH), and the pane holds
+// surfaceRows when it has its settled height.
+func (s state) visibleResults() (first, last int) {
+	count := s.visibleCount
+	if count <= 0 {
+		return 0, -1
+	}
+	first = max(int(max(s.scroll.Y(), 0)/surface.rowH), 0)
+	last = min(first+surfaceRows-1, count-1)
+	return first, last
+}
 
 func (s *state) setMode(mode Mode) {
 	if s == nil || (mode != FullText && mode != Literal) {
@@ -175,11 +239,10 @@ func (s *state) setMode(mode Mode) {
 	s.mode = mode
 	s.selected = 0
 	s.revealSelection = false
-	// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-	s.results = ui.ListState{}
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	s.scroll = ui.ScrollState{}
+	s.scroll = ui.NewScrollState()
 	s.indicator = scrollbar.Indicator{}
+	s.syncSignals()
+	s.bumpRows()
 }
 func (s *state) selectResult(index int, reveal bool) {
 	if s == nil {
@@ -187,6 +250,9 @@ func (s *state) selectResult(index int, reveal bool) {
 	}
 	s.selected = max(index, 0)
 	s.revealSelection = reveal
+	if s.selSig != nil {
+		s.selSig.Set(s.selected)
+	}
 }
 
 // Apply commits view-state transitions from typed actions. The application

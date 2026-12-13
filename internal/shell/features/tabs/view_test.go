@@ -28,7 +28,7 @@ func newTester(model ViewModel, actions *[]Action, width, height int, dark bool)
 				}
 			})
 		})
-	}, width, height, ui.TesterOptions{Dark: dark})
+	}, float32(width), float32(height), ui.TesterOptions{Dark: dark})
 }
 
 func TestCardBarDispatchesTabActions(t *testing.T) {
@@ -62,7 +62,7 @@ func TestCardBarDispatchesTabActions(t *testing.T) {
 	if !ok {
 		t.Fatal("inactive tab is not on screen")
 	}
-	tester.Move(rect.X+rect.W/2, barHeight/2)
+	tester.MoveTo(ui.Point{X: rect.X + rect.W/2, Y: barHeight / 2})
 	tester.Frame()
 	if err := tester.Click(closeLabel("Beta")); err != nil {
 		t.Fatal(err)
@@ -275,15 +275,14 @@ func TestManyTabsScrollInsteadOfPushingTheBarOut(t *testing.T) {
 		tabs[i] = Tab{ID: fmt.Sprintf("t%d", i), Title: fmt.Sprintf("Note %02d", i+1), Active: i == 2}
 	}
 	var actions []Action
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	scroll := &ui.ScrollState{}
+	scroll := ui.NewScrollState()
 	tester := newTester(ViewModel{Mode: Card, Tabs: tabs, Scroll: scroll}, &actions, 520, 64, false)
 	tester.Frame()
 
-	if scroll.MaxX <= 0 {
-		t.Fatalf("the strip does not scroll: MaxX = %.1f", scroll.MaxX)
+	if scroll.MaxX() <= 0 {
+		t.Fatalf("the strip does not scroll: MaxX = %.1f", scroll.MaxX())
 	}
-	scroll.X = math.MaxFloat32
+	scroll.ScrollTo(math.MaxFloat32, scroll.Y())
 	tester.Frame()
 
 	plus, ok := tester.Find(i18n.DocumentNew())
@@ -338,12 +337,12 @@ func TestStripTakesANoteAsATab(t *testing.T) {
 	}
 	// The empty end of the strip, past the tabs and the plus.
 	dropX, dropY := strip.X+380, strip.Y+strip.H/2
-	tester.Press(card.X+20, card.Y+10)
+	tester.Press(ui.Point{X: card.X + 20, Y: card.Y + 10}, 0)
 	for step := 1; step <= 4; step++ {
 		f := float32(step) / 4
-		tester.Move(card.X+20+(dropX-card.X-20)*f, card.Y+10+(dropY-card.Y-10)*f)
+		tester.MoveTo(ui.Point{X: card.X + 20 + (dropX-card.X-20)*f, Y: card.Y + 10 + (dropY-card.Y-10)*f})
 	}
-	tester.Release(dropX, dropY)
+	tester.Release(ui.Point{X: dropX, Y: dropY})
 	tester.Frame()
 
 	want := []Action{{Kind: OpenPath, Path: "notes/atlas.md"}}
@@ -393,7 +392,7 @@ func TestStripReordersWithALiveGap(t *testing.T) {
 		t.Fatalf("gap at %d, want 2", drag.Index)
 	}
 
-	tester.Release(delta.X+8, delta.Y+delta.H/2)
+	tester.Release(ui.Point{X: delta.X + 8, Y: delta.Y + delta.H/2})
 	tester.Frame()
 	want := []Action{{Kind: MoveTab, TabID: "c", Index: 2}}
 	if !reflect.DeepEqual(actions, want) {
@@ -403,10 +402,10 @@ func TestStripReordersWithALiveGap(t *testing.T) {
 
 // dragTo presses at from, moves in steps to to, and stays pressed there.
 func dragTo(tester *ui.Tester, fromX, fromY, toX, toY float32) {
-	tester.Press(fromX, fromY)
+	tester.Press(ui.Point{X: fromX, Y: fromY}, 0)
 	for step := 1; step <= 4; step++ {
 		f := float32(step) / 4
-		tester.Move(fromX+(toX-fromX)*f, fromY+(toY-fromY)*f)
+		tester.MoveTo(ui.Point{X: fromX + (toX-fromX)*f, Y: fromY + (toY-fromY)*f})
 	}
 }
 
@@ -430,7 +429,7 @@ func TestReleasingATabReturnsItToTheStrip(t *testing.T) {
 		t.Fatalf("dragged pill = %+v ok=%v, want b", carried, ok)
 	}
 	// Let it go over nothing: the tab comes back rather than staying hidden.
-	tester.Release(beta.X+beta.W/2+120, beta.Y+beta.H/2)
+	tester.Release(ui.Point{X: beta.X + beta.W/2 + 120, Y: beta.Y + beta.H/2})
 	tester.Frame()
 
 	if drag.Drag.Active() {
@@ -621,7 +620,7 @@ func TestDroppingDoesNotMoveThePillsAgain(t *testing.T) {
 	settle(tester)
 	lifted := rects(tester, "Alpha", "Beta", "Gamma")
 
-	tester.Release(alpha.X-20, alpha.Y+alpha.H/2)
+	tester.Release(ui.Point{X: alpha.X - 20, Y: alpha.Y + alpha.H/2})
 	tester.Frame()
 	if len(actions) != 1 || actions[0].Kind != MoveTab || actions[0].Index != 0 {
 		t.Fatalf("actions = %+v, want one move to 0", actions)
@@ -754,14 +753,13 @@ func TestTheScrollingStripReordersWithTheSameGap(t *testing.T) {
 	if drag.Index != 0 {
 		t.Fatalf("gap at %d, want 0", drag.Index)
 	}
-	tester.Release(alpha.X-20, alpha.Y+alpha.H/2)
+	tester.Release(ui.Point{X: alpha.X - 20, Y: alpha.Y + alpha.H/2})
 	tester.Frame()
 	if want := []Action{{Kind: MoveTab, TabID: "c", Index: 0}}; !reflect.DeepEqual(actions, want) {
 		t.Fatalf("actions = %+v, want %+v", actions, want)
 	}
 }
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // overflowModel is a strip wider than the box it is given, with the scroll
 // state the host keeps for it. The tabs are named so that their measured
 // widths differ, as real titles do.
@@ -782,7 +780,6 @@ func overflowModel(scroll *ui.ScrollState) ViewModel {
 // strip they give it.
 const overflowWidth float32 = 420
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // overflowTester draws the overflow model in a bar far too narrow for it.
 func overflowTester(scroll *ui.ScrollState) *ui.Tester {
 	model := overflowModel(scroll)
@@ -790,7 +787,7 @@ func overflowTester(scroll *ui.ScrollState) *ui.Tester {
 		ui.Column().Style(s.Padding(0)).Children(func() {
 			Render(model, func(Action) {})
 		})
-	}, int(overflowWidth), 120, ui.TesterOptions{})
+	}, overflowWidth, 120, ui.TesterOptions{})
 	tester.Frame()
 	return tester
 }
@@ -806,8 +803,7 @@ func stripViewport() (left, right float32) {
 // The whole strip scrolls, and its range is its content's: at the end the last
 // pill and the plus show in full, with the strip's own padding after them.
 func TestTheLastPillArrivesWhole(t *testing.T) {
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	scroll := &ui.ScrollState{}
+	scroll := ui.NewScrollState()
 	tester := overflowTester(scroll)
 
 	// What the last pill is worth without a clip: the strip laid out in a bar
@@ -833,7 +829,7 @@ func TestTheLastPillArrivesWhole(t *testing.T) {
 		t.Fatalf("the last tab already shows whole: %+v, want it cut", last)
 	}
 
-	scroll.X = math.MaxFloat32
+	scroll.ScrollTo(math.MaxFloat32, scroll.Y())
 	tester.Frame()
 
 	left, right := stripViewport()
@@ -859,18 +855,18 @@ func TestTheLastPillArrivesWhole(t *testing.T) {
 	// The content runs from the Home pill to the padding after the plus: the
 	// plus is measured like a tab, so there is no room past the scroll to
 	// reach and none left out of reach.
-	content := plus.X + scroll.X + plus.W + barPadding - home.X
-	if want := content - (right - left); math.Abs(float64(scroll.MaxX-want)) > 0.5 {
-		t.Fatalf("MaxX = %.2f, want content %.2f - viewport %.2f = %.2f", scroll.MaxX, content, right-left, want)
+	content := plus.X + scroll.X() + plus.W + barPadding - home.X
+	if want := content - (right - left); math.Abs(float64(scroll.MaxX()-want)) > 0.5 {
+		t.Fatalf("MaxX = %.2f, want content %.2f - viewport %.2f = %.2f", scroll.MaxX(), content, right-left, want)
 	}
-	if math.Abs(float64(scroll.X-scroll.MaxX)) > 0.5 {
-		t.Fatalf("the strip stopped at %.2f of %.2f", scroll.X, scroll.MaxX)
+	if math.Abs(float64(scroll.X()-scroll.MaxX())) > 0.5 {
+		t.Fatalf("the strip stopped at %.2f of %.2f", scroll.X(), scroll.MaxX())
 	}
 
 	// A wheel gets there too, and no further.
-	tester.Wheel(right-20, barHeight/2, 0, 400)
-	if math.Abs(float64(scroll.X-scroll.MaxX)) > 0.5 {
-		t.Fatalf("the wheel left the strip at %.2f of %.2f", scroll.X, scroll.MaxX)
+	tester.Wheel(ui.Point{X: right - 20, Y: barHeight / 2}, 0, 400, false, 0)
+	if math.Abs(float64(scroll.X()-scroll.MaxX())) > 0.5 {
+		t.Fatalf("the wheel left the strip at %.2f of %.2f", scroll.X(), scroll.MaxX())
 	}
 }
 
@@ -878,8 +874,7 @@ func TestTheLastPillArrivesWhole(t *testing.T) {
 // the window's edge: narrower than the window. The strip takes the room the
 // bar leaves it, or its end scrolls past the window and can never come in.
 func TestTheStripKeepsItsEndInsideAnInsetBar(t *testing.T) {
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	scroll := &ui.ScrollState{}
+	scroll := ui.NewScrollState()
 	model := ViewModel{
 		Mode: Strip, Style: Chrome, ShowHome: true, Scroll: scroll,
 		Tabs: []Tab{
@@ -904,7 +899,7 @@ func TestTheStripKeepsItsEndInsideAnInsetBar(t *testing.T) {
 				ui.Spacer()
 			})
 		})
-	}, int(window), 120, ui.TesterOptions{})
+	}, window, 120, ui.TesterOptions{})
 	tester.Frame()
 
 	// What the pill and the plus are worth without a clip.
@@ -917,10 +912,10 @@ func TestTheStripKeepsItsEndInsideAnInsetBar(t *testing.T) {
 		t.Fatal("the last tab is missing from the wide strip")
 	}
 
-	if scroll.MaxX <= 0 {
+	if scroll.MaxX() <= 0 {
 		t.Fatal("the strip does not scroll in the inset bar")
 	}
-	scroll.X = math.MaxFloat32
+	scroll.ScrollTo(math.MaxFloat32, scroll.Y())
 	tester.Frame()
 
 	// The end of the scroll is inside the window: the plus in full, the last
@@ -954,8 +949,7 @@ func TestTheStripKeepsItsEndInsideAnInsetBar(t *testing.T) {
 // The Home pill is the first item of the content, not a fixed button before
 // it: scrolling to the end takes it out of view and gives the tabs its room.
 func TestTheHomePillScrollsAwayWithTheTabs(t *testing.T) {
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	scroll := &ui.ScrollState{}
+	scroll := ui.NewScrollState()
 	var actions []Action
 	model := overflowModel(scroll)
 	tester := ui.NewTesterWith(func() {
@@ -985,7 +979,7 @@ func TestTheHomePillScrollsAwayWithTheTabs(t *testing.T) {
 		t.Fatalf("actions = %+v, want %+v", actions, want)
 	}
 
-	scroll.X = math.MaxFloat32
+	scroll.ScrollTo(math.MaxFloat32, scroll.Y())
 	tester.Frame()
 
 	home, ok = tester.Find(homeLabel)
@@ -995,8 +989,8 @@ func TestTheHomePillScrollsAwayWithTheTabs(t *testing.T) {
 	if home.W > 0 {
 		t.Fatalf("the Home pill still shows at the end of the scroll: %+v", home)
 	}
-	if scroll.X < tabHeight {
-		t.Fatalf("scrolled to %.2f, not past the Home pill's %.2f", scroll.X, tabHeight)
+	if scroll.X() < tabHeight {
+		t.Fatalf("scrolled to %.2f, not past the Home pill's %.2f", scroll.X(), tabHeight)
 	}
 	// The last pill ends one gap before the plus, which is the content's last
 	// item: the tabs took the room the Home pill held, and the strip ends
@@ -1015,8 +1009,7 @@ func TestTheHomePillScrollsAwayWithTheTabs(t *testing.T) {
 // The wheel over the strip moves the strip, not the page behind it: the strip
 // is the element that has somewhere horizontal to go.
 func TestTheWheelScrollsTheStripAndNotThePage(t *testing.T) {
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	scroll, page := &ui.ScrollState{}, &ui.ScrollState{}
+	scroll, page := ui.NewScrollState(), ui.NewScrollState()
 	model := overflowModel(scroll)
 	tester := ui.NewTesterWith(func() {
 		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).TrackScroll(page).Children(func() {
@@ -1035,12 +1028,12 @@ func TestTheWheelScrollsTheStripAndNotThePage(t *testing.T) {
 	x, y := alpha.X+alpha.W/2, alpha.Y+alpha.H/2
 
 	// A plain mouse wheel has only DY, and the strip has only X to give.
-	tester.Wheel(x, y, 0, 120)
-	if scroll.X < 100 {
-		t.Fatalf("the wheel left the strip at %.2f", scroll.X)
+	tester.Wheel(ui.Point{X: x, Y: y}, 0, 120, false, 0)
+	if scroll.X() < 100 {
+		t.Fatalf("the wheel left the strip at %.2f", scroll.X())
 	}
-	if page.Y != 0 {
-		t.Fatalf("the wheel over the strip also scrolled the page to %.2f", page.Y)
+	if page.Y() != 0 {
+		t.Fatalf("the wheel over the strip also scrolled the page to %.2f", page.Y())
 	}
 	// The Home pill is content too: the wheel takes it out of view.
 	if home, ok := tester.Find(homeLabel); !ok || home.W > 0 {
@@ -1048,22 +1041,22 @@ func TestTheWheelScrollsTheStripAndNotThePage(t *testing.T) {
 	}
 
 	// A trackpad's sideways gesture moves it by DX.
-	before := scroll.X
-	tester.Scroll(x, y, 60, 0)
-	if scroll.X < before+50 {
-		t.Fatalf("the sideways wheel moved the strip from %.2f to %.2f", before, scroll.X)
+	before := scroll.X()
+	tester.Scroll(ui.Point{X: x, Y: y}, 60, 0)
+	if scroll.X() < before+50 {
+		t.Fatalf("the sideways wheel moved the strip from %.2f to %.2f", before, scroll.X())
 	}
-	if page.Y != 0 {
-		t.Fatalf("the sideways gesture over the strip scrolled the page to %.2f", page.Y)
+	if page.Y() != 0 {
+		t.Fatalf("the sideways gesture over the strip scrolled the page to %.2f", page.Y())
 	}
 
 	// The same wheel off the strip is the page's: the strip took only its own.
-	tester.Wheel(x, 200, 0, 120)
+	tester.Wheel(ui.Point{X: x, Y: 200}, 0, 120, false, 0)
 	for frame := 0; frame < 12; frame++ {
 		tester.Frame()
 		tester.Advance(20 * time.Millisecond)
 	}
-	if page.Y <= 0 {
+	if page.Y() <= 0 {
 		t.Fatal("the wheel below the strip did not scroll the page")
 	}
 }
@@ -1071,8 +1064,7 @@ func TestTheWheelScrollsTheStripAndNotThePage(t *testing.T) {
 // The strip has no arrow buttons: the wheel and the edge shadow are its only
 // affordances, and neither takes the pills' room.
 func TestTheStripHasNoArrows(t *testing.T) {
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	scroll := &ui.ScrollState{}
+	scroll := ui.NewScrollState()
 	tester := overflowTester(scroll)
 
 	// Their labels are gone from both catalogs, so nothing can show one at
@@ -1105,7 +1097,7 @@ func TestTheStripHasNoArrows(t *testing.T) {
 
 	// Scrolled, the pills still run to that edge: the first one starts behind
 	// the viewport's left side, where an arrow's slot would have stopped it.
-	scroll.X = 120
+	scroll.ScrollTo(120, scroll.Y())
 	tester.Frame()
 	noArrow("scrolled away from the start")
 	alpha, ok := tester.Find("Alpha")
@@ -1115,7 +1107,7 @@ func TestTheStripHasNoArrows(t *testing.T) {
 	// The plus is the strip's last item: at the end it follows the last pill
 	// with no slot between them for a button, and the strip's padding ends
 	// the scroll.
-	scroll.X = math.MaxFloat32
+	scroll.ScrollTo(math.MaxFloat32, scroll.Y())
 	tester.Frame()
 	last, _ := tester.Find("Epsilon")
 	plus, _ := tester.Find(i18n.DocumentNew())
@@ -1127,7 +1119,6 @@ func TestTheStripHasNoArrows(t *testing.T) {
 	}
 }
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // draggedOverflowTester draws the overflow model already scrolled, with the
 // strip's reorder in flight, so a drag can start from a pill that is only
 // partly in view.
@@ -1151,8 +1142,8 @@ func draggedOverflowTester(scroll *ui.ScrollState, drag *DragState, actions *[]A
 // own content, so the scroll offset is part of the mapping and the drop lands
 // where the gap shows.
 func TestTheScrollingStripStillReorders(t *testing.T) {
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	scroll := &ui.ScrollState{X: 120}
+	scroll := ui.NewScrollState()
+	scroll.ScrollTo(120, 0)
 	drag := &DragState{}
 	var actions []Action
 	tester := draggedOverflowTester(scroll, drag, &actions)
@@ -1171,7 +1162,7 @@ func TestTheScrollingStripStillReorders(t *testing.T) {
 	if drag.Index != 2 {
 		t.Fatalf("gap at %d, want 2", drag.Index)
 	}
-	tester.Release(gamma.X+gamma.W-8, gamma.Y+gamma.H/2)
+	tester.Release(ui.Point{X: gamma.X + gamma.W - 8, Y: gamma.Y + gamma.H/2})
 	tester.Frame()
 
 	if want := []Action{{Kind: MoveTab, TabID: "b", Index: 2}}; !reflect.DeepEqual(actions, want) {
@@ -1183,8 +1174,8 @@ func TestTheScrollingStripStillReorders(t *testing.T) {
 // the Home button, one gap apart, with the plus at their end, and nothing
 // scrolls.
 func TestAStripThatFitsKeepsItsLayout(t *testing.T) {
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	scroll := &ui.ScrollState{X: 80}
+	scroll := ui.NewScrollState()
+	scroll.ScrollTo(80, 0)
 	model := ViewModel{
 		Mode: Card, Style: Floating, ShowHome: true, Scroll: scroll,
 		Tabs: []Tab{
@@ -1216,16 +1207,15 @@ func TestAStripThatFitsKeepsItsLayout(t *testing.T) {
 	}
 	// The plain strip has no container to clamp a stale offset: it must be
 	// at its start itself.
-	if scroll.X != 0 || scroll.MaxX != 0 {
-		t.Fatalf("the scroll state is %v of %v with nothing to scroll", scroll.X, scroll.MaxX)
+	if scroll.X() != 0 || scroll.MaxX() != 0 {
+		t.Fatalf("the scroll state is %v of %v with nothing to scroll", scroll.X(), scroll.MaxX())
 	}
 }
 
 // Closing tabs takes the content back under the viewport: the strip must not
 // stay scrolled past an end that is gone, and the plain layout comes back.
 func TestClosingTabsClampsTheScroll(t *testing.T) {
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	scroll := &ui.ScrollState{}
+	scroll := ui.NewScrollState()
 	model := overflowModel(scroll)
 	tester := ui.NewTesterWith(func() {
 		ui.Column().Style(s.Padding(0)).Children(func() {
@@ -1234,9 +1224,9 @@ func TestClosingTabsClampsTheScroll(t *testing.T) {
 	}, 420, 120, ui.TesterOptions{})
 	tester.Frame()
 
-	scroll.X = math.MaxFloat32
+	scroll.ScrollTo(math.MaxFloat32, scroll.Y())
 	tester.Frame()
-	if scroll.X <= 0.5 {
+	if scroll.X() <= 0.5 {
 		t.Fatal("the strip never scrolled")
 	}
 
@@ -1244,11 +1234,11 @@ func TestClosingTabsClampsTheScroll(t *testing.T) {
 	// shows its start in the plain layout.
 	model.Tabs = model.Tabs[:2]
 	tester.Frame()
-	if scroll.X != 0 {
-		t.Fatalf("the strip stayed at %.2f with nothing to scroll", scroll.X)
+	if scroll.X() != 0 {
+		t.Fatalf("the strip stayed at %.2f with nothing to scroll", scroll.X())
 	}
-	if scroll.MaxX != 0 {
-		t.Fatalf("MaxX = %.2f with nothing to scroll", scroll.MaxX)
+	if scroll.MaxX() != 0 {
+		t.Fatalf("MaxX = %.2f with nothing to scroll", scroll.MaxX())
 	}
 	home, ok := tester.Find(homeLabel)
 	if !ok || home.X != barPadding {
@@ -1264,20 +1254,19 @@ func TestClosingTabsClampsTheScroll(t *testing.T) {
 // Widening the bar takes the content under the viewport just as closing tabs
 // does: the strip comes back to its start instead of hiding it.
 func TestWideningTheBarClampsTheScroll(t *testing.T) {
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	scroll := &ui.ScrollState{}
+	scroll := ui.NewScrollState()
 	tester := overflowTester(scroll)
 
-	scroll.X = math.MaxFloat32
+	scroll.ScrollTo(math.MaxFloat32, scroll.Y())
 	tester.Frame()
-	if scroll.X <= 0.5 {
+	if scroll.X() <= 0.5 {
 		t.Fatal("the strip never scrolled")
 	}
 
-	tester.SetSize(900, 120)
+	tester.Resize(900, 120)
 	tester.Frame()
-	if scroll.X != 0 {
-		t.Fatalf("the strip stayed at %.2f in a bar that fits it", scroll.X)
+	if scroll.X() != 0 {
+		t.Fatalf("the strip stayed at %.2f in a bar that fits it", scroll.X())
 	}
 	home, ok := tester.Find(homeLabel)
 	if !ok || home.X != barPadding {
@@ -1404,7 +1393,7 @@ func TestHoveringADirtyActiveTabSwapsTheDotForClose(t *testing.T) {
 	if !ok {
 		t.Fatal("the dirty tab is missing")
 	}
-	tester.Move(pill.X+pill.W/2, pill.Y+pill.H/2)
+	tester.MoveTo(ui.Point{X: pill.X + pill.W/2, Y: pill.Y + pill.H/2})
 	tester.Frame()
 	cols, rows, hollow, _, ok := closeSlotInk(tester, closeLabel(title))
 	if !ok {
@@ -1428,7 +1417,7 @@ func TestInactiveDirtyTabKeepsItsPlainClose(t *testing.T) {
 	if !ok {
 		t.Fatal("the tab is missing")
 	}
-	tester.Move(pill.X+pill.W/2, pill.Y+pill.H/2)
+	tester.MoveTo(ui.Point{X: pill.X + pill.W/2, Y: pill.Y + pill.H/2})
 	tester.Frame()
 	cols, rows, hollow, _, ok := closeSlotInk(tester, closeLabel(title))
 	if !ok {
@@ -1596,25 +1585,21 @@ func TestTheStripEdgeAddsNoLight(t *testing.T) {
 			if dark {
 				material = s.RGB(24, 27, 34)
 			}
-			// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-			scroll := &ui.ScrollState{}
+			scroll := ui.NewScrollState()
 			model := overflowModel(scroll)
 			// An active Home pill gives the band a surface of its own to thin.
 			model.HomeActive = true
-			var ctx *ui.Context
 			tester := ui.NewTesterWith(func() {
-				c := ui.Current()
-				ctx = c
 				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(material), s.Padding(0)).Children(func() {
 					Render(model, func(Action) {})
 				})
-			}, int(overflowWidth), 120, ui.TesterOptions{Dark: dark})
+			}, overflowWidth, 120, ui.TesterOptions{Dark: dark})
 			tester.Frame()
-			scroll.X = 4
+			scroll.ScrollTo(4, scroll.Y())
 			tester.Frame()
 			tester.Frame()
-			room := scroll.Bounds(ctx)
-			if room.W <= 0 || scroll.X <= 0.5 {
+			room := ui.Rect{W: overflowWidth, H: 120}
+			if room.W <= 0 || scroll.X() <= 0.5 {
 				t.Fatalf("the strip is not scrolled: %+v", scroll)
 			}
 			img := tester.Image()

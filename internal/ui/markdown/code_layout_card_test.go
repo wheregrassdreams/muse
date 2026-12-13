@@ -8,7 +8,6 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
-	"github.com/wheregrassdreams/tarn/internal/ui/preview/peek"
 )
 
 // TestFenceInACardStacksItsLines: a card draws its fences with the page's
@@ -23,28 +22,37 @@ func TestFenceInACardStacksItsLines(t *testing.T) {
 	b.WriteString("```\n")
 	doc := markdownui.Parse(b.String())
 
-	var geom peek.Geometry
-	model := peek.ViewModel{
-		Body: doc, Width: 320, Height: 800, MaxHeight: 800,
-		Density: peek.CardDensity, Images: peek.CardImages,
-		Surface: peek.GridSurface, Geometry: &geom, CodeNoWrap: true,
+	// A card's metrics: a narrow content box with its own height, drawn with
+	// the preview's unwrapped-code policy.
+	metrics := markdownui.PreviewMetrics{ContentWidth: 220, Height: 260, Scale: 1}
+	states := map[int]*ui.ScrollState{}
+	opts := markdownui.Options{
+		BodyFontSize: 10, Padding: 10, ContentWidth: 220,
+		Preview: &metrics, CodeNoWrap: true,
+		CodeScroll: func(start int) *ui.ScrollState {
+			state := states[start]
+			if state == nil {
+				state = ui.NewScrollState()
+				states[start] = state
+			}
+			return state
+		},
 	}
 	tester := ui.NewTester(func() {
-		ui.Column().Style(s.Width(320)).Children(func() { peek.Render(model) })
+		ui.Column().Style(s.Width(240)).Children(func() { markdownui.View(doc, opts) })
 	}, 400, 880)
 	for range 4 {
 		tester.Frame()
 	}
 
-	if len(geom.CodeScrolls) != 1 {
-		t.Fatalf("the card kept %d fence scroll states, want one", len(geom.CodeScrolls))
+	if len(states) != 1 {
+		t.Fatalf("the card kept %d fence scroll states, want one", len(states))
 	}
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	var fence *ui.ScrollState
-	for _, state := range geom.CodeScrolls {
+	for _, state := range states {
 		fence = state
 	}
-	if fence.MaxX != 0 {
-		t.Fatalf("30 short lines asked the card's fence for %v DIPs of sideways scroll", fence.MaxX)
+	if fence.MaxX() != 0 {
+		t.Fatalf("30 short lines asked the card's fence for %v DIPs of sideways scroll", fence.MaxX())
 	}
 }

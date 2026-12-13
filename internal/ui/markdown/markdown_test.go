@@ -155,10 +155,7 @@ func drawFence(t *testing.T, src string, contentWidth float32, height int, noWra
 		},
 		BlockHandles: []*ui.Element{handle},
 	}
-	var lastC *ui.Context
 	d.tester = ui.NewTesterWith(func() {
-		c := ui.Current()
-		lastC = c
 		View(doc, opts)
 		if d.widest == 0 {
 			for _, b := range doc.RenderDocument().Blocks {

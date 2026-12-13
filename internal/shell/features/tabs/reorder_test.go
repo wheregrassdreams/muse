@@ -21,7 +21,7 @@ func reorderTester(tabs []Tab, drag *DragState, actions *[]Action) *ui.Tester {
 }
 
 func step(tester *ui.Tester, x, y float32) {
-	tester.Move(x, y)
+	tester.MoveTo(ui.Point{X: x, Y: y})
 	tester.Frame()
 }
 
@@ -104,7 +104,7 @@ func TestAFullDragReordersEveryTabInOrder(t *testing.T) {
 	tester.Frame()
 	first, _ := tester.Find("Alpha")
 	y := first.Y + first.H/2
-	tester.Press(first.X+first.W/2, y)
+	tester.Press(ui.Point{X: first.X + first.W/2, Y: y}, 0)
 	var seen []int
 	for x := first.X + first.W/2; x < 1600; x += 3 {
 		step(tester, x, y)
@@ -118,7 +118,7 @@ func TestAFullDragReordersEveryTabInOrder(t *testing.T) {
 		seen = seen[1:]
 	}
 	// Let go over the strip: a drop needs the pointer on the bar.
-	tester.Release(880, y)
+	tester.Release(ui.Point{X: 880, Y: y})
 	tester.Frame()
 	if len(seen) < 2 {
 		t.Fatalf("the drag never moved: %v", seen)
@@ -148,7 +148,7 @@ func TestTheLastPillDragsOutToTheEnd(t *testing.T) {
 	tester.Frame()
 	gamma, _ := tester.Find("Gamma")
 	y := gamma.Y + gamma.H/2
-	tester.Press(gamma.X+gamma.W/2, y)
+	tester.Press(ui.Point{X: gamma.X + gamma.W/2, Y: y}, 0)
 	step(tester, gamma.X+gamma.W+40, y)
 	if drag.Index != 2 {
 		t.Fatalf("the last pill dragged past the end sits at %d, want 2", drag.Index)

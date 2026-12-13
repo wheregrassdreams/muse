@@ -114,8 +114,7 @@ func (m *Motion) settle(tabs []Tab, widths []float32, dragging bool) ([]acting, 
 	// A strip nobody can see adopts what it finds: a restored session shows
 	// its six tabs at once, nothing grows in behind a hidden window, and a
 	// desktop asking for less motion gets its tabs without the growth.
-	// TODO(mygo 1.0): c.WindowHidden() returns a ui.Reader[bool] in 1.0: read it with Get in a binding to follow it
-	if !w.drawn || c.WindowHidden() || c.Preferences().ReduceMotion {
+	if !w.drawn || c.WindowHidden().Get() || c.Preferences().ReduceMotion {
 		w.adopt(tabs, widths)
 		return shown, nil
 	}
@@ -261,7 +260,7 @@ func (w *windowMotion) advanceExits(now time.Time) []exit {
 // reveal scrolls the strip to the tab, or the Home pill, that became active
 // this frame. A tab that already shows whole is left where it is: the strip
 // only moves for one that would otherwise be cut.
-func (m *Motion) reveal(model ViewModel, widths []float32, homeRoom float32) {
+func (m *Motion) reveal(model ViewModel, widths []float32, homeRoom float32, roomWidth float32) {
 	c := ui.Current()
 	scroll := model.Scroll
 	if scroll == nil {
@@ -275,17 +274,16 @@ func (m *Motion) reveal(model ViewModel, widths []float32, homeRoom float32) {
 		// in view at once. Startup is a restore, not an activation, so the
 		// strip does not scroll into place in front of the user.
 		w.active = active
-		if scroll.Bounds().H <= 0 {
+		if roomWidth <= 0 {
 			return
 		}
 		w.revealed = true
-		if target, ok := revealTarget(model, widths, homeRoom, active); ok {
-			scroll.X = target
+		if target, ok := revealTarget(model, widths, homeRoom, active, roomWidth); ok {
+			scroll.ScrollTo(target, scroll.Y())
 		}
 		return
 	}
-	// TODO(mygo 1.0): c.WindowHidden() returns a ui.Reader[bool] in 1.0: read it with Get in a binding to follow it
-	hidden := c.WindowHidden()
+	hidden := c.WindowHidden().Get()
 	if hidden {
 		// Nobody can see the strip: adopt the activation instead of
 		// animating a scroll that would run out of sight.
@@ -295,11 +293,11 @@ func (m *Motion) reveal(model ViewModel, widths []float32, homeRoom float32) {
 	}
 	if active != w.active {
 		w.active = active
-		if target, ok := revealTarget(model, widths, homeRoom, active); ok {
+		if target, ok := revealTarget(model, widths, homeRoom, active, roomWidth); ok {
 			switch {
 			case c.Preferences().ReduceMotion:
 				w.revealRunning = false
-				scroll.X = target
+				scroll.ScrollTo(target, scroll.Y())
 				return
 			case w.revealRunning:
 				// A second activation mid-flight only moves the destination:
@@ -307,7 +305,7 @@ func (m *Motion) reveal(model ViewModel, widths []float32, homeRoom float32) {
 				// tab, instead of stopping to start a fresh leg.
 				w.reveal.Target = target
 			default:
-				w.reveal = motion.Spring{Value: scroll.X, Target: target, At: c.Now()}
+				w.reveal = motion.Spring{Value: scroll.X(), Target: target, At: c.Now()}
 				w.revealRunning = true
 			}
 		} else {
@@ -321,11 +319,11 @@ func (m *Motion) reveal(model ViewModel, widths []float32, homeRoom float32) {
 	// offset that shows it now. Only the target moves — the spring keeps the
 	// speed it had, so an activation during a reveal redirects the strip
 	// instead of stopping it at a new leg's start.
-	if target, ok := revealTarget(model, widths, homeRoom, active); ok {
+	if target, ok := revealTarget(model, widths, homeRoom, active, roomWidth); ok {
 		w.reveal.Target = target
 	}
 	w.reveal.Advance(c.Now())
-	scroll.X = max(0, min(w.reveal.Value, scroll.MaxX))
+	scroll.ScrollTo(max(0, min(w.reveal.Value, scroll.MaxX())), scroll.Y())
 	if w.reveal.Landed() {
 		w.revealRunning = false
 	}
@@ -374,13 +372,12 @@ func contentLead(m ViewModel) float32 {
 // revealTarget is the scroll offset that shows the active tab whole, with a
 // margin at the strip's edge, and whether there is anything to scroll: a strip
 // that does not overflow keeps its place.
-func revealTarget(model ViewModel, widths []float32, homeRoom float32, active string) (float32, bool) {
+func revealTarget(model ViewModel, widths []float32, homeRoom float32, active string, roomWidth float32) (float32, bool) {
 	scroll := model.Scroll
-	if scroll == nil || scroll.MaxX <= 0 || active == "" {
+	if scroll == nil || scroll.MaxX() <= 0 || active == "" {
 		return 0, false
 	}
-	room := scroll.Bounds()
-	if room.W <= 0 {
+	if roomWidth <= 0 {
 		return 0, false
 	}
 	left, width := float32(0), float32(0)
@@ -407,9 +404,9 @@ func revealTarget(model ViewModel, widths []float32, homeRoom float32, active st
 		}
 		width = widths[index]
 	}
-	target := scrollOffset(scroll.X, room.W, left, width, revealMargin)
-	target = max(0, min(target, scroll.MaxX))
-	if target == scroll.X {
+	target := scrollOffset(scroll.X(), roomWidth, left, width, revealMargin)
+	target = max(0, min(target, scroll.MaxX()))
+	if target == scroll.X() {
 		return 0, false
 	}
 	return target, true

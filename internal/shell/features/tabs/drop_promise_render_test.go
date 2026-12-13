@@ -73,14 +73,14 @@ func TestRenderDropPromiseFrames(t *testing.T) {
 		drag = &DragState{}
 		model.Drag = drag
 		tester.Frame()
-		tester.Press(pressX, y)
+		tester.Press(ui.Point{X: pressX, Y: y}, 0)
 		if target.x >= pressX {
-			tester.Move(pressX+8, y)
+			tester.MoveTo(ui.Point{X: pressX + 8, Y: y})
 		} else {
-			tester.Move(pressX-8, y)
+			tester.MoveTo(ui.Point{X: pressX - 8, Y: y})
 		}
-		tester.Move(target.x, y)
-		tester.Move(target.x+1, y)
+		tester.MoveTo(ui.Point{X: target.x, Y: y})
+		tester.MoveTo(ui.Point{X: target.x + 1, Y: y})
 		// Let the pills finish sliding: the frame must show the promise, not
 		// the motion on its way there. The pointer does not move.
 		tester.Advance(300 * time.Millisecond)
@@ -106,7 +106,7 @@ func TestRenderDropPromiseFrames(t *testing.T) {
 		want := tabIDs(moveTabTo(tabs, tabs[dragged].ID, place))
 		t.Logf("%s: gap at place %d -> order %v -> %s", target.name, place, want, path)
 
-		tester.Release(target.x, y)
+		tester.Release(ui.Point{X: target.x, Y: y})
 		tester.Frame()
 	}
 }

@@ -23,7 +23,7 @@ type fakeSession struct {
 	clearErr  error
 }
 
-func (s *fakeSession) Snapshot() applicationagent.AgentSnapshot           { return s.snapshot }
+func (s *fakeSession) Snapshot() applicationagent.AgentSnapshot      { return s.snapshot }
 func (s *fakeSession) SetSettings(settings config.AssistantSettings) { s.settings = settings }
 func (s *fakeSession) SetClient(client applicationagent.StreamClient) error {
 	s.client = client

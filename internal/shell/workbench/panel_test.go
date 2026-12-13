@@ -142,11 +142,11 @@ func TestPanelResizeDispatchesGeometryChanges(t *testing.T) {
 		t.Fatal("panel resize target is missing")
 	}
 	x, y := edge.X+edge.W/2, edge.Y+edge.H/2
-	tester.Press(x, y)
+	tester.Press(ui.Point{X: x, Y: y}, 0)
 	tester.Frame()
-	tester.Move(x+24, y)
+	tester.MoveTo(ui.Point{X: x + 24, Y: y})
 	tester.Frame()
-	tester.Release(x+24, y)
+	tester.Release(ui.Point{X: x + 24, Y: y})
 	tester.Frame()
 	if !open || width < 260 || width > 280 {
 		t.Fatalf("resize result open=%v width=%.1f, want open and about 272px", open, width)
@@ -167,11 +167,11 @@ func TestDraggingPastFoldThresholdCollapsesPanel(t *testing.T) {
 	tester.Frame()
 	edge, _ := tester.Find("调整面板宽度")
 	x, y := edge.X+edge.W/2, edge.Y+edge.H/2
-	tester.Press(x, y)
+	tester.Press(ui.Point{X: x, Y: y}, 0)
 	tester.Frame()
-	tester.Move(x-220, y)
+	tester.MoveTo(ui.Point{X: x - 220, Y: y})
 	tester.Frame()
-	tester.Release(x-220, y)
+	tester.Release(ui.Point{X: x - 220, Y: y})
 	tester.Frame()
 	if open {
 		t.Fatalf("panel stayed open after crossing fold threshold; width=%.1f", width)
@@ -196,18 +196,18 @@ func TestVisibleResizeGripCanDragPanelClosed(t *testing.T) {
 	if !ok || edge.Y != 53 {
 		t.Fatalf("resize edge = %+v, want top inset 53px", edge)
 	}
-	tester.Move(edge.X+edge.W/2, edge.Y+edge.H/2)
+	tester.MoveTo(ui.Point{X: edge.X + edge.W/2, Y: edge.Y + edge.H/2})
 	tester.Frame()
 	grip, ok := tester.Find("侧栏把手")
 	if !ok || grip.W == 0 || grip.H == 0 {
 		t.Fatalf("visible resize grip = %+v, want a hit target", grip)
 	}
 	x, y := grip.X+grip.W/2, grip.Y+grip.H/2
-	tester.Press(x, y)
+	tester.Press(ui.Point{X: x, Y: y}, 0)
 	tester.Frame()
-	tester.Move(x-220, y)
+	tester.MoveTo(ui.Point{X: x - 220, Y: y})
 	tester.Frame()
-	tester.Release(x-220, y)
+	tester.Release(ui.Point{X: x - 220, Y: y})
 	tester.Frame()
 	if open || width != 248 {
 		t.Fatalf("dragging visible grip left kept panel open=%v width=%.1f, want folded while retaining width", open, width)
@@ -232,11 +232,11 @@ func TestPanelResizeCanStartBesideVisibleGrip(t *testing.T) {
 	}
 	// Start near the editor side of the edge, outside the visible 2px grip.
 	x, y := edge.X+edge.W-2, edge.Y+edge.H/2
-	tester.Press(x, y)
+	tester.Press(ui.Point{X: x, Y: y}, 0)
 	tester.Frame()
-	tester.Move(x-140, y)
+	tester.MoveTo(ui.Point{X: x - 140, Y: y})
 	tester.Frame()
-	tester.Release(x-140, y)
+	tester.Release(ui.Point{X: x - 140, Y: y})
 	tester.Frame()
 	if open {
 		t.Fatalf("drag beside the visible grip did not collapse panel; width=%.1f", width)
@@ -261,11 +261,11 @@ func TestFlatResizeHandleAnchorsToEditorEdge(t *testing.T) {
 		t.Fatalf("flat resize hit target = %+v, want editor edge at x=248", edge)
 	}
 	x, y := edge.X+edge.W/2, edge.Y+edge.H/2
-	tester.Press(x, y)
+	tester.Press(ui.Point{X: x, Y: y}, 0)
 	tester.Frame()
-	tester.Move(x-140, y)
+	tester.MoveTo(ui.Point{X: x - 140, Y: y})
 	tester.Frame()
-	tester.Release(x-140, y)
+	tester.Release(ui.Point{X: x - 140, Y: y})
 	tester.Frame()
 	if open {
 		t.Fatalf("drag from editor-edge hit target did not collapse panel; width=%.1f", width)
@@ -289,17 +289,17 @@ func TestFlatPanelContinuousDragTracksEachMove(t *testing.T) {
 	tester.Frame()
 	edge, _ := tester.Find("调整面板宽度")
 	x, y, start := edge.X+edge.W/2, edge.Y+40, width
-	tester.Press(x, y)
+	tester.Press(ui.Point{X: x, Y: y}, 0)
 	tester.Frame()
 	for _, delta := range []float32{10, 30, 50, 25} {
-		tester.Move(x+delta, y)
+		tester.MoveTo(ui.Point{X: x + delta, Y: y})
 		tester.Frame()
 		tester.Frame()
 		if width != start+delta {
 			t.Fatalf("delta=%v width=%v, want %v", delta, width, start+delta)
 		}
 	}
-	tester.Release(x+25, y)
+	tester.Release(ui.Point{X: x + 25, Y: y})
 	tester.Frame()
 }
 
@@ -323,10 +323,10 @@ func TestFlatPanelSlowLeftDragTracksBeforeFoldThreshold(t *testing.T) {
 		t.Fatal("panel resize edge is missing")
 	}
 	x, y, start := edge.X+edge.W/2, edge.Y+40, width
-	tester.Press(x, y)
+	tester.Press(ui.Point{X: x, Y: y}, 0)
 	tester.Frame()
 	for _, delta := range []float32{-8, -16, -24, -32, -40, -48, -56} {
-		tester.Move(x+delta, y)
+		tester.MoveTo(ui.Point{X: x + delta, Y: y})
 		tester.Frame()
 		tester.Frame()
 		if delta > -56 && (!open || width != max(start+delta, 224)) {
@@ -336,7 +336,7 @@ func TestFlatPanelSlowLeftDragTracksBeforeFoldThreshold(t *testing.T) {
 			t.Fatalf("slow delta=%v open=%v width=%v, want folded after crossing threshold", delta, open, width)
 		}
 	}
-	tester.Release(x-56, y)
+	tester.Release(ui.Point{X: x - 56, Y: y})
 	tester.Frame()
 }
 
@@ -357,16 +357,16 @@ func TestFlatPanelSlowDragAndReverseWaitsForHandle(t *testing.T) {
 	tester.Frame()
 	edge, _ := tester.Find("调整面板宽度")
 	x, y := edge.X+edge.W/2, edge.Y+40
-	tester.Press(x, y)
+	tester.Press(ui.Point{X: x, Y: y}, 0)
 	tester.Frame()
 	for _, delta := range []float32{-8, -16, -24, -32, -40, -48, -100} {
-		tester.Move(x+delta, y)
+		tester.MoveTo(ui.Point{X: x + delta, Y: y})
 		tester.Frame()
 	}
 	if open {
 		t.Fatal("slow left drag did not fold at the configured threshold")
 	}
-	tester.Move(x-64, y)
+	tester.MoveTo(ui.Point{X: x - 64, Y: y})
 	tester.Frame()
 	if !open {
 		t.Fatal("reverse drag did not open the panel at the configured threshold")
@@ -375,22 +375,22 @@ func TestFlatPanelSlowDragAndReverseWaitsForHandle(t *testing.T) {
 	if widthAfterOpen != 224 {
 		t.Fatalf("reverse open changed the clamped panel width: %v", widthAfterOpen)
 	}
-	tester.Move(widthAfterOpen-4, y)
+	tester.MoveTo(ui.Point{X: widthAfterOpen - 4, Y: y})
 	tester.Frame()
 	if width != widthAfterOpen {
 		t.Fatalf("panel resized before the handle caught the pointer: got %v want %v", width, widthAfterOpen)
 	}
-	tester.Move(widthAfterOpen+6, y)
+	tester.MoveTo(ui.Point{X: widthAfterOpen + 6, Y: y})
 	tester.Frame()
 	if width != widthAfterOpen {
 		t.Fatalf("catching the handle changed panel width: got %v want %v", width, widthAfterOpen)
 	}
-	tester.Move(widthAfterOpen+26, y)
+	tester.MoveTo(ui.Point{X: widthAfterOpen + 26, Y: y})
 	tester.Frame()
 	if width <= widthAfterOpen {
 		t.Fatalf("panel did not resume resizing after handle catch-up: got %v start %v", width, widthAfterOpen)
 	}
-	tester.Release(widthAfterOpen+26, y)
+	tester.Release(ui.Point{X: widthAfterOpen + 26, Y: y})
 	tester.Frame()
 }
 
@@ -413,10 +413,10 @@ func TestCardPanelSlowDragAndReverseWaitsForHandle(t *testing.T) {
 		t.Fatal("panel resize edge is missing")
 	}
 	x, y := edge.X+edge.W/2, edge.Y+edge.H/2
-	tester.Press(x, y)
+	tester.Press(ui.Point{X: x, Y: y}, 0)
 	tester.Frame()
 	for _, delta := range []float32{-8, -16, -24, -32, -40, -48, -56} {
-		tester.Move(x+delta, y)
+		tester.MoveTo(ui.Point{X: x + delta, Y: y})
 		tester.Frame()
 		if delta > -56 && !open {
 			t.Fatalf("slow drag folded before crossing threshold at delta=%v", delta)
@@ -425,7 +425,7 @@ func TestCardPanelSlowDragAndReverseWaitsForHandle(t *testing.T) {
 	if open {
 		t.Fatal("slow left drag did not fold at the configured threshold")
 	}
-	tester.Move(x-12, y)
+	tester.MoveTo(ui.Point{X: x - 12, Y: y})
 	tester.Frame()
 	if !open {
 		t.Fatal("reverse drag did not open the panel after crossing its threshold")
@@ -435,18 +435,18 @@ func TestCardPanelSlowDragAndReverseWaitsForHandle(t *testing.T) {
 		t.Fatalf("reverse open width = %v, want clamped width 224", openedWidth)
 	}
 	for _, delta := range []float32{openedWidth - 4, openedWidth + 6} {
-		tester.Move(delta, y)
+		tester.MoveTo(ui.Point{X: delta, Y: y})
 		tester.Frame()
 		if width != openedWidth {
 			t.Fatalf("panel resized before its animated edge caught the pointer at x=%v: %v -> %v", delta, openedWidth, width)
 		}
 	}
-	tester.Move(openedWidth+26, y)
+	tester.MoveTo(ui.Point{X: openedWidth + 26, Y: y})
 	tester.Frame()
 	if width <= openedWidth {
 		t.Fatalf("resize did not resume after the edge caught the pointer: width=%v start=%v", width, openedWidth)
 	}
-	tester.Release(openedWidth+26, y)
+	tester.Release(ui.Point{X: openedWidth + 26, Y: y})
 	tester.Frame()
 }
 
@@ -462,13 +462,13 @@ func TestResizeGripExpandsOnHoverAndHold(t *testing.T) {
 	if !ok || grip.H > 10 {
 		t.Fatalf("idle grip = %+v, want collapsed", grip)
 	}
-	tester.Move(edge.X+edge.W/2, edge.Y+edge.H/2)
+	tester.MoveTo(ui.Point{X: edge.X + edge.W/2, Y: edge.Y + edge.H/2})
 	tester.Frame()
 	grip, _ = tester.Find("侧栏把手")
 	if grip.H < 39 || grip.H > 41 {
 		t.Fatalf("hovered grip = %+v, want 40px", grip)
 	}
-	tester.Press(edge.X+edge.W/2, edge.Y+edge.H/2)
+	tester.Press(ui.Point{X: edge.X + edge.W/2, Y: edge.Y + edge.H/2}, 0)
 	tester.Frame()
 	tester.Advance(50 * time.Millisecond)
 	grip, _ = tester.Find("侧栏把手")
@@ -665,11 +665,11 @@ func TestPanelResizeClampsWidthToFrameLimits(t *testing.T) {
 	tester.Frame()
 	edge, _ := tester.Find("调整面板宽度")
 	x, y := edge.X+edge.W/2, edge.Y+edge.H/2
-	tester.Press(x, y)
+	tester.Press(ui.Point{X: x, Y: y}, 0)
 	tester.Frame()
-	tester.Move(x+800, y)
+	tester.MoveTo(ui.Point{X: x + 800, Y: y})
 	tester.Frame()
-	tester.Release(x+800, y)
+	tester.Release(ui.Point{X: x + 800, Y: y})
 	tester.Frame()
 	if !open || width != 320 {
 		t.Fatalf("clamped resize open=%v width=%.1f, want true/320", open, width)
@@ -691,14 +691,14 @@ func TestCollapsedPanelReopensAfterPullingPastThreshold(t *testing.T) {
 	tester.Frame()
 	edge, _ := tester.Find("调整面板宽度")
 	x, y := edge.X+edge.W/2, edge.Y+edge.H/2
-	tester.Press(x, y)
+	tester.Press(ui.Point{X: x, Y: y}, 0)
 	tester.Frame()
 	for _, delta := range []float32{20, 40, 80, 60} {
-		tester.Move(x+delta, y)
+		tester.MoveTo(ui.Point{X: x + delta, Y: y})
 		tester.Frame()
 		tester.Advance(200 * time.Millisecond)
 	}
-	tester.Release(x+60, y)
+	tester.Release(ui.Point{X: x + 60, Y: y})
 	tester.Frame()
 	if !open || width < 220 || width > 560 {
 		t.Fatalf("reopened panel open=%v width=%.1f, want an open panel within resize bounds", open, width)
@@ -722,9 +722,9 @@ func TestCollapsedPanelWaitsForPointerAtFinalEdgeBeforeResize(t *testing.T) {
 	tester.Frame()
 	edge, _ := tester.Find("调整面板宽度")
 	x, y := edge.X+edge.W/2, edge.Y+40
-	tester.Press(x, y)
+	tester.Press(ui.Point{X: x, Y: y}, 0)
 	tester.Frame()
-	tester.Move(x+40, y)
+	tester.MoveTo(ui.Point{X: x + 40, Y: y})
 	tester.Frame()
 	if !open || !layout.awaitingFinalEdge {
 		t.Fatalf("after pull threshold open=%v awaiting final edge=%v", open, layout.awaitingFinalEdge)
@@ -732,12 +732,12 @@ func TestCollapsedPanelWaitsForPointerAtFinalEdgeBeforeResize(t *testing.T) {
 	if width != 248 {
 		t.Fatalf("before pointer reaches target edge width=%v, want 248", width)
 	}
-	tester.Move(248, y)
+	tester.MoveTo(ui.Point{X: 248, Y: y})
 	tester.Frame()
 	if layout.awaitingFinalEdge || !open || width != 248 {
 		t.Fatalf("at final edge open=%v awaiting=%v width=%v", open, layout.awaitingFinalEdge, width)
 	}
-	tester.Release(248, y)
+	tester.Release(ui.Point{X: 248, Y: y})
 	tester.Frame()
 }
 

@@ -36,11 +36,14 @@ var weightCycle = [...]int{300, 400, 500, 600, 700, 800}
 // lab is the harness's state: the font preference it edits, the families the
 // embedded faces registered, and the one window that shows them.
 var lab struct {
-	mu       sync.Mutex
-	store    *platform.ConfigStore
-	font     config.Font
-	families []string
-	window   *mygo.Window
+	mu    sync.Mutex
+	store *platform.ConfigStore
+	font  config.Font
+	// fontSignal is what the retained panel follows: the view is made once, so
+	// a family or weight change has to arrive as a signal, not as a new frame.
+	fontSignal *ui.Signal[config.Font]
+	families   []string
+	window     *mygo.Window
 }
 
 func main() {
@@ -51,6 +54,7 @@ func main() {
 		log.Printf("stylelab: cannot read settings: %v", err)
 	}
 	lab.font = prefs.Font
+	lab.fontSignal = ui.NewSignal(lab.font)
 
 	mygo.App.SetName("Style Lab")
 	mygo.App.WhenReady(openLab)
@@ -91,15 +95,21 @@ func registerFaces() {
 // product reads the file again on its next launch.
 func saveFont(mutate func(*config.Font)) {
 	lab.mu.Lock()
-	defer lab.mu.Unlock()
 	mutate(&lab.font)
+	font := lab.font
+	lab.mu.Unlock()
 	prefs, err := lab.store.LoadPreferences()
 	if err != nil {
 		log.Printf("stylelab: cannot read settings: %v", err)
 	}
-	prefs.Font = config.NormalizeFont(lab.font)
+	prefs.Font = config.NormalizeFont(font)
 	if err := lab.store.SavePreferences(prefs); err != nil {
 		log.Printf("stylelab: cannot save settings: %v", err)
+	}
+	// The panel's chips and labels follow the signal; the window repaint is
+	// only what shows the new face.
+	if lab.fontSignal != nil {
+		lab.fontSignal.Set(font)
 	}
 }
 

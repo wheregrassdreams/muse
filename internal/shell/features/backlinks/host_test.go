@@ -110,12 +110,12 @@ func TestAPressOnTheScrimDismissesButAPressOnTheCardDoesNot(t *testing.T) {
 	tester.Frame()
 	// The card is 760 wide in an 800 window: (2, 2) is scrim, (400, 80) is
 	// the card's header band (the card starts at y=60).
-	tester.ClickAt(400, 80)
+	tester.ClickAt(ui.Point{X: 400, Y: 80})
 	tester.Frame()
 	if controls.closes != 0 {
 		t.Fatal("a press on the card's paper dismissed the popup")
 	}
-	tester.ClickAt(2, 2)
+	tester.ClickAt(ui.Point{X: 2, Y: 2})
 	tester.Frame()
 	if controls.closes != 1 {
 		t.Fatalf("a press on the scrim closed the popup %d times, want once", controls.closes)

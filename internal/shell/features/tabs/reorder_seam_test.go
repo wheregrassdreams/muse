@@ -68,8 +68,7 @@ func TestAFullDragReordersEveryTabWithTheStripScrolled(t *testing.T) {
 		{ID: "e", Title: "Epsilon"},
 		{ID: "f", Title: "Zeta"},
 	}
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	scroll := &ui.ScrollState{X: 100}
+	scroll := ui.NewScrollState()
 	drag := &DragState{}
 	model := ViewModel{Mode: Card, Style: Floating, ShowHome: true, Scroll: scroll, Drag: drag, Tabs: tabs}
 	var actions []Action
@@ -81,13 +80,13 @@ func TestAFullDragReordersEveryTabWithTheStripScrolled(t *testing.T) {
 		})
 	}, 480, 120, ui.TesterOptions{})
 	tester.Frame()
-	if scroll.MaxX <= 0 {
-		t.Fatalf("the strip does not scroll, so nothing is scrolled: max %v", scroll.MaxX)
+	if scroll.MaxX() <= 0 {
+		t.Fatalf("the strip does not scroll, so nothing is scrolled: max %v", scroll.MaxX())
 	}
 
 	alpha, _ := tester.Find("Alpha")
 	y := alpha.Y + alpha.H/2
-	tester.Press(alpha.X+alpha.W/2, y)
+	tester.Press(ui.Point{X: alpha.X + alpha.W/2, Y: y}, 0)
 	step(tester, alpha.X+alpha.W/2+6, y)
 	seen := []int{drag.Index}
 	for x := float32(8); x < 479; x += 2 {
@@ -99,7 +98,7 @@ func TestAFullDragReordersEveryTabWithTheStripScrolled(t *testing.T) {
 	if want := []int{0, 1, 2, 3, 4, 5}; !reflect.DeepEqual(seen, want) {
 		t.Fatalf("the drag visited %v, want every place in order %v", seen, want)
 	}
-	tester.Release(478, y)
+	tester.Release(ui.Point{X: 478, Y: y})
 	tester.Frame()
 	if want := []Action{{Kind: MoveTab, TabID: "a", Index: 5}}; !reflect.DeepEqual(actions, want) {
 		t.Fatalf("actions = %+v, want %+v", actions, want)

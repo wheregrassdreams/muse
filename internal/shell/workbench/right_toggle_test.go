@@ -59,7 +59,7 @@ func TestInspectorToggleSitsOnTheStripTrailingEdge(t *testing.T) {
 		InspectorOpen: func() bool { return false },
 	})
 	const width = 1000
-	tester := ui.NewTester(layout.Render, width, 700)
+	tester := ui.NewTester(layout.Render, float32(width), 700)
 	tester.SetTitleBar(ui.TitleBar{Left: 66})
 	tester.Frame()
 	tester.Frame()
@@ -89,7 +89,7 @@ func TestInspectorToggleStaysPutAtThreeWidthsAndBothStates(t *testing.T) {
 			Frame:         func() Frame { return rightToggleFrame(InspectorToggleTitleBand) },
 			InspectorOpen: func() bool { return open },
 		})
-		tester := ui.NewTester(layout.Render, width, 700)
+		tester := ui.NewTester(layout.Render, float32(width), 700)
 		tester.SetTitleBar(ui.TitleBar{Left: 66})
 		for _, state := range []bool{false, true} {
 			open = state
@@ -177,7 +177,7 @@ func TestTitleBandToggleReservesTheStripTrailingEdge(t *testing.T) {
 		RenderCanvas:  func(ui.Rect, PageSurface) {},
 		InspectorOpen: func() bool { return false },
 	})
-	tester := ui.NewTester(layout.Render, width, 700)
+	tester := ui.NewTester(layout.Render, float32(width), 700)
 	tester.SetTitleBar(ui.TitleBar{Left: 66})
 	contentRight := func() float32 {
 		tester.Frame()
@@ -228,7 +228,7 @@ func TestInspectorSheetTravelsAndCarriesTheReserve(t *testing.T) {
 			ui.Box().Label("inspector-card").Style(s.Width(340), s.Height(s.Fill))
 		},
 	})
-	tester := ui.NewTester(layout.Render, width, 700)
+	tester := ui.NewTester(layout.Render, float32(width), 700)
 	tester.SetTitleBar(ui.TitleBar{Left: 66})
 	stripEdge := func() (float32, bool) {
 		edge, ok := tester.Find("tabs-content-right")
@@ -316,7 +316,7 @@ func TestTheSheetStartsOnTheBandFloor(t *testing.T) {
 			ui.Box().Label("inspector-card").Style(s.Width(340), s.Height(s.Fill))
 		},
 	})
-	tester := ui.NewTester(layout.Render, width, 700)
+	tester := ui.NewTester(layout.Render, float32(width), 700)
 	tester.SetTitleBar(ui.TitleBar{Left: 66})
 	tester.Frame()
 	tester.Advance(260 * time.Millisecond)

@@ -384,14 +384,9 @@ func NewNativeHost(ports NativePorts) *Controller {
 // highlight that washes matched characters.
 
 func Render(model ViewModel, dispatch func(Action)) {
-	c := ui.Current()
-	// TODO(mygo 1.0):  (left as it is: the if has an init, an else, or leaves the function)
-	// TODO(mygo 1.0): c.Shortcut(mods, key) is gone: use ui.Shortcut(mods, key, func() { … })
-	// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
-	if c.Shortcut(0, ui.KeyEscape) {
+	ui.Shortcut(0, ui.KeyEscape, func() {
 		dispatch(Action{Kind: Dismiss})
-		return
-	}
+	})
 	count := 0
 	if model.Rows != nil {
 		count = model.Rows.Len()

@@ -310,7 +310,6 @@ type LayoutPorts struct {
 	Dispatch        func(Action)
 }
 
-// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 type Layout struct {
 	// canvas and homeCanvas are the columns the canvas content is built in,
 	// one per canvas kind. Their committed bounds are the content pane of the
@@ -318,25 +317,71 @@ type Layout struct {
 	// rect instead of the window's, so a canvas can never be laid out against
 	// the window by accident, and the first frame of a kind (no bounds yet)
 	// falls back to the pane rather than to the window.
-	canvas            ui.Handle
-	homeCanvas        ui.Handle
-	ports             LayoutPorts
+	canvas     *ui.Element
+	homeCanvas *ui.Element
+	ports      LayoutPorts
+	// motion holds the animated values the frame keeps between builds (1.0
+	// animates values, not elements): the sidebar's reveal width, the
+	// inspector sheet's width and the resize grip's own size and ink.
+	motion            *layoutMotion
 	dragging          bool
 	dragWidth         float32
+	dragX             float32
 	awaitingFinalEdge bool
 	panelPrevTarget   float32
 	panelPrevOpen     bool
 	panelOpenKnown    bool
 	panelTransition   bool
 	panelDirect       bool
-	gripHeld          bool
 	dragOpen          bool
 	themeMode         uint8
 	accentID          string
 	themeReady        bool
 }
 
-func NewLayout(ports LayoutPorts) *Layout { return &Layout{ports: ports} }
+// layoutMotion is the state a retained workbench animates instead of keying
+// animations on elements. The values are made once, in the window's first
+// view, and retargeted as the frame's state says.
+type layoutMotion struct {
+	panel *ui.Animated
+	sheet *ui.Animated
+	// grip is the resize handle's hover and held look: the capsule's size and
+	// ink follow them frame by frame during a drag. The sizes are animated
+	// values so a hold springs the capsule open while a hover lands at once,
+	// as the pre-1.0 element-keyed animation did.
+	gripHover *ui.Signal[bool]
+	gripHeld  *ui.Signal[bool]
+	gripW     *ui.Animated
+	gripH     *ui.Animated
+}
+
+func NewLayout(ports LayoutPorts) *Layout {
+	return &Layout{ports: ports, canvas: &ui.Element{}, homeCanvas: &ui.Element{}}
+}
+
+// ensureMotion makes the animated values on the first view of the window and
+// returns the same ones on every later build: 1.0 makes an animated value
+// once, not on each element.
+func (l *Layout) ensureMotion(panelTarget, sheetTarget float32) *layoutMotion {
+	if l.motion == nil {
+		l.motion = &layoutMotion{
+			panel:     ui.NewAnimated(panelTarget, ui.Animation{Duration: 180 * time.Millisecond, Ease: ui.EaseOut}),
+			sheet:     ui.NewAnimated(sheetTarget, ui.Animation{Duration: 180 * time.Millisecond, Ease: ui.EaseOut}),
+			gripHover: ui.NewSignal(false),
+			gripHeld:  ui.NewSignal(false),
+			gripW:     ui.NewAnimated(gripRestWidth, gripSpring),
+			gripH:     ui.NewAnimated(gripRestHeight, gripSpring),
+		}
+		// A transition ends when the reveal comes to rest: watching the
+		// animated value is what a per-frame Settled poll used to do.
+		ui.Watch(l.motion.panel.Settled, func(rest, _ bool) {
+			if rest {
+				l.panelTransition = false
+			}
+		})
+	}
+	return l.motion
+}
 
 func (l *Layout) Render() {
 	c := ui.Current()
@@ -356,32 +401,33 @@ func (l *Layout) Render() {
 			p.AnimationFrame()
 		}
 	})
-	// TODO(mygo 1.0): c.Vibrancy() returns a ui.Reader[bool] in 1.0: read it with Get in a binding to follow it
-	if frame.Vibrant || frame.WindowBlur || c.Vibrancy() {
+	// The window's vibrancy belongs to the frame's material, not to something
+	// the tree follows: it is read once for this build.
+	vibrant := c.Vibrancy().Peek()
+	if frame.Vibrant || frame.WindowBlur || vibrant {
 		c.Root().Style(style.Background(style.Transparent))
 	}
 	switch {
 	case frame.Background != (style.Color{}):
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(frame.Background)
+		row.Style(style.Background(frame.Background))
 	case frame.Vibrant:
 		// The caller explicitly requested a fully transparent shell surface.
 	case frame.WindowBlur:
 	// The sidebar shows the window background directly; the editor draws its
 	// own surface above that layer.
 	default:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(WindowBackground(c.Theme().Dark))
+		row.Style(style.Background(WindowBackground(currentTheme().Dark)))
 	}
 	if l.ports.ObserveInput != nil {
 		row.ObserveInput(l.ports.ObserveInput)
 	}
 	if frame.HideMouseCursor {
-		// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-		row.Cursor(style.CursorNone)
+		row.Style(style.Cursor(style.CursorNone))
 		if remaining := frame.CursorUntil.Sub(c.Now()); remaining > 0 {
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(remaining)
+			// 1.0 runs fn later instead of asking for a frame: the repaint is
+			// what the old c.After(d) bought, so the cursor returns when the
+			// deadline passes.
+			c.After(remaining, func() { c.Root().Repaint() })
 		}
 	}
 	// The pane is read before the canvas is built: its committed bounds are
@@ -397,16 +443,19 @@ func (l *Layout) Render() {
 	// animated width is the same kind of value read the other way round: the
 	// canvas's trailing insets and the title band's reserve need it before the
 	// canvas builds, though the surface order puts the sheet itself last (see
-	// inspectorSheet).
-	var panelWidth float32
-	var sheetWidth, sheetSpan float32
+	// inspectorSheet). 1.0 animates the values themselves, so they are made
+	// once and retargeted here.
 	inspectorOpen := l.ports.InspectorOpen != nil && l.ports.InspectorOpen()
+	panelGoal := panelTarget(frame)
+	sheetGoal, sheetSpan := l.sheetTarget(frame, band, inspectorOpen)
+	motion := l.ensureMotion(panelGoal, sheetGoal)
+	var panelWidth, sheetWidth float32
 	row.Children(func() {
-		panelWidth = l.renderPanel(frame)
-		sheetWidth, sheetSpan = l.inspectorSheet(frame, band, inspectorOpen)
+		panelWidth = l.renderPanel(frame, motion)
+		sheetWidth = l.inspectorSheet(motion, sheetGoal)
 		l.renderCanvas(frame, panelWidth, pane, inspectorProgress(sheetWidth, sheetSpan), band, sheetWidth, sheetSpan)
 	})
-	l.renderPanelToggle(frame, panelWidth, band)
+	l.renderPanelToggle(frame, motion, band)
 	l.renderInspectorToggleAtTitleBand(frame, band)
 	if l.ports.RenderOverlays != nil {
 		l.ports.RenderOverlays(pane)
@@ -414,63 +463,111 @@ func (l *Layout) Render() {
 	// Features can call SetTheme while building their content; MyGo then resets
 	// the root background to that theme's opaque background. Reapply the window
 	// material last so transparent sidebars keep the configured backdrop.
-	// TODO(mygo 1.0): c.Vibrancy() returns a ui.Reader[bool] in 1.0: read it with Get in a binding to follow it
 	if frame.WindowBlur {
-		// TODO(mygo 1.0): .Background(WindowBackground(c.Theme().Dark).Alpha(windowOpacity(frame.WindowOpacity))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		c.Root().Style(style.Background(WindowBackground(c.Theme().Dark).Alpha(windowOpacity(frame.WindowOpacity))))
-	} else if frame.Vibrant || c.Vibrancy() {
+		c.Root().Style(style.Background(WindowBackground(currentTheme().Dark).Alpha(windowOpacity(frame.WindowOpacity))))
+	} else if frame.Vibrant || vibrant {
 		c.Root().Style(style.Background(style.Transparent))
 	}
 }
 
-func (l *Layout) renderPanel(frame Frame) float32 {
-	c := ui.Current()
-	target := float32(0)
+// currentTheme is the window's theme as this build sees it. The workbench
+// styles its surfaces from the theme the frame's own theme mode applied
+// (applyTheme), so the read is once on purpose rather than followed: the
+// shell re-applies the theme itself when the frame asks for another.
+func currentTheme() *ui.Theme {
+	return ui.Untrack(func() *ui.Theme { return ui.Current().Theme() })
+}
+
+// currentFrame is the frame as the ports report it now. Handlers made in the
+// retained view read it rather than the frame they were built with: a press
+// can arrive long after the build that made the control.
+func (l *Layout) currentFrame() Frame {
+	if l.ports.Frame == nil {
+		return Frame{}
+	}
+	return l.ports.Frame()
+}
+
+// panelTarget is where the sidebar's reveal width heads this build: folded at
+// zero, or the configured width (268 when the frame carries none).
+func panelTarget(frame Frame) float32 {
+	if !frame.PanelOpen {
+		return 0
+	}
 	width := frame.PanelWidth
 	if width <= 0 {
 		width = 268
 	}
-	if frame.PanelOpen {
-		target = width
+	return width
+}
+
+// sheetTarget is where the inspector sheet's width heads, plus the span that
+// width travels: the seam's half, the card and the canvas inset, closed at
+// zero while the inspector is not open.
+func (l *Layout) sheetTarget(frame Frame, band chrome.Frame, open bool) (target, span float32) {
+	card := frame.InspectorWidth
+	if card <= 0 {
+		// The frame carries the card's width the way it carries the panel's;
+		// a fixture that leaves it out stands in for the properties feature's
+		// shipped sheet.
+		card = 340
 	}
+	span = PaneSeam/2 + card + CanvasInset + band.Right
+	if open {
+		target = span
+	}
+	return target, span
+}
+
+// panelRevealAnimation is the panel's and the sheet's one motion: a 180 ms
+// ease-out, or none when a drag has already put the width where it belongs.
+var panelRevealAnimation = ui.Animation{Duration: 180 * time.Millisecond, Ease: ui.EaseOut}
+
+func (l *Layout) renderPanel(frame Frame, motion *layoutMotion) float32 {
+	width := frame.PanelWidth
+	if width <= 0 {
+		width = 268
+	}
+	target := panelTarget(frame)
 	if l.panelOpenKnown && l.panelPrevOpen != frame.PanelOpen {
 		l.panelTransition = true
 		l.panelDirect = false
 	}
-	anim := ui.Animation{Duration: 180 * time.Millisecond, Ease: ui.EaseOut}
+	anim := panelRevealAnimation
 	if !l.panelTransition && frame.PanelOpen && l.panelPrevTarget > 0.5 && l.panelPrevTarget != target {
 		anim.Duration = 0
 	}
-	panel := ui.Column().Key("shell-context-panel").Style(style.NoShrink(true), style.Height(style.Fill), style.Overflow(style.Clip))
 	if l.panelDirect && !l.panelTransition {
-		// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
-		panel.Jump("width", target)
-	}
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	visible := panel.AnimateTo("width", target, anim)
-	if l.panelTransition && panel.Settled("width") {
-		l.panelTransition = false
+		motion.panel.Jump(target)
+	} else {
+		motion.panel.Animate(target, anim)
 	}
 	if l.panelDirect && !l.dragging {
 		l.panelDirect = false
 	}
 	l.panelPrevTarget, l.panelPrevOpen, l.panelOpenKnown = target, frame.PanelOpen, true
+	visible := motion.panel.Peek()
 	if l.ports.PanelWidth != nil {
 		l.ports.PanelWidth(visible)
 	}
-	panelBackground := appearance.Canvas(c.Theme().Dark)
+	panelBackground := appearance.Canvas(currentTheme().Dark)
 	if frame.WindowBlur {
 		panelBackground = style.Transparent
 	}
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-	panel.Width(visible).Background(panelBackground)
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if visible > 0.5 {
-		panel.Children(func() {
-			// TODO(mygo 1.0): .Width(width) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Opacity(min(visible/width, 1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Column().Style(style.Width(width), style.Height(style.Fill), style.Opacity(min(visible/width, 1))).Children(func() {
+	// The reveal width is the animated value's, read frame by frame while it
+	// moves: 1.0 binds the style, so nothing here rebuilds the panel.
+	panel := ui.Column().Key("shell-context-panel").Style(
+		style.NoShrink(true), style.Height(style.Fill), style.Overflow(style.Clip),
+		style.Width(func() style.Length { return style.Px(motion.panel.Get()) }),
+		style.Background(panelBackground),
+	)
+	panel.Children(func() {
+		ui.Show(func() bool { return motion.panel.Get() > 0.5 }, func() {
+			reveal := positive(width, 1)
+			ui.Column().Style(
+				style.Width(width), style.Height(style.Fill),
+				style.Opacity(func() float32 { return min(motion.panel.Get()/reveal, 1) }),
+			).Children(func() {
 				if l.ports.RenderPanel != nil {
 					l.ports.RenderPanel(frame.Surface)
 				}
@@ -482,7 +579,7 @@ func (l *Layout) renderPanel(frame Frame) float32 {
 				l.resizeHandle(frame, width-12)
 			}
 		})
-	}
+	})
 	return visible
 }
 
@@ -510,30 +607,14 @@ func panelToggleX(panelWidth, full, dock float32) float32 {
 }
 
 // inspectorSheet advances the right sheet's open/close motion and reports the
-// width the sheet occupies this frame plus the span that width travels. The
-// motion is the left panel's own (renderPanel): one 180 ms ease-out driven by
-// AnimateTo, so retargeting mid-flight continues from where the width is and
-// a desktop asking for less motion lands on the target at once. The animated
-// value lives on an element of its own because the surface order puts the
-// sheet after the canvas while the canvas's trailing insets have to read the
-// width first: this zero-sized box carries the motion, and the sheet and the
-// canvas only apply it.
-func (l *Layout) inspectorSheet(frame Frame, band chrome.Frame, open bool) (float32, float32) {
-	card := frame.InspectorWidth
-	if card <= 0 {
-		// The frame carries the card's width the way it carries the panel's;
-		// a fixture that leaves it out stands in for the properties feature's
-		// shipped sheet.
-		card = 340
-	}
-	full := PaneSeam/2 + card + CanvasInset + band.Right
-	target := float32(0)
-	if open {
-		target = full
-	}
-	carrier := ui.Box().Key("shell-inspector-motion").Style(style.Position(style.Absolute), style.Width(0), style.Height(0))
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	return carrier.AnimateTo("width", target, ui.Animation{Duration: 180 * time.Millisecond, Ease: ui.EaseOut}), full
+// width the sheet occupies this build. The motion is the left panel's own
+// (renderPanel): one 180 ms ease-out, so retargeting mid-flight continues from
+// where the width is and a desktop asking for less motion lands on the target
+// at once. 1.0 animates the value itself (layoutMotion): the sheet's column
+// reads it and the canvas's trailing insets read it before the sheet builds.
+func (l *Layout) inspectorSheet(motion *layoutMotion, target float32) float32 {
+	motion.sheet.Animate(target, panelRevealAnimation)
+	return motion.sheet.Peek()
 }
 
 // inspectorProgress is how far the sheet's animated width has travelled from
@@ -552,16 +633,20 @@ func (l *Layout) contentPane(frame Frame) ui.Rect {
 	c := ui.Current()
 	width, height := float32(0), float32(0)
 	if c != nil {
-		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-		if w, h := c.Size(); w > 0 && h > 0 {
-			width, height = w, h
+		// The pane is a fallback for the frame the canvas has not been laid
+		// out in yet: the size is read once here, not followed.
+		if size := c.Size().Peek(); size.Width > 0 && size.Height > 0 {
+			width, height = size.Width, size.Height
 		}
 	}
-	canvas := &l.canvas
+	canvas := l.canvas
 	if frame.Page.Kind == PageHome {
-		canvas = &l.homeCanvas
+		canvas = l.homeCanvas
 	}
-	pane := canvas.Bounds()
+	var pane ui.Rect
+	if canvas != nil {
+		pane = canvas.Bounds()
+	}
 	if pane.W > 0 && pane.H > 0 {
 		return pane
 	}
@@ -585,7 +670,7 @@ func (l *Layout) contentPane(frame Frame) ui.Rect {
 // numbers that can drift.
 func tabStripTrailingInset() float32 {
 	c := ui.Current()
-	return appearance.StripTrailingInset(c.TitleBar().Right)
+	return appearance.StripTrailingInset(c.TitleBar().Peek().Right)
 }
 
 // canvasScaffold is the chrome one canvas frame shares: the strip row, and the
@@ -594,7 +679,6 @@ func tabStripTrailingInset() float32 {
 // band spec, the fill and the sheet's placement at each call site.
 type canvasScaffold struct {
 	l            *Layout
-	c            *ui.Context
 	frame        Frame
 	band         chrome.Frame
 	pane         ui.Rect
@@ -607,6 +691,33 @@ type canvasScaffold struct {
 	sheetSpan    float32
 }
 
+// seamPadding is the canvas's share of the seam between the page and the
+// inspector sheet: it follows the sheet's animated width frame by frame, the
+// way the padding did when the view ran every frame.
+func (s canvasScaffold) seamPadding() style.Attr {
+	if s.l.motion == nil {
+		return style.PaddingRight(s.outerSeam)
+	}
+	motion := s.l.motion
+	return style.PaddingRight(func() float32 {
+		return PaneSeam / 2 * inspectorProgress(motion.sheet.Get(), s.sheetSpan)
+	})
+}
+
+// cardRightInset is the card canvas's trailing padding: the window's inset
+// while the sheet is closed, half the seam while it is open, and the whole
+// travel follows the sheet's animated width.
+func (s canvasScaffold) cardRightInset() style.Attr {
+	closed := CanvasInset + s.band.Right
+	if s.l.motion == nil {
+		return style.PaddingRight(s.rightInset)
+	}
+	motion := s.l.motion
+	return style.PaddingRight(func() float32 {
+		return closed + (PaneSeam/2-closed)*inspectorProgress(motion.sheet.Get(), s.sheetSpan)
+	})
+}
+
 // stripSpec is the strip's band whichever constructor places it.
 func (s canvasScaffold) stripSpec(background style.Color, horizontal float32) chrome.Spec {
 	return chrome.Spec{
@@ -617,11 +728,10 @@ func (s canvasScaffold) stripSpec(background style.Color, horizontal float32) ch
 
 // fillStrip fills a band with the strip's rows.
 func (s canvasScaffold) fillStrip(row ui.Element) {
-	// TODO(mygo 1.0): .FillWidth is an attribute now: put s.Width(s.Fill) in the element's Style, given a signal or a function of the state
-	row.FillWidth().Children(func() {
+	row.Style(style.Width(style.Fill)).Children(func() {
 		if s.l.ports.RenderTabs != nil {
-			s.l.ports.RenderTabs(s.c)
-			ui.Spacer(s.c)
+			s.l.ports.RenderTabs()
+			ui.Spacer()
 		}
 	})
 }
@@ -631,12 +741,12 @@ func (s canvasScaffold) fillStrip(row ui.Element) {
 func (s canvasScaffold) stripRow(background style.Color, top, horizontal float32) {
 	spec := s.stripSpec(background, horizontal)
 	spec.Top = top
-	s.fillStrip(s.band.Row(s.c, spec))
+	s.fillStrip(s.band.Row(spec))
 }
 
 // stripOnRim draws the strip as the first surface on the window's top edge.
 func (s canvasScaffold) stripOnRim(background style.Color, horizontal float32) {
-	s.fillStrip(s.band.Rim(s.c, s.stripSpec(background, horizontal)))
+	s.fillStrip(s.band.Rim(s.stripSpec(background, horizontal)))
 }
 
 // underBand places the mode's own content and the inspector sheet on one row
@@ -650,15 +760,13 @@ func (s canvasScaffold) stripOnRim(background style.Color, horizontal float32) {
 // while the tabs sit on it, zero once the band is the window's — and the sheet
 // takes the same line, so the pane and the page stand level.
 func (s canvasScaffold) underBand(top float32, buildBody func()) {
-	ui.Row(s.c).Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0), style.Padding(top, 0, 0, 0)).Children(func() {
+	ui.Row().Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0), style.Padding(top, 0, 0, 0)).Children(func() {
 		buildBody()
-		// TODO(mygo 1.0): renderInspector reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
 		s.l.renderInspector(s.frame, s.band, s.sheetWidth, s.sheetSpan)
 	})
 }
 
 func (l *Layout) renderCanvas(frame Frame, panelWidth float32, pane ui.Rect, sheetProgress float32, band chrome.Frame, sheetWidth, sheetSpan float32) {
-	c := ui.Current()
 	if l.ports.RenderCanvas == nil {
 		return
 	}
@@ -693,8 +801,8 @@ func (l *Layout) renderCanvas(frame Frame, panelWidth float32, pane ui.Rect, she
 	// The strip and the row the sheet sits on are the same in every mode, so
 	// they live on the scaffold; a mode body says where they go, not how.
 	scaffold := canvasScaffold{
-		l: l, c: c, frame: frame, band: band, pane: pane,
-		dark:       c.Theme().Dark,
+		l: l, frame: frame, band: band, pane: pane,
+		dark:       currentTheme().Dark,
 		rightInset: rightInset, outerSeam: outerSeam, trafficInset: trafficInset,
 		stripRight: stripRight, sheetWidth: sheetWidth, sheetSpan: sheetSpan,
 	}
@@ -712,9 +820,9 @@ func (l *Layout) renderCanvas(frame Frame, panelWidth float32, pane ui.Rect, she
 // where its strip and its own surface go; the scaffold owns the strip row and
 // the sheet's row, so the three bodies never recompose them.
 func (l *Layout) renderHomeCanvas(s canvasScaffold) {
-	c, frame := s.c, s.frame
+	frame := s.frame
 	pane := s.pane
-	outerSeam, trafficInset := s.outerSeam, s.trafficInset
+	trafficInset := s.trafficInset
 	tabsRow, tabsRowOnRim, underBand := s.stripRow, s.stripOnRim, s.underBand
 	// The overview draws the editor's own strip line, so a click that swaps
 	// an overview for a note never moves the tabs: in the flat style the bar
@@ -740,7 +848,7 @@ func (l *Layout) renderHomeCanvas(s canvasScaffold) {
 		// editor's does.
 		onRim = true
 	}
-	home := ui.Column(c).Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0))
+	home := ui.Column().Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0))
 	home.Children(func() {
 		if onRim {
 			tabsRowOnRim(style.Color{}, horizontal)
@@ -748,11 +856,9 @@ func (l *Layout) renderHomeCanvas(s canvasScaffold) {
 			tabsRow(style.Color{}, top, horizontal)
 		}
 		underBand(0, func() {
-			// TODO(mygo 1.0): .Padding(outerSeam) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-			ui.Column(c).Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0), style.Padding(0, outerSeam, 0, 0)).
-				Bind(&l.homeCanvas).Children(func() {
-				l.ports.RenderCanvas(c, pane, frame.Page)
+			ui.Column().Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0), s.seamPadding()).
+				Ref(l.homeCanvas).Children(func() {
+				l.ports.RenderCanvas(pane, frame.Page)
 			})
 		})
 	})
@@ -763,34 +869,30 @@ func (l *Layout) renderHomeCanvas(s canvasScaffold) {
 // where its strip and its own surface go; the scaffold owns the strip row and
 // the sheet's row, so the three bodies never recompose them.
 func (l *Layout) renderFlatCanvas(s canvasScaffold) {
-	c, frame := s.c, s.frame
+	frame := s.frame
 	pane := s.pane
-	theme := s.c.Theme()
+	theme := currentTheme()
 	band := s.band
 	stripRight := s.stripRight
-	outerSeam, trafficInset := s.outerSeam, s.trafficInset
+	trafficInset := s.trafficInset
 	tabsRow, underBand := s.stripRow, s.underBand
 	if !frame.TabsOutside {
 		// Tabs on the editor paper: the whole canvas is one continuous
 		// sheet. The tab row must live *inside* the paper column, not
 		// above it, or the window background shows as a grey band.
-		outer := ui.Column(c).Key("shell-editor-canvas").Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0))
+		outer := ui.Column().Key("shell-editor-canvas").Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0))
 		outer.Children(func() {
 			underBand(0, func() {
-				// TODO(mygo 1.0): .Padding(outerSeam) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Column(c).Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0), style.Padding(0, outerSeam, 0, 0)).Children(func() {
-					// TODO(mygo 1.0): .Background(appearance.Paper(theme.Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Column(c).Style(style.Width(style.Fill), style.Height(style.Fill), style.Overflow(style.Clip), style.Background(appearance.Paper(theme.Dark))).Children(func() {
-						band.Row(c, chrome.Spec{Leading: trafficInset + CanvasInset, Trailing: stripRight}).Children(func() {
+				ui.Column().Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0), s.seamPadding()).Children(func() {
+					ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Overflow(style.Clip), style.Background(appearance.Paper(theme.Dark))).Children(func() {
+						band.Row(chrome.Spec{Leading: trafficInset + CanvasInset, Trailing: stripRight}).Children(func() {
 							if l.ports.RenderTabs != nil {
-								l.ports.RenderTabs(c)
-								ui.Spacer(c)
+								l.ports.RenderTabs()
+								ui.Spacer()
 							}
 						})
-						// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-						ui.Column(c).Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0)).Bind(&l.canvas).Children(func() {
-							l.ports.RenderCanvas(c, pane, frame.Page)
-							// TODO(mygo 1.0): resizeHandle reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+						ui.Column().Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0)).Ref(l.canvas).Children(func() {
+							l.ports.RenderCanvas(pane, frame.Page)
 							l.resizeHandle(frame, 0)
 						})
 					})
@@ -802,25 +904,22 @@ func (l *Layout) renderFlatCanvas(s canvasScaffold) {
 	// Browser-like chrome strip above a flush editor. The active tab is
 	// paper and sits on the strip's bottom edge, so it joins the editor;
 	// history and document actions move into the editor's own header.
-	outer := ui.Column(c).Key("shell-editor-canvas").Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0))
+	outer := ui.Column().Key("shell-editor-canvas").Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0))
 	outer.Children(func() {
 		tabsRow(appearance.Chrome(theme.Dark), 0, trafficInset)
 		underBand(0, func() {
-			// TODO(mygo 1.0): .Padding(outerSeam) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Background(appearance.Paper(theme.Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			paper := ui.Column(c).Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0), style.Padding(0, outerSeam, 0, 0), style.Overflow(style.Clip), style.Background(appearance.Paper(theme.Dark)))
+			paper := ui.Column().Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0), s.seamPadding(), style.Overflow(style.Clip), style.Background(appearance.Paper(theme.Dark)))
 			if l.ports.DrawEditorJoin != nil {
-				l.ports.DrawEditorJoin(c, paper, 0, appearance.Paper(theme.Dark), 0)
+				l.ports.DrawEditorJoin(paper, 0, appearance.Paper(theme.Dark), 0)
 			}
 			paper.Children(func() {
-				band.Row(c, chrome.Spec{}).FillWidth().Children(func() {
+				band.Row(chrome.Spec{}).Style(style.Width(style.Fill)).Children(func() {
 					if l.ports.RenderEditorHeader != nil {
-						l.ports.RenderEditorHeader(c)
+						l.ports.RenderEditorHeader()
 					}
 				})
-				ui.Column(c).Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0)).Bind(&l.canvas).Children(func() {
-					l.ports.RenderCanvas(c, pane, frame.Page)
-					// TODO(mygo 1.0): resizeHandle reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+				ui.Column().Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0)).Ref(l.canvas).Children(func() {
+					l.ports.RenderCanvas(pane, frame.Page)
 					l.resizeHandle(frame, 0)
 				})
 			})
@@ -833,15 +932,15 @@ func (l *Layout) renderFlatCanvas(s canvasScaffold) {
 // where its strip and its own surface go; the scaffold owns the strip row and
 // the sheet's row, so the three bodies never recompose them.
 func (l *Layout) renderCardCanvas(s canvasScaffold) {
-	c, frame := s.c, s.frame
+	frame := s.frame
 	pane := s.pane
-	theme := s.c.Theme()
+	theme := currentTheme()
 	band := s.band
 	stripRight := s.stripRight
-	rightInset, trafficInset := s.rightInset, s.trafficInset
+	trafficInset := s.trafficInset
 	tabsRowOnRim, underBand := s.stripOnRim, s.underBand
 	// Card chrome. Tabs can sit inside the card or on the canvas above it.
-	ui.Column(c).Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0)).Children(func() {
+	ui.Column().Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0)).Children(func() {
 		cardTopInset := CanvasInset
 		if frame.TabsOutside {
 			// The strip takes the canvas inset above the card with it, so the
@@ -869,35 +968,34 @@ func (l *Layout) renderCardCanvas(s canvasScaffold) {
 		// for another reason. The card's outer edge takes the frame's
 		// correction once, through the frame value, on the right and bottom.
 		underBand(cardTopInset, func() {
-			// TODO(mygo 1.0): .Padding(rightInset) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Row(c).Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0), style.Padding(0, rightInset, CanvasInset+band.Bottom, cardSeat)).Children(func() {
+			ui.Row().Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0),
+				style.PaddingTop(0), s.cardRightInset(), style.PaddingBottom(CanvasInset+band.Bottom), style.PaddingLeft(cardSeat)).Children(func() {
 				// The card itself does not clip: the join paints on its
 				// background, under the content, and a card that clipped would
 				// paint its own outline over that join at the end. The content
 				// keeps the same rounded box through an inner clip, inset by the
 				// outline's width.
-				card := appearance.DressCard(ui.Column(c).Key("shell-editor-card").Style(style.Width(style.Fill), style.Height(style.Fill), style.Radius(appearance.CardRadius)), theme.Dark)
+				card := appearance.DressCard(ui.Column().Key("shell-editor-card").Style(style.Width(style.Fill), style.Height(style.Fill), style.Radius(appearance.CardRadius)), theme.Dark)
 				// The join's open stroke and the card's outline are one line, so
 				// both take PaperBorder. Only the top span is skipped; the join
 				// strokes it with the tab's sides.
-				card.BorderColor(appearance.PaperBorder(theme.Dark))
+				card.Style(style.BorderColor(appearance.PaperBorder(theme.Dark)))
 				if l.ports.DrawEditorJoin != nil {
-					l.ports.DrawEditorJoin(c, card, appearance.CardBorderWidth, appearance.Paper(theme.Dark), appearance.CardRadius)
+					l.ports.DrawEditorJoin(card, appearance.CardBorderWidth, appearance.Paper(theme.Dark), appearance.CardRadius)
 				}
 				card.Children(func() {
-					content := ui.Column(c).Style(style.Width(style.Fill), style.Height(style.Fill), style.Overflow(style.Clip), style.Radius(appearance.ConcentricRadius(appearance.CardRadius, appearance.CardBorderWidth)))
+					content := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Overflow(style.Clip), style.Radius(appearance.ConcentricRadius(appearance.CardRadius, appearance.CardBorderWidth)))
 					content.Children(func() {
 						if !frame.TabsOutside {
-							band.Row(c, chrome.Spec{Leading: trafficInset, Trailing: stripRight, Drag: true}).Children(func() {
+							band.Row(chrome.Spec{Leading: trafficInset, Trailing: stripRight, Drag: true}).Children(func() {
 								if l.ports.RenderTabs != nil {
-									l.ports.RenderTabs(c)
-									ui.Spacer(c)
+									l.ports.RenderTabs()
+									ui.Spacer()
 								}
 							})
 						}
-						// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-						ui.Column(c).Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0)).Bind(&l.canvas).Children(func() {
-							l.ports.RenderCanvas(c, pane, frame.Page)
+						ui.Column().Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0)).Ref(l.canvas).Children(func() {
+							l.ports.RenderCanvas(pane, frame.Page)
 						})
 					})
 				})
@@ -932,22 +1030,32 @@ func (l *Layout) renderInspector(frame Frame, band chrome.Frame, sheetWidth, ful
 	if l.ports.RenderInspector == nil {
 		return
 	}
-	sheet := ui.Column().Key("shell-inspector").Style(style.NoShrink(true), style.Height(style.Fill), style.Overflow(style.Clip), style.Width(max(sheetWidth, 0)))
-	if sheetWidth <= 0.5 {
-		// Narrower than a DIP the sheet is a sliver of seam: the column
-		// stays (its key carries the motion's state) and composes nothing.
+	motion := l.motion
+	if motion == nil {
 		return
 	}
+	// The column is always there, shut or not: the animated width alone decides
+	// what shows, and the feature composes only while there is a width to show
+	// it in. 1.0 binds the width and the opacity to the animated value, so the
+	// reveal keeps moving without rebuilding the sheet.
+	sheet := ui.Column().Key("shell-inspector").Style(
+		style.NoShrink(true), style.Height(style.Fill), style.Overflow(style.Clip),
+		style.Width(func() float32 { return max(motion.sheet.Get(), 0) }),
+	)
 	sheet.Children(func() {
-		// TODO(mygo 1.0): .Padding(CanvasInset + band.Right) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Column().Style(style.Width(full), style.Height(style.Fill), style.Padding(0, CanvasInset+band.Right, CanvasInset+band.Left, PaneSeam/2), style.Opacity(min(sheetWidth/full, 1))).
-			Children(func() {
+		ui.Show(func() bool { return motion.sheet.Get() > 0.5 }, func() {
+			ui.Column().Style(
+				style.Width(full), style.Height(style.Fill),
+				style.Padding(0, CanvasInset+band.Right, CanvasInset+band.Left, PaneSeam/2),
+				style.Opacity(func() float32 { return min(motion.sheet.Get()/positive(full, 1), 1) }),
+			).Children(func() {
 				l.ports.RenderInspector()
 			})
+		})
 	})
 }
 
-func (l *Layout) renderPanelToggle(frame Frame, panelWidth float32, band chrome.Frame) {
+func (l *Layout) renderPanelToggle(frame Frame, motion *layoutMotion, band chrome.Frame) {
 	icon, label := frame.PanelToggleIcon, frame.PanelToggleLabel
 	if label == "" || icon == nil {
 		return
@@ -959,7 +1067,6 @@ func (l *Layout) renderPanelToggle(frame Frame, panelWidth float32, band chrome.
 	// The x is a function of the sidebar's own trailing edge and the panel's
 	// animated width, not a second animation or a branch on PanelOpen: both
 	// directions travel the same path.
-	x := panelToggleX(panelWidth, frame.PanelWidth, collapsedPanelToggleX)
 	// Keep the panel toggle on the titlebar centre line in every canvas mode.
 	// It used to sit at 18 in card/home and at 9 in flat, so the icon shifted
 	// down whenever the home overview or a card was shown.
@@ -968,16 +1075,19 @@ func (l *Layout) renderPanelToggle(frame Frame, panelWidth float32, band chrome.
 	// the 2..46 band, its centre still 24.
 	top := band.CentreTop(panelToggleSize)
 	panelToggleButton("shell-panel-toggle", label, tooltip, icon, func() {
+		live := l.currentFrame()
 		if l.ports.Dispatch != nil {
-			l.ports.Dispatch(Action{Kind: TogglePanel, PanelOpen: !frame.PanelOpen, PanelWidth: frame.PanelWidth, Surface: frame.Surface})
+			l.ports.Dispatch(Action{Kind: TogglePanel, PanelOpen: !live.PanelOpen, PanelWidth: live.PanelWidth, Surface: live.Surface})
 		}
 	}, func(button ui.Element) {
 		// The button is the hit box and the visual box; the icon only paints in
 		// it, so the pointer target is exactly the square the user sees.
-		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
-		button.Absolute().Left(x).Top(top)
+		button.Style(
+			style.Position(style.Absolute), style.Top(top),
+			style.Left(func() float32 {
+				return panelToggleX(motion.panel.Get(), l.currentFrame().PanelWidth, collapsedPanelToggleX)
+			}),
+		)
 	})
 }
 
@@ -1042,10 +1152,7 @@ func (l *Layout) renderInspectorToggleAtTitleBand(frame Frame, band chrome.Frame
 			}
 		},
 	}, func(button ui.Element) {
-		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
-		button.Absolute().Right(right).Top(top)
+		button.Style(style.Position(style.Absolute), style.Right(right), style.Top(top))
 	})
 }
 
@@ -1054,33 +1161,38 @@ func (l *Layout) renderInspectorToggleAtTitleBand(frame Frame, band chrome.Frame
 // left toggle adds its travelling x; the right one is placed by its band or
 // row. Sharing the body is what makes "mirrored" a fact rather than a claim.
 func panelToggleButton(key, label, tooltip string, icon *ui.SVG, onClick func(), place func(ui.Element)) ui.Element {
-	c := ui.Current()
-	button := ui.ButtonBase().Key(key).Style(style.Width(panelToggleSize), style.Height(panelToggleSize), style.Padding(0), style.Radius(panelToggleRadius)).Label(label).Tooltip(tooltip)
+	dark := currentTheme().Dark
+	// The ink follows the pointer through an animated value of its own: 1.0
+	// animates the value, and the icon's color is the binding that shows it.
+	ink := ui.NewAnimated(0, grip.InkMotion)
+	button := ui.ButtonBase().Key(key).Style(
+		style.Width(panelToggleSize), style.Height(panelToggleSize), style.Padding(0), style.Radius(panelToggleRadius),
+		style.Hover(style.Background(style.Palette.SurfaceHover)),
+	).Label(label).Tooltip(tooltip).OnHover(func(in bool) {
+		if in {
+			ink.Set(1)
+		} else {
+			ink.Set(0)
+		}
+	})
 	if place != nil {
 		place(button)
 	}
-	hover := float32(0)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if button.Hovered() {
-		hover = 1
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		button.Background(style.Palette.SurfaceHover)
-	}
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	ink := button.AnimateTo("ink", hover, grip.InkMotion)
 	if onClick != nil {
 		button.OnClick(onClick)
 	}
 	button.Children(func() {
-		// TODO(mygo 1.0): .TextColor(appearance.ControlInk(c.Theme().Dark, ink)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Icon(icon).Style(style.Width(panelToggleGlyph), style.Height(panelToggleGlyph), style.TextColor(appearance.ControlInk(c.Theme().Dark, ink)))
+		ui.Icon(icon).Style(
+			style.Width(panelToggleGlyph), style.Height(panelToggleGlyph),
+			style.TextColor(func() style.Color { return appearance.ControlInk(dark, ink.Get()) }),
+		)
 	})
 	return button
 }
 
 func (l *Layout) applyTheme(frame Frame) {
 	c := ui.Current()
-	systemDark := c.Theme().Dark
+	systemDark := currentTheme().Dark
 	dark := frame.ThemeMode == 2 || frame.ThemeMode == 0 && systemDark
 	if !l.themeReady || l.themeMode != frame.ThemeMode || l.accentID != frame.AccentID {
 		l.themeReady, l.themeMode, l.accentID = true, frame.ThemeMode, frame.AccentID
@@ -1099,7 +1211,7 @@ func (l *Layout) applyTheme(frame Frame) {
 			}
 		}
 	}
-	t := *c.Theme()
+	t := *currentTheme()
 	if dark {
 		t.Dark = true
 		t.Background, t.Surface = style.Hex("#1f1f1f"), style.Hex("#252525")
@@ -1145,122 +1257,203 @@ func clamp(value, minValue, maxValue float32) float32 {
 	return min(max(value, minValue), maxValue)
 }
 
+const (
+	gripRestWidth   float32 = 2
+	gripRestHeight  float32 = 8
+	gripHoverWidth  float32 = 3
+	gripHoverHeight float32 = 40
+	gripHeldWidth   float32 = 4
+	gripHeldHeight  float32 = 56
+)
+
+// gripSpring is the hold's size motion: the capsule opens with a little bounce
+// and settles back the same way, as the pre-1.0 element-keyed animation did.
+var gripSpring = ui.Animation{Spring: ui.SpringOptions{Duration: 220 * time.Millisecond, Bounce: 0.16}}
+
+// gripSize moves the capsule to a target: landed at once for a hover, sprung
+// for a hold.
+func (l *Layout) gripSize(width, height float32, spring bool) {
+	m := l.motion
+	if m == nil {
+		return
+	}
+	if spring {
+		m.gripW.Set(width)
+		m.gripH.Set(height)
+		return
+	}
+	m.gripW.Jump(width)
+	m.gripH.Jump(height)
+}
+
 func (l *Layout) resizeHandle(frame Frame, left float32) {
-	// TODO(mygo 1.0): .Top(max(frame.PanelResizeTop, 0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	handle := ui.Box().Key("shell-panel-resize").Style(style.Position(style.Absolute), style.Left(left), style.Top(max(frame.PanelResizeTop, 0)), style.Bottom(0), style.Width(12), style.Cursor(style.CursorResizeEW), style.Direction(style.Vertical), style.Align(style.Center)).Label("调整面板宽度")
-	// The grip is a hover, and a drag passing the divider is not one: the drag
-	// the handle shows while it is held (held) is its own, not a hover.
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	hovered := handle.Hovered()
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	// TODO(mygo 1.0): Dragging() is gone: use .OnDragging(func(bool) { … })
-	held := handle.Pressed() || handle.Dragging() || l.dragging
-	// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
-	if dx, _, dragged := handle.Dragged(); dragged {
-		held = true
-		if !l.dragging {
-			l.dragging = true
-			l.panelDirect = true
-			l.dragWidth = 0
-			l.dragOpen = frame.PanelOpen
-			if frame.PanelOpen {
-				l.dragWidth = frame.PanelWidth
+	handle := ui.Box().Key("shell-panel-resize").Style(
+		style.Position(style.Absolute), style.Left(left), style.Top(max(frame.PanelResizeTop, 0)),
+		style.Bottom(0), style.Width(12), style.Cursor(style.CursorResizeEW),
+		style.Direction(style.Vertical), style.Align(style.Center),
+	).Label("调整面板宽度")
+	m := l.motion
+	if m != nil {
+		// The grip's look follows the pointer and the press through signals:
+		// 1.0 has no Hovered, Pressed or Dragged polls left.
+		handle.OnHover(func(in bool) {
+			m.gripHover.Set(in)
+			if m.gripHeld.Peek() {
+				return
 			}
+			if in {
+				l.gripSize(gripHoverWidth, gripHoverHeight, false)
+			} else {
+				l.gripSize(gripRestWidth, gripRestHeight, false)
+			}
+		})
+	}
+	handle.OnPointer(func(ev ui.PointerEvent) { l.resizePointer(l.currentFrame(), ev) })
+	handle.Children(func() {
+		ui.Box().Style(style.Grow(0.9))
+		held := func() bool { return m != nil && m.gripHeld.Get() }
+		hovered := func() bool { return m != nil && m.gripHover.Get() }
+		// The grip's ink: held is louder than a hover, and pulling a folded
+		// panel out keeps its own opacity rather than the ramp's.
+		gripInk := func() style.Color {
+			color := style.Palette.TextMuted
+			opacity := float32(0)
+			switch {
+			case held():
+				color, opacity = style.Palette.Text, grip.Alpha(grip.Held)
+				if !l.dragOpen {
+					opacity = 0.95
+				}
+			case hovered():
+				color, opacity = style.Palette.TextMuted, grip.Alpha(grip.Hover)
+			}
+			return color.Alpha(opacity)
 		}
+		ui.Box().Key("shell-panel-grip").Label("侧栏把手").Style(
+			style.Radius(2),
+			style.Width(func() float32 {
+				if m == nil {
+					return gripRestWidth
+				}
+				return m.gripW.Get()
+			}),
+			style.Height(func() float32 {
+				if m == nil {
+					return gripRestHeight
+				}
+				return m.gripH.Get()
+			}),
+			style.Background(func() style.Color { return gripInk() }),
+		)
+		ui.Box().Style(style.Grow(1.1))
+	})
+}
+
+// resizePointer is the panel drag's state machine over the pointer's events:
+// a press begins the drag, the moves widen or fold the panel and dispatch the
+// geometry, and the release settles it. It replaced the per-frame Dragged
+// poll of the pre-1.0 API.
+func (l *Layout) resizePointer(frame Frame, ev ui.PointerEvent) {
+	m := l.motion
+	switch ev.Kind {
+	case ui.PointerPress:
+		if ev.Button != 0 {
+			return
+		}
+		if ev.Clicks == 2 {
+			if l.ports.Dispatch != nil {
+				width := frame.PanelWidth
+				if width <= 0 {
+					width = 248
+				}
+				l.ports.Dispatch(Action{Kind: PanelGeometryChanged, PanelOpen: true, PanelWidth: width, Surface: frame.Surface})
+			}
+			return
+		}
+		if m != nil {
+			m.gripHeld.Set(true)
+		}
+		l.gripSize(gripHeldWidth, gripHeldHeight, true)
+		l.dragging = true
+		l.dragWidth = 0
+		l.dragOpen = frame.PanelOpen
+		if frame.PanelOpen {
+			l.dragWidth = frame.PanelWidth
+		}
+		l.dragX = ev.Window.X
+	case ui.PointerMove:
+		if !l.dragging {
+			return
+		}
+		dx := ev.Window.X - l.dragX
+		l.dragX = ev.Window.X
+		l.panelDirect = true
 		if l.awaitingFinalEdge {
-			// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
-			px, _, _ := handle.PointerPosition()
-			if handle.Bounds().X+px >= frame.PanelWidth {
+			if ev.Window.X >= frame.PanelWidth {
 				l.awaitingFinalEdge = false
 				l.dragWidth = frame.PanelWidth
 				l.dragOpen = true
 				l.panelTransition = false
 				l.panelDirect = true
-			}
-			dx = 0
-		}
-		if !l.awaitingFinalEdge {
-			l.dragWidth += dx
-			minWidth, maxWidth := frame.PanelMinWidth, frame.PanelMaxWidth
-			if minWidth <= 0 {
-				minWidth = 224
-			}
-			if maxWidth < minWidth {
-				maxWidth = 440
-			}
-			foldAt, openAt := frame.PanelFoldAt, frame.PanelOpenAt
-			if foldAt <= 0 {
-				foldAt = 120
-			}
-			if openAt <= 0 {
-				openAt = 36
-			}
-			if l.dragOpen && l.dragWidth < foldAt {
-				l.dragOpen, l.dragWidth = false, 0
-			} else if !l.dragOpen && l.dragWidth >= openAt {
-				l.dragOpen, l.awaitingFinalEdge, l.dragWidth = true, true, frame.PanelWidth
-				l.panelTransition, l.panelDirect = true, false
-			}
-			if l.dragOpen {
-				width := min(max(l.dragWidth, minWidth), maxWidth)
-				if l.ports.Dispatch != nil {
-					l.ports.Dispatch(Action{Kind: PanelGeometryChanged, PanelOpen: l.dragOpen, PanelWidth: width, Surface: frame.Surface})
+				if m != nil {
+					m.panel.Animate(frame.PanelWidth, panelRevealAnimation)
 				}
-			} else if l.ports.Dispatch != nil {
+			}
+			return
+		}
+		l.dragWidth += dx
+		minWidth, maxWidth := frame.PanelMinWidth, frame.PanelMaxWidth
+		if minWidth <= 0 {
+			minWidth = 224
+		}
+		if maxWidth < minWidth {
+			maxWidth = 440
+		}
+		foldAt, openAt := frame.PanelFoldAt, frame.PanelOpenAt
+		if foldAt <= 0 {
+			foldAt = 120
+		}
+		if openAt <= 0 {
+			openAt = 36
+		}
+		if l.dragOpen && l.dragWidth < foldAt {
+			l.dragOpen, l.dragWidth = false, 0
+		} else if !l.dragOpen && l.dragWidth >= openAt {
+			l.dragOpen, l.awaitingFinalEdge, l.dragWidth = true, true, frame.PanelWidth
+			l.panelTransition, l.panelDirect = true, false
+		}
+		if l.dragOpen {
+			width := min(max(l.dragWidth, minWidth), maxWidth)
+			if m != nil {
+				m.panel.Jump(width)
+			}
+			if l.ports.Dispatch != nil {
+				l.ports.Dispatch(Action{Kind: PanelGeometryChanged, PanelOpen: l.dragOpen, PanelWidth: width, Surface: frame.Surface})
+			}
+		} else {
+			if m != nil {
+				m.panel.Jump(0)
+			}
+			if l.ports.Dispatch != nil {
 				l.ports.Dispatch(Action{Kind: PanelGeometryChanged, PanelOpen: false, PanelWidth: frame.PanelWidth, Surface: frame.Surface})
 			}
 		}
-	} else if l.dragging {
-		l.dragging, l.awaitingFinalEdge = false, false
-		l.dragWidth = 0
-		l.dragOpen = false
-		if !l.panelTransition {
-			l.panelDirect = false
+	case ui.PointerRelease, ui.PointerCancel:
+		if m != nil {
+			m.gripHeld.Set(false)
 		}
-	}
-	// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
-	if handle.DoubleClicked() && l.ports.Dispatch != nil {
-		width := frame.PanelWidth
-		if width <= 0 {
-			width = 248
-		}
-		l.ports.Dispatch(Action{Kind: PanelGeometryChanged, PanelOpen: true, PanelWidth: width, Surface: frame.Surface})
-	}
-	handle.Children(func() {
-		ui.Box().Style(style.Grow(0.9))
-		gripHeight, gripWidth, opacity := float32(8), float32(2), float32(0)
-		color := style.Palette.TextMuted
-		if held {
-			gripHeight, gripWidth, opacity = 56, 4, grip.Alpha(grip.Held)
-			color = style.Palette.Text
-			if !l.dragOpen {
-				// Pulling a folded panel out is louder than holding an open
-				// one, so it keeps its own opacity rather than the ramp's.
-				opacity = 0.95
-			}
-		} else if hovered {
-			gripHeight, gripWidth, opacity = 40, 3, grip.Alpha(grip.Hover)
-		}
-		// TODO(mygo 1.0): .Background(color.Alpha(opacity)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		capsule := ui.Box().Key("shell-panel-grip").Label("侧栏把手").Style(style.Radius(2), style.Background(color.Alpha(opacity)))
-		if held || l.gripHeld {
-			motion := ui.Animation{Spring: ui.SpringOptions{Duration: 220 * time.Millisecond, Bounce: 0.16}}
-			// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-			capsule.Width(capsule.AnimateTo("width", gripWidth, motion)).Height(capsule.AnimateTo("height", gripHeight, motion))
-			// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
-			if capsule.Settled("width") && capsule.Settled("height") {
-				l.gripHeld = false
-			}
+		if m != nil && m.gripHover.Peek() {
+			l.gripSize(gripHoverWidth, gripHoverHeight, false)
 		} else {
-			// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-			capsule.Width(capsule.Jump("width", gripWidth)).Height(capsule.Jump("height", gripHeight))
+			l.gripSize(gripRestWidth, gripRestHeight, true)
 		}
-		if held {
-			l.gripHeld = true
+		if l.dragging {
+			l.dragging, l.awaitingFinalEdge = false, false
+			l.dragWidth = 0
+			l.dragOpen = false
+			if !l.panelTransition {
+				l.panelDirect = false
+			}
 		}
-		ui.Box().Style(style.Grow(1.1))
-	})
+	}
 }

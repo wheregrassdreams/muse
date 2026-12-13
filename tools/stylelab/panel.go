@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/config"
@@ -62,52 +63,57 @@ func invalidate() {
 	window := lab.window
 	lab.mu.Unlock()
 	if window != nil && !window.IsDestroyed() {
+		// The view reads the font preference through a signal, so a repaint is
+		// enough: the chips follow fontSignal without rebuilding the card.
 		window.Invalidate()
 	}
 }
 
 // render draws the panel: a paper card on the window material, the four
 // targets under a header that closes it.
-func render(c *ui.Context) {
-	dark := c.Theme().Dark
+func render() {
+	c := ui.Current()
 	// The card is the whole window, rounded corners included; what falls
 	// outside its radius is the window material, not a second frame.
-	c.Root().Background(ui.Transparent)
-	card := ui.Column(c).Fill().Padding(cardPadding).Gap(12).
-		Background(theme.Paper(dark)).Radius(10).
-		Border(1, theme.PaperBorder(dark))
+	c.Root().Style(style.Background(style.Transparent))
+	// The lab is a development window whose paper follows the app's theme as
+	// it launches: the theme is read once on purpose, not followed.
+	dark := ui.Untrack(func() bool { return ui.Current().Theme().Dark })
+	card := ui.Column().Style(
+		style.Width(style.Fill), style.Height(style.Fill), style.Padding(cardPadding), style.Gap(12),
+		style.Background(theme.Paper(dark)), style.Radius(10),
+		style.BorderWidth(1), style.BorderColor(theme.PaperBorder(dark)),
+	)
 	card.Children(func() {
-		renderHeader(c, dark)
-		renderRows(c)
+		renderHeader(dark)
+		renderRows()
 	})
 }
 
 // renderHeader keeps the title and the close button on one line, with the
 // button 14 DIP from the card's right and top edge (12 minimum by design) and
 // vertically centred against the title.
-func renderHeader(c *ui.Context, dark bool) {
-	row := ui.Row(c).FillWidth().Height(24).AlignItems(ui.Center).Gap(8).DragWindow()
+func renderHeader(dark bool) {
+	row := ui.Row().Style(style.Width(style.Fill), style.Height(24), style.Align(style.Center), style.Gap(8)).DragWindow()
 	row.Children(func() {
 		// The labels step out of the pointer's way: the row is the drag
 		// handle, so a press on the title must reach it, while the close
 		// button beside them keeps its own press.
-		ui.Text(c, "Style Lab").FontSize(13).Bold().TextColor(theme.SidebarText(dark)).IgnoreInput(true)
-		ui.Spacer(c)
-		ui.Textf(c, "%d families", len(lab.families)).FontSize(10).TextColor(theme.SidebarIconQuiet(dark)).IgnoreInput(true)
-		closeButton(c, dark)
+		ui.Text("Style Lab").Style(style.FontSize(13), style.FontWeight(style.Bold), style.TextColor(theme.SidebarText(dark))).IgnoreInput(true)
+		ui.Spacer()
+		ui.Textf("%d families", len(lab.families)).Style(style.FontSize(10), style.TextColor(theme.SidebarIconQuiet(dark))).IgnoreInput(true)
+		closeButton(dark)
 	})
 }
 
 // closeButton follows the tab strip's close: a quiet × at rest, the full text
 // color over a soft hover fill. It is a ButtonBase because this is its own
 // window and taking the keyboard focus here cannot pull it from anything.
-func closeButton(c *ui.Context, dark bool) {
-	b := ui.ButtonBase(c).Size(24, 24).Shrink(0).Padding(0).Radius(6).
-		Label("Close Style Lab").Tooltip("Close Style Lab")
-	hovered := b.Hovered()
-	if hovered {
-		b.Background(c.Theme().SurfaceHover)
-	}
+func closeButton(dark bool) {
+	b := ui.ButtonBase().Style(
+		style.Width(24), style.Height(24), style.NoShrink(true), style.Padding(0), style.Radius(6),
+		style.Hover(style.Background(style.Palette.SurfaceHover)),
+	).Label("Close Style Lab").Tooltip("Close Style Lab").Group()
 	b.OnClick(func() {
 		lab.mu.Lock()
 		window := lab.window
@@ -117,70 +123,78 @@ func closeButton(c *ui.Context, dark bool) {
 		}
 	})
 	b.Children(func() {
-		tint := theme.SidebarIcon(dark)
-		if hovered {
-			tint = theme.SidebarText(dark)
-		}
-		ui.Icon(c, icons.Close()).Size(13, 13).TextColor(tint)
+		ui.Icon(icons.Close()).Style(
+			style.Width(13), style.Height(13),
+			style.TextColor(theme.SidebarIcon(dark)),
+			style.GroupHover(style.TextColor(theme.SidebarText(dark))),
+		)
 	})
 }
 
-func renderRows(c *ui.Context) {
-	lab.mu.Lock()
-	font := lab.font
-	lab.mu.Unlock()
-	dark := c.Theme().Dark
-	body := ui.Column(c).FillWidth().Gap(6)
+func renderRows() {
+	body := ui.Column().Style(style.Width(style.Fill), style.Gap(6))
 	body.Children(func() {
-		for _, s := range slots {
-			renderRow(c, s, s.get(font), dark)
+		for _, slot := range slots {
+			renderRow(slot)
 		}
 	})
 }
 
-func renderRow(c *ui.Context, s slot, choice *config.FontChoice, dark bool) {
-	theme := c.Theme()
-	line := ui.Row(c).FillWidth().Height(rowHeight).AlignItems(ui.Center).Gap(6)
+func renderRow(s slot) {
+	choice := func() config.FontChoice { return *s.get(lab.fontSignal.Get()) }
+	line := ui.Row().Style(style.Width(style.Fill), style.Height(rowHeight), style.Align(style.Center), style.Gap(6))
 	line.Children(func() {
-		ui.Text(c, s.label).FontSize(11).TextColor(theme.Text).Width(40)
-		chip(c, familyLabel(choice.Family), choice.Family, true, func() {
-			saveFont(func(f *config.Font) { cycleFamily(s.get(*f)) })
-			invalidate()
-		})
+		ui.Text(s.label).Style(style.FontSize(11), style.TextColor(style.Palette.Text), style.Width(40))
+		chip(
+			func() string { return familyLabel(choice().Family) },
+			func() string { return choice().Family },
+			true,
+			func() {
+				saveFont(func(f *config.Font) { cycleFamily(s.get(*f)) })
+				invalidate()
+			},
+		)
 		if !s.weighted {
 			// ui.Theme carries one family string, not a weight: a chip that
 			// cycled a value nothing reads would look live and do nothing.
-			dash := ui.Row(c).Width(48).Justify(ui.Center).AlignItems(ui.Center)
+			dash := ui.Row().Style(style.Width(48), style.Justify(style.Center), style.Align(style.Center))
 			dash.Children(func() {
-				ui.Text(c, "—").FontSize(11).TextColor(theme.TextMuted)
+				ui.Text("—").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 			})
 			return
 		}
-		chip(c, strconv.Itoa(choice.Weight), "", false, func() {
-			saveFont(func(f *config.Font) { cycleWeight(s.get(*f)) })
-			invalidate()
-		})
+		chip(
+			func() string { return strconv.Itoa(choice().Weight) },
+			nil,
+			false,
+			func() {
+				saveFont(func(f *config.Font) { cycleWeight(s.get(*f)) })
+				invalidate()
+			},
+		)
 	})
 }
 
 // chip is a clickable pill: the family name is drawn in the family itself, so
 // a row shows the face it would set and not just its name.
-func chip(c *ui.Context, label, family string, grow bool, onClick func()) {
-	theme := c.Theme()
-	body := ui.Row(c).Height(24).Padding(0, 8).Radius(6).
-		Justify(ui.Center).AlignItems(ui.Center).
-		Background(theme.SurfaceHover).Cursor(ui.CursorPointer)
+func chip(label func() string, family func() string, grow bool, onClick func()) {
+	body := ui.Row().Style(
+		style.Height(24), style.Padding(0, 8), style.Radius(6),
+		style.Justify(style.Center), style.Align(style.Center),
+		style.Background(style.Palette.SurfaceHover), style.Cursor(style.CursorPointer),
+	)
 	if grow {
-		body.Grow(1)
+		body.Style(style.Grow(1))
 	} else {
-		body.Width(48)
+		body.Style(style.Width(48))
 	}
 	body.OnClick(onClick)
 	body.Children(func() {
-		text := ui.Text(c, label).FontSize(10.5).TextColor(theme.Text)
-		if family != "" {
-			text.Font(family)
+		attrs := []style.Attr{style.FontSize(10.5), style.TextColor(style.Palette.Text)}
+		if family != nil {
+			attrs = append(attrs, style.Font(family))
 		}
+		ui.Text(label).Style(attrs...)
 	})
 }
 

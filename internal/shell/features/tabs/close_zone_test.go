@@ -16,12 +16,12 @@ type rect struct{ x, y float32 }
 
 // dragWith presses on from, moves to to, and releases there.
 func dragCloseZone(tester *ui.Tester, from, to rect) {
-	tester.Press(from.x, from.y)
+	tester.Press(ui.Point{X: from.x, Y: from.y}, 0)
 	for step := 1; step <= 4; step++ {
 		f := float32(step) / 4
-		tester.Move(from.x+(to.x-from.x)*f, from.y+(to.y-from.y)*f)
+		tester.MoveTo(ui.Point{X: from.x + (to.x-from.x)*f, Y: from.y + (to.y-from.y)*f})
 	}
-	tester.Release(to.x, to.y)
+	tester.Release(ui.Point{X: to.x, Y: to.y})
 }
 
 // Dropping a tab on the close-reference zone emits the tab's own close —

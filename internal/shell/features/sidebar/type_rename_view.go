@@ -65,10 +65,8 @@ func RenderTypeRenameEverywhere(model TypeRenameEverywhereModel, dispatch func(T
 	if c == nil || !model.Open {
 		return
 	}
-	open := model.Open
-	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	ui.Modal(&open, func() {
+	open := ui.NewSignal(model.Open)
+	ui.Dialog(open, func(panel ui.Element) {
 		ui.Column().Style(s.Width(480), s.Padding(20), s.Gap(12), s.Background(s.Palette.Background), s.Radius(12)).Children(func() {
 			ui.Text(i18n.TypeRenameEverywhereTitle()).Style(s.FontWeight(700))
 			ui.Text(model.OldLabel).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
@@ -86,18 +84,14 @@ func RenderTypeRenameEverywhere(model TypeRenameEverywhereModel, dispatch func(T
 				ui.Text(i18n.TypeRenameEverywhereNoReferences())
 			default:
 				ui.Text(i18n.TypeRenameEverywhereCount(model.Count))
-				draft := model.NewName
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep draft in a *ui.Signal and pass it
-				ui.TextInput(&draft).
+				draft := ui.NewSignal(model.NewName)
+				ui.TextInput(draft).
 					Placeholder(model.OldLabel).OnSubmit(func() {
-					dispatch(TypeRenameEverywhereAction{Kind: TypeRenameEverywhereConfirm, Name: draft})
+					dispatch(TypeRenameEverywhereAction{Kind: TypeRenameEverywhereConfirm, Name: draft.Get()})
+				}).OnChange(func() {
+					dispatch(TypeRenameEverywhereAction{Kind: TypeRenameEverywhereDraft, Name: draft.Get()})
 				}).Key("type-rename-everywhere-field").Style(s.Width(s.Fill)).Label(i18n.TypeRenameEverywhereNewName()).
 					AutoFocus()
-
-				// The host keeps the draft, so the next frame shows the text.
-				if draft != model.NewName {
-					dispatch(TypeRenameEverywhereAction{Kind: TypeRenameEverywhereDraft, Name: draft})
-				}
 			}
 			ui.Row().Style(s.Gap(8)).Children(func() {
 				switch {
@@ -108,10 +102,10 @@ func RenderTypeRenameEverywhere(model TypeRenameEverywhereModel, dispatch func(T
 					})
 				case model.Error != "":
 				case model.Result != "":
-					// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-					if model.UndoAvailable && ui.Button(i18n.TypeRenameUndo()).Clicked() {
-						dispatch(TypeRenameEverywhereAction{Kind: TypeRenameEverywhereUndo})
+					if model.UndoAvailable {
+						ui.Button(i18n.TypeRenameUndo()).OnClick(func() {
+							dispatch(TypeRenameEverywhereAction{Kind: TypeRenameEverywhereUndo})
+						})
 					}
 				case model.Count == 0:
 					ui.Button(i18n.TypeRenameEverywhereDisplayOnly()).OnClick(func() {
@@ -122,17 +116,19 @@ func RenderTypeRenameEverywhere(model TypeRenameEverywhereModel, dispatch func(T
 						dispatch(TypeRenameEverywhereAction{Kind: TypeRenameEverywhereConfirm, Name: model.NewName})
 					})
 				}
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if !model.Running && ui.Button(i18n.CommonClose()).Clicked() {
-					dispatch(TypeRenameEverywhereAction{Kind: TypeRenameEverywhereDismiss})
+				if !model.Running {
+					ui.Button(i18n.CommonClose()).OnClick(func() {
+						dispatch(TypeRenameEverywhereAction{Kind: TypeRenameEverywhereDismiss})
+					})
 				}
 			})
 		})
 	})
-	if !open {
-		dispatch(TypeRenameEverywhereAction{Kind: TypeRenameEverywhereDismiss})
-	}
+	ui.Effect(func() {
+		if !open.Get() {
+			dispatch(TypeRenameEverywhereAction{Kind: TypeRenameEverywhereDismiss})
+		}
+	})
 }
 
 func typeRenameProgress(model TypeRenameEverywhereModel) string {

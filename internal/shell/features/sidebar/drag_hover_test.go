@@ -25,10 +25,10 @@ func dragModel() ViewModel {
 // dragOver presses at from, moves in steps to to and stays pressed there: a
 // press that moved is a drag, and the steps let the strip judge each place.
 func dragOver(tester *ui.Tester, fromX, fromY, toX, toY float32) {
-	tester.Press(fromX, fromY)
+	tester.Press(ui.Point{X: fromX, Y: fromY}, 0)
 	for step := 1; step <= 4; step++ {
 		f := float32(step) / 4
-		tester.Move(fromX+(toX-fromX)*f, fromY+(toY-fromY)*f)
+		tester.MoveTo(ui.Point{X: fromX + (toX-fromX)*f, Y: fromY + (toY-fromY)*f})
 	}
 }
 
@@ -56,13 +56,13 @@ func TestADragPaintsNoHoverButItsDropTargetStillDoes(t *testing.T) {
 	rest := fill(collection)
 
 	// The pointer over a row is a hover, and shows its own fill.
-	tester.Move(collection.X+40, collection.Y+14)
+	tester.MoveTo(ui.Point{X: collection.X + 40, Y: collection.Y + 14})
 	tester.Frame()
 	hovered := fill(collection)
 	if hovered == rest {
 		t.Fatalf("a hovered row paints its resting fill %v", rest)
 	}
-	tester.Move(310, 620)
+	tester.MoveTo(ui.Point{X: 310, Y: 620})
 	tester.Frame()
 	if got := fill(collection); got != rest {
 		t.Fatalf("the row rests at %v, want %v", got, rest)
@@ -81,7 +81,7 @@ func TestADragPaintsNoHoverButItsDropTargetStillDoes(t *testing.T) {
 	// The folder the note would land in paints the drop: since the dashed
 	// overlay took the border's place, its low fill sits over the wash, so
 	// the target reads as neither its resting row nor a hover.
-	tester.Move(folder.X+40, folder.Y+14)
+	tester.MoveTo(ui.Point{X: folder.X + 40, Y: folder.Y + 14})
 	tester.Frame()
 	tester.Frame()
 	if got := fill(folder); got == rest {
@@ -91,9 +91,9 @@ func TestADragPaintsNoHoverButItsDropTargetStillDoes(t *testing.T) {
 		t.Fatalf("the row a drag carries paints %v, want its resting %v", got, rest)
 	}
 
-	tester.Release(folder.X+40, folder.Y+14)
+	tester.Release(ui.Point{X: folder.X + 40, Y: folder.Y + 14})
 	tester.Frame()
-	tester.Move(collection.X+40, collection.Y+14)
+	tester.MoveTo(ui.Point{X: collection.X + 40, Y: collection.Y + 14})
 	tester.Frame()
 	if got := fill(collection); got != hovered {
 		t.Fatalf("the row hovers again at %v, want %v", got, hovered)

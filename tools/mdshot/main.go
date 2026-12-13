@@ -39,9 +39,9 @@ func main() {
 
 	doc := markdown.Parse(string(src))
 	localFiles := platform.NewLocalImageFiles()
-	tt := ui.NewTester(func(c *ui.Context) {
-		markdownui.View(c, doc, markdownui.Options{LocalFiles: localFiles})
-	}, *width, *height)
+	tt := ui.NewTester(func() {
+		markdownui.View(doc, markdownui.Options{LocalFiles: localFiles})
+	}, float32(*width), float32(*height))
 	tt.SetDark(*dark)
 	tt.Frame()
 

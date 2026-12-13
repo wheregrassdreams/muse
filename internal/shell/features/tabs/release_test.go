@@ -83,7 +83,7 @@ func TestReleasingATabOutsideTheWindowOpensItElsewhere(t *testing.T) {
 	}
 	outsideX := float32(760)
 	dragTo(tester, beta.X+beta.W/2, beta.Y+beta.H/2, outsideX, beta.Y+beta.H/2)
-	tester.Release(outsideX, beta.Y+beta.H/2)
+	tester.Release(ui.Point{X: outsideX, Y: beta.Y + beta.H/2})
 	tester.Frame()
 
 	want := []Action{{Kind: OpenInNewWindow, TabID: "b", Path: "Notes/Beta.md"}}
@@ -116,7 +116,7 @@ func TestAWindowlessTabCannotBeTornOut(t *testing.T) {
 	}
 	outsideX := float32(760)
 	dragTo(tester, alpha.X+alpha.W/2, alpha.Y+alpha.H/2, outsideX, alpha.Y+alpha.H/2)
-	tester.Release(outsideX, alpha.Y+alpha.H/2)
+	tester.Release(ui.Point{X: outsideX, Y: alpha.Y + alpha.H/2})
 	tester.Frame()
 
 	if len(actions) != 0 {

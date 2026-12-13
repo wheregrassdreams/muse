@@ -58,10 +58,9 @@ func TestBrandNameMinReadableFitsAWordAndEllipsis(t *testing.T) {
 	var stem, ellipsis, label float32
 	tt := ui.NewTesterWith(func() {
 		c := ui.Current()
-		// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
-		stem, _ = c.MeasureText(0, ui.Span{Text: "tarn", Style: s.Of(s.FontSize(12), s.FontWeight(500))})
-		ellipsis, _ = c.MeasureText(0, ui.Span{Text: "…", Style: s.Of(s.FontSize(12), s.FontWeight(500))})
-		label, _ = c.MeasureText(0, ui.Span{Text: "muse-lab", Style: s.Of(s.FontSize(12), s.FontWeight(500))})
+		stem = c.ShapeText("tarn", s.Of(s.FontSize(12), s.FontWeight(500)), 0).Width
+		ellipsis = c.ShapeText("…", s.Of(s.FontSize(12), s.FontWeight(500)), 0).Width
+		label = c.ShapeText("muse-lab", s.Of(s.FontSize(12), s.FontWeight(500)), 0).Width
 	}, 10, 10, ui.TesterOptions{})
 	tt.Frame()
 	if got := stem + ellipsis; got > brandNameMinReadable {
@@ -88,7 +87,7 @@ func TestBrandRowKeepsTheActionClusterInsideTheRow(t *testing.T) {
 				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, sidebarTrailingPad(), 0, sidebarLeadingPad())).Children(func() {
 					brandRow(model, model.Labels, nil, func(Action) {})
 				})
-			}, width, 640, ui.TesterOptions{Dark: true})
+			}, float32(width), 640, ui.TesterOptions{Dark: true})
 			tt.Frame()
 
 			first, ok := tt.Find("Search")
@@ -141,7 +140,7 @@ func TestBrandRowKeepsItsContentInsideItsOwnBand(t *testing.T) {
 				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 					rects = brandRow(model, DefaultLabels(), nil, func(Action) {})
 				})
-			}, int(width), 200, ui.TesterOptions{Dark: true})
+			}, float32(width), 200, ui.TesterOptions{Dark: true})
 			tt.Frame()
 			parts := []struct {
 				name string

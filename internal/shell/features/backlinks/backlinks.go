@@ -410,7 +410,7 @@ func Render(model Model, state *pickerui.State, dispatch func(Action)) {
 	backdrop.OnClick(func() { dispatch(Action{Kind: Dismiss}) })
 	backdrop.Children(func() {
 		panel := pickerui.Render(frame(model, dispatch), state)
-		panel.MaxHeightPercent(90)
+		panel.Style(style.MaxHeight(style.Percent(90)))
 	})
 	backdrop.OverlayShortcut(0, ui.KeyEscape, func() {
 		dispatch(Action{Kind: Dismiss})

@@ -21,7 +21,7 @@ func dragTester(model ViewModel, width, height int) *ui.Tester {
 			dnd.Carries(note, dnd.Item{Kind: dnd.Note, ID: "notes/a.md", Label: "a"}, "tree")
 			Render(model, func(Action) {})
 		})
-	}, width, height, ui.TesterOptions{})
+	}, float32(width), float32(height), ui.TesterOptions{})
 }
 
 // TestANoteOverTheStripLightsNoPill: a drag is a move, not a hover. The strip
@@ -48,13 +48,13 @@ func TestANoteOverTheStripLightsNoPill(t *testing.T) {
 	bar := func() color.RGBA { return tester.Image().RGBAAt(690, 44) }
 	rest, restBar := pill(), bar()
 
-	tester.Move(beta.X+20, beta.Y+22)
+	tester.MoveTo(ui.Point{X: beta.X + 20, Y: beta.Y + 22})
 	tester.Frame()
 	hovered := pill()
 	if hovered == rest {
 		t.Fatalf("a hovered pill paints its resting fill %v", rest)
 	}
-	tester.Move(400, 110)
+	tester.MoveTo(ui.Point{X: 400, Y: 110})
 	tester.Frame()
 	if got := pill(); got != rest {
 		t.Fatalf("the pill rests at %v, want %v", got, rest)
@@ -73,9 +73,9 @@ func TestANoteOverTheStripLightsNoPill(t *testing.T) {
 		t.Fatalf("the strip shows no drop for the note over it: bar %v", got)
 	}
 
-	tester.Release(beta.X+20, beta.Y+22)
+	tester.Release(ui.Point{X: beta.X + 20, Y: beta.Y + 22})
 	tester.Frame()
-	tester.Move(beta.X+20, beta.Y+22)
+	tester.MoveTo(ui.Point{X: beta.X + 20, Y: beta.Y + 22})
 	tester.Frame()
 	if got := pill(); got != hovered {
 		t.Fatalf("the pill hovers again at %v, want %v", got, hovered)
@@ -118,17 +118,17 @@ func TestAReorderedTabStillShowsItsGap(t *testing.T) {
 	if got := gapPixels(); got == 0 {
 		t.Fatalf("the strip paints no gap while a pill is out of the flow, want %v", gap)
 	}
-	tester.Release(gamma.X+8, gamma.Y+gamma.H/2)
+	tester.Release(ui.Point{X: gamma.X + 8, Y: gamma.Y + gamma.H/2})
 	tester.Frame()
 }
 
 // dragOver presses at from, moves in steps to to and stays pressed there: a
 // press that moved is a drag, and the steps let the strip judge each place.
 func dragOver(tester *ui.Tester, fromX, fromY, toX, toY float32) {
-	tester.Press(fromX, fromY)
+	tester.Press(ui.Point{X: fromX, Y: fromY}, 0)
 	for step := 1; step <= 4; step++ {
 		f := float32(step) / 4
-		tester.Move(fromX+(toX-fromX)*f, fromY+(toY-fromY)*f)
+		tester.MoveTo(ui.Point{X: fromX + (toX-fromX)*f, Y: fromY + (toY-fromY)*f})
 	}
 }
 

@@ -136,7 +136,7 @@ func TestPreviewColumnAppearsAt720AndDropsBelow(t *testing.T) {
 			var state pickerui.State
 			tester := ui.NewTester(func() {
 				Render(model, &state, func(Action) {})
-			}, tc.width, 700)
+			}, float32(tc.width), 700)
 			tester.Frame()
 			_, hasColumn := tester.Find("Markdown · alpha/source.md")
 			if hasColumn != tc.column {

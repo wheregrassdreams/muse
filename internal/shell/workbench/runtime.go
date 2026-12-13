@@ -96,8 +96,10 @@ type RuntimeOptions struct {
 	TitleBarStyle        mygo.TitleBarStyle
 	TitleBarHeight       int
 	TrafficLightPosition *mygo.Point
-	// TrafficLightCentreY centres the window controls on a line instead of
-	// taking Y as their top edge; it wins when both are set.
+	// TrafficLightCentreY centred the window controls on a line instead of
+	// taking Y as their top edge. 1.0's WindowOptions has no centring value:
+	// TrafficLightPosition is the top-left corner and nothing else, so this
+	// is kept for callers and not forwarded.
 	TrafficLightCentreY float64
 	HideWindowButtons   bool
 	View                func()
@@ -262,7 +264,6 @@ func (r *Runtime) windowOptions(title string, content mygo.Content) mygo.WindowO
 		Content: content, Transparent: o.Transparent, Vibrancy: o.Vibrancy,
 		TitleBarStyle: o.TitleBarStyle, TitleBarHeight: o.TitleBarHeight,
 		TrafficLightPosition: o.TrafficLightPosition,
-		TrafficLightCentreY:  o.TrafficLightCentreY,
 		HideWindowButtons:    o.HideWindowButtons,
 		// The native inspector is compiled in unless the build says
 		// mygo_noinspector, and Auto resolves to mygo.IsDev(): a play build

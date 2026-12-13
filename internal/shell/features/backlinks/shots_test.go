@@ -96,7 +96,7 @@ func shotBacklinks(t *testing.T, model Model, width, height int, dark, cropped b
 	tester := ui.NewTesterWith(func() {
 		shotPage(dark)
 		Render(model, &state, func(Action) {})
-	}, width, height, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}, Dark: dark})
+	}, float32(width), float32(height), ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}, Dark: dark})
 	tester.SetScale(2)
 	tester.Frame()
 	img := tester.Image()
@@ -133,7 +133,7 @@ func shotSearch(t *testing.T, width, height int, dark bool) image.Image {
 	tester := ui.NewTesterWith(func() {
 		shotPage(dark)
 		handle.Render(view, nil)
-	}, width, height, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}, Dark: dark})
+	}, float32(width), float32(height), ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}, Dark: dark})
 	tester.SetScale(2)
 	tester.Frame()
 	img := tester.Image()
