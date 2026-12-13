@@ -7,7 +7,6 @@ import (
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/i18n"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
-	propertypanel "github.com/wheregrassdreams/tarn/internal/shell/features/properties"
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
 	tabs "github.com/wheregrassdreams/tarn/internal/shell/features/tabstrip"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
@@ -755,19 +754,12 @@ func (a *App) openImagePane(request workspaceui.PaneRequest) (hostingui.Handle, 
 	if a == nil || a.windowing.windows == nil {
 		return hostingui.Handle{}, errors.New("nativeui: workspace window host is unavailable")
 	}
-	// The metadata row projects from this pane's own path, not from the active
-	// document: a background picture pane must not wear the focused note's
-	// type or links. A relocate reopens the picture, so the closure asks the
-	// body for its current path.
 	var content *noteeditor.MediaContent
-	path := func() string {
-		if content != nil {
-			return content.Path()
-		}
-		return request.Path
-	}
 	var hasImage bool
-	content, hasImage = noteeditor.NewMediaContent(request.Path, a.storage.imageCache, a.storage.imageFiles, a.imagePageOptions(path), a.imageMediaCallbacks(request.PaneID, func() *noteeditor.MediaContent { return content }))
+	// The shell's main area draws the header, the metadata row and the body
+	// top for every content kind, so a media body is mounted with no page
+	// options of its own.
+	content, hasImage = noteeditor.NewMediaContent(request.Path, a.storage.imageCache, a.storage.imageFiles, noteeditor.Options{}, a.imageMediaCallbacks(request.PaneID, func() *noteeditor.MediaContent { return content }))
 	handle, err := a.windowing.windows.Open(content, hostingui.Placement{
 		Host: workspaceui.MainHost, Pane: hostingui.PaneID(request.PaneID), Layer: hostingui.PaneContent,
 	})
@@ -856,27 +848,6 @@ func (a *App) selectImageDocument(path string) {
 	}
 	if path != "" {
 		a.sidebar.selectedPath = path
-	}
-}
-
-// imagePageOptions is the page chrome a media body draws in: the note page's
-// top inset and the note's metadata component on the note's row. The app owns
-// the row's projection, so the editor surface never imports the properties
-// feature.
-func (a *App) imagePageOptions(path func() string) noteeditor.Options {
-	return noteeditor.Options{
-		TopInset:       func() float32 { return a.topInset() },
-		MetadataHeight: func() float32 { return propertypanel.MetadataRowHeight },
-		Metadata: func() {
-			propertypanel.RenderMetadataLine(propertypanel.ViewModel{
-				DocumentType:  i18n.MediaDocumentType(),
-				BacklinkCount: len(a.backlinkSourcesFor(path())),
-			}, func(action propertypanel.Action) {
-				if action.Kind == propertypanel.OpenBacklinks {
-					a.openLinks()
-				}
-			})
-		},
 	}
 }
 

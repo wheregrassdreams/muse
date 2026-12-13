@@ -210,13 +210,12 @@ type Action struct {
 // frame. The shell positions surfaces and owns the panel resize gesture; the
 // root supplies surface renderers and applies resulting geometry actions.
 type LayoutPorts struct {
-	Frame              func() Frame
-	RenderPanel        func(Surface)
-	RenderTabs         func()
-	DrawEditorJoin     func(ui.Element, float32, style.Color, float32)
-	RenderCanvas       func(ui.Rect, MainSurface)
-	RenderEditorHeader func()
-	RenderInspector    func()
+	Frame           func() Frame
+	RenderPanel     func(Surface)
+	RenderTabs      func()
+	DrawEditorJoin  func(ui.Element, float32, style.Color, float32)
+	RenderCanvas    func(ui.Rect, MainSurface)
+	RenderInspector func()
 	// InspectorOpen reports whether the optional right-hand pane is showing.
 	// The canvas gives up the seam's half only while it is, so the page keeps
 	// its full inset when there is no inspector to sit beside.
@@ -809,8 +808,9 @@ func (l *Layout) renderFlatCanvas(s canvasScaffold) {
 		return
 	}
 	// Browser-like strip above a flush editor. The window's band owns the
-	// strip here, so the canvas reserves its floor and the host paints it; the
-	// editor's own header moves below.
+	// strip here, so the canvas reserves its floor and the host paints it. The
+	// document header is the main area's first in-flow row, drawn by the
+	// canvas body, so this layer adds no row of its own.
 	outer := ui.Column().Key("shell-editor-canvas").Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0))
 	outer.Children(func() {
 		s.bandSpacer()
@@ -820,11 +820,6 @@ func (l *Layout) renderFlatCanvas(s canvasScaffold) {
 				l.ports.DrawEditorJoin(paper, 0, appearance.Paper(theme.Dark), 0)
 			}
 			paper.Children(func() {
-				band.Row(chrome.Spec{}).Style(style.Width(style.Fill)).Children(func() {
-					if l.ports.RenderEditorHeader != nil {
-						l.ports.RenderEditorHeader()
-					}
-				})
 				ui.Column().Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0)).Ref(l.canvas).Children(func() {
 					l.ports.RenderCanvas(pane, frame.Main)
 				})

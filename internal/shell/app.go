@@ -949,20 +949,11 @@ func (a *App) editorOptionsFor(path, source string) editorui.Options {
 	// not only the notes opened after it.
 	options.Edge = a.editorEdge
 	if markdown && a.features.properties != nil {
-		options.Header = func() { a.features.properties.RenderSummary() }
-		// The editor reserves the metadata row's height before the row has
-		// drawn once, so it is only claimed when there is a row to claim it:
-		// an empty row that gives its height back lifts the page a frame late.
-		// The panel's projection is about the focused document, so it answers
-		// only for that one; another pane's summary row arrives when it is
-		// configured on activation.
-		if a.documentPath() == path {
-			if facts := a.features.properties.MainFacts(); facts.Markdown && facts.SummaryRow {
-				options.HeaderHeight = propertypanel.MetadataRowHeight
-			}
-		}
-		// Visibility belongs to this document: its own frontmatter and the
-		// source-mode preference. Nothing about another surface can clear it.
+		// The header and the metadata row belong to the shell's main area
+		// now, so the editor body takes neither: only the frontmatter's own
+		// visibility is the body's to know. It belongs to this document: its
+		// own frontmatter and the source-mode preference. Nothing about
+		// another surface can clear it.
 		options.HideFrontmatter = !a.features.properties.IsSourceMode() && document.ValidFrontmatter(source)
 	}
 	return options
@@ -1425,7 +1416,7 @@ func (a *App) configureActiveNote(_ int) {
 	current.CursorFade, current.SmoothCursor, current.HideMouseCursor = settings.CursorFade, settings.SmoothCursor, settings.HideMouseCursor
 	current.SmoothPageJumps, current.SearchMatchPulse, current.VimYankFlash = settings.SmoothPageJumps, settings.SearchMatchPulse, settings.VimYankFlash
 	current.BaseDir, current.AssetRoot, current.CurrentPath, current.Code = settings.BaseDir, settings.AssetRoot, settings.CurrentPath, settings.Code
-	current.Header, current.HeaderHeight, current.HideFrontmatter = settings.Header, settings.HeaderHeight, settings.HideFrontmatter
+	current.HideFrontmatter = settings.HideFrontmatter
 	current.LinkRevision, current.LinkContext = settings.LinkRevision, settings.LinkContext
 	commands.PresentationCommands().Configure(current)
 }
@@ -1463,43 +1454,6 @@ func (a *App) hideMouseCursorPreference() bool {
 		return false
 	}
 	return a.features.settings.Runtime().Editor.HideMouseCursor
-}
-
-// editorTopTrim is how much of the reserved strip is given back to the page.
-const editorTopTrim float32 = 4
-
-// configureEditorTopInset reserves the strip the document header floats over.
-// The header is an overlay in both layouts, so the note starts below the
-// window's title bar instead of scrolling under it.
-func (a *App) configureEditorTopInset() {
-	c := ui.Current()
-	commands := a.noteEditor()
-	if commands == nil || commands.PresentationCommands() == nil || c == nil {
-		return
-	}
-	inset := a.topInset()
-	settings := commands.PresentationCommands().Settings()
-	if settings.TopInset == inset {
-		return
-	}
-	settings.TopInset = inset
-	commands.PresentationCommands().Configure(settings)
-}
-
-// topInset is where a page's first line starts under the chrome: the
-// header band, or a taller native title bar, one grid step trimmed so the
-// first line can sit a step under a header that floats over a transparent bar.
-// The note editor and the image page both read it here, so their first lines
-// stand on one line.
-func (a *App) topInset() float32 {
-	c := ui.Current()
-	inset := float32(editorHeaderH)
-	if c != nil {
-		if height := c.TitleBar().Get().Height; height > inset {
-			inset = height
-		}
-	}
-	return max(inset-editorTopTrim, 0)
 }
 
 func (a *App) saveEditorImage(data []byte, ext string) (string, error) {
@@ -1704,14 +1658,29 @@ func (a *App) onMain(fn func()) {
 }
 
 // notice records short-lived shell feedback. The shell overlay reads this
-// value from the root's frame snapshot.
+// value from the root's frame snapshot, and the main area's header reads it
+// from the current surface's status signal.
 func (a *App) notice(message string) {
 	if a == nil || message == "" {
 		return
 	}
 	a.statusLine.text = message
 	a.statusLine.at = time.Now()
+	a.setHeaderStatus(message)
 	a.invalidate()
+}
+
+// setHeaderStatus publishes the shell's notice to the current surface's
+// header. A signal write updates the header's state cluster alone, so the
+// status text changes without the body or the header's controls being rebuilt.
+func (a *App) setHeaderStatus(text string) {
+	commands := a.noteEditor()
+	if commands == nil {
+		return
+	}
+	if reads, ok := commands.(noteeditor.HeaderReadCommands); ok {
+		reads.SetHeaderStatus(text)
+	}
 }
 
 func (a *App) openSettings() {

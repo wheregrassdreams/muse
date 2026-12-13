@@ -293,3 +293,46 @@ func TestNoteMetadataRowSitsInTheShellNotTheEditor(t *testing.T) {
 		t.Fatalf("the editor still reserves a header inset %.1f; the shell owns the top", got)
 	}
 }
+
+// TestNoticeReachesTheHeaderStatusWithoutRemakingTheBody: the shell's notice
+// path publishes through the current surface's status signal, so the header
+// text changes on the next frame while the body and the header's controls are
+// the same nodes they were.
+func TestNoticeReachesTheHeaderStatusWithoutRemakingTheBody(t *testing.T) {
+	a, tt := shellNoteApp(t, "# Notice\n\nA body line.\n")
+	editor, ok := tt.Find(i18n.DocumentDefaultLabel())
+	if !ok {
+		t.Fatalf("no editor body; texts=%q", tt.Texts())
+	}
+	header, ok := tt.Find(i18n.ToolbarBack())
+	if !ok {
+		t.Fatalf("no document header; texts=%q", tt.Texts())
+	}
+	const notice = "已保存"
+	if tt.HasText(notice) {
+		t.Fatalf("the status text is already showing; texts=%q", tt.Texts())
+	}
+
+	remakes := len(tt.Remakes())
+	a.notice(notice)
+	tt.Frame()
+
+	if !tt.HasText(notice) {
+		t.Fatalf("the notice did not reach the header status; texts=%q", tt.Texts())
+	}
+	if after, ok := tt.Find(i18n.DocumentDefaultLabel()); !ok || after != editor {
+		t.Fatalf("the notice rebuilt/moved the editor body: %+v -> %+v", editor, after)
+	}
+	if after, ok := tt.Find(i18n.ToolbarBack()); !ok || after != header {
+		t.Fatalf("the notice rebuilt/moved the header controls: %+v -> %+v", header, after)
+	}
+	// Only the header's state cluster may remake: anything else would mean the
+	// notice went through a rebuild rather than the status signal.
+	newRemakes := tt.Remakes()[remakes:]
+	if len(newRemakes) != 1 {
+		t.Fatalf("the notice made %d remakes, want the header's state cluster alone: %+v", len(newRemakes), newRemakes)
+	}
+	if r := newRemakes[0]; r.Cause != ui.RemakeRead || !strings.Contains(r.At, "editor/surface/header.go") {
+		t.Fatalf("the notice remade %s (%s), not the header's status cluster", r.At, r.Cause)
+	}
+}

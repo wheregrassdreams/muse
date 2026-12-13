@@ -28,7 +28,6 @@ type Composition struct {
 	RenderTabs         func()
 	DrawEditorJoin     func(ui.Element, float32, s.Color, float32)
 	RenderCanvas       func(ui.Rect, MainSurface)
-	RenderEditorHeader func()
 	RenderInspector    func()
 	InspectorOpen      func() bool
 	InspectorPlacement func() InspectorTogglePlacement
@@ -57,7 +56,6 @@ func NewWorkbenchHost(composition Composition) *WorkbenchHost {
 		RenderTabs:         composition.RenderTabs,
 		DrawEditorJoin:     composition.DrawEditorJoin,
 		RenderCanvas:       composition.RenderCanvas,
-		RenderEditorHeader: composition.RenderEditorHeader,
 		RenderInspector:    composition.RenderInspector,
 		InspectorOpen:      composition.InspectorOpen,
 		InspectorPlacement: composition.InspectorPlacement,
