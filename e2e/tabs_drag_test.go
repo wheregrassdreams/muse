@@ -14,9 +14,9 @@ import (
 
 func TestE2ETabDragReorders(t *testing.T) {
 	dir := t.TempDir()
-	for _, item := range []struct{ name, title string }{{"alpha", "TabAlpha"}, {"beta", "TabBeta"}, {"gamma", "TabGamma"}} {
-		body := "---\ntitle: " + item.title + "\n---\n\n# " + item.name + "\n\nbody\n"
-		if err := os.WriteFile(filepath.Join(dir, item.name+".md"), []byte(body), 0o644); err != nil {
+	for _, name := range []string{"tab-alpha", "tab-beta", "tab-gamma"} {
+		body := "body\n"
+		if err := os.WriteFile(filepath.Join(dir, name+".md"), []byte(body), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -24,7 +24,7 @@ func TestE2ETabDragReorders(t *testing.T) {
 	app.SetWorkspace(dir)
 	tt := ui.NewTester(app.View, 1200, 800)
 	tt.Frame()
-	for _, name := range []string{"alpha", "beta", "gamma"} {
+	for _, name := range []string{"tab-alpha", "tab-beta", "tab-gamma"} {
 		app.ClickTreeRow(t, tt, name)
 		tt.Frame()
 	}
@@ -32,11 +32,11 @@ func TestE2ETabDragReorders(t *testing.T) {
 		t.Fatalf("close sidebar: %v", err)
 	}
 	tt.Frame()
-	r, ok := tt.Find("alpha")
+	r, ok := tt.Find("tab-alpha")
 	if !ok {
 		t.Fatal("alpha tab not found")
 	}
-	target, ok := tt.Find("gamma")
+	target, ok := tt.Find("tab-gamma")
 	if !ok {
 		t.Fatal("gamma tab not found")
 	}
@@ -50,7 +50,7 @@ func TestE2ETabDragReorders(t *testing.T) {
 	tt.Release(to)
 	tt.Frame()
 	got := app.TabOrder()
-	want := []string{"beta", "gamma", "alpha"}
+	want := []string{"tab-beta", "tab-gamma", "tab-alpha"}
 	if len(got) != len(want) {
 		t.Fatalf("tabs = %v, want %v", got, want)
 	}
