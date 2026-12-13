@@ -1318,3 +1318,95 @@ mainarea.MetadataRow
 
 **Page 不是最佳命名；它应该被降级为 `MainDress=Card` 的视觉描述，而不是主内容容器。**  
 主内容统一叫 `MainArea`，下有 `MainHeader/MainMetadata/MainBody`；image/overview 只是 body。
+
+## 18. 业界命名调研
+
+### 18.1 主内容区
+
+| 产品/框架 | 主内容区叫法 | 备注 |
+| --- | --- | --- |
+| VS Code | `Editor` / `EditorPart` / `EditorGroup` | Workbench Parts：Title Bar、Activity Bar、Side Bar、Editor、Panel、Status Bar |
+| Qt | `centralWidget` | `QMainWindow` 的中央区域；toolbar/dock 在四周 |
+| libadwaita / GTK | `content` | `AdwNavigationSplitView` 的 `sidebar` + `content`；`AdwHeaderBar` 是标题栏 |
+| SwiftUI | `content` / `detail` | `NavigationSplitView(sidebar:content:detail:)` |
+| Web / ARIA | `main` | `<main>` 是 primary content landmark；CSS grid area 也常用 `main` |
+| Zed | `workspace` / `pane` / `item` | workspace 含 pane、tab、dock |
+| Obsidian | `workspace` / `leaf` / `view` | workspace 管 splits、leaves、views |
+| 设计工具（Figma 等） | `canvas` | 画布，不是文档页 |
+
+观察：
+
+- **Page** 基本只用于文档/网页分页，不用于桌面应用主内容区；
+- `EditorPart` 是编辑器中心化命名，不适合 overview/image；
+- `centralWidget` 是 Qt 特有；
+- `content` 在 GTK/SwiftUI 中最常见；
+- `main` 在 Web/ARIA/CSS 中最标准；
+- `workspace` 通常指更大的整体，不是单个内容区；
+- `canvas` 适合设计工具，不适合文档/图片/overview 混合。
+
+### 18.2 title bar 相关
+
+| 概念 | 常见叫法 |
+| --- | --- |
+| 标题栏 | `TitleBar`（VS Code/Electron）、`HeaderBar`（GTK/libadwaita）、`Toolbar`/`titlebar`（AppKit） |
+| tab 行 | `TabStrip`（Chrome/VS Code）、`TabView`（AppKit） |
+| 左侧栏 | `SideBar`（VS Code）、`sidebar`（SwiftUI/GTK）、`Dock`（Zed）、`Tool Window`（JetBrains）、`Navigator`（Xcode） |
+| 底部/辅助面板 | `Panel`（VS Code）、`bottom dock`（Zed）、`Debug Area`（Xcode） |
+| macOS 窗口按钮 | `traffic lights`（Electron/Apple 社区） |
+| Windows 窗口按钮 | `caption buttons` / `caption controls`（Win32/AppWindowTitleBar） |
+| 可拖区域 | `drag region`（Windows/Electron） |
+| 控件避让 | `titleBarOverlay`（Electron Windows）、`ControlsLeft/Right`（mygo） |
+
+### 18.3 buffer
+
+`Buffer` 在编辑器领域是**数据**：
+
+- Emacs buffer；
+- Vim/Neovim buffer；
+- VS Code 的 text model / document；
+- Zed 的 buffer。
+
+它不表示窗口主内容区。image/overview 没有 buffer。
+
+### 18.4 对命名的结论
+
+1. **Page 不适合作为主内容容器**：业界没有这个用法，且 image/overview 不是纸页。
+2. **Buffer 不适合**：它是数据，不是视图。
+3. **MainArea 是合理的消歧名，但不是最通用**：
+   - 更通用的是 `Content` / `ContentArea` / `Main` / `centralWidget` / `EditorPart`；
+   - 我们没有选 `Content`，因为和 editor `Content` 类型冲突；
+   - 没有选 `Main`，因为 Go `main` 语义和单独类型名太泛；
+   - `MainArea` 明确“主内容区域”，与 `Sidebar` 对称。
+4. 如果更贴近业界，可用：
+   - `ContentArea`（最像 GTK/SwiftUI）；
+   - `CentralArea`（最像 Qt）；
+   - `EditorPart`（只在编辑器中心化时可接受，不推荐）。
+5. title bar 用 `TitleBar` / `TitleLayout` / `TabStrip` / `SideBar` / `Panel`，与业界一致；平台控件用 `SystemControls`，避免 `caption`/`traffic lights` 进入通用契约。
+
+### 18.5 最终建议
+
+保持：
+
+```
+WorkspaceLayout
+MainArea / MainHeader / MainMetadata / MainBody
+MainMode / MainDress / MainFrame / MainSpec
+TitleLayout / TitleSlot / TabStripDock
+LeadingSystem / TrailingSystem / LeadingApp / TrailingApp
+SidebarFrame / SidebarContent
+```
+
+如果团队更看重“业界最常见”，把 `MainArea` 换成 `ContentArea` 即可；两者都不影响组件边界。`Page` 和 `Buffer` 不建议作为主内容容器名。
+
+### 18.6 参考
+
+- VS Code Workbench Parts：<https://github.com/microsoft/vscode/blob/main/src/vs/workbench/services/layout/browser/layoutService.ts>
+- Qt `QMainWindow::centralWidget`：<https://doc.qt.io/qt-6/qmainwindow.html>
+- libadwaita `NavigationSplitView` sidebar/content：<https://gnome.pages.gitlab.gnome.org/libadwaita/doc/main/class.NavigationSplitView.html>
+- SwiftUI `NavigationSplitView`：<https://developer.apple.com/documentation/swiftui/navigationsplitview>
+- ARIA `main` landmark：<https://www.w3.org/WAI/ARIA/apg/patterns/landmarks/examples/main.html>
+- Windows title bar customization（caption controls / drag region）：<https://learn.microsoft.com/windows/apps/develop/title-bar>
+- Electron window customization（traffic lights / titleBarOverlay）：<https://www.electronjs.org/docs/latest/tutorial/window-customization>
+- Chrome tab strip design：<https://chromium.googlesource.com/chromium/src/+/main/docs/ui/views/tab_strip.md>
+- Zed workspace/panes：<https://zed.dev/docs/>
+- Obsidian Workspace API（splits/leaves/views）：<https://docs.obsidian.md/Reference/TypeScript+API/Workspace>
