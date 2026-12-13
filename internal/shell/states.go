@@ -34,8 +34,11 @@ type panelState struct {
 	headerFadeCache edgefade.FadeCache
 	themeApplied    int
 
-	// paneRect is the content pane the last first-window frame laid its canvas
-	// out in. The shell measures it; nothing derives a canvas from the window.
+	// paneRect is the page column inside the content pane, measured after
+	// layout by the canvas that painted it (LayoutPorts.PageBounds): the card's
+	// canvas below the tabs and inside its seams. The content pane handed to
+	// the feature renderers is layout.Output's; this is the smaller page rect
+	// the shell keeps for its anchors and the overlay clamp.
 	paneRect ui.Rect
 	// drawn is the page surface the canvas actually drew in the last
 	// frame: the value the shell handed down, not a second decision. Layout

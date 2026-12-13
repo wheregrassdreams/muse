@@ -55,13 +55,19 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 				a.renderPanelSurface(shellui.SurfaceAgent, func() { a.agentState.host.Render() })
 			},
 		},
-		// The canvas is laid out against the content pane the shell hands it,
-		// never against the window: a zero or stale pane would otherwise let
-		// feature content size itself to the whole window.
-		RenderCanvas: func(pane ui.Rect, page shellui.MainSurface) {
-			if session == nil {
-				a.panelState.paneRect = pane
+		// The canvas is laid out against the content pane layout.Output gives
+		// the frame it composes in, never against the window: a zero or stale
+		// pane would otherwise let feature content size itself to the whole
+		// window.
+		PageBounds: func(page ui.Rect) {
+			// A zero box is a frame with no page on screen (a closing window,
+			// the canvas scope not yet laid out): keep the last real page
+			// rather than lose the anchor it gave.
+			if session == nil && page.W > 0 && page.H > 0 {
+				a.panelState.paneRect = page
 			}
+		},
+		RenderCanvas: func(pane ui.Rect, page shellui.MainSurface) {
 			if a.workspaceRev == nil {
 				a.renderEditorCanvas(pane, page, session)
 				return

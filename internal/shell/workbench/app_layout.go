@@ -215,11 +215,16 @@ type Action struct {
 // frame. The shell positions surfaces and owns the panel resize gesture; the
 // root supplies surface renderers and applies resulting geometry actions.
 type LayoutPorts struct {
-	Frame           func() Frame
-	RenderPanel     func(Surface)
-	RenderTabs      func()
-	DrawEditorJoin  func(ui.Element, float32, style.Color, float32)
-	RenderCanvas    func(ui.Rect, MainSurface)
+	Frame          func() Frame
+	RenderPanel    func(Surface)
+	RenderTabs     func()
+	DrawEditorJoin func(ui.Element, float32, style.Color, float32)
+	RenderCanvas   func(ui.Rect, MainSurface)
+	// PageBounds reports the page column the features were built in after
+	// layout: the canvas inside the card's tabs and seams. It is the rect the
+	// application keeps as its page/pane bookkeeping, distinct from the
+	// content pane the renderers receive (layout.Output.PaneArea).
+	PageBounds      func(ui.Rect)
 	RenderInspector func()
 	// InspectorOpen reports whether the optional right-hand pane is showing.
 	// The canvas gives up the seam's half only while it is, so the page keeps
@@ -243,15 +248,7 @@ type LayoutPorts struct {
 }
 
 type Layout struct {
-	// canvas and homeCanvas are the columns the canvas content is built in,
-	// one per canvas kind. Their committed bounds are the content pane of the
-	// frame: the window less the sidebar and the tab band. Ports receive that
-	// rect instead of the window's, so a canvas can never be laid out against
-	// the window by accident, and the first frame of a kind (no bounds yet)
-	// falls back to the pane rather than to the window.
-	canvas     *ui.Element
-	homeCanvas *ui.Element
-	ports      LayoutPorts
+	ports LayoutPorts
 	// sidebar owns this window's open/width/reveal/surface and the divider
 	// drag. The layout only computes rects from the widths it reports.
 	sidebar *sidebarhost.Host
@@ -304,7 +301,7 @@ func NewLayout(ports LayoutPorts) *Layout {
 			Kind: PanelGeometryChanged, PanelOpen: state.Open, PanelWidth: state.Width,
 		})
 	}
-	l := &Layout{ports: ports, canvas: &ui.Element{}, homeCanvas: &ui.Element{}}
+	l := &Layout{ports: ports}
 	l.sidebar = sidebarhost.New(cfg)
 	return l
 }
@@ -395,20 +392,15 @@ func (l *Layout) Render() {
 	// the content this frame places must not be remade per reveal frame. The
 	// host's own Render follows the readers that move the band, so the toggles
 	// and the strip still track a resize or a fold; only this composition
-	// reads the numbers once. Size is read above, so a resize still runs the
-	// view.
+	// reads the numbers once. The sidebar and inspector are placed from it.
 	out := ui.Untrack(func() layout.Output { return l.chrome.Geometry() })
-	// The pane is layout's own rect for this frame, computed from the same
-	// host reveals the canvas builds in. Features never see the previous
-	// frame's committed bounds, so a canvas that appears, moves or gives up
-	// the inspector's column is laid out correctly on its first frame.
-	// The canvas keeps the committed pane once it has one: that rect carries
-	// the card's seams. A fresh window falls back to the pane layout.Output
-	// computes from the same reveal, never to the window's own rect.
-	pane := l.contentPane(frame, out)
+	// The canvas and the overlays each compose in their own scope
+	// (followPane): they hand the features the pane of the frame they build
+	// in, so a resize moves those rects on its own frame and a canvas that
+	// appears or gives up the inspector's column is never a frame behind.
 	row.Children(func() {
 		l.renderSidebar(frame, out)
-		l.renderCanvas(frame, pane, band, inspectorSpan, out)
+		l.renderCanvas(frame, band, inspectorSpan, out)
 		l.renderInspector(band, out)
 	})
 	// One retained band: the background, the drag regions, both toggles and the
@@ -417,7 +409,9 @@ func (l *Layout) Render() {
 	// with them docked in the page header it contributes only the toggles.
 	l.renderChromeBand(out)
 	if l.ports.RenderOverlays != nil {
-		l.ports.RenderOverlays(pane)
+		l.followPane(out, func(live layout.Output) {
+			l.ports.RenderOverlays(l.contentPane(live))
+		})
 	}
 	// Features can call SetTheme while building their content; MyGo then resets
 	// the root background to that theme's opaque background. Reapply the window
@@ -580,39 +574,11 @@ func inspectorProgress(sheetWidth, full float32) float32 {
 }
 
 // contentPane is the rect the canvas content occupies this frame, in window
-// coordinates: x starts after the sidebar, never at the window's edge while the
-// panel is open. The bound column carries the real insets (the card's inset and
-// border, the tab band); until it has been laid out once, layout.Output's pane
-// — computed from the same reveal — stands in for it, never the window.
-func (l *Layout) contentPane(frame Frame, out layout.Output) ui.Rect {
-	c := ui.Current()
-	width, height := float32(0), float32(0)
-	if c != nil {
-		// The pane is a fallback for the frame the canvas has not been laid
-		// out in yet: the size is read once here, not followed.
-		if size := c.Size().Get(); size.Width > 0 && size.Height > 0 {
-			width, height = size.Width, size.Height
-		}
-	}
-	canvas := l.canvas
-	if frame.Main.Kind == Overview {
-		canvas = l.homeCanvas
-	}
-	var pane ui.Rect
-	if canvas != nil {
-		pane = canvas.Bounds()
-	}
-	if pane.W > 0 && pane.H > 0 {
-		return pane
-	}
-	// The fallback is layout.Output's pane, computed from the host's reveal:
-	// the frame's target is never used to place content, so a first frame
-	// during a reveal cannot hand the canvas the wrong column.
-	left := out.PaneArea.X
-	if width <= 0 {
-		width = 800
-	}
-	return ui.Rect{X: left, W: max(width-left, 0), H: height}
+// coordinates: layout.Output's pane for the same frame. Features never see the
+// previous frame's committed bounds, so a canvas that appears, moves or gives
+// up the inspector's column is laid out correctly on its first frame.
+func (l *Layout) contentPane(out layout.Output) ui.Rect {
+	return out.PaneArea
 }
 
 // canvasScaffold is the chrome one canvas frame shares: the strip row, and the
@@ -709,10 +675,36 @@ func (s canvasScaffold) underBand(top float32, buildBody func()) {
 	})
 }
 
-func (l *Layout) renderCanvas(frame Frame, pane ui.Rect, band chrome.Frame, sheetSpan float32, out layout.Output) {
+func (l *Layout) renderCanvas(frame Frame, band chrome.Frame, sheetSpan float32, out layout.Output) {
 	if l.ports.RenderCanvas == nil {
 		return
 	}
+	// The canvas is composed in its own scope so the pane it hands the
+	// features is the layout output of the frame it composes in, not the
+	// output the view was first built with.
+	l.followPane(out, func(live layout.Output) {
+		l.renderCanvasBody(frame, band, sheetSpan, live)
+	})
+}
+
+// followPane runs build in a scope that follows the window's size: a resize
+// reruns it on the frame the size moves, and the geometry is then read afresh
+// so the pane build receives is layout.Output's for that same frame. Only the
+// size is tracked: a sidebar reveal moves the columns through their own
+// bindings and must not remake the feature content beside them.
+func (l *Layout) followPane(out layout.Output, build func(layout.Output)) {
+	ui.Dynamic(func() {
+		live := out
+		if c := ui.Current(); c != nil {
+			c.Size().Get()
+			live = ui.Untrack(func() layout.Output { return l.chrome.Geometry() })
+		}
+		build(live)
+	})
+}
+
+func (l *Layout) renderCanvasBody(frame Frame, band chrome.Frame, sheetSpan float32, out layout.Output) {
+	pane := l.contentPane(out)
 	// The band's leading inset is layout's: the content clears the native
 	// controls while the panel has not reached them, and the panel's own edge
 	// owns that space once it has. The strip row and the flat sheet's row read
@@ -740,6 +732,18 @@ func (l *Layout) renderCanvas(frame Frame, pane ui.Rect, band chrome.Frame, shee
 	default:
 		l.renderCardCanvas(scaffold)
 	}
+}
+
+// observeCanvas reports the page column after layout: the canvas the features
+// were built in, inside the card's tabs and seams. The application keeps that
+// rect as its page pane; the renderers themselves receive layout.Output's
+// content pane, which is the column the whole canvas occupies. The callback
+// runs at paint time, so the rect is the frame that is on screen.
+func (l *Layout) observeCanvas(el ui.Element) ui.Element {
+	if l.ports.PageBounds != nil {
+		el.DrawOver(func(_ *ui.Painter, r ui.Rect) { l.ports.PageBounds(r) })
+	}
+	return el
 }
 
 // renderHomeCanvas builds one canvas mode's body on the frame's band. The mode decides
@@ -771,8 +775,7 @@ func (l *Layout) renderHomeCanvas(s canvasScaffold) {
 			s.stripRow(style.Color{}, top, trafficInset+top)
 		}
 		underBand(0, func() {
-			ui.Column().Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0), s.seamPadding()).
-				Ref(l.homeCanvas).Children(func() {
+			l.observeCanvas(ui.Column().Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0), s.seamPadding())).Children(func() {
 				l.ports.RenderCanvas(pane, frame.Main)
 			})
 		})
@@ -804,7 +807,7 @@ func (l *Layout) renderFlatCanvas(s canvasScaffold) {
 								ui.Spacer()
 							}
 						})
-						ui.Column().Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0)).Ref(l.canvas).Children(func() {
+						l.observeCanvas(ui.Column().Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0))).Children(func() {
 							l.ports.RenderCanvas(pane, frame.Main)
 						})
 					})
@@ -826,7 +829,7 @@ func (l *Layout) renderFlatCanvas(s canvasScaffold) {
 				l.ports.DrawEditorJoin(paper, 0, appearance.Paper(theme.Dark), 0)
 			}
 			paper.Children(func() {
-				ui.Column().Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0)).Children(func() {
+				l.observeCanvas(ui.Column().Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0))).Children(func() {
 					l.ports.RenderCanvas(pane, frame.Main)
 				})
 			})
@@ -890,7 +893,7 @@ func (l *Layout) renderCardCanvas(s canvasScaffold) {
 								}
 							})
 						}
-						ui.Column().Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0)).Ref(l.canvas).Children(func() {
+						l.observeCanvas(ui.Column().Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0))).Children(func() {
 							l.ports.RenderCanvas(pane, frame.Main)
 						})
 					})

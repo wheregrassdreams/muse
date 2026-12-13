@@ -1,14 +1,17 @@
 package shell
 
 import (
+	"fmt"
 	"testing"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-// TestCanvasIsLaidOutAgainstTheContentPane: the canvas port and the overlays
-// receive the pane's rect, on the first frame and after, with the panel open
+// TestCanvasIsLaidOutAgainstTheContentPane: the canvas and the overlays
+// receive layout.Output.PaneArea, on the frame they compose in. The first
+// frame of a mount and the first frame after a resize are both sampled: the
+// rect must be that frame's pane, never the previous one, with the panel open
 // and folded. A canvas never sees the window's own rect while the sidebar is
 // open, which is what let feature content size itself to the window.
 func TestCanvasIsLaidOutAgainstTheContentPane(t *testing.T) {
@@ -21,10 +24,19 @@ func TestCanvasIsLaidOutAgainstTheContentPane(t *testing.T) {
 		{"home-open", true, true, 248},
 		{"editor-open", true, false, 248},
 		{"home-folded", false, true, 248},
+		{"editor-folded", false, false, 248},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			var canvasRects, overlayRects []ui.Rect
-			layout := NewLayout(LayoutPorts{
+			var canvasRects, overlayRects, pageRects []ui.Rect
+			var lagging []string
+			var layout *Layout
+			sample := func(kind string, pane ui.Rect) {
+				want := ui.Untrack(func() ui.Rect { return layout.Chrome().Geometry().PaneArea })
+				if pane != want {
+					lagging = append(lagging, fmt.Sprintf("%s got %+v, layout says %+v", kind, pane, want))
+				}
+			}
+			layout = NewLayout(LayoutPorts{
 				Sidebar: testSidebar(tc.open, tc.panel),
 				Frame: func() Frame {
 					page := MainSurface{}
@@ -34,38 +46,95 @@ func TestCanvasIsLaidOutAgainstTheContentPane(t *testing.T) {
 					return Frame{Main: page}
 				},
 				RenderCanvas: func(pane ui.Rect, _ MainSurface) {
+					sample("canvas", pane)
 					canvasRects = append(canvasRects, pane)
 					ui.Box().Key("canvas-probe").Label("canvas-probe").Style(s.Width(s.Fill), s.Height(s.Fill))
 				},
 				RenderOverlays: func(pane ui.Rect) {
+					sample("overlays", pane)
 					overlayRects = append(overlayRects, pane)
+				},
+				PageBounds: func(page ui.Rect) {
+					pageRects = append(pageRects, page)
 				},
 			})
 			tester := ui.NewTester(layout.Render, 1200, 800)
 			tester.Frame()
-			tester.Frame()
-			if len(canvasRects) < 2 || len(overlayRects) < 2 {
-				t.Fatalf("canvas/overlay frames = %d/%d", len(canvasRects), len(overlayRects))
+			if len(canvasRects) == 0 || len(overlayRects) == 0 {
+				t.Fatalf("the mount frame built no canvas: canvas=%d overlays=%d", len(canvasRects), len(overlayRects))
 			}
-			want := ui.Rect{X: tc.panel, W: 1200 - tc.panel}
-			if !tc.open {
-				// A folded panel's pane is the window, and the canvas has to
-				// leave room for the traffic lights rather than start at 0.
-				want = ui.Rect{X: 0, W: 1200}
+			mounted := canvasRects[0]
+			if mounted.W <= 0 || mounted.H <= 0 {
+				t.Fatalf("the mount canvas is empty: %+v", mounted)
 			}
-			for i, pane := range canvasRects {
-				if pane.W <= 0 || pane.X < want.X-0.5 || pane.W > want.W+0.5 {
-					t.Fatalf("frame %d: canvas pane = %+v, want x>=%v w<=%v", i, pane, want.X, want.W)
+			want := ui.Untrack(func() ui.Rect { return layout.Chrome().Geometry().PaneArea })
+			if mounted != want {
+				t.Fatalf("the mount canvas = %+v, layout.Output.PaneArea = %+v", mounted, want)
+			}
+			if tc.open {
+				if mounted.X < tc.panel-0.5 || mounted.W >= 1200-0.5 {
+					t.Fatalf("the mount canvas is not the open panel's pane: %+v", mounted)
 				}
-				if tc.open && pane.W >= 1200-0.5 {
-					t.Fatalf("frame %d: canvas pane is the window: %+v", i, pane)
+			} else if mounted.X != 0 {
+				t.Fatalf("the folded canvas starts at x=%v, want the window's 0", mounted.X)
+			}
+			if len(pageRects) == 0 {
+				t.Fatal("the mount frame measured no page column")
+			}
+			assertPageInsidePane(t, "mount", pageRects[len(pageRects)-1], mounted)
+
+			// The resize frame is the frame the layout output changes: the
+			// canvas must compose again in it, with the new pane, not a frame
+			// later and not with the old rect.
+			before := len(canvasRects)
+			tester.Resize(900, 700)
+			if len(canvasRects) == before {
+				t.Fatal("the resize frame handed the canvas no rect")
+			}
+			resized := canvasRects[len(canvasRects)-1]
+			want = ui.Untrack(func() ui.Rect { return layout.Chrome().Geometry().PaneArea })
+			if resized != want {
+				t.Fatalf("the resize frame's canvas = %+v, layout.Output.PaneArea = %+v", resized, want)
+			}
+			if resized == mounted {
+				t.Fatalf("the resize frame kept the old pane: %+v", resized)
+			}
+			if len(pageRects) == 0 {
+				t.Fatal("the resize frame measured no page column")
+			}
+			resizedPage := pageRects[len(pageRects)-1]
+			assertPageInsidePane(t, "resize", resizedPage, resized)
+			if resizedPage == pageRects[0] {
+				t.Fatalf("the page column kept its old rect across the resize: %+v", resizedPage)
+			}
+			if len(overlayRects) != len(canvasRects) {
+				t.Fatalf("the resize frame built %d canvas rects but %d overlay rects", len(canvasRects), len(overlayRects))
+			}
+			for i := range overlayRects {
+				if overlayRects[i] != canvasRects[i] {
+					t.Fatalf("frame %d: overlays got %+v, canvas got %+v", i, overlayRects[i], canvasRects[i])
 				}
 			}
-			for i, pane := range overlayRects {
-				if pane != canvasRects[i] {
-					t.Fatalf("frame %d: overlays got %+v, canvas got %+v", i, pane, canvasRects[i])
-				}
+			if len(lagging) > 0 {
+				t.Fatalf("the canvas/overlays lagged layout.Output.PaneArea: %v", lagging)
 			}
 		})
+	}
+}
+
+// assertPageInsidePane pins the two rects' ownership: the renderers get the
+// content pane, while the page column measured inside it is the smaller rect
+// the application keeps as paneRect. It may never be empty or escape the pane.
+func assertPageInsidePane(t *testing.T, step string, page, pane ui.Rect) {
+	t.Helper()
+	if page.W <= 0 || page.H <= 0 {
+		t.Fatalf("%s: the page column is empty: %+v", step, page)
+	}
+	if page == pane {
+		t.Fatalf("%s: the page column is the content pane, not the canvas inside it: %+v", step, page)
+	}
+	if page.X < pane.X-0.5 || page.Y < pane.Y-0.5 ||
+		page.X+page.W > pane.X+pane.W+0.5 || page.Y+page.H > pane.Y+pane.H+0.5 {
+		t.Fatalf("%s: the page column %+v escapes the content pane %+v", step, page, pane)
 	}
 }

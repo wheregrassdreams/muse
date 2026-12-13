@@ -87,8 +87,8 @@ func (a *App) renderWorkspaceNow(session *windowSession) {
 }
 
 // renderEditorCanvas draws the canvas content of the window being drawn. pane is
-// the content pane the shell laid the canvas out in; the home grid takes its
-// width from it so it never has to guess a width of its own.
+// the content pane layout.Output gives the frame it composes in; the home grid
+// takes its width from it so it never has to guess a width of its own.
 //
 // Every kind goes through the same main-area frame: the document header is its
 // first in-flow child, then the metadata line, then the body. Note, image and

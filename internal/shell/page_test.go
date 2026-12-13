@@ -675,6 +675,49 @@ func TestHeaderFadeLeavesTheDocumentScrollbarAlone(t *testing.T) {
 	}
 }
 
+// TestPaneRectIsThePagesOwnRect: the application's paneRect is the page column
+// the canvas measured after layout, not the content pane the renderers receive.
+// It is the smaller box inside layout.Output.PaneArea, and a resize remeasures
+// it on the frame that moves the window (a painted, same-frame value).
+func TestPaneRectIsThePagesOwnRect(t *testing.T) {
+	a := New()
+	a.loadDoc("# Page\n\nbody")
+	tt := ui.NewTester(a.View, 1200, 800)
+	tt.Frame()
+	mounted := a.panelState.paneRect
+	output := ui.Untrack(func() ui.Rect { return a.workbenchFor(nil).Chrome().Geometry().PaneArea })
+	if mounted.W <= 0 || mounted.H <= 0 {
+		t.Fatalf("the mount frame measured no page column: %+v", mounted)
+	}
+	assertPageColumnInside(t, "mount", mounted, output)
+
+	tt.Resize(900, 700)
+	resized := a.panelState.paneRect
+	if resized == mounted {
+		t.Fatalf("the resize frame kept the old page column: %+v", resized)
+	}
+	assertPageColumnInside(t, "resize", resized, ui.Untrack(func() ui.Rect {
+		return a.workbenchFor(nil).Chrome().Geometry().PaneArea
+	}))
+}
+
+// assertPageColumnInside pins paneRect's ownership: it sits inside the pane the
+// renderers receive and is strictly smaller (the card's seams and tabs are not
+// part of the page).
+func assertPageColumnInside(t *testing.T, step string, page, pane ui.Rect) {
+	t.Helper()
+	if page.W <= 0 || page.H <= 0 {
+		t.Fatalf("%s: the page column is empty: %+v", step, page)
+	}
+	if page == pane {
+		t.Fatalf("%s: paneRect is the content pane, not the page column: %+v", step, page)
+	}
+	if page.X < pane.X-0.5 || page.Y < pane.Y-0.5 ||
+		page.X+page.W > pane.X+pane.W+0.5 || page.Y+page.H > pane.Y+pane.H+0.5 {
+		t.Fatalf("%s: page column %+v escapes the content pane %+v", step, page, pane)
+	}
+}
+
 // mainRingPane is the page pane the real frame lays out for a tab layout: the
 // editor surface fills it, so its top-left is the page card's content corner.
 func mainRingPane(t *testing.T, tabsInside bool) ui.Rect {
