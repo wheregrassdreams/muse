@@ -106,10 +106,10 @@ func (a *App) renderEditorHeaderOverlay(pane ui.Rect) {
 	defer zlayers.ClosePage()
 	if a.panelState.editorEdgeValid {
 		if edge, ok := a.editorScrollEdge(a.panelState.editorEdgeScroll); ok {
-			zlayers.Build(zlayers.PageScrollEdge, func() { edge.PaintBand(page) })
+			zlayers.Build(zlayers.MainScrollEdge, func() { edge.PaintBand(page) })
 		}
 	}
-	zlayers.Build(zlayers.PageChrome, func() {
+	zlayers.Build(zlayers.MainHeader, func() {
 		bar := ui.Box().Style(s.Position(s.Absolute), s.Left(page.X), s.Top(page.Y), s.Width(page.W), s.Height(editorHeaderH))
 		bar.Children(func() { a.renderEditorHeader(a.panelState.flat) })
 	})

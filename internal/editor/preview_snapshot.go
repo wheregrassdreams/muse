@@ -72,16 +72,16 @@ func (e *Editor) DrawPreview(p *ui.Painter, theme *ui.Theme, scroll float32, wid
 		e.colW = 720
 		changed = true
 	}
-	pageW := e.colW
-	scale := float32(cw) / pageW
+	mainW := e.colW
+	scale := float32(cw) / mainW
 	if scale <= 0 {
 		return false
 	}
-	pageH := float32(ch) / scale
-	if e.viewH < pageH {
+	mainH := float32(ch) / scale
+	if e.viewH < mainH {
 		// The layout band has to cover what the snapshot shows, or leaves
 		// below the pane's own viewport would still be estimated.
-		e.viewH = pageH
+		e.viewH = mainH
 		changed = true
 	}
 	if changed {
@@ -92,9 +92,9 @@ func (e *Editor) DrawPreview(p *ui.Painter, theme *ui.Theme, scroll float32, wid
 	// The column is drawn from its own left edge: r.X is the negated column
 	// offset, so the frame's block coordinates start at 0. r.Y is the negated
 	// scroll, so document y becomes the snapshot's y.
-	r := ui.Rect{X: -e.colX, Y: -scroll, W: pageW, H: pageH}
-	viewport := ui.Rect{W: pageW, H: pageH}
-	frame, resources := e.buildPageFrame(p, r, scroll, scroll+pageH, viewport, true)
+	r := ui.Rect{X: -e.colX, Y: -scroll, W: mainW, H: mainH}
+	viewport := ui.Rect{W: mainW, H: mainH}
+	frame, resources := e.buildPageFrame(p, r, scroll, scroll+mainH, viewport, true)
 	canvas.Draw(p, func(cp *ui.Painter) {
 		cp.Transform(ui.Scaling(scale, scale).Around(0, 0), func() {
 			render.Paint(cp, frame, resources)

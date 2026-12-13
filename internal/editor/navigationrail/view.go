@@ -239,7 +239,7 @@ func (s *state) build() {
 	// under the page's floating header. Drawing it in the window's overlay
 	// (as it did before) put the whole column above every page surface,
 	// including the header and the card's clip its shadow must respect.
-	zlayers.Build(zlayers.PageRail, func() {
+	zlayers.Build(zlayers.MainRail, func() {
 		// A drag crossing the rail is not a hover: the card would light a
 		// heading the hand is not pointing at. v1 sends unpressed moves to
 		// OnPointerMove and press moves to what was pressed, so a drag never

@@ -310,21 +310,21 @@ func TestImageTargetWidthFollowsTheDisplayBox(t *testing.T) {
 // through its skeleton on resize. A different page maximum is a different
 // target, so the contract still follows the page.
 func TestNewImageObjectDecodesForThePagesDisplayWidth(t *testing.T) {
-	const pageTarget = 1440 // ImageTargetWidth(696), the production page column
-	host := &recordingHost{decodeWidth: pageTarget}
+	const mainTarget = 1440 // ImageTargetWidth(696), the production page column
+	host := &recordingHost{decodeWidth: mainTarget}
 	NewImageObject(host, "photo.jpg", "", 690, 16, true)
 	NewImageObject(host, "photo.jpg", "", 660, 16, true)
-	if len(host.targets) != 2 || host.targets[0] != pageTarget || host.targets[1] != host.targets[0] {
-		t.Fatalf("loads=%v, want the page's %d device pixels both times", host.targets, pageTarget)
+	if len(host.targets) != 2 || host.targets[0] != mainTarget || host.targets[1] != host.targets[0] {
+		t.Fatalf("loads=%v, want the page's %d device pixels both times", host.targets, mainTarget)
 	}
 
 	// A data URL is registered by target width, so passing the page's constant
 	// also stops one registry entry per column width.
-	host = &recordingHost{decodeWidth: pageTarget}
+	host = &recordingHost{decodeWidth: mainTarget}
 	NewImageObject(host, "data:image/png;base64,AAAA", "", 300, 16, false)
 	NewImageObject(host, "data:image/png;base64,AAAA", "", 690, 16, true)
-	if len(host.targets) != 2 || host.targets[0] != pageTarget || host.targets[1] != host.targets[0] {
-		t.Fatalf("data URL loads=%v, want the page's %d both times", host.targets, pageTarget)
+	if len(host.targets) != 2 || host.targets[0] != mainTarget || host.targets[1] != host.targets[0] {
+		t.Fatalf("data URL loads=%v, want the page's %d both times", host.targets, mainTarget)
 	}
 
 	host = &recordingHost{decodeWidth: ImageTargetWidth(600)}

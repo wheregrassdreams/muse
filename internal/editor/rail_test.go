@@ -259,7 +259,7 @@ var railScopeSource = "# One\n\n" + railScopeFiller +
 // given page-chrome band. The band is left zero to draw no header.
 func railScopeScene(t *testing.T, headerH float32) (*Editor, *ui.Tester, func(x, y float32) color.RGBA) {
 	t.Helper()
-	value := New(railScopeSource, Options{FontSize: 16, MaxWidth: 600, PadX: 20, PageRadius: 11})
+	value := New(railScopeSource, Options{FontSize: 16, MaxWidth: 600, PadX: 20, MainRadius: 11})
 	tt := ui.NewTester(func() {
 		zlayers.Begin()
 		defer zlayers.End()
@@ -279,11 +279,11 @@ func railScopeScene(t *testing.T, headerH float32) (*Editor, *ui.Tester, func(x,
 		// TODO(mygo 1.0): .Background(s.RGB(railScopePaper.R, railScopePaper.G, railScopePaper.B)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Style(s.Position(s.Absolute), s.Left(page.X), s.Top(page.Y), s.Width(page.W), s.Height(page.H), s.Radius(11), s.Overflow(s.Clip), s.Background(s.RGB(railScopePaper.R, railScopePaper.G, railScopePaper.B)))
 		if headerH > 0 {
-			// The floating header, built in PageChrome after the rail, in
+			// The floating header, built in MainHeader after the rail, in
 			// the same page box Render reopened for the rail.
-			zlayers.OpenPage(page, value.opts.PageRadius)
+			zlayers.OpenPage(page, value.opts.MainRadius)
 			defer zlayers.ClosePage()
-			zlayers.Build(zlayers.PageChrome, func() {
+			zlayers.Build(zlayers.MainHeader, func() {
 				snap := value.rail.Snapshot()
 				if len(snap.Ys) == 0 {
 					return

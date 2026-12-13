@@ -86,7 +86,7 @@ func RenderHeader(model HeaderModel, dispatch func(HeaderAction)) {
 	if model.Flat {
 		// The flat header floats over the page, so it is taken out of the
 		// flow and spans the window's top edge on the page-chrome layer.
-		attrs = append(attrs, s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.ZIndex(zlayers.PageChrome.Stack()))
+		attrs = append(attrs, s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.ZIndex(zlayers.MainHeader.Stack()))
 	}
 	row := ui.Row().Style(attrs...).DragWindow()
 	row.Children(func() {

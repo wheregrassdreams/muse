@@ -29,7 +29,7 @@ type pickerShot struct {
 	height   int
 	anchorX  float32
 	anchorY  float32
-	pageW    float32
+	mainW    float32
 	token    string
 }
 
@@ -134,9 +134,9 @@ func TestPickerShots(t *testing.T) {
 				if anchorY == 0 {
 					anchorY = 150
 				}
-				pageW := scene.pageW
-				if pageW == 0 {
-					pageW = 600
+				mainW := scene.mainW
+				if mainW == 0 {
+					mainW = 600
 				}
 				bounds := Bounds(viewport, shotAnchor(anchorX, anchorY), 0, frame.RowCount())
 				token := scene.token
@@ -146,7 +146,7 @@ func TestPickerShots(t *testing.T) {
 				popup.SetBounds(bounds)
 				frame = popup.Frame()
 				tt := ui.NewTesterWith(func() {
-					pickerShotPage(dark, pageW, anchorX, anchorY, token)
+					pickerShotPage(dark, mainW, anchorX, anchorY, token)
 					Render(frame, nil)
 				}, 900, float32(height), ui.TesterOptions{
 					Preferences: ui.Preferences{ReduceMotion: true},
@@ -191,11 +191,11 @@ func shotAnchor(x, y float32) Anchor {
 
 // pickerShotPage puts the picker over a page with a caret line, so it is
 // judged against a document rather than a flat colour.
-func pickerShotPage(dark bool, pageW, anchorX, anchorY float32, token string) {
+func pickerShotPage(dark bool, mainW, anchorX, anchorY float32, token string) {
 	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Canvas(dark))).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			ui.Box().Style(s.Width(220), s.Height(s.Fill), s.Background(theme.Chrome(dark)))
-			page := ui.Box().Style(s.Width(pageW), s.Height(s.Fill), s.Background(theme.Paper(dark)), s.BorderWidth(theme.CardBorderWidth), s.BorderColor(theme.PaperBorder(dark)), s.Overflow(s.Clip))
+			page := ui.Box().Style(s.Width(mainW), s.Height(s.Fill), s.Background(theme.Paper(dark)), s.BorderWidth(theme.CardBorderWidth), s.BorderColor(theme.PaperBorder(dark)), s.Overflow(s.Clip))
 			page.Children(func() {
 				ui.Text(token).Style(s.Position(s.Absolute), s.Left(anchorX-220), s.Top(anchorY), s.FontSize(15), s.TextColor(s.Palette.
 					Text), s.SingleLine(true))
@@ -213,7 +213,7 @@ func pickerShotPage(dark bool, pageW, anchorX, anchorY float32, token string) {
 						"A completion list of six reserves no scrollbar lane; the lane belongs to a list that overflows and is moving.",
 						"Selection is one neutral wash, the same one the search pane uses; the accent stays for focus.",
 					} {
-						ui.Text(line).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.MaxWidth(pageW-96))
+						ui.Text(line).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.MaxWidth(mainW-96))
 					}
 				})
 			})

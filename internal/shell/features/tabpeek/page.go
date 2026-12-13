@@ -28,14 +28,14 @@ type Page struct {
 	Draw func(p *ui.Painter, theme *ui.Theme, scroll, column float32, canvas *ui.Canvas) bool
 }
 
-// PageSample is one captured page frame: the canvas, the key it was painted
+// MainSample is one captured page frame: the canvas, the key it was painted
 // for, and how the capture went. Zero means the tab has never been captured.
 //
 // The key fields are exported so a host or a test can see what a hit compared:
 // any change in tab, path, revision, scroll, card box, appearance, font or
 // column is a miss and repaints the page; a display-scale change recaptures
 // too rather than stretching the old bitmap.
-type PageSample struct {
+type MainSample struct {
 	Canvas *ui.Canvas
 
 	TabID    string
@@ -51,8 +51,8 @@ type PageSample struct {
 	Font  string
 	// Column is the page column the snapshot lays out, in DIPs.
 	Column float32
-	// PageW is the page column the canvas holds.
-	PageW float32
+	// MainW is the page column the canvas holds.
+	MainW float32
 
 	// LastCapture is how long the last canvas repaint took on the UI thread.
 	LastCapture time.Duration
@@ -81,14 +81,14 @@ type sampleKey struct {
 
 // match reports whether s was captured for k, ignoring the display scale (the
 // capture checks that separately).
-func (s PageSample) match(k sampleKey) bool {
+func (s MainSample) match(k sampleKey) bool {
 	return s.TabID == k.tabID && s.Path == k.path && s.Revision == k.revision &&
 		s.Scroll == k.scroll && s.Width == k.width && s.Height == k.height &&
 		s.Column == k.column && s.Dark == k.dark && s.Font == k.font
 }
 
 // key is the key a captured sample belongs to.
-func (s PageSample) key() sampleKey {
+func (s MainSample) key() sampleKey {
 	return sampleKey{
 		tabID: s.TabID, path: s.Path, revision: s.Revision, scroll: s.Scroll,
 		width: s.Width, height: s.Height, column: s.Column, dark: s.Dark, font: s.Font,
@@ -110,12 +110,12 @@ func canvasSize(canvas *ui.Canvas) [2]int {
 // visits. The card's own sample is an entry too, so its bytes are counted
 // once.
 type samples struct {
-	entries []PageSample
+	entries []MainSample
 }
 
 // get returns the tab's sample and marks it as the most recently used. A zero
 // sample means the tab was never captured (or was evicted).
-func (c *samples) get(tabID string) PageSample {
+func (c *samples) get(tabID string) MainSample {
 	for i := range c.entries {
 		if c.entries[i].TabID != tabID {
 			continue
@@ -125,12 +125,12 @@ func (c *samples) get(tabID string) PageSample {
 		c.entries[len(c.entries)-1] = entry
 		return entry
 	}
-	return PageSample{}
+	return MainSample{}
 }
 
 // put records a capture, replacing the tab's previous entry, and evicts the
 // least recently used entry beyond the limit.
-func (c *samples) put(sample PageSample) {
+func (c *samples) put(sample MainSample) {
 	sample.pending = nil
 	for i := range c.entries {
 		if c.entries[i].TabID == sample.TabID {

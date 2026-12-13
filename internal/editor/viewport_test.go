@@ -24,7 +24,7 @@ var clipCanvas = color.RGBA{210, 214, 220, 255}
 func clipRowScene(t *testing.T, withLayer bool) (*ui.Tester, ui.Rect, float32) {
 	t.Helper()
 	src := "intro\n\n| head | second |\n| --- | --- |\n" + strings.Repeat("| value | data |\n", 30)
-	e := New(src, Options{FontSize: 16, MaxWidth: 600, PadX: 20, PageRadius: 11})
+	e := New(src, Options{FontSize: 16, MaxWidth: 600, PadX: 20, MainRadius: 11})
 	tt := ui.NewTester(func() {
 		// TODO(mygo 1.0): .Background(s.RGB(clipCanvas.R, clipCanvas.G, clipCanvas.B)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(clipCanvas.R, clipCanvas.G, clipCanvas.B))).Children(func() {
@@ -135,8 +135,8 @@ const testChromeInset float32 = 44
 // the app layer.
 const testMetadataRowHeight float32 = 24
 
-// pageRhythm is a note with the workbench's metadata row above it.
-type pageRhythm struct {
+// mainRhythm is a note with the workbench's metadata row above it.
+type mainRhythm struct {
 	h   *harness
 	row ui.Rect
 }
@@ -144,7 +144,7 @@ type pageRhythm struct {
 // newPageRhythm runs a note in a frame with a metadata row header. Without
 // metadata the header draws no row at all, exactly as the properties host
 // does for a note with no type, backlinks or summary.
-func newPageRhythm(t *testing.T, src string, withMetadata bool) *pageRhythm {
+func newPageRhythm(t *testing.T, src string, withMetadata bool) *mainRhythm {
 	t.Helper()
 	h := newHarness(t, src)
 	// TODO(mygo 1.0): ui.Element is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
@@ -167,24 +167,24 @@ func newPageRhythm(t *testing.T, src string, withMetadata bool) *pageRhythm {
 	for i := 0; i < 3; i++ {
 		h.frame()
 	}
-	return &pageRhythm{h: h, row: row}
+	return &mainRhythm{h: h, row: row}
 }
 
-// pageInsetTop is where the page's first ink starts: the page inset below
+// mainInsetTop is where the page's first ink starts: the page inset below
 // the chrome the note scrolls under.
-func (p *pageRhythm) pageInsetTop() float32 {
-	return p.h.e.viewport.Y + testChromeInset + pageInset
+func (p *mainRhythm) mainInsetTop() float32 {
+	return p.h.e.viewport.Y + testChromeInset + mainInset
 }
 
-func (p *pageRhythm) rowTop() float32    { return p.row.Y + p.h.e.scroll.Y() }
-func (p *pageRhythm) rowBottom() float32 { return p.rowTop() + p.row.H }
+func (p *mainRhythm) rowTop() float32    { return p.row.Y + p.h.e.scroll.Y() }
+func (p *mainRhythm) rowBottom() float32 { return p.rowTop() + p.row.H }
 
-func (p *pageRhythm) title() *leaf {
+func (p *mainRhythm) title() *leaf {
 	return p.leafWhere(func(l *leaf) bool { return l.kind == kHeading })
 }
 
 // body is the first paragraph after the title, below any blank lines.
-func (p *pageRhythm) body() *leaf {
+func (p *mainRhythm) body() *leaf {
 	seenTitle := false
 	return p.leafWhere(func(l *leaf) bool {
 		if l.kind == kHeading {
@@ -195,7 +195,7 @@ func (p *pageRhythm) body() *leaf {
 	})
 }
 
-func (p *pageRhythm) leafWhere(match func(*leaf) bool) *leaf {
+func (p *mainRhythm) leafWhere(match func(*leaf) bool) *leaf {
 	for _, l := range p.h.e.leaves {
 		if match(l) {
 			return l
@@ -208,8 +208,8 @@ func (p *pageRhythm) leafWhere(match func(*leaf) bool) *leaf {
 // page inset below the chrome it scrolls under — not a fifth of a window.
 func TestPageStartsAtTheInset(t *testing.T) {
 	p := newPageRhythm(t, "# The title\n\nBody paragraph here.\n", true)
-	if got := p.rowTop() - p.pageInsetTop(); math.Abs(float64(got)) > 2 {
-		t.Fatalf("metadata row starts %.1f DIP from the page inset, want within 2 (row top %.1f, inset %.1f)", got, p.rowTop(), p.pageInsetTop())
+	if got := p.rowTop() - p.mainInsetTop(); math.Abs(float64(got)) > 2 {
+		t.Fatalf("metadata row starts %.1f DIP from the page inset, want within 2 (row top %.1f, inset %.1f)", got, p.rowTop(), p.mainInsetTop())
 	}
 	if p.row.H != testMetadataRowHeight {
 		t.Fatalf("metadata row is %.1f high, want %v", p.row.H, testMetadataRowHeight)
@@ -247,7 +247,7 @@ func TestPageWithoutMetadataStartsAtTheInset(t *testing.T) {
 	if title == nil {
 		t.Fatal("the fixture has no title")
 	}
-	if want := float32(testChromeInset + pageInset); math.Abs(float64(title.y-p.h.e.viewport.Y-want)) > 2 {
+	if want := float32(testChromeInset + mainInset); math.Abs(float64(title.y-p.h.e.viewport.Y-want)) > 2 {
 		t.Fatalf("title starts at %.1f, want the page inset %.1f ±2", title.y-p.h.e.viewport.Y, want)
 	}
 }

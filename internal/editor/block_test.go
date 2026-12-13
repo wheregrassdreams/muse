@@ -2455,13 +2455,13 @@ func TestTheBarGlowsAroundItsLine(t *testing.T) {
 	row := int(h.e.elemRect.Y + bar.Y + 1 - h.e.scroll.Y())
 	// The page beside the bar's line, clear of the glow's reach.
 	page := img.RGBAAt(int(h.e.elemRect.X)+2, row)
-	pageDistance := colorDistance(page, rgba(accent))
+	mainDistance := colorDistance(page, rgba(accent))
 	for _, y := range []int{row - 3, row + 4} {
 		got := img.RGBAAt(midX, y)
 		if got == page {
 			t.Fatalf("the pixel %d DIP from the bar is the page colour: the bar does not glow", absInt(y-row))
 		}
-		if colorDistance(got, rgba(accent)) >= pageDistance {
+		if colorDistance(got, rgba(accent)) >= mainDistance {
 			t.Fatalf("the pixel %d DIP from the bar is %v, not tinted toward the accent %v", absInt(y-row), got, accent)
 		}
 	}

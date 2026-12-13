@@ -38,7 +38,7 @@ type testWindow struct {
 	carried    dnd.Carried
 	targetRect ui.Rect
 
-	pageClicks   int
+	mainClicks   int
 	sourceClicks int
 	targetClicks int
 }
@@ -67,7 +67,7 @@ func newTestWindow(t *testing.T, opts ui.TesterOptions) (*testWindow, *ui.Tester
 			s.Position(s.Absolute),
 			s.Left(0), s.Top(0), s.Right(0), s.Bottom(0),
 			s.Background(s.RGB(30, 60, 120)),
-		).OnClick(func() { w.pageClicks++ })
+		).OnClick(func() { w.mainClicks++ })
 		page.OnDragMove(func(_ dnd.Carried, at ui.Point) { w.layer.Move(at) })
 		page.OnDrop(func(_ dnd.Carried, _ ui.Point) { w.layer.Drop(w.targetRect) })
 		page.Children(func() {
@@ -240,8 +240,8 @@ func TestEmptyHostPassesInputAndGhostTakesNoPointer(t *testing.T) {
 		t.Fatalf("source clicks = %d, want 1 under an empty host", w.sourceClicks)
 	}
 	tt.ClickAt(ui.Point{X: 600, Y: 500})
-	if w.pageClicks != 1 {
-		t.Fatalf("page clicks = %d, want 1 under an empty host", w.pageClicks)
+	if w.mainClicks != 1 {
+		t.Fatalf("page clicks = %d, want 1 under an empty host", w.mainClicks)
 	}
 	if w.host.Len() != 0 {
 		t.Fatalf("the click opened %d overlay entries", w.host.Len())
@@ -254,13 +254,13 @@ func TestEmptyHostPassesInputAndGhostTakesNoPointer(t *testing.T) {
 	if _, ok := tt.Find(draglayer.GhostID); !ok {
 		t.Fatal("the ghost is not settling over the target row")
 	}
-	pageClicks := w.pageClicks
+	mainClicks := w.mainClicks
 	tt.ClickAt(w.targetRect.Center())
 	if w.targetClicks != 1 {
 		t.Fatalf("target clicks = %d, want 1: the ghost swallowed the press", w.targetClicks)
 	}
-	if w.pageClicks != pageClicks {
-		t.Fatalf("the ghost's press reached the page instead of the row: %d -> %d", pageClicks, w.pageClicks)
+	if w.mainClicks != mainClicks {
+		t.Fatalf("the ghost's press reached the page instead of the row: %d -> %d", mainClicks, w.mainClicks)
 	}
 }
 

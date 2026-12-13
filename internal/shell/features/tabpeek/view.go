@@ -9,7 +9,7 @@ import (
 
 // ViewModel is one frame of the card: what it shows, where, and how visible.
 // Controller makes it from its lifecycle; a test can make one directly and
-// render the card against a fake PageSample.
+// render the card against a fake MainSample.
 type ViewModel struct {
 	Visible bool
 	TabID   string
@@ -33,7 +33,7 @@ type ViewModel struct {
 	// Sample is the page's captured frame. Nil or a nil canvas shows the
 	// placeholder; Capture is called inside the page's draw, before it paints,
 	// and must fill the sample on a miss.
-	Sample  *PageSample
+	Sample  *MainSample
 	Picture Picture
 	Capture func(*ui.Painter)
 }
@@ -52,7 +52,7 @@ func Render(vm ViewModel) {
 	card.Children(func() {
 		innerW, innerH := InnerSize(vm.At.W)
 		inner := ui.Box().Style(
-			sty.Width(sty.Fill), sty.Height(sty.Fill), sty.Radius(PageRadius),
+			sty.Width(sty.Fill), sty.Height(sty.Fill), sty.Radius(MainRadius),
 			sty.Background(theme.Paper(vm.Dark)), sty.Overflow(sty.Clip),
 		)
 		inner.Children(func() {
@@ -63,7 +63,7 @@ func Render(vm ViewModel) {
 				pictureContent(vm, innerW, innerH)
 				return
 			}
-			pageContent(vm)
+			mainContent(vm)
 		})
 	})
 }
@@ -95,10 +95,10 @@ func cardStyle(vm ViewModel) []sty.Attr {
 	return attrs
 }
 
-// pageContent draws the page's snapshot: one image on a hit, one page repaint
+// mainContent draws the page's snapshot: one image on a hit, one page repaint
 // on a miss. The capture happens here, in paint, and the bitmap below it shows
 // the frame the capture just drew.
-func pageContent(vm ViewModel) {
+func mainContent(vm ViewModel) {
 	ui.Box().Key(KeyPage).Style(sty.Width(sty.Fill), sty.Height(sty.Fill)).IgnoreInput(true).
 		Draw(func(p *ui.Painter, r ui.Rect) {
 			if vm.Capture != nil {

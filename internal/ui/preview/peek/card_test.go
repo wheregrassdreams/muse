@@ -648,7 +648,7 @@ func TestWheelStaysInsideTheCard(t *testing.T) {
 	var geom Geometry
 	var layout Layout
 	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	cardScroll, pageScroll := ui.NewScrollState(), ui.NewScrollState()
+	cardScroll, mainScroll := ui.NewScrollState(), ui.NewScrollState()
 	model := ViewModel{
 		Title: "Long note", Body: scrollDoc(), Width: 240, Height: 300,
 		MaxHeight: 300, Density: CardDensity, Images: CardImages, Surface: GridSurface,
@@ -656,7 +656,7 @@ func TestWheelStaysInsideTheCard(t *testing.T) {
 		Geometry: &geom, Measure: func(l Layout) { layout = l },
 	}
 	tester := ui.NewTester(func() {
-		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).TrackScroll(pageScroll).Children(func() {
+		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).TrackScroll(mainScroll).Children(func() {
 			ui.Column().Style(s.Gap(0)).Children(func() {
 				ui.Box().Style(s.Width(s.Fill), s.Height(150))
 				ui.Box().Style(s.Width(240)).Children(func() { Render(model) })
@@ -667,7 +667,7 @@ func TestWheelStaysInsideTheCard(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		tester.Frame()
 	}
-	if pageScroll.MaxY() <= 0 {
+	if mainScroll.MaxY() <= 0 {
 		t.Fatal("the fixture page must scroll behind the card")
 	}
 	x := layout.Viewport.X + layout.Viewport.W/2
@@ -681,8 +681,8 @@ func TestWheelStaysInsideTheCard(t *testing.T) {
 	if cardScroll.Y() <= 0 {
 		t.Fatalf("the wheel did not scroll the card: %+v", cardScroll)
 	}
-	if pageScroll.Y() != 0 {
-		t.Fatalf("the wheel chained to the page at %.1f", pageScroll.Y())
+	if mainScroll.Y() != 0 {
+		t.Fatalf("the wheel chained to the page at %.1f", mainScroll.Y())
 	}
 
 	// At the card's end the wheel is swallowed, not passed on.
@@ -693,9 +693,9 @@ func TestWheelStaysInsideTheCard(t *testing.T) {
 	}
 	tester.Scroll(ui.Point{X: x, Y: y}, 0, 120)
 	tester.Frame()
-	if pageScroll.Y() != 0 || cardScroll.Y() != cardScroll.MaxY() {
+	if mainScroll.Y() != 0 || cardScroll.Y() != cardScroll.MaxY() {
 		t.Fatalf("a wheel at the card's end moved the page: page %.1f card %.1f/%.1f",
-			pageScroll.Y(), cardScroll.Y(), cardScroll.MaxY())
+			mainScroll.Y(), cardScroll.Y(), cardScroll.MaxY())
 	}
 
 	// And at the card's top, scrolling up is swallowed too.
@@ -703,9 +703,9 @@ func TestWheelStaysInsideTheCard(t *testing.T) {
 	tester.Frame()
 	tester.Scroll(ui.Point{X: x, Y: y}, 0, -120)
 	tester.Frame()
-	if pageScroll.Y() != 0 || cardScroll.Y() != 0 {
+	if mainScroll.Y() != 0 || cardScroll.Y() != 0 {
 		t.Fatalf("a wheel at the card's top moved the page: page %.1f card %.1f",
-			pageScroll.Y(), cardScroll.Y())
+			mainScroll.Y(), cardScroll.Y())
 	}
 }
 

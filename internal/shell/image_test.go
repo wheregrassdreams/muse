@@ -1543,10 +1543,10 @@ func TestTheSamePictureConvergesOnTheLadder(t *testing.T) {
 	// The pairs that used to differ now share one loader cache entry, keyed by
 	// the bucket: opening the same picture in the editor and its image
 	// document, or hovering it in the tree and in a link, is one decode.
-	pageKey := images.AssetKey{Kind: images.AssetFile, Value: "/vault/photo.jpg", Width: imagebitmap.TargetWidth(theme.MainColumn)}
+	mainKey := images.AssetKey{Kind: images.AssetFile, Value: "/vault/photo.jpg", Width: imagebitmap.TargetWidth(theme.MainColumn)}
 	documentKey := images.AssetKey{Kind: images.AssetFile, Value: "/vault/photo.jpg", Width: imagebitmap.TargetWidth(theme.MainColumn)}
-	if pageKey != documentKey {
-		t.Fatalf("page key %+v and document key %+v are separate entries", pageKey, documentKey)
+	if mainKey != documentKey {
+		t.Fatalf("page key %+v and document key %+v are separate entries", mainKey, documentKey)
 	}
 	hoverKey := images.AssetKey{Kind: images.AssetFile, Value: "/vault/photo.jpg", Width: imagebitmap.TargetWidth(280)}
 	if hoverKey != (images.AssetKey{Kind: images.AssetFile, Value: "/vault/photo.jpg", Width: imagebitmap.TargetWidth(tabPreviewCardWidth(windowDIP))}) {

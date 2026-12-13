@@ -24,8 +24,8 @@ type testWindow struct {
 	// anchors, the way a feature would after its view made them.
 	base, low ui.Element
 
-	pageClicks  int
-	pageHovers  int
+	mainClicks  int
+	mainHovers  int
 	baseClicks  int
 	baseHovers  int
 	panelClicks map[string]int
@@ -42,9 +42,9 @@ func newTestWindow(t *testing.T) (*testWindow, *ui.Tester) {
 			s.Background(s.RGB(30, 60, 120)),
 		).OnHover(func(in bool) {
 			if in {
-				w.pageHovers++
+				w.mainHovers++
 			}
-		}).OnClick(func() { w.pageClicks++ })
+		}).OnClick(func() { w.mainClicks++ })
 		w.base = ui.Button("Base").Style(
 			s.Position(s.Absolute),
 			s.Left(40), s.Top(40), s.Width(120), s.Height(32),
@@ -126,8 +126,8 @@ func TestEmptyHostLeavesHoverAndClickToThePage(t *testing.T) {
 	}
 	// A point the page paints, under the host layer, reaches the page too.
 	tt.ClickAt(ui.Point{X: 400, Y: 300})
-	if w.pageClicks != 1 {
-		t.Fatalf("page clicks = %d, want 1: the empty host swallowed a page press", w.pageClicks)
+	if w.mainClicks != 1 {
+		t.Fatalf("page clicks = %d, want 1: the empty host swallowed a page press", w.mainClicks)
 	}
 }
 
@@ -158,21 +158,21 @@ func TestFloatingPanelBlocksOnlyItsOwnRect(t *testing.T) {
 	if w.panelClicks["palette"] != 1 {
 		t.Fatalf("panel clicks = %d, want 1", w.panelClicks["palette"])
 	}
-	if w.pageClicks != 0 || w.baseClicks != 0 {
-		t.Fatalf("a press inside the panel reached the page: page=%d base=%d", w.pageClicks, w.baseClicks)
+	if w.mainClicks != 0 || w.baseClicks != 0 {
+		t.Fatalf("a press inside the panel reached the page: page=%d base=%d", w.mainClicks, w.baseClicks)
 	}
 	// Inside the panel's empty rect, the panel itself blocks the page.
 	tt.ClickAt(ui.Point{X: panel.X + 200, Y: panel.Y + 100})
 	if w.panelClicks["palette"] != 2 {
 		t.Fatalf("the panel's empty rect did not take the press: %d", w.panelClicks["palette"])
 	}
-	if w.pageClicks != 0 {
-		t.Fatalf("the panel's empty rect let the press through: page=%d", w.pageClicks)
+	if w.mainClicks != 0 {
+		t.Fatalf("the panel's empty rect let the press through: page=%d", w.mainClicks)
 	}
 	// Outside the panel, the page takes the press as if no overlay existed.
 	tt.ClickAt(ui.Point{X: 600, Y: 400})
-	if w.pageClicks != 1 || w.panelClicks["palette"] != 2 {
-		t.Fatalf("outside press: page=%d panel=%d, want page 1, panel 2", w.pageClicks, w.panelClicks["palette"])
+	if w.mainClicks != 1 || w.panelClicks["palette"] != 2 {
+		t.Fatalf("outside press: page=%d panel=%d, want page 1, panel 2", w.mainClicks, w.panelClicks["palette"])
 	}
 }
 
@@ -285,8 +285,8 @@ func TestOutsidePressClosesTheTopEntryOnly(t *testing.T) {
 	if w.host.Has("second") || !w.host.Has("first") {
 		t.Fatalf("outside press closed the wrong entry: %+v", w.host.Entries())
 	}
-	if w.pageClicks != 1 {
-		t.Fatalf("the outside press did not reach the page: %d", w.pageClicks)
+	if w.mainClicks != 1 {
+		t.Fatalf("the outside press did not reach the page: %d", w.mainClicks)
 	}
 	tt.ClickAt(ui.Point{X: 650, Y: 420})
 	if w.host.Len() != 0 {
@@ -313,8 +313,8 @@ func TestModalBackdropSwallowsPressesUnderIt(t *testing.T) {
 
 	// The base button is outside the dialog panel: the backdrop covers it.
 	tt.ClickAt(ui.Point{X: 100, Y: 56})
-	if w.baseClicks != 0 || w.pageClicks != 0 {
-		t.Fatalf("the modal backdrop let a press through: base=%d page=%d", w.baseClicks, w.pageClicks)
+	if w.baseClicks != 0 || w.mainClicks != 0 {
+		t.Fatalf("the modal backdrop let a press through: base=%d page=%d", w.baseClicks, w.mainClicks)
 	}
 	if !w.host.Has("dialog") {
 		t.Fatal("an outside press closed a modal, which the stack forbids")
@@ -441,7 +441,7 @@ func TestDragImagePaintsAboveThePageWithoutClipping(t *testing.T) {
 		ui.Box().Label("Page").Style(
 			s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0),
 			s.Background(s.RGB(20, 40, 80)),
-		).OnClick(func() { w.pageClicks++ })
+		).OnClick(func() { w.mainClicks++ })
 		// A tab band: 40 high, clipping its content, as the strip's row is.
 		ui.Box().Label("Band").Style(
 			s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Height(40),
@@ -489,8 +489,8 @@ func TestDragImagePaintsAboveThePageWithoutClipping(t *testing.T) {
 	}
 	// And it takes no pointer: the page under it still receives the press.
 	tt.ClickAt(ui.Point{X: 250, Y: 50})
-	if w.pageClicks != 1 {
-		t.Fatalf("the drag ghost swallowed the press: page=%d", w.pageClicks)
+	if w.mainClicks != 1 {
+		t.Fatalf("the drag ghost swallowed the press: page=%d", w.mainClicks)
 	}
 }
 
@@ -613,8 +613,8 @@ func TestClearBackdropTakesThePressAndClosesOnlyWhenAsked(t *testing.T) {
 	if w.host.Has("clear") {
 		t.Fatal("a clear backdrop that cancels did not close the dialog")
 	}
-	if w.pageClicks != 0 || w.baseClicks != 0 {
-		t.Fatalf("the clear backdrop let the press through: page=%d base=%d", w.pageClicks, w.baseClicks)
+	if w.mainClicks != 0 || w.baseClicks != 0 {
+		t.Fatalf("the clear backdrop let the press through: page=%d base=%d", w.mainClicks, w.baseClicks)
 	}
 
 	w.open(t, overlayhost.Request{

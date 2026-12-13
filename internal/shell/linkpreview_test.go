@@ -111,10 +111,10 @@ func wantPlaced(a *App, link ui.Rect) ui.Rect {
 	return linkpreview.Place(a.panelState.overlayPane, link, previewWidth, previewHeight)
 }
 
-// pagePoint is a point in the document's left margin: the wheel there scrolls
+// mainPoint is a point in the document's left margin: the wheel there scrolls
 // the page, not the popover's own reading area, and the pointer is on neither
 // the link nor the card, so no hover event starts a dismissal.
-func pagePoint(link ui.Rect) ui.Point {
+func mainPoint(link ui.Rect) ui.Point {
 	return ui.Point{X: link.X - 72, Y: link.Y + link.H/2}
 }
 
@@ -192,7 +192,7 @@ func TestWikiHoverPreviewReHoverAfterScrollUsesTheCurrentRect(t *testing.T) {
 	}
 
 	nav := a.noteEditor().NavigationCommands()
-	scrollAt := pagePoint(before)
+	scrollAt := mainPoint(before)
 	tt.Scroll(ui.Point{X: scrollAt.X, Y: scrollAt.Y}, 0, 200)
 	tt.Frame()
 	tt.Frame()
@@ -263,7 +263,7 @@ func TestWikiHoverPreviewAnchorsTheLinkUnderThePointerAfterScroll(t *testing.T) 
 
 	// Close it first: an open popover would cover the second link and take the
 	// pointer's moves itself.
-	tt.MoveTo(ui.Point{X: pagePoint(first).X, Y: pagePoint(first).Y})
+	tt.MoveTo(ui.Point{X: mainPoint(first).X, Y: mainPoint(first).Y})
 	tt.Frame()
 	time.Sleep(linkpreview.LeaveDelay + 40*time.Millisecond)
 	tt.Frame()
@@ -271,7 +271,7 @@ func TestWikiHoverPreviewAnchorsTheLinkUnderThePointerAfterScroll(t *testing.T) 
 		t.Fatal("the first popover did not close before the scroll")
 	}
 
-	scrollAt := pagePoint(first)
+	scrollAt := mainPoint(first)
 	tt.Scroll(ui.Point{X: scrollAt.X, Y: scrollAt.Y}, 0, 200)
 	tt.Frame()
 	tt.Frame()

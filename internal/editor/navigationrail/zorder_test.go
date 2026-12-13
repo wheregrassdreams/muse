@@ -9,7 +9,7 @@ package navigationrail
 // two scenes are kept for contrast. windowScene is the wiring the rail had
 // before: the same Draw, called with no page box open, so its rung falls back
 // to the window layer. There the tooth wins over the header, which is the
-// defect the page rung fixes; pageScene is production.
+// defect the page rung fixes; the page-scoped scene is production.
 
 import (
 	"image"
@@ -65,10 +65,10 @@ func zorderAt(img *image.RGBA, x, y float32) color.RGBA {
 }
 
 // zorderScene draws one page, four teeth, and — when header is not zero — a
-// page header built in PageChrome after the rail. pageScope false is the old
+// page header built in MainHeader after the rail. mainScope false is the old
 // wiring: the rail is built with no page box open, which is where the window
 // overlay put it.
-func zorderScene(t *testing.T, bounds, page ui.Rect, header *ui.Rect, pageScope bool) *image.RGBA {
+func zorderScene(t *testing.T, bounds, page ui.Rect, header *ui.Rect, mainScope bool) *image.RGBA {
 	t.Helper()
 	frame := zorderFrame()
 	handle := NewHandle()
@@ -83,7 +83,7 @@ func zorderScene(t *testing.T, bounds, page ui.Rect, header *ui.Rect, pageScope 
 		ui.Box().Style(s.Position(s.Absolute), s.Left(page.X), s.Top(page.Y), s.Width(page.W), s.Height(page.H), s.Radius(12), s.Overflow(s.Clip), s.Background(s.RGB(zorderPaper.R, zorderPaper.G, zorderPaper.B)))
 		zlayers.Begin()
 		defer zlayers.End()
-		if pageScope {
+		if mainScope {
 			zlayers.OpenPage(page, 12)
 			handle.Draw(bounds, frame, Panel{}, nil, nil)
 			zlayers.ClosePage()
@@ -96,7 +96,7 @@ func zorderScene(t *testing.T, bounds, page ui.Rect, header *ui.Rect, pageScope 
 			// exactly as renderEditorHeaderOverlay builds it.
 			zlayers.OpenPage(page, 12)
 			defer zlayers.ClosePage()
-			zlayers.Build(zlayers.PageChrome, func() {
+			zlayers.Build(zlayers.MainHeader, func() {
 				// TODO(mygo 1.0): .Left(header.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				// TODO(mygo 1.0): .Top(header.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				// TODO(mygo 1.0): .Width(header.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})

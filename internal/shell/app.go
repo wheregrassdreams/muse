@@ -869,7 +869,7 @@ func (a *App) editorOptions() editorui.Options {
 func (a *App) editorOptionsFor(path, source string) editorui.Options {
 	options := editorui.Options{
 		MaxWidth: appearance.MainColumn, PadX: appearance.MainGutter,
-		PageRadius:              appearance.ConcentricRadius(appearance.CardRadius, appearance.CardBorderWidth),
+		MainRadius:              appearance.ConcentricRadius(appearance.CardRadius, appearance.CardBorderWidth),
 		PreserveTypedLineBreaks: true,
 		Placeholder:             i18n.DocumentStartWriting(),
 		Label:                   i18n.DocumentDefaultLabel(),
@@ -957,7 +957,7 @@ func (a *App) editorOptionsFor(path, source string) editorui.Options {
 		// only for that one; another pane's summary row arrives when it is
 		// configured on activation.
 		if a.documentPath() == path {
-			if facts := a.features.properties.PageFacts(); facts.Markdown && facts.SummaryRow {
+			if facts := a.features.properties.MainFacts(); facts.Markdown && facts.SummaryRow {
 				options.HeaderHeight = propertypanel.MetadataRowHeight
 			}
 		}

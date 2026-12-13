@@ -7,9 +7,9 @@
 //	BlockDecoration   a block's handles and folds: the table's row/column strips, a block's grip
 //	BlockToolbar      a block's floating chrome: its action row, a cell's menu button, an inline math card
 //	BlockScrollEdge   the fade that says a block's content continues sideways
-//	PageScrollEdge    the page's own top edge, the last document layer: it softens everything under it
-//	PageRail          the page's heading rail: above the page's own edge, below its floating header
-//	PageChrome        the page's floating header, above the edge it floats over
+//	MainScrollEdge    the page's own top edge, the last document layer: it softens everything under it
+//	MainRail          the page's heading rail: above the page's own edge, below its floating header
+//	MainHeader        the page's floating header, above the edge it floats over
 //	Overlays          menus, popovers, tooltips and the window's own overlays
 //
 // The values are spaced by 100 so a layer can be inserted between any two
@@ -55,18 +55,18 @@ const (
 	BlockToolbar
 	// BlockScrollEdge is the fade at a block's cut edge.
 	BlockScrollEdge
-	// PageScrollEdge is the page's own scroll edge: the outermost layer of
+	// MainScrollEdge is the page's own scroll edge: the outermost layer of
 	// the document's content, above every block's chrome.
-	PageScrollEdge
-	// PageRail is the page's heading-navigation rail. It belongs to the page,
+	MainScrollEdge
+	// MainRail is the page's heading-navigation rail. It belongs to the page,
 	// not to the window: it sits above the page's own scroll edge, which it
 	// is drawn beside, and below the page's floating header, so the header's
 	// band hides the column where they cross. Since it is built in the page's
 	// clip box, the rail and its panel shadow are cut at the page card.
-	PageRail
-	// PageChrome is the page's floating header, which sits over the scroll
+	MainRail
+	// MainHeader is the page's floating header, which sits over the scroll
 	// edge it floats above.
-	PageChrome
+	MainHeader
 	// Overlays is menus, popovers, tooltips and the window's own overlays.
 	Overlays
 )
@@ -94,30 +94,30 @@ var root ui.Element
 // the same.
 var rungs map[Layer]ui.Element
 
-// pageKey names one page viewport for the clip box its chrome lives in. The
+// mainKey names one page viewport for the clip box its chrome lives in. The
 // rect and radius are the page's own: a second pane, or a resized page, is a
 // different viewport and gets its own box.
-type pageKey struct {
+type mainKey struct {
 	rect   ui.Rect
 	radius float32
 }
 
 // rungKey names one rung inside one page viewport.
 type rungKey struct {
-	page  pageKey
+	page  mainKey
 	layer Layer
 }
 
-// pageBase is where a page viewport's box sits in the window layer, under the
+// mainBase is where a page viewport's box sits in the window layer, under the
 // page's own header box and the overlays the ui package opens. Inside the box
 // the ladder's numbers order the rungs as usual.
-var pageBase = PageScrollEdge.Overlay() - 100
+var mainBase = MainScrollEdge.Overlay() - 100
 
 var (
-	pageRoot  ui.Element
-	pageKeyAt pageKey
-	pageBoxes map[pageKey]ui.Element
-	pageRungs map[rungKey]ui.Element
+	mainRoot  ui.Element
+	mainKeyAt mainKey
+	mainBoxes map[mainKey]ui.Element
+	mainRungs map[rungKey]ui.Element
 )
 
 // Begin opens the window's document-chrome layer. The window calls it once,
@@ -126,8 +126,8 @@ var (
 func Begin() {
 	c := ui.Current()
 	root, rungs = ui.Element{}, nil
-	pageRoot, pageKeyAt = ui.Element{}, pageKey{}
-	pageBoxes, pageRungs = nil, nil
+	mainRoot, mainKeyAt = ui.Element{}, mainKey{}
+	mainBoxes, mainRungs = nil, nil
 	if c == nil {
 		return
 	}
@@ -140,8 +140,8 @@ func Begin() {
 // early cannot collect the next window's chrome.
 func End() {
 	root, rungs = ui.Element{}, nil
-	pageRoot, pageKeyAt = ui.Element{}, pageKey{}
-	pageBoxes, pageRungs = nil, nil
+	mainRoot, mainKeyAt = ui.Element{}, mainKey{}
+	mainBoxes, mainRungs = nil, nil
 }
 
 // OpenPage gives the page viewport page its own clip box in the window layer.
@@ -155,14 +155,14 @@ func End() {
 // nothing: Build falls back to the window layer for that frame.
 func OpenPage(page ui.Rect, radius float32) {
 	c := ui.Current()
-	pageRoot, pageKeyAt = ui.Element{}, pageKey{}
+	mainRoot, mainKeyAt = ui.Element{}, mainKey{}
 	if c == nil || root == (ui.Element{}) || page.W <= 0 || page.H <= 0 {
 		return
 	}
-	key := pageKey{rect: page, radius: radius}
-	pageKeyAt = key
-	if box, ok := pageBoxes[key]; ok {
-		pageRoot = box
+	key := mainKey{rect: page, radius: radius}
+	mainKeyAt = key
+	if box, ok := mainBoxes[key]; ok {
+		mainRoot = box
 		return
 	}
 	// The window size is a reader in v1: the box and its inset follow it as
@@ -176,7 +176,7 @@ func OpenPage(page ui.Rect, radius float32) {
 				s.Left(0), s.Top(0),
 				s.Width(func() float32 { return size.Get().Width }),
 				s.Height(func() float32 { return size.Get().Height }),
-				s.ZIndex(pageBase),
+				s.ZIndex(mainBase),
 				s.ClipInset(func() s.Inset {
 					sz := size.Get()
 					return s.Inset{
@@ -190,16 +190,16 @@ func OpenPage(page ui.Rect, radius float32) {
 			).
 			PassThrough(true)
 	})
-	if pageBoxes == nil {
-		pageBoxes = map[pageKey]ui.Element{}
+	if mainBoxes == nil {
+		mainBoxes = map[mainKey]ui.Element{}
 	}
-	pageBoxes[key] = box
-	pageRoot = box
+	mainBoxes[key] = box
+	mainRoot = box
 }
 
 // ClosePage ends the page viewport opened last. The window layer stays open
 // for the page's header, which is its own clipped box above it.
-func ClosePage() { pageRoot, pageKeyAt = ui.Element{}, pageKey{} }
+func ClosePage() { mainRoot, mainKeyAt = ui.Element{}, mainKey{} }
 
 // Build builds the elements of one rung. Inside a window it appends them to
 // that rung's pass-through box, whose z-index orders it in the document-chrome
@@ -215,22 +215,22 @@ func Build(l Layer, build func()) {
 		ui.Overlay(build)
 		return
 	}
-	if pageRoot != (ui.Element{}) {
-		key := rungKey{page: pageKeyAt, layer: l}
-		if box, ok := pageRungs[key]; ok {
+	if mainRoot != (ui.Element{}) {
+		key := rungKey{page: mainKeyAt, layer: l}
+		if box, ok := mainRungs[key]; ok {
 			box.Children(build)
 			return
 		}
 		var box ui.Element
-		pageRoot.Children(func() {
+		mainRoot.Children(func() {
 			box = ui.Themed(c.Theme()).Key(l).
 				Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0), s.Background(s.Transparent), s.ZIndex(l.Overlay())).PassThrough(true)
 
 		})
-		if pageRungs == nil {
-			pageRungs = map[rungKey]ui.Element{}
+		if mainRungs == nil {
+			mainRungs = map[rungKey]ui.Element{}
 		}
-		pageRungs[key] = box
+		mainRungs[key] = box
 		box.Children(build)
 		return
 	}

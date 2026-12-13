@@ -178,7 +178,7 @@ func (e ScrollEdge) Apply(el ui.Element, viewport ui.Rect) ui.Element {
 }
 
 // PaintBand paints the Blur treatment as a band over page, in the parent
-// being built: wrap the call in zlayers.Build(c, zlayers.PageScrollEdge, ...) to put it above
+// being built: wrap the call in zlayers.Build(c, zlayers.MainScrollEdge, ...) to put it above
 // the document's blocks. Apply paints the band on the scrolling surface
 // itself, which leaves it under every overlay the document builds; a surface
 // whose edge is the outermost layer of the document paints it here instead.

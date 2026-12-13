@@ -10,7 +10,7 @@ func TestSamplesKeepTheRecentPagesOnly(t *testing.T) {
 	var cache samples
 	tab := func(i int) string { return string(rune('a' + i)) }
 	put := func(i int) {
-		cache.put(PageSample{Canvas: ui.NewCanvas(10, 10), TabID: tab(i)})
+		cache.put(MainSample{Canvas: ui.NewCanvas(10, 10), TabID: tab(i)})
 	}
 	for i := 0; i < SnapshotLimit+2; i++ {
 		put(i)
@@ -41,9 +41,9 @@ func TestSamplesKeepTheRecentPagesOnly(t *testing.T) {
 
 func TestSamplesReplaceOneTabInPlace(t *testing.T) {
 	var cache samples
-	cache.put(PageSample{Canvas: ui.NewCanvas(10, 10), TabID: "alpha", Revision: "r1"})
-	cache.put(PageSample{Canvas: ui.NewCanvas(10, 10), TabID: "beta"})
-	cache.put(PageSample{Canvas: ui.NewCanvas(10, 10), TabID: "alpha", Revision: "r2"})
+	cache.put(MainSample{Canvas: ui.NewCanvas(10, 10), TabID: "alpha", Revision: "r1"})
+	cache.put(MainSample{Canvas: ui.NewCanvas(10, 10), TabID: "beta"})
+	cache.put(MainSample{Canvas: ui.NewCanvas(10, 10), TabID: "alpha", Revision: "r2"})
 	if got := cache.len(); got != 2 {
 		t.Fatalf("cache holds %d entries, want one per tab", got)
 	}
@@ -51,14 +51,14 @@ func TestSamplesReplaceOneTabInPlace(t *testing.T) {
 		t.Fatalf("alpha's entry = %q, want the newest revision", got.Revision)
 	}
 	// A capture is stored current: no pending key survives the put.
-	cache.put(PageSample{Canvas: ui.NewCanvas(10, 10), TabID: "gamma", pending: &sampleKey{tabID: "gamma"}})
+	cache.put(MainSample{Canvas: ui.NewCanvas(10, 10), TabID: "gamma", pending: &sampleKey{tabID: "gamma"}})
 	if got := cache.get("gamma"); got.pending != nil {
 		t.Fatal("the cache stored a pending capture")
 	}
 }
 
 func TestPageSampleKeyIgnoresDisplayScaleOnly(t *testing.T) {
-	base := PageSample{
+	base := MainSample{
 		TabID: "alpha", Path: "alpha.md", Revision: "r1", Scroll: 120,
 		Width: 267, Height: 212, Column: 700, Dark: false, Font: "sans-serif",
 	}
@@ -72,16 +72,16 @@ func TestPageSampleKeyIgnoresDisplayScaleOnly(t *testing.T) {
 	if !scaled.match(key) {
 		t.Fatal("the display scale was compared as a key")
 	}
-	for name, change := range map[string]func(*PageSample){
-		"tab":      func(s *PageSample) { s.TabID = "beta" },
-		"path":     func(s *PageSample) { s.Path = "beta.md" },
-		"revision": func(s *PageSample) { s.Revision = "r2" },
-		"scroll":   func(s *PageSample) { s.Scroll = 121 },
-		"width":    func(s *PageSample) { s.Width = 266 },
-		"height":   func(s *PageSample) { s.Height = 211 },
-		"column":   func(s *PageSample) { s.Column = 640 },
-		"dark":     func(s *PageSample) { s.Dark = true },
-		"font":     func(s *PageSample) { s.Font = "serif" },
+	for name, change := range map[string]func(*MainSample){
+		"tab":      func(s *MainSample) { s.TabID = "beta" },
+		"path":     func(s *MainSample) { s.Path = "beta.md" },
+		"revision": func(s *MainSample) { s.Revision = "r2" },
+		"scroll":   func(s *MainSample) { s.Scroll = 121 },
+		"width":    func(s *MainSample) { s.Width = 266 },
+		"height":   func(s *MainSample) { s.Height = 211 },
+		"column":   func(s *MainSample) { s.Column = 640 },
+		"dark":     func(s *MainSample) { s.Dark = true },
+		"font":     func(s *MainSample) { s.Font = "serif" },
 	} {
 		changed := base
 		change(&changed)

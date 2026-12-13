@@ -675,9 +675,9 @@ func TestHeaderFadeLeavesTheDocumentScrollbarAlone(t *testing.T) {
 	}
 }
 
-// pageRingPane is the page pane the real frame lays out for a tab layout: the
+// mainRingPane is the page pane the real frame lays out for a tab layout: the
 // editor surface fills it, so its top-left is the page card's content corner.
-func pageRingPane(t *testing.T, tabsInside bool) ui.Rect {
+func mainRingPane(t *testing.T, tabsInside bool) ui.Rect {
 	t.Helper()
 	a := New()
 	a.panelState.tabsInside = tabsInside
@@ -693,13 +693,13 @@ func pageRingPane(t *testing.T, tabsInside bool) ui.Rect {
 	return pane
 }
 
-// pageRingShot renders the page card the chrome draws, at the pane the real
+// mainRingShot renders the page card the chrome draws, at the pane the real
 // frame laid out: the theme's paper, its 1 DIP PaperBorder and its 12 DIP
 // radius, over the window material. The app's own edge paints the band over
 // the page's top, so this measures the production edge, its cache and its
 // theme, not a copy of them. An ink rule sits inside the page for the
 // "content is still blurred" probe.
-func pageRingShot(t *testing.T, pane ui.Rect, dark, on bool) *image.RGBA {
+func mainRingShot(t *testing.T, pane ui.Rect, dark, on bool) *image.RGBA {
 	t.Helper()
 	a := New()
 	a.setHeaderFade(true)
@@ -766,12 +766,12 @@ func TestPageRingSurvivesTheBand(t *testing.T) {
 		{"dark", true},
 	}
 	for _, layout := range layouts {
-		pane := pageRingPane(t, layout.inside)
+		pane := mainRingPane(t, layout.inside)
 		for _, mode := range themes {
 			mode, pane := mode, pane
 			t.Run(layout.name+"/"+mode.name, func(t *testing.T) {
-				on := pageRingShot(t, pane, mode.dark, true)
-				off := pageRingShot(t, pane, mode.dark, false)
+				on := mainRingShot(t, pane, mode.dark, true)
+				off := mainRingShot(t, pane, mode.dark, false)
 				px := int(pane.X) + int(pane.W)/2
 				diff := func(x, y int) int { return ringPixelDiff(on.RGBAAt(x, y), off.RGBAAt(x, y)) }
 				// 1..3 DIP inside the ring's top: the veil is the only change
@@ -828,7 +828,7 @@ func ringAbs(v int) int {
 	return v
 }
 
-// TestPageSurfaceShots renders the nine states around "nothing is open" at
+// TestMainSurfaceShots renders the nine states around "nothing is open" at
 // 2x, in both appearances, so the page-surface change can be compared with the
 // commit it came from. It is inert without TARN_PAGE_SURFACE_DIR, like TestShots.
 //
@@ -840,9 +840,9 @@ func ringAbs(v int) int {
 // sidebar names the vault from its directory, and a random name would make the
 // before and after images differ for a reason that is not the change.
 
-const pageSurfaceShotRoot = "/tmp/muse-page-surface-shots"
+const mainSurfaceShotRoot = "/tmp/muse-page-surface-shots"
 
-func TestPageSurfaceShots(t *testing.T) {
+func TestMainSurfaceShots(t *testing.T) {
 	dir := os.Getenv("TARN_PAGE_SURFACE_DIR")
 	if dir == "" {
 		t.Skip("TARN_PAGE_SURFACE_DIR is unset; page-surface shots are opt-in")
@@ -862,46 +862,46 @@ func TestPageSurfaceShots(t *testing.T) {
 		} {
 			name, dark, appearance := name, dark, appearance
 			t.Run(name+"-"+appearance, func(t *testing.T) {
-				a := pageSurfaceState(t, name)
-				capturePageSurface(t, dir, name+"-"+appearance, a, dark)
+				a := mainSurfaceState(t, name)
+				captureMainSurface(t, dir, name+"-"+appearance, a, dark)
 			})
 		}
 	}
 }
 
-func pageSurfaceState(t *testing.T, which string) *App {
+func mainSurfaceState(t *testing.T, which string) *App {
 	t.Helper()
 	switch which {
 	case "no-vault":
-		return pageSurfaceNoVaultApp(t, "no-vault")
+		return mainSurfaceNoVaultApp(t, "no-vault")
 	case "vault-no-collection":
-		a, _ := pageSurfaceVault(t, "vault-no-collection", map[string]string{"Alpha.md": "# Alpha\n\nA note.\n"})
+		a, _ := mainSurfaceVault(t, "vault-no-collection", map[string]string{"Alpha.md": "# Alpha\n\nA note.\n"})
 		tt := ui.NewTester(a.View, 800, 600)
 		tt.Frame()
 		a.library.activeCollection = ""
 		a.home.visible = true
 		return a
 	case "vault-empty-collection":
-		a, _ := pageSurfaceVault(t, "vault-empty-collection", nil)
+		a, _ := mainSurfaceVault(t, "vault-empty-collection", nil)
 		return a
 	case "vault-collection":
-		a, _ := pageSurfaceVault(t, "vault-collection", map[string]string{
-			"Alpha.md": "# Alpha\n\n" + pageSurfaceBody(),
-			"Beta.md":  "# Beta\n\n" + pageSurfaceBody(),
+		a, _ := mainSurfaceVault(t, "vault-collection", map[string]string{
+			"Alpha.md": "# Alpha\n\n" + mainSurfaceBody(),
+			"Beta.md":  "# Beta\n\n" + mainSurfaceBody(),
 		})
 		return a
 	case "note-open":
-		a, root := pageSurfaceVault(t, "note-open", map[string]string{"Alpha.md": "# Alpha\n\n" + pageSurfaceBody()})
+		a, root := mainSurfaceVault(t, "note-open", map[string]string{"Alpha.md": "# Alpha\n\n" + mainSurfaceBody()})
 		a.openNoteInTab(filepath.Join(root, "Alpha.md"))
 		return a
 	case "image-open":
-		a, root := pageSurfaceVault(t, "image-open", nil)
+		a, root := mainSurfaceVault(t, "image-open", nil)
 		path := filepath.Join(root, "picture.png")
-		writePageSurfacePNG(t, path)
+		writeMainSurfacePNG(t, path)
 		a.openNoteInTab(path)
 		return a
 	case "last-tab-closed":
-		a, root := pageSurfaceVault(t, "last-tab-closed", map[string]string{"Alpha.md": "# Alpha\n\nA note.\n"})
+		a, root := mainSurfaceVault(t, "last-tab-closed", map[string]string{"Alpha.md": "# Alpha\n\nA note.\n"})
 		a.openNoteInTab(filepath.Join(root, "Alpha.md"))
 		tt := ui.NewTester(a.View, 1200, 800)
 		tt.Frame()
@@ -911,7 +911,7 @@ func pageSurfaceState(t *testing.T, which string) *App {
 		}
 		return a
 	case "last-tab-closed-no-vault":
-		a := pageSurfaceNoVaultApp(t, "last-tab-closed-no-vault")
+		a := mainSurfaceNoVaultApp(t, "last-tab-closed-no-vault")
 		path := filepath.Join(t.TempDir(), "Outside.md")
 		if err := os.WriteFile(path, []byte("# Outside\n\nA note from outside any vault.\n"), 0o644); err != nil {
 			t.Fatal(err)
@@ -925,9 +925,9 @@ func pageSurfaceState(t *testing.T, which string) *App {
 		}
 		return a
 	case "image-open-collection":
-		a, root := pageSurfaceVault(t, "image-open-collection", nil)
+		a, root := mainSurfaceVault(t, "image-open-collection", nil)
 		path := filepath.Join(root, "picture.png")
-		writePageSurfacePNG(t, path)
+		writeMainSurfacePNG(t, path)
 		a.openNoteInTab(path)
 		tt := ui.NewTester(a.View, 1400, 900)
 		tt.Frame()
@@ -944,7 +944,7 @@ func pageSurfaceState(t *testing.T, which string) *App {
 	return nil
 }
 
-func capturePageSurface(t *testing.T, dir, name string, a *App, dark bool) {
+func captureMainSurface(t *testing.T, dir, name string, a *App, dark bool) {
 	t.Helper()
 	if dark {
 		a.setThemeMode(themeDark)
@@ -968,19 +968,19 @@ func capturePageSurface(t *testing.T, dir, name string, a *App, dark bool) {
 		t.Fatal(err)
 	}
 	writeShot(t, dir, name, shotBackground(img))
-	center := pageSurfacePixel(img, a.panelState.paneRect.X+a.panelState.paneRect.W/2, a.panelState.paneRect.Y+a.panelState.paneRect.H/2)
-	edge := pageSurfacePixel(img, a.panelState.paneRect.X-1, a.panelState.paneRect.Y+100)
-	outside := pageSurfacePixel(img, a.panelState.paneRect.X-2, a.panelState.paneRect.Y+100)
-	paper := pageSurfacePixel(img, a.panelState.paneRect.X+2, a.panelState.paneRect.Y+100)
+	center := mainSurfacePixel(img, a.panelState.paneRect.X+a.panelState.paneRect.W/2, a.panelState.paneRect.Y+a.panelState.paneRect.H/2)
+	edge := mainSurfacePixel(img, a.panelState.paneRect.X-1, a.panelState.paneRect.Y+100)
+	outside := mainSurfacePixel(img, a.panelState.paneRect.X-2, a.panelState.paneRect.Y+100)
+	paper := mainSurfacePixel(img, a.panelState.paneRect.X+2, a.panelState.paneRect.Y+100)
 	t.Logf("%s: pane=%+.0f+%.0f center=%v edge=%v outside=%v paper=%v",
 		name, a.panelState.paneRect.X, a.panelState.paneRect.W, center, edge, outside, paper)
 }
 
-func pageSurfacePixel(img *image.RGBA, x, y float32) color.RGBA {
+func mainSurfacePixel(img *image.RGBA, x, y float32) color.RGBA {
 	return img.RGBAAt(int(x*2), int(y*2))
 }
 
-func pageSurfaceNoVaultApp(t *testing.T, name string) *App {
+func mainSurfaceNoVaultApp(t *testing.T, name string) *App {
 	t.Helper()
 	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
 	a := NewWithDependencies(Dependencies{
@@ -988,14 +988,14 @@ func pageSurfaceNoVaultApp(t *testing.T, name string) *App {
 		Documents: store, Recovery: store, History: store,
 		ImageLocalFiles: platform.NewLocalImageFiles(),
 	})
-	pageSurfaceImageDeps(t, a)
+	mainSurfaceImageDeps(t, a)
 	return a
 }
 
-func pageSurfaceVault(t *testing.T, name string, notes map[string]string) (*App, string) {
+func mainSurfaceVault(t *testing.T, name string, notes map[string]string) (*App, string) {
 	t.Helper()
-	root := filepath.Join(pageSurfaceShotRoot, name, "vault")
-	if err := os.RemoveAll(filepath.Join(pageSurfaceShotRoot, name)); err != nil {
+	root := filepath.Join(mainSurfaceShotRoot, name, "vault")
+	if err := os.RemoveAll(filepath.Join(mainSurfaceShotRoot, name)); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(root, 0o755); err != nil {
@@ -1011,13 +1011,13 @@ func pageSurfaceVault(t *testing.T, name string, notes map[string]string) (*App,
 		}
 	}
 	a := newFileTreeTestApp(t, root)
-	pageSurfaceImageDeps(t, a)
+	mainSurfaceImageDeps(t, a)
 	a.home.visible = true
 	a.library.activeCollection = library.IDAll
 	return a, root
 }
 
-func pageSurfaceImageDeps(t *testing.T, a *App) {
+func mainSurfaceImageDeps(t *testing.T, a *App) {
 	t.Helper()
 	cache, err := platform.NewImageCacheStore(t.TempDir())
 	if err != nil {
@@ -1026,7 +1026,7 @@ func pageSurfaceImageDeps(t *testing.T, a *App) {
 	a.setDependencies(Dependencies{ImageCacheStore: cache, ImageLocalFiles: platform.NewLocalImageFiles()})
 }
 
-func pageSurfaceBody() string {
+func mainSurfaceBody() string {
 	var b strings.Builder
 	for i := 0; i < 12; i++ {
 		fmt.Fprintf(&b, "A paragraph of body text, long enough to give the card something to page.\n\n")
@@ -1034,7 +1034,7 @@ func pageSurfaceBody() string {
 	return b.String()
 }
 
-func writePageSurfacePNG(t *testing.T, path string) {
+func writeMainSurfacePNG(t *testing.T, path string) {
 	t.Helper()
 	img := image.NewRGBA(image.Rect(0, 0, 24, 24))
 	for y := 0; y < 24; y++ {
@@ -1061,8 +1061,8 @@ func writePageSurfacePNG(t *testing.T, path string) {
 // always a card; the collection overview is always cardless; and the two
 // halves of a frame never compute different answers.
 
-// pageSurfaceRender draws a state at 2x and returns the tester and its image.
-func pageSurfaceRender(t *testing.T, a *App, dark bool) (*ui.Tester, *image.RGBA) {
+// mainSurfaceRender draws a state at 2x and returns the tester and its image.
+func mainSurfaceRender(t *testing.T, a *App, dark bool) (*ui.Tester, *image.RGBA) {
 	t.Helper()
 	if dark {
 		a.setThemeMode(themeDark)
@@ -1085,9 +1085,9 @@ func pageSurfaceRender(t *testing.T, a *App, dark bool) (*ui.Tester, *image.RGBA
 	return tt, img
 }
 
-// pageCardCorner is the card's outer top-left in DIPs: the page starts one
+// mainCardCorner is the card's outer top-left in DIPs: the page starts one
 // outline inside the card, and the card's own tab row sits above the page.
-func pageCardCorner(a *App) (x, y float32) {
+func mainCardCorner(a *App) (x, y float32) {
 	return a.panelState.paneRect.X - appearance.CardBorderWidth, a.panelState.paneRect.Y - shellui.TabsHeight - appearance.CardBorderWidth
 }
 
@@ -1097,13 +1097,13 @@ func assertPageIsACard(t *testing.T, a *App, img *image.RGBA) {
 	if p.W <= 0 || p.H <= 0 {
 		t.Fatalf("no page pane was laid out: %+v", p)
 	}
-	if got := pageSurfacePixel(img, p.X+p.W/2, p.Y+p.H/2); got.A < 250 {
+	if got := mainSurfacePixel(img, p.X+p.W/2, p.Y+p.H/2); got.A < 250 {
 		t.Fatalf("page centre is translucent (%v); the card's paper is missing", got)
 	}
-	cardX, cardY := pageCardCorner(a)
-	edge := pageSurfacePixel(img, cardX, cardY+100)
-	outside := pageSurfacePixel(img, cardX-1, cardY+100)
-	paper := pageSurfacePixel(img, p.X+2, p.Y+100)
+	cardX, cardY := mainCardCorner(a)
+	edge := mainSurfacePixel(img, cardX, cardY+100)
+	outside := mainSurfacePixel(img, cardX-1, cardY+100)
+	paper := mainSurfacePixel(img, p.X+2, p.Y+100)
 	if edge.A < 250 {
 		t.Fatalf("page edge is translucent (%v); the 1 DIP PaperBorder is missing", edge)
 	}
@@ -1117,16 +1117,16 @@ func assertPageIsACard(t *testing.T, a *App, img *image.RGBA) {
 	// DIP down, the background starts about 5.4 DIP in. So four DIP in is
 	// still material (a radius of 8 would have filled it), six DIP in is
 	// painted, and eight DIP in is paper.
-	if got := pageSurfacePixel(img, cardX+1, cardY+1); got.A >= 250 {
+	if got := mainSurfacePixel(img, cardX+1, cardY+1); got.A >= 250 {
 		t.Fatalf("card corner is opaque (%v); the 12 DIP radius is missing", got)
 	}
-	if got := pageSurfacePixel(img, cardX+4, cardY+2); got.A >= 250 {
+	if got := mainSurfacePixel(img, cardX+4, cardY+2); got.A >= 250 {
 		t.Fatalf("four DIP in at two DIP down is opaque (%v); that is a radius of 8, not 12", got)
 	}
-	if got := pageSurfacePixel(img, cardX+6, cardY+2); got.A < 250 {
+	if got := mainSurfacePixel(img, cardX+6, cardY+2); got.A < 250 {
 		t.Fatalf("six DIP in at two DIP down is translucent (%v); the 12 DIP corner is not painted", got)
 	}
-	if got := pageSurfacePixel(img, cardX+8, cardY+8); got.A < 250 {
+	if got := mainSurfacePixel(img, cardX+8, cardY+8); got.A < 250 {
 		t.Fatalf("eight DIP inside the corner is translucent (%v); the card is not there", got)
 	}
 }
@@ -1137,12 +1137,12 @@ func assertPageIsCanvas(t *testing.T, a *App, img *image.RGBA) {
 	if p.W <= 0 || p.H <= 0 {
 		t.Fatalf("no page pane was laid out: %+v", p)
 	}
-	if got := pageSurfacePixel(img, p.X+p.W/2, p.Y+p.H/2); got.A >= 250 {
+	if got := mainSurfacePixel(img, p.X+p.W/2, p.Y+p.H/2); got.A >= 250 {
 		t.Fatalf("page centre is opaque (%v); the overview canvas grew a card", got)
 	}
 	// One DIP left of the page is the window material for the canvas kind, not
 	// the card's outline.
-	if got := pageSurfacePixel(img, p.X-1, p.Y+100); got.A >= 250 {
+	if got := mainSurfacePixel(img, p.X-1, p.Y+100); got.A >= 250 {
 		t.Fatalf("page edge is opaque (%v); the overview canvas grew a card outline", got)
 	}
 }
@@ -1156,11 +1156,11 @@ func TestNoVaultEditorIsACard(t *testing.T) {
 			name = "dark"
 		}
 		t.Run(name, func(t *testing.T) {
-			a := pageSurfaceState(t, "no-vault")
+			a := mainSurfaceState(t, "no-vault")
 			if got := a.mainSurface(nil); got.Kind != shellui.Document {
 				t.Fatalf("no vault page = %+v, want an editor page", got)
 			}
-			_, img := pageSurfaceRender(t, a, dark)
+			_, img := mainSurfaceRender(t, a, dark)
 			assertPageIsACard(t, a, img)
 		})
 	}
@@ -1175,11 +1175,11 @@ func TestOverviewCanvasStaysCardless(t *testing.T) {
 			name = "dark"
 		}
 		t.Run(name, func(t *testing.T) {
-			a := pageSurfaceState(t, "vault-collection")
+			a := mainSurfaceState(t, "vault-collection")
 			if got := a.mainSurface(nil); got.Kind != shellui.Overview {
 				t.Fatalf("overview page = %+v, want the home canvas", got)
 			}
-			tt, img := pageSurfaceRender(t, a, dark)
+			tt, img := mainSurfaceRender(t, a, dark)
 			if !tt.HasText("Alpha") {
 				t.Fatalf("the overview is not on screen; texts=%q", tt.Texts())
 			}
@@ -1192,7 +1192,7 @@ func TestOverviewCanvasStaysCardless(t *testing.T) {
 // while an image is showing once left the viewer full-bleed on the home
 // canvas. The image is content, so the page stays an editor page.
 func TestImageOnACollectionKeepsItsCard(t *testing.T) {
-	a := pageSurfaceState(t, "image-open-collection")
+	a := mainSurfaceState(t, "image-open-collection")
 	if !a.home.visible {
 		t.Fatal("the fixture did not land on a collection")
 	}
@@ -1202,16 +1202,16 @@ func TestImageOnACollectionKeepsItsCard(t *testing.T) {
 	if got := a.mainSurface(nil); got.Kind != shellui.Document {
 		t.Fatalf("image + collection page = %+v, want an editor page", got)
 	}
-	_, img := pageSurfaceRender(t, a, true)
+	_, img := mainSurfaceRender(t, a, true)
 	assertPageIsACard(t, a, img)
 }
 
-// TestChromeAndContentAgreeOnEveryPageSurface is acceptance (d): for every
+// TestChromeAndContentAgreeOnEveryMainSurface is acceptance (d): for every
 // row of the audit's state table, the frame the chrome draws and the page the
 // canvas draws are the same value, and that value is the expected kind. The
 // value is passed, not recomputed, so a second predicate cannot drift back in;
 // the pixel check fails if the content ever stops matching the kind.
-func TestChromeAndContentAgreeOnEveryPageSurface(t *testing.T) {
+func TestChromeAndContentAgreeOnEveryMainSurface(t *testing.T) {
 	for _, tc := range []struct {
 		state string
 		kind  shellui.Mode
@@ -1228,8 +1228,8 @@ func TestChromeAndContentAgreeOnEveryPageSurface(t *testing.T) {
 	} {
 		tc := tc
 		t.Run(tc.state, func(t *testing.T) {
-			a := pageSurfaceState(t, tc.state)
-			_, img := pageSurfaceRender(t, a, true)
+			a := mainSurfaceState(t, tc.state)
+			_, img := mainSurfaceRender(t, a, true)
 			frame := a.workbenchFrame(nil)
 			if frame.Page.Kind != tc.kind {
 				t.Fatalf("chrome page = %+v, want kind %v", frame.Page, tc.kind)
@@ -1255,7 +1255,7 @@ func TestChromeAndContentAgreeOnEveryPageSurface(t *testing.T) {
 // inset to the page, so their ink stays on one column. The 5 DIP is the paper
 // being set into the canvas, not a constant sprinkled on the no-vault branch.
 func TestThePageColumnKeepsTheChromeOnOneLine(t *testing.T) {
-	a, root := pageSurfaceVault(t, "page-column", map[string]string{
+	a, root := mainSurfaceVault(t, "page-column", map[string]string{
 		// The tab title is the note's heading, so it is not also the sidebar
 		// row's filename and Find can name the pill unambiguously.
 		"Pill.md": "# Tab Alpha\n\nA note.\n",
@@ -1304,9 +1304,9 @@ func TestThePageColumnKeepsTheChromeOnOneLine(t *testing.T) {
 	// The no-vault blank note is the same editor page column as a note, at the
 	// same panel width: it inherits the card's column instead of the home
 	// canvas's plus a correction.
-	blank := pageSurfaceState(t, "no-vault")
+	blank := mainSurfaceState(t, "no-vault")
 	blank.sidebarHost(nil).SetWidth(sidebarhost.Leading, 268)
-	pageSurfaceRender(t, blank, true)
+	mainSurfaceRender(t, blank, true)
 	if blank.panelState.paneRect.X != cardPane.X {
 		t.Fatalf("no-vault page x = %.1f, note page x = %.1f; both are editor pages and must share the column",
 			blank.panelState.paneRect.X, cardPane.X)
@@ -1317,12 +1317,12 @@ func TestThePageColumnKeepsTheChromeOnOneLine(t *testing.T) {
 // still the editor, and the overview keeps its own kind while wearing the same
 // dressing.
 func TestFlatIsADressingNotAKind(t *testing.T) {
-	noVault := pageSurfaceState(t, "no-vault")
+	noVault := mainSurfaceState(t, "no-vault")
 	noVault.panelState.flat = true
 	if got := noVault.mainSurface(nil); got.Kind != shellui.Document || !got.Flat {
 		t.Fatalf("flat no-vault page = %+v, want editor + flat", got)
 	}
-	overview := pageSurfaceState(t, "vault-collection")
+	overview := mainSurfaceState(t, "vault-collection")
 	overview.panelState.flat = true
 	if got := overview.mainSurface(nil); got.Kind != shellui.Overview || !got.Flat {
 		t.Fatalf("flat overview page = %+v, want home + flat", got)
@@ -1460,7 +1460,7 @@ func TestNotePageFirstFrameKeepsTheDefaultTypeRow(t *testing.T) {
 func TestNotePageWithBrokenFrontmatterClaimsNoRow(t *testing.T) {
 	const source = "---\ntitle: [unclosed\n---\n\n# Heading One\n\nParagraph one.\n\n## Heading Two\n\nParagraph two.\n"
 	a, tt := openFirstFrameNote(t, source, true, true)
-	if facts := a.features.properties.PageFacts(); facts.SummaryRow {
+	if facts := a.features.properties.MainFacts(); facts.SummaryRow {
 		t.Fatal("a document with broken frontmatter reports a metadata row")
 	}
 	frames := make([]noteFrame, 0, 3)
@@ -1549,7 +1549,7 @@ func TestFrameInsetShots(t *testing.T) {
 
 func frameInsetApp(t *testing.T, scene string) (*App, string) {
 	t.Helper()
-	a, root := pageSurfaceVault(t, "frame-inset-"+scene, map[string]string{
+	a, root := mainSurfaceVault(t, "frame-inset-"+scene, map[string]string{
 		"Alpha.md": "# Alpha\n\n" + frameInsetBody,
 		"Beta.md":  "# Beta\n\nA second note.\n",
 	})

@@ -145,15 +145,15 @@ func TestDisplayWidthLadderKeepsTheTinyThumbnailExact(t *testing.T) {
 // is the tier the editor page and the image document both request, so the same
 // picture shown on either page is one decode at every shipped scale.
 func TestDisplayWidthLadderCoversEveryDisplayDensity(t *testing.T) {
-	const pageColumn = 696
+	const mainColumn = 696
 	for _, scale := range []float64{1, 1.25, 1.5, 2, 2.5, 3, 4} {
-		width := DisplayWidthBucket(int(math.Ceil(pageColumn * scale)))
-		if width < int(math.Ceil(pageColumn*scale)) {
+		width := DisplayWidthBucket(int(math.Ceil(mainColumn * scale)))
+		if width < int(math.Ceil(mainColumn*scale)) {
 			t.Fatalf("at %gx the page decodes %d, narrower than its drawn column", scale, width)
 		}
 		if next := DisplayWidthBucket(width); next != width {
 			t.Fatalf("at %gx the page width %d is not canonical", scale, width)
 		}
-		t.Logf("page column %d DIP at %gx -> %d px", pageColumn, scale, width)
+		t.Logf("page column %d DIP at %gx -> %d px", mainColumn, scale, width)
 	}
 }

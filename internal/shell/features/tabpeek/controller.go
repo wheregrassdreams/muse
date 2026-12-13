@@ -69,7 +69,7 @@ type Controller struct {
 
 	state   state
 	samples samples
-	sample  PageSample
+	sample  MainSample
 	page    Page
 	picture Picture
 	motion  *cardMotion
@@ -166,9 +166,9 @@ func (c *Controller) Card() ViewModel {
 
 // Snapshot is the card's current page sample. A copy: the controller keeps
 // ownership of the canvas and the pending capture.
-func (c *Controller) Snapshot() PageSample {
+func (c *Controller) Snapshot() MainSample {
 	if c == nil {
-		return PageSample{}
+		return MainSample{}
 	}
 	return c.sample
 }
@@ -272,7 +272,7 @@ func (c *Controller) build() {
 		dark := ctx.Theme().Dark
 		innerW, innerH := InnerSize(c.state.target.W)
 		if c.state.image {
-			c.sample = PageSample{}
+			c.sample = MainSample{}
 			c.state.scroll = 0
 			c.refreshPicture(c.state.target.W)
 			if c.picture.Loading && c.picture.Bitmap == nil {
@@ -456,7 +456,7 @@ func (c *Controller) capture(p *ui.Painter) {
 	s.Scroll, s.Width, s.Height = key.scroll, key.width, key.height
 	s.Column, s.Dark, s.Font = key.column, key.dark, key.font
 	s.Scale = scale
-	s.PageW = key.column
+	s.MainW = key.column
 	s.pending = nil
 	s.Captures++
 	snapshotBuilds.Add(1)

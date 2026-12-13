@@ -15,9 +15,9 @@ var ladder = []Layer{
 	BlockDecoration,
 	BlockToolbar,
 	BlockScrollEdge,
-	PageScrollEdge,
-	PageRail,
-	PageChrome,
+	MainScrollEdge,
+	MainRail,
+	MainHeader,
 	Overlays,
 }
 
@@ -87,7 +87,7 @@ func zBuildScene(t *testing.T, withEdge, withOverlay bool) color.RGBA {
 		Begin()
 		defer End()
 		if withEdge {
-			Build(PageScrollEdge, func() { box(220, 40, 40) })
+			Build(MainScrollEdge, func() { box(220, 40, 40) })
 		}
 		Build(BlockDecoration, func() { box(40, 80, 220) })
 		Build(BlockToolbar, func() { box(40, 190, 80) })
@@ -158,13 +158,13 @@ func TestPageChromeIsSiblingAboveThePageEdge(t *testing.T) {
 		Begin()
 		defer End()
 		OpenPage(page, 11)
-		Build(PageScrollEdge, func() {
+		Build(MainScrollEdge, func() {
 			ui.Box().Style(s.Position(s.Absolute), s.Left(50), s.Top(50), s.Width(60), s.Height(60), s.Background(s.RGB(220, 40, 40)))
 		})
 		ClosePage()
 		OpenPage(page, 11)
 		defer ClosePage()
-		Build(PageChrome, func() {
+		Build(MainHeader, func() {
 			ui.Box().Style(s.Position(s.Absolute), s.Left(60), s.Top(60), s.Width(40), s.Height(40), s.Background(s.RGB(40, 190, 80)))
 		})
 	}, 200, 200)

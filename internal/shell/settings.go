@@ -635,12 +635,12 @@ func render(controller *controller, model ViewModel, dispatch func(Action)) ui.E
 	var body ui.Element
 	ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Stretch)).Children(func() {
 		ui.Column().Style(style.Width(164), style.NoShrink(true), style.Padding(8, 8, 8, 10), style.Gap(3)).Children(func() {
-			pageButton(i18n.SettingsAppearance(), AppearancePage, state.page, dispatch)
-			pageButton(i18n.SettingsEditor(), EditorPage, state.page, dispatch)
-			pageButton(i18n.SettingsAI(), AssistantPage, state.page, dispatch)
+			mainButton(i18n.SettingsAppearance(), AppearancePage, state.page, dispatch)
+			mainButton(i18n.SettingsEditor(), EditorPage, state.page, dispatch)
+			mainButton(i18n.SettingsAI(), AssistantPage, state.page, dispatch)
 		})
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(style.Palette.Border)).Children(func() {
-			title := pageTitle(state.page)
+			title := mainTitle(state.page)
 			ui.Row().Style(style.Height(42), style.NoShrink(true), style.Padding(0, 16), style.Align(style.Center), style.BorderColor(style.Palette.
 				Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 				ui.Text(title).Style(style.FontSize(14), style.FontWeight(650))
@@ -666,7 +666,7 @@ func render(controller *controller, model ViewModel, dispatch func(Action)) ui.E
 	return body
 }
 
-func pageTitle(page Page) string {
+func mainTitle(page Page) string {
 	switch page {
 	case EditorPage:
 		return i18n.SettingsEditor()
@@ -677,7 +677,7 @@ func pageTitle(page Page) string {
 	}
 }
 
-func pageButton(label string, page, selected Page, dispatch func(Action)) {
+func mainButton(label string, page, selected Page, dispatch func(Action)) {
 	c := ui.Current()
 	t := c.Theme()
 	attrs := []style.Attr{style.Height(32), style.Padding(0, 10), style.Radius(7)}

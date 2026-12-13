@@ -1374,8 +1374,8 @@ func TestFM002PageIsIdenticalBeforeAndAfterAnImageTab(t *testing.T) {
 	// The tab strip above the page (y < 60) is window chrome: closing a tab
 	// animates it there and that is not the note. Everything the document
 	// paints is compared.
-	const pageTop = 60
-	if x0, y0, x1, y1, n, ok := pixelDifference(before, tt.Image(), pageTop); ok {
+	const mainTop = 60
+	if x0, y0, x1, y1, n, ok := pixelDifference(before, tt.Image(), mainTop); ok {
 		t.Fatalf("the note's page changed after an image tab was opened and closed: %d pixels in %d,%d..%d,%d", n, x0, y0, x1, y1)
 	}
 }

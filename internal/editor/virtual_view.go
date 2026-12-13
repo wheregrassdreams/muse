@@ -637,17 +637,17 @@ func (e *Editor) estimatedLines(l *leaf, width float32) int {
 	return max(1, int(math.Ceil(float64(e.estimateHeight(l, width)/lineH))))
 }
 
-// The page's vertical rhythm, in DIPs. The first ink sits pageInset below
+// The page's vertical rhythm, in DIPs. The first ink sits mainInset below
 // the chrome the note scrolls under; a metadata row (when there is one) is
 // its own height, metadataToTitle below it the title's first line starts,
 // and titleToBody below the title's last line the body's first line starts.
 // The title's own top margin is dropped for the first block, so the page has
 // one spacing, not stacked margins.
 const (
-	// pageInset is the page's own air under the strip the header reserves:
+	// mainInset is the page's own air under the strip the header reserves:
 	// four grid cells were taken out of it, which leaves the first line
 	// directly under that strip.
-	pageInset       = 0
+	mainInset       = 0
 	metadataToTitle = mainarea.MetadataGap
 	titleToBody     = 16
 )
@@ -698,7 +698,7 @@ func (e *Editor) View() ui.Element {
 	// viewport: a handle for a row scrolled past the top, a toolbar at the
 	// page's corner, a cut-edge fade. The box is rounded like the card, so
 	// nothing paints into the tab strip or the page's corner.
-	zlayers.OpenPage(b, e.opts.PageRadius)
+	zlayers.OpenPage(b, e.opts.MainRadius)
 	defer zlayers.ClosePage()
 	e.viewport = media.Viewport{X: b.X, Y: b.Y, W: b.W, H: b.H}
 	// A first View pass can run before the scroll handle has bounds: it has no
@@ -728,7 +728,7 @@ func (e *Editor) View() ui.Element {
 			}
 		}
 	}
-	padTop := max(e.opts.TopInset, 0) + pageInset
+	padTop := max(e.opts.TopInset, 0) + mainInset
 	if headerH > 0 {
 		padTop += headerH + metadataToTitle
 	}
@@ -908,7 +908,7 @@ func (e *Editor) View() ui.Element {
 					// with nothing to show leaves no gap above the title.
 					// TopInset is an option read when the view is made, so
 					// this height is a function of the build's constants.
-					ui.Box().Style(style.Height(max(e.opts.TopInset, 0)+pageInset), style.NoShrink(true))
+					ui.Box().Style(style.Height(max(e.opts.TopInset, 0)+mainInset), style.NoShrink(true))
 					// The row is the page shell's, so the note and the media
 					// page put their metadata on one column and one line. The
 					// editor still owns the measured column and the header

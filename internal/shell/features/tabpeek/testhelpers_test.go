@@ -120,8 +120,8 @@ func solidCanvas(w, h int, fill color.RGBA) *ui.Canvas {
 	return cv
 }
 
-func sampleFor(w, h int, fill color.RGBA) PageSample {
-	return PageSample{
+func sampleFor(w, h int, fill color.RGBA) MainSample {
+	return MainSample{
 		Canvas:   solidCanvas(w, h, fill),
 		TabID:    "alpha",
 		Path:     "alpha.md",

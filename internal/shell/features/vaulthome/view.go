@@ -199,9 +199,9 @@ var cardPadding = peek.Inset(peek.GridSurface) + peek.DefaultContentPadding
 func Render(model ViewModel, dispatch func(Action)) {
 	c := ui.Current()
 	dark := c.Theme().Dark
-	// pageW is the content pane the host measured; a zero falls through to
+	// mainW is the content pane the host measured; a zero falls through to
 	// the grid's own measured box (see gridView), never to the window.
-	pageW := model.Width
+	mainW := model.Width
 	// The grid's tick stays across builds; making it here, in the view body,
 	// keeps it out of a binding.
 	if model.Grid != nil {
@@ -259,7 +259,7 @@ func Render(model ViewModel, dispatch func(Action)) {
 				case List:
 					listView(model.Cards, dark, model.MoveFolders, dispatch)
 				default:
-					gridView(model.Cards, dark, model.Grid, pageW, model.Scroll, model.Revision, model.MoveFolders, model.FolderDrop != "", dispatch)
+					gridView(model.Cards, dark, model.Grid, mainW, model.Scroll, model.Revision, model.MoveFolders, model.FolderDrop != "", dispatch)
 				}
 			})
 		})
@@ -387,7 +387,7 @@ func searchField(model ViewModel, dark bool, dispatch func(Action)) {
 // of cards the window can show is walked and built each frame: the rest of a
 // column is one empty sheet of its exact height, so a collection of ten
 // thousand notes costs what the ten on screen cost.
-func gridView(cards []Card, dark bool, state *GridState, pageW float32, scroll *ui.ScrollState, revision uint64, moveFolders func() []string, shrinkDrag bool, dispatch func(Action)) {
+func gridView(cards []Card, dark bool, state *GridState, mainW float32, scroll *ui.ScrollState, revision uint64, moveFolders func() []string, shrinkDrag bool, dispatch func(Action)) {
 	c := ui.Current()
 	if state == nil {
 		// A bare embedding without a host width: the flexible columns are the
@@ -401,7 +401,7 @@ func gridView(cards []Card, dark bool, state *GridState, pageW float32, scroll *
 		// size. The box around it is stable, so a width that the empty first
 		// frame did not have yet is read from the box the last frame measured.
 		ui.Dynamic(func() {
-			width := pageW
+			width := mainW
 			if width <= 0 {
 				// Size is the layout's own answer, a reader the binding
 				// follows as the empty first frame becomes a measured box.

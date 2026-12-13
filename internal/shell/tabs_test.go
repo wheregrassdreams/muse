@@ -201,9 +201,9 @@ func tabTestInkLines(img *image.RGBA, x0, x1, y0, y1 int, paper color.RGBA) []ta
 // own reading measure, not a second miniature width.
 const tabTestPageColumn float32 = 700
 
-// tabTestPageEditor is the page the card snapshots: the real editor at the
+// tabTestMainEditor is the page the card snapshots: the real editor at the
 // page's own type.
-func tabTestPageEditor(src string) *editorui.Editor {
+func tabTestMainEditor(src string) *editorui.Editor {
 	return editorui.New(src, editorui.Options{
 		FontSize: 16, LineHeight: 1.62,
 		MaxWidth: tabTestPageColumn, PadX: 10,
@@ -231,10 +231,10 @@ func tabTestPageCanvas(t *testing.T, e *editorui.Editor, w, h int, scroll float3
 // capture leaves behind.
 func tabTestSnapshot(t *testing.T, src string, w, h int, scroll float32, dark bool) *tabPreviewState {
 	t.Helper()
-	cv := tabTestPageCanvas(t, tabTestPageEditor(src), w, h, scroll, dark)
+	cv := tabTestPageCanvas(t, tabTestMainEditor(src), w, h, scroll, dark)
 	st := &tabPreviewState{scroll: scroll, dark: dark}
 	st.snapshot = tabPreviewSnapshot{
-		canvas: cv, pageW: tabTestPageColumn,
+		canvas: cv, mainW: tabTestPageColumn,
 		key: tabPreviewSnapshotKey{
 			scroll: scroll, width: float32(w), height: float32(h), dark: dark,
 		},
@@ -447,16 +447,16 @@ func TestTabPreviewCardSizeIsPinned(t *testing.T) {
 	// The page's visible height follows the card's aspect at the page column:
 	// the snapshot is not a wider or taller page squeezed into the box.
 	st := tabTestSnapshot(t, tabPreviewNote(), int(innerW), int(innerH), 0, false)
-	if st.snapshot.pageW <= 0 {
+	if st.snapshot.mainW <= 0 {
 		t.Fatal("the snapshot has no page column")
 	}
 	cw, ch := st.snapshot.canvas.Size()
 	if math.Abs(float64(float32(cw)/float32(ch))-float64(innerW/innerH)) > 0.01 {
 		t.Fatalf("canvas aspect %v/%v does not match the card's %v/%v", cw, ch, innerW, innerH)
 	}
-	pageH := float32(ch) / (float32(cw) / st.snapshot.pageW)
-	if math.Abs(float64(pageH*st.snapshot.pageW)-float64(st.snapshot.pageW*innerH*(st.snapshot.pageW/innerW))) > 1 {
-		t.Fatalf("page visible height = %.1f, want the card's aspect at the page column", pageH)
+	mainH := float32(ch) / (float32(cw) / st.snapshot.mainW)
+	if math.Abs(float64(mainH*st.snapshot.mainW)-float64(st.snapshot.mainW*innerH*(st.snapshot.mainW/innerW))) > 1 {
+		t.Fatalf("page visible height = %.1f, want the card's aspect at the page column", mainH)
 	}
 }
 
@@ -1570,9 +1570,9 @@ func TestCaptureTabPreviewSnapshot(t *testing.T) {
 // the right at the same scroll, so the two can be compared line for line.
 func writePageAndCard(t *testing.T, path, src string, scroll float32, base string, dark bool) {
 	t.Helper()
-	const pageW, pageH = 720, 900
+	const mainW, mainH = 720, 900
 	innerW, innerH := tabPreviewInnerSize(tabPreviewWidth)
-	cardAt := ui.Rect{X: pageW + 30, Y: 20, W: tabPreviewWidth, H: tabPreviewHeight}
+	cardAt := ui.Rect{X: mainW + 30, Y: 20, W: tabPreviewWidth, H: tabPreviewHeight}
 	st := &tabPreviewState{}
 	e := editorui.New(src, editorui.Options{
 		FontSize: 16, LineHeight: 1.62,
@@ -1581,7 +1581,7 @@ func writePageAndCard(t *testing.T, path, src string, scroll float32, base strin
 	})
 	// Warm the page so an asynchronous picture decode has landed before the
 	// card is captured.
-	warm := ui.NewTester(func() { e.View() }, pageW, pageH)
+	warm := ui.NewTester(func() { e.View() }, mainW, mainH)
 	warm.SetDark(dark)
 	for i := 0; i < 20; i++ {
 		warm.Frame()
@@ -1599,11 +1599,11 @@ func writePageAndCard(t *testing.T, path, src string, scroll float32, base strin
 	cv := ui.NewCanvas(int(innerW)*2, int(innerH)*2)
 	tt := ui.NewTesterWith(func() {
 		ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Canvas(dark))).Children(func() {
-			ui.Box().Style(style.Width(pageW), style.Height(pageH), style.Overflow(style.Clip), style.Background(theme.Paper(dark))).Children(func() {
+			ui.Box().Style(style.Width(mainW), style.Height(mainH), style.Overflow(style.Clip), style.Background(theme.Paper(dark))).Children(func() {
 				e.View()
 			})
 			// TODO(mygo 1.0): .Width(cardAt.W + 2*cardAt.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Style(style.Width(cardAt.W+2*cardAt.X), style.Height(pageH)).Children(func() {
+			ui.Box().Style(style.Width(cardAt.W+2*cardAt.X), style.Height(mainH)).Children(func() {
 				renderTabPreviewCard(st, dark, 1, cardAt, func(p *ui.Painter) {
 					if st.snapshot.pending == nil && st.snapshot.canvas == nil {
 						st.snapshot.pending = &tabPreviewSnapshotKey{
@@ -1618,13 +1618,13 @@ func writePageAndCard(t *testing.T, path, src string, scroll float32, base strin
 						}
 						st.snapshot.key = *st.snapshot.pending
 						st.snapshot.key.scale = p.Scale()
-						st.snapshot.pageW = tabTestPageColumn
+						st.snapshot.mainW = tabTestPageColumn
 						st.snapshot.pending = nil
 					}
 				})
 			})
 		})
-	}, float32(pageW+2*cardAt.X+cardAt.W), float32(pageH), ui.TesterOptions{Dark: dark})
+	}, float32(mainW+2*cardAt.X+cardAt.W), float32(mainH), ui.TesterOptions{Dark: dark})
 	tt.SetScale(2)
 	tt.Frame()
 	tt.Frame()

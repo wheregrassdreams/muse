@@ -149,10 +149,10 @@ type Options struct {
 	// page uses the height the header actually takes, which may be zero.
 	Header       func()
 	HeaderHeight float32
-	// PageRadius is the page card's corner radius: the editor clips every
+	// MainRadius is the page card's corner radius: the editor clips every
 	// block-owned layer to the page viewport, rounded by it, so no handle or
 	// toolbar can paint above the page's top edge. Zero clips square.
-	PageRadius float32
+	MainRadius float32
 	// Edge, unless nil, paints the page's scroll edge: the app passes it, so
 	// the edge treatment lives outside the editor and can change without the
 	// editor knowing which effect it is. It is handed the page's box as the
@@ -1868,7 +1868,7 @@ func (e *Editor) Render() {
 	// the card. The rail draws nothing outside the window layer's frame (a
 	// component's own test), where OpenPage finds no root and Build falls
 	// back to the single ui.Overlay it replaced.
-	zlayers.OpenPage(bounds, e.opts.PageRadius)
+	zlayers.OpenPage(bounds, e.opts.MainRadius)
 	e.rail.Draw(bounds, frame, panel, e.HeadingRailPreview, func(revision uint64, offset int) {
 		e.JumpToHeading(revision, offset)
 	})

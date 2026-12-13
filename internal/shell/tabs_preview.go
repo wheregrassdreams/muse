@@ -405,8 +405,8 @@ type tabPreviewSnapshot struct {
 	// pending is the key the next paint must capture. Nil means the canvas is
 	// current.
 	pending *tabPreviewSnapshotKey
-	// pageW is the page column the canvas holds, for the aspect and tests.
-	pageW float32
+	// mainW is the page column the canvas holds, for the aspect and tests.
+	mainW float32
 	// detached is the page editor of a tab whose pane was never built. One is
 	// kept per card and recreated when the file or its revision changes.
 	detached     *editor.Editor
@@ -634,7 +634,7 @@ func (a *App) captureTabPreview(p *ui.Painter, st *tabPreviewState) {
 	}
 	snapshot.key = *key
 	snapshot.key.scale = scale
-	snapshot.pageW = key.column
+	snapshot.mainW = key.column
 	snapshot.pending = nil
 	snapshot.captures++
 	tabPreviewSnapshotBuilds++

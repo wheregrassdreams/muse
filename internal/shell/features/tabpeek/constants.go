@@ -46,9 +46,9 @@ const (
 	MatInset float32 = 8
 	// MatHairline is the line where the mount meets what is behind it.
 	MatHairline float32 = 1
-	// MatRadius is the mount's corner radius; PageRadius is the sheet's.
+	// MatRadius is the mount's corner radius; MainRadius is the sheet's.
 	MatRadius  float32 = 12
-	PageRadius float32 = 4
+	MainRadius float32 = 4
 
 	// CaptionBand is the line an image card's facts sit on, and PicturePad is
 	// the mount's reveal around the picture.

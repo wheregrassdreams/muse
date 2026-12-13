@@ -251,7 +251,7 @@ func pixelAt(img image.Image, x, y int) s.Color {
 	return s.Color{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(b >> 8), A: 255}
 }
 
-func pageColor(img image.Image) s.Color { return pixelAt(img, 4, 4) }
+func mainColor(img image.Image) s.Color { return pixelAt(img, 4, 4) }
 
 func differs(c, bg s.Color) bool {
 	return absInt(int(c.R)-int(bg.R))+absInt(int(c.G)-int(bg.G))+absInt(int(c.B)-int(bg.B)) > 8
@@ -262,7 +262,7 @@ func differs(c, bg s.Color) bool {
 // mark.
 func markWidth(img image.Image, strip ui.Rect, ys []float32, i int) int {
 	y := sampleY(strip, ys, i)
-	bg := pageColor(img)
+	bg := mainColor(img)
 	start, end := -1, -1
 	for x := 0; x <= int((strip.X+strip.W)*renderScale); x++ {
 		if differs(pixelAt(img, x, y), bg) {
@@ -283,7 +283,7 @@ func markWidth(img image.Image, strip ui.Rect, ys []float32, i int) int {
 func markHeight(img image.Image, strip ui.Rect, centreY float32) int {
 	x := sampleX(strip)
 	y := int((strip.Y + centreY) * renderScale)
-	bg := pageColor(img)
+	bg := mainColor(img)
 	top, bottom := y, y
 	for top > 0 && differs(pixelAt(img, x, top-1), bg) {
 		top--
@@ -300,7 +300,7 @@ func markHeight(img image.Image, strip ui.Rect, centreY float32) int {
 // bandCentres lists the centre rows of every run of ink on the sample column.
 func bandCentres(img image.Image, strip ui.Rect) []int {
 	x := sampleX(strip)
-	bg := pageColor(img)
+	bg := mainColor(img)
 	var centres []int
 	start := -1
 	for y := 0; y < int(renderHeight*renderScale); y++ {

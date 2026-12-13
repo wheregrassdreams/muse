@@ -929,7 +929,7 @@ func zScene(edge edgefade.ScrollEdge, ladder bool) {
 		})
 	})
 	if ladder {
-		zlayers.Build(zlayers.PageScrollEdge, func() { edge.PaintBand(zScenePage) })
+		zlayers.Build(zlayers.MainScrollEdge, func() { edge.PaintBand(zScenePage) })
 	}
 }
 
@@ -1089,7 +1089,7 @@ func zClipScene(edge edgefade.ScrollEdge, clipped bool) {
 		})
 	})
 	if clipped {
-		zlayers.Build(zlayers.PageScrollEdge, func() { edge.PaintBand(zClipPage) })
+		zlayers.Build(zlayers.MainScrollEdge, func() { edge.PaintBand(zClipPage) })
 	}
 }
 
