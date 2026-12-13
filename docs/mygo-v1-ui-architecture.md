@@ -2817,3 +2817,65 @@ type TabView struct {
 4. 删除旧动画状态。
 
 tabs 的 ghost/gap 是 `DragLayer + LayoutAnimator` 的第一个用例，不是每个 tab 的私有逻辑。
+
+## 29. 修正：mygo v1 已有动画 API，不要重复造
+
+### 29.1 mygo v1 已经提供
+
+| API | 用途 |
+| --- | --- |
+| `ui.Animation` / `ui.EaseOut` / `ui.Smooth/Snappy/Bouncy` | 曲线或 spring |
+| `ui.Animated` / `ui.AnimateTo` | 值过渡，支持 velocity、延迟、中断 |
+| `ui.Transition` + `ui.Animate(&ui.Transition{...})` | 样式/状态过渡 |
+| `Transition.Position` / `Size` / `Width` / `Height` | 布局移动、尺寸变化 |
+| `Transition.Enter` / `Exit` | 挂载/卸载 |
+| `Transition.Match` / `Fly` | 跨父级的 geometry 过渡（ghost 可用） |
+| `Transition.Flip` | 锚定 overlay 翻转 |
+| `s.Enter(...)` / `s.Exit(...)` | Enter/Exit 的样式 |
+| reduced motion | 内置：Pose/Position/Size 直接到位，颜色/透明度仍平滑 |
+
+### 29.2 所以不要再造 tween 引擎
+
+`internal/shell/motion` 重复了：
+
+- `Track` ↔ `ui.Animated`；
+- `Spec.Progress` ↔ `ui.Animation`；
+- `RectTrack` ↔ `Transition.Position`；
+- `InterpolateRects` ↔ `Transition.Match`/`Position`。
+
+已删除，避免两套动画时钟。
+
+### 29.3 framework 只保留薄层
+
+framework 需要的是**策略和组合**，不是插值：
+
+```go
+type MotionTokens struct {
+    Fast   ui.Animation // 120ms
+    Normal ui.Animation // 180ms
+    Slow   ui.Animation // 240ms
+    Spring ui.Animation // ui.Smooth
+}
+```
+
+职责：
+
+- 统一 duration/ease/spring 的选择；
+- 统一 `ui.Transition` 的字段组合；
+- 统一 overlay enter/exit/Flip；
+- 统一 drag ghost 的 `Match` identity；
+- 测试使用 `Tester.Advance`。
+
+### 29.4 tabs 的 ghost/gap 直接用 mygo
+
+- gap：`Transition.Position` 或 `For` 行的 Position；
+- ghost：`Transition.Match` + `Fly`；
+- 拖拽 lift：`Transition.Pose`/`Scale`；
+- 不需要 `LayoutAnimator` 自己插值。
+
+### 29.5 结论
+
+- mygo v1 **有**开箱即用的动画 API；
+- 我们之前的 `motion` 包是重复实现，已删除；
+- framework 只做 MotionTokens/Transition 组合；
+- 具体组件用 `ui.Animate`/`ui.Transition`，不自己写时钟。
