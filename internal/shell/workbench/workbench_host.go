@@ -68,6 +68,19 @@ func NewWorkbenchHost(composition Composition) *WorkbenchHost {
 	return host
 }
 
+// TogglePanel flips the leading sidebar and starts its reveal motion before
+// dispatching, as the built-in toggle does. A framework slot that calls the
+// app directly must come through here, or the panel state changes without the
+// animated width following.
+func (h *WorkbenchHost) TogglePanel() {
+	if h == nil || h.layout == nil {
+		return
+	}
+	live := h.layout.currentFrame()
+	h.layout.revealPanel(panelTargetFor(!live.PanelOpen, live.PanelWidth))
+	h.dispatch(Action{Kind: TogglePanel, PanelOpen: !live.PanelOpen, PanelWidth: live.PanelWidth, Surface: live.Surface})
+}
+
 func (h *WorkbenchHost) Render() {
 	if h != nil && h.layout != nil {
 		h.layout.Render()

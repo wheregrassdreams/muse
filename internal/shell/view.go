@@ -93,7 +93,9 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 		RenderChromeSlots: a.renderChromeSlots,
 		RenderTabs: func() {
 			if a.tabsRev == nil {
-				a.renderTabsBarFor(session)
+				ui.DynamicOn(func() uint64 { return a.tabsRev.Get() }, func(uint64) {
+					a.renderTabsBarFor(session)
+				})
 				return
 			}
 			ui.DynamicOn(func() uint64 { return a.tabsRev.Get() }, func(uint64) {
@@ -1432,7 +1434,11 @@ func (a *App) renderChromeSlots(g layout.Output) {
 			}
 			button := shellui.RenderPanelToggleContent(shellui.PanelToggleContent{
 				Label: i18n.SidebarLabel(), Tooltip: tooltip, Icon: icon,
-				OnClick: func() { a.togglePanel(a.shellSurface()) },
+				OnClick: func() {
+					if w := a.workbenchFor(nil); w != nil {
+						w.TogglePanel()
+					}
+				},
 			})
 			x := r.X + r.W - appearance.ToggleSize - shellui.PanelToggleInset()
 			if x < r.X {

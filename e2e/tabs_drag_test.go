@@ -8,14 +8,13 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/shell"
 )
 
 func TestE2ETabDragReorders(t *testing.T) {
 	dir := t.TempDir()
 	for _, name := range []string{"tab-alpha", "tab-beta", "tab-gamma"} {
-		body := "body\n"
+		body := "# Tab " + name[4:] + "\n\nbody\n"
 		if err := os.WriteFile(filepath.Join(dir, name+".md"), []byte(body), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -28,15 +27,12 @@ func TestE2ETabDragReorders(t *testing.T) {
 		app.ClickTreeRow(t, tt, name)
 		tt.Frame()
 	}
-	if err := tt.Click(i18n.SidebarLabel()); err != nil {
-		t.Fatalf("close sidebar: %v", err)
-	}
-	tt.Frame()
-	r, ok := tt.Find("tab-alpha")
+	r, ok := tt.Find("Tab alpha")
 	if !ok {
 		t.Fatal("alpha tab not found")
 	}
-	target, ok := tt.Find("tab-gamma")
+	t.Logf("tab rect %+v", r)
+	target, ok := tt.Find("Tab gamma")
 	if !ok {
 		t.Fatal("gamma tab not found")
 	}
