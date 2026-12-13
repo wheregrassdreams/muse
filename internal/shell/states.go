@@ -34,10 +34,6 @@ type panelState struct {
 	headerFadeCache edgefade.FadeCache
 	themeApplied    int
 
-	// panel is the surface the leading sidebar shows. Open/width/reveal live
-	// in the window's sidebarhost: there is deliberately no second copy here,
-	// so two windows cannot share one panel width.
-	panel shellui.Surface
 	// paneRect is the content pane the last first-window frame laid its canvas
 	// out in. The shell measures it; nothing derives a canvas from the window.
 	paneRect ui.Rect

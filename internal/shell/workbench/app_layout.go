@@ -147,7 +147,6 @@ type Frame struct {
 	TabsOutside      bool
 	WindowBlur       bool
 	WindowOpacity    float32
-	Surface          Surface
 	Background       style.Color
 	Vibrant          bool
 	HideMouseCursor  bool
@@ -156,6 +155,12 @@ type Frame struct {
 	PanelToggleLabel string
 	PanelToggleHint  string
 	PanelToggleIcon  *ui.SVG
+	// PanelToggleHintOpen and PanelToggleIconOpen are the open state's halves.
+	// The band's slot reads the sidebar host's open flag and swaps them, so the
+	// control turns with the host without the view rebuilding; when they are
+	// nil the closed pair is used for both states.
+	PanelToggleHintOpen string
+	PanelToggleIconOpen *ui.SVG
 	// InspectorTogglePlacement switches the right-hand control between the
 	// window's title band and the page header. The shell draws only the title
 	// band one; the header placement is handed to the editor header through
@@ -258,20 +263,17 @@ type Layout struct {
 	// a reveal frame: the band follows the widths, not the whole frame, and a
 	// reader must not have side effects on the application.
 	frame Frame
-	// motion holds the animated values the frame keeps between builds (1.0
-	// animates values, not elements): the inspector sheet's width is the one
-	// value the layout still animates of its own.
-	motion     *layoutMotion
+	// themeMode and accentID are the theme the shell last applied, so a frame
+	// that asks for the same one does not reset the root again.
 	themeMode  uint8
 	accentID   string
 	themeReady bool
-}
-
-// layoutMotion is the state a retained workbench animates instead of keying
-// animations on elements. The values are made once, in the window's first
-// view, and retargeted as the frame's state says.
-type layoutMotion struct {
-	sheet *ui.Animated
+	// inspectorOpen and inspectorSynced are the application's last reported
+	// inspector state. The host owns the trailing column; this only applies an
+	// external edge (the feature opened or closed), never reasserts an
+	// unchanged value over a gesture the host already handled.
+	inspectorOpen   bool
+	inspectorSynced bool
 }
 
 func NewLayout(ports LayoutPorts) *Layout {
@@ -285,10 +287,16 @@ func NewLayout(ports LayoutPorts) *Layout {
 	}
 	notify := cfg.OnChange
 	cfg.OnChange = func(side sidebarhost.Side, state sidebarhost.State) {
+		// Only the leading sidebar is persisted by the application; a trailing
+		// gesture is the inspector's own and must not overwrite that
+		// preference.
+		if side != sidebarhost.Leading {
+			return
+		}
 		if notify != nil {
 			notify(side, state)
 		}
-		if side != sidebarhost.Leading || ports.Dispatch == nil {
+		if ports.Dispatch == nil {
 			return
 		}
 		// One change per gesture: the drag's moves never reach here.
@@ -301,17 +309,9 @@ func NewLayout(ports LayoutPorts) *Layout {
 	return l
 }
 
-// ensureMotion makes the animated values on the first view of the window and
-// returns the same ones on every later build: 1.0 makes an animated value
-// once, not on each element.
-func (l *Layout) ensureMotion(sheetTarget float32) *layoutMotion {
-	if l.motion == nil {
-		l.motion = &layoutMotion{
-			sheet: ui.NewAnimated(sheetTarget, ui.Animation{Duration: 180 * time.Millisecond, Ease: ui.EaseOut}),
-		}
-	}
-	return l.motion
-}
+// ensureMotion is gone: the inspector's animated width is the trailing
+// sidebar host's, the same owner as the leading panel's, so the layout keeps no
+// motion of its own.
 
 func (l *Layout) Render() {
 	c := ui.Current()
@@ -373,6 +373,24 @@ func (l *Layout) Render() {
 	// host's widths; nothing keeps a second target of its own.
 	windowW := c.Size().Get().Width
 	l.sidebar.Fit(windowW)
+	// The frame's rim geometry is read once per frame: every band and inset
+	// below takes its distance from this value, so a change to the correction
+	// or the band height moves all of them together.
+	band := chrome.Window()
+	// The inspector is the trailing sidebar. Its host owns open, width and the
+	// reveal; the application's feature state only says whether it is open, and
+	// the column's width is the card plus the seam and window insets it sits
+	// in. The host call is idempotent, so a settled state costs a comparison
+	// and starts no motion.
+	inspectorSpan := inspectorColumnWidth(frame, band)
+	l.sidebar.SetRestWidth(sidebarhost.Trailing, inspectorSpan)
+	if l.ports.InspectorOpen != nil {
+		open := l.ports.InspectorOpen()
+		if !l.inspectorSynced || open != l.inspectorOpen {
+			l.inspectorOpen, l.inspectorSynced = open, true
+			l.sidebar.SetOpen(sidebarhost.Trailing, open)
+		}
+	}
 	// The band's geometry is the host's, and it is read here without tracking:
 	// the content this frame places must not be remade per reveal frame. The
 	// host's own Render follows the readers that move the band, so the toggles
@@ -380,28 +398,18 @@ func (l *Layout) Render() {
 	// reads the numbers once. Size is read above, so a resize still runs the
 	// view.
 	out := ui.Untrack(func() layout.Output { return l.chrome.Geometry() })
+	// The pane is layout's own rect for this frame, computed from the same
+	// host reveals the canvas builds in. Features never see the previous
+	// frame's committed bounds, so a canvas that appears, moves or gives up
+	// the inspector's column is laid out correctly on its first frame.
 	// The canvas keeps the committed pane once it has one: that rect carries
 	// the card's seams. A fresh window falls back to the pane layout.Output
 	// computes from the same reveal, never to the window's own rect.
 	pane := l.contentPane(frame, out)
-	// The frame's rim geometry is read once per frame: every band and inset
-	// below takes its distance from this value, so a change to the correction
-	// or the band height moves all of them together.
-	band := chrome.Window()
-	// The sheet's animated width is read the other way round: the canvas's
-	// trailing insets and the title band's reserve need it before the canvas
-	// builds, though the surface order puts the sheet itself last (see
-	// inspectorSheet). 1.0 animates the value itself, so it is made once and
-	// retargeted here.
-	inspectorOpen := l.ports.InspectorOpen != nil && l.ports.InspectorOpen()
-	sheetGoal, sheetSpan := l.sheetTarget(frame, band, inspectorOpen)
-	motion := l.ensureMotion(sheetGoal)
-	reveal := l.sidebar.State(sidebarhost.Leading).Reveal
-	var sheetWidth float32
 	row.Children(func() {
 		l.renderSidebar(frame, out)
-		sheetWidth = l.inspectorSheet(motion, sheetGoal)
-		l.renderCanvas(frame, reveal, pane, inspectorProgress(sheetWidth, sheetSpan), band, sheetWidth, sheetSpan, out)
+		l.renderCanvas(frame, pane, band, inspectorSpan, out)
+		l.renderInspector(band, out)
 	})
 	// One retained band: the background, the drag regions, both toggles and the
 	// strip. It is drawn after the content because it is chrome above every
@@ -480,8 +488,8 @@ func (l *Layout) SidebarHost() *sidebarhost.Host {
 }
 
 // renderSidebar draws the leading sidebar through the host: the host owns the
-// animated width and the divider, the workbench supplies the background the
-// sidebar sits on and the surface renderer the frame chose.
+// animated width, the surface and the divider, the workbench supplies the
+// background the sidebar sits on and asks the host which renderer to run.
 func (l *Layout) renderSidebar(frame Frame, out layout.Output) {
 	if l.sidebar == nil {
 		return
@@ -490,64 +498,83 @@ func (l *Layout) renderSidebar(frame Frame, out layout.Output) {
 	if frame.WindowBlur {
 		background = style.Transparent
 	}
+	surface := SurfaceFiles
+	if current, ok := l.sidebar.Surface(sidebarhost.Leading).(Surface); ok {
+		surface = current
+	}
 	l.sidebar.Render(sidebarhost.Leading, out, func(contract.Frame) {
 		ui.Column().Style(
 			style.Width(style.Fill), style.Height(style.Fill), style.Background(background),
 		).Children(func() {
 			if l.ports.RenderPanel != nil {
-				l.ports.RenderPanel(frame.Surface)
+				l.ports.RenderPanel(surface)
 			}
 		})
 	})
 }
 
-// revealInspector starts the sheet's motion toward what InspectorOpen now
-// reports. A retained view does not rebuild on the action, so the control that
-// dispatches it also moves the animated value.
-func (l *Layout) revealInspector() {
-	if l.motion == nil || l.ports.InspectorOpen == nil {
+// renderInspector draws the optional right-hand pane as the trailing sidebar:
+// the host owns its open flag, width, reveal and divider, exactly as it owns
+// the leading panel's. The card keeps the properties feature's own width and
+// insets; the host's column reveals it from the window's rim, so a close as
+// well as an open keeps composing the feature until its sheet is gone.
+func (l *Layout) renderInspector(band chrome.Frame, out layout.Output) {
+	if l.sidebar == nil || l.ports.RenderInspector == nil {
 		return
 	}
-	target, _ := l.sheetTarget(l.currentFrame(), chrome.Window(), l.ports.InspectorOpen())
-	l.motion.sheet.Animate(target, sheetRevealAnimation)
+	floor := appearance.FrameInsets().Top + out.BandHeight
+	l.sidebar.Render(sidebarhost.Trailing, out, func(f contract.Frame) {
+		ui.Column().Style(
+			style.Width(func() float32 { return f.Width.Get() }),
+			style.Height(style.Fill),
+			style.Padding(floor, CanvasInset+band.Right, CanvasInset+band.Bottom, PaneSeam/2),
+		).Children(func() {
+			l.ports.RenderInspector()
+		})
+	})
 }
 
-// sheetTarget is where the inspector sheet's width heads, plus the span that
-// width travels: the seam's half, the card and the canvas inset, closed at
-// zero while the inspector is not open.
-func (l *Layout) sheetTarget(frame Frame, band chrome.Frame, open bool) (target, span float32) {
+// inspectorReveal is the trailing sidebar's animated width as the canvas's
+// padding binding reads it. The host owns the value; the layout keeps none.
+func (l *Layout) inspectorReveal() ui.Reader[float32] {
+	if l == nil || l.sidebar == nil {
+		return fixedReader[float32]{}
+	}
+	return l.sidebar.Width(sidebarhost.Trailing)
+}
+
+// fixedReader is a reader with one value: the bare-composition fallback.
+type fixedReader[T any] struct{ value T }
+
+func (r fixedReader[T]) Get() T  { return r.value }
+func (r fixedReader[T]) Peek() T { return r.value }
+
+// inspectorColumnWidth is the trailing column's open width: half the seam the
+// page gives up, the card, and the window's inset outside it. The card's width
+// is the properties feature's (Frame.InspectorWidth); a fixture that leaves it
+// out stands in for its shipped 340.
+func inspectorColumnWidth(frame Frame, band chrome.Frame) float32 {
 	card := frame.InspectorWidth
 	if card <= 0 {
-		// The frame carries the card's width the way it carried the panel's;
-		// a fixture that leaves it out stands in for the properties feature's
-		// shipped sheet.
 		card = 340
 	}
-	span = PaneSeam/2 + card + CanvasInset + band.Right
-	if open {
-		target = span
+	return PaneSeam/2 + card + CanvasInset + band.Right
+}
+
+// InspectorColumnWidth is the same open width for a caller that composes the
+// host before the window's first frame (the app's sidebar config): half the
+// seam, the card, and the frame's own trailing correction.
+func InspectorColumnWidth(card float32) float32 {
+	if card <= 0 {
+		card = 340
 	}
-	return target, span
+	return PaneSeam/2 + card + CanvasInset + appearance.FrameInsets().Right
 }
 
-// sheetRevealAnimation is the inspector sheet's motion: the sidebar host's one
-// token, so the two panels cannot drift into different curves.
-var sheetRevealAnimation = sidebarhost.DefaultMotion
-
-// inspectorSheet advances the right sheet's open/close motion and reports the
-// width the sheet occupies this build. The motion is the sidebar host's token,
-// so retargeting mid-flight continues from where the width is and a desktop
-// asking for less motion lands on the target at once. 1.0 animates the value
-// itself (layoutMotion): the sheet's column reads it and the canvas's trailing
-// insets read it before the sheet builds.
-func (l *Layout) inspectorSheet(motion *layoutMotion, target float32) float32 {
-	motion.sheet.Animate(target, sheetRevealAnimation)
-	return motion.sheet.Peek()
-}
-
-// inspectorProgress is how far the sheet's animated width has travelled from
-// closed (0) to open (1). The canvas's trailing insets and the title band's
-// reserve both read it, so neither invents an animation of its own.
+// inspectorProgress is how far the trailing sidebar's animated width has
+// travelled from closed (0) to open (1). The canvas's trailing insets and the
+// title band's reserve both read it, so neither invents an animation of its
+// own.
 func inspectorProgress(sheetWidth, full float32) float32 {
 	return clamp(sheetWidth/positive(full, 1), 0, 1)
 }
@@ -598,8 +625,6 @@ type canvasScaffold struct {
 	band         chrome.Frame
 	pane         ui.Rect
 	dark         bool
-	rightInset   float32
-	outerSeam    float32
 	trafficInset float32
 	trailing     float32
 	// stripInBand says the window's title band owns the strip this frame:
@@ -608,35 +633,30 @@ type canvasScaffold struct {
 	stripInBand bool
 	// bandFloor is where the band's floor sits in the window: the frame's
 	// optical correction plus layout's band height.
-	bandFloor  float32
-	sheetWidth float32
-	sheetSpan  float32
+	bandFloor float32
+	// sheetSpan is the trailing sidebar's open width. The page's trailing
+	// insets divide the reveal by it, so the seam grows with the sheet.
+	sheetSpan float32
 }
 
 // seamPadding is the canvas's share of the seam between the page and the
-// inspector sheet: it follows the sheet's animated width frame by frame, the
-// way the padding did when the view ran every frame.
+// inspector sheet: it follows the trailing host's own reveal frame by frame,
+// with no second animated value to keep in step.
 func (s canvasScaffold) seamPadding() style.Attr {
-	if s.l.motion == nil {
-		return style.PaddingRight(s.outerSeam)
-	}
-	motion := s.l.motion
+	reveal := s.l.inspectorReveal()
 	return style.PaddingRight(func() float32 {
-		return PaneSeam / 2 * inspectorProgress(motion.sheet.Get(), s.sheetSpan)
+		return PaneSeam / 2 * inspectorProgress(reveal.Get(), s.sheetSpan)
 	})
 }
 
 // cardRightInset is the card canvas's trailing padding: the window's inset
 // while the sheet is closed, half the seam while it is open, and the whole
-// travel follows the sheet's animated width.
+// travel follows the trailing host's reveal.
 func (s canvasScaffold) cardRightInset() style.Attr {
 	closed := CanvasInset + s.band.Right
-	if s.l.motion == nil {
-		return style.PaddingRight(s.rightInset)
-	}
-	motion := s.l.motion
+	reveal := s.l.inspectorReveal()
 	return style.PaddingRight(func() float32 {
-		return closed + (PaneSeam/2-closed)*inspectorProgress(motion.sheet.Get(), s.sheetSpan)
+		return closed + (PaneSeam/2-closed)*inspectorProgress(reveal.Get(), s.sheetSpan)
 	})
 }
 
@@ -675,39 +695,24 @@ func (s canvasScaffold) bandSpacer() {
 	ui.Box().Style(style.Height(s.bandFloor), style.NoShrink(true))
 }
 
-// underBand places the mode's own content and the inspector sheet on one row
-// under the band: the band is the window's chrome, so the sheet starts on its
-// floor and the top-right of the window stays chrome — draggable, with the
-// toggle's own place — instead of the sheet declaring the band as its content.
-// A pane that wants the top space asks the band for it, as the sidebar's
-// identity row does.
+// underBand places the mode's own content on one row under the band: the band
+// is the window's chrome, so the page starts on its floor and the top-right of
+// the window stays chrome — draggable, with the toggle's own place. The
+// inspector is the trailing sidebar and is composed beside the canvas by the
+// layout, not inside this row.
 //
 // top is the content line the mode starts on — the card's own canvas inset
-// while the tabs sit on it, zero once the band is the window's — and the sheet
-// takes the same line, so the pane and the page stand level.
+// while the tabs sit on it, zero once the band is the window's.
 func (s canvasScaffold) underBand(top float32, buildBody func()) {
 	ui.Row().Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0), style.Padding(top, 0, 0, 0)).Children(func() {
 		buildBody()
-		s.l.renderInspector(s.frame, s.band, s.sheetWidth, s.sheetSpan)
 	})
 }
 
-func (l *Layout) renderCanvas(frame Frame, panelWidth float32, pane ui.Rect, sheetProgress float32, band chrome.Frame, sheetWidth, sheetSpan float32, out layout.Output) {
+func (l *Layout) renderCanvas(frame Frame, pane ui.Rect, band chrome.Frame, sheetSpan float32, out layout.Output) {
 	if l.ports.RenderCanvas == nil {
 		return
 	}
-	// The page's trailing inset is the window's while the page is the last
-	// surface, and the seam's half while the inspector sits beside it: the
-	// inspector gives the other half, so the air between the two sheets is
-	// PaneSeam and the window edge still gets its own correction outside the
-	// inspector. Both endpoints ride the sheet's animated width
-	// (inspectorProgress), so the page's edge slides with the sheet instead of
-	// jumping when it opens or closes.
-	rightInset := CanvasInset + band.Right + (PaneSeam/2-(CanvasInset+band.Right))*sheetProgress
-	// The flat sheet and the overview are their own window-edge surfaces, so
-	// the closed inset is none of their business: they give up only the seam's
-	// half, and only while the sheet is there.
-	outerSeam := PaneSeam / 2 * sheetProgress
 	// The band's leading inset is layout's: the content clears the native
 	// controls while the panel has not reached them, and the panel's own edge
 	// owns that space once it has. The strip row and the flat sheet's row read
@@ -716,15 +721,16 @@ func (l *Layout) renderCanvas(frame Frame, panelWidth float32, pane ui.Rect, she
 	trafficInset := max(out.ContentLeading-out.PaneArea.X, 0)
 	// The strip's trailing air is the window's one trailing inset: the native
 	// controls plus the app's own band slot (the inspector toggle when it
-	// stands in the band). The sheet sits under the band and no longer
-	// narrows the strip, and the strip's own bar keeps no second reserve.
+	// stands in the band). The inspector is the trailing column under the band,
+	// and the band spans the window above it, so the strip keeps no reserve.
 	scaffold := canvasScaffold{
 		l: l, frame: frame, band: band, pane: pane,
-		dark:       currentTheme().Dark,
-		rightInset: rightInset, outerSeam: outerSeam, trafficInset: trafficInset,
-		trailing: out.Trailing, stripInBand: out.TabsVisible,
-		bandFloor:  appearance.FrameInsets().Top + out.BandHeight,
-		sheetWidth: sheetWidth, sheetSpan: sheetSpan,
+		dark:         currentTheme().Dark,
+		trafficInset: trafficInset,
+		trailing:     out.Trailing,
+		stripInBand:  out.TabsVisible,
+		bandFloor:    appearance.FrameInsets().Top + out.BandHeight,
+		sheetSpan:    sheetSpan,
 	}
 	switch {
 	case frame.Main.Kind == Overview:
@@ -820,7 +826,7 @@ func (l *Layout) renderFlatCanvas(s canvasScaffold) {
 				l.ports.DrawEditorJoin(paper, 0, appearance.Paper(theme.Dark), 0)
 			}
 			paper.Children(func() {
-				ui.Column().Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0)).Ref(l.canvas).Children(func() {
+				ui.Column().Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0)).Children(func() {
 					l.ports.RenderCanvas(pane, frame.Main)
 				})
 			})
@@ -889,57 +895,6 @@ func (l *Layout) renderCardCanvas(s canvasScaffold) {
 						})
 					})
 				})
-			})
-		})
-	})
-}
-
-// renderInspector places the optional right-hand pane beside the page. It is
-// a sheet of the same family as the editor card, not a wall against the
-// window's edge: the canvas gives up half the seam, the inspector gives the
-// other half, and the window's own inset stays outside both. The pane starts
-// on the line the page starts on, never over the chrome band.
-//
-// The width is the sheet's animated one (inspectorSheet), the panel's mirror:
-// the dressed sheet is one fixed-width column the width reveals, the panel's
-// fixed-width content read the other way, and the opacity is the panel's own
-// ratio of revealed width. The reveal runs from the window's trailing edge:
-// the sheet's content stands on its animated leading edge, the only edge a
-// child of the column can stand on, so the sheet arrives from the window's
-// rim instead of uncovering in place.
-//
-// The column is built every frame, shut or not, as the sidebar's is: the width
-// alone decides what shows, and the feature composes only while there is a
-// width to show it in. The state that says "open" is not a second width: a
-// frame that applied it before the motion had begun used to draw the feature
-// bare beside the canvas, a full card at the window's edge for one frame
-// before the slide started — the flash. The same rule keeps the card through
-// a close: the feature is asked for its content until its sheet is gone,
-// exactly as the sidebar is during the fold.
-func (l *Layout) renderInspector(frame Frame, band chrome.Frame, sheetWidth, full float32) {
-	if l.ports.RenderInspector == nil {
-		return
-	}
-	motion := l.motion
-	if motion == nil {
-		return
-	}
-	// The column is always there, shut or not: the animated width alone decides
-	// what shows, and the feature composes only while there is a width to show
-	// it in. 1.0 binds the width and the opacity to the animated value, so the
-	// reveal keeps moving without rebuilding the sheet.
-	sheet := ui.Column().Key("shell-inspector").Style(
-		style.NoShrink(true), style.Height(style.Fill), style.Overflow(style.Clip),
-		style.Width(func() float32 { return max(motion.sheet.Get(), 0) }),
-	)
-	sheet.Children(func() {
-		ui.Show(func() bool { return motion.sheet.Get() > 0.5 }, func() {
-			ui.Column().Style(
-				style.Width(full), style.Height(style.Fill),
-				style.Padding(0, CanvasInset+band.Right, CanvasInset+band.Left, PaneSeam/2),
-				style.Opacity(func() float32 { return min(motion.sheet.Get()/positive(full, 1), 1) }),
-			).Children(func() {
-				l.ports.RenderInspector()
 			})
 		})
 	})

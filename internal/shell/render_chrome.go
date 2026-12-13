@@ -6,6 +6,7 @@ import (
 	"github.com/wheregrassdreams/tarn/i18n"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	dialogsui "github.com/wheregrassdreams/tarn/internal/shell/features/dialogs/export"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
 	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"os"
@@ -42,16 +43,23 @@ func (a *App) inspectorToggleHint() string {
 }
 
 // toggleInspector is the one action both placements dispatch. The properties
-// host owns the open state; opening also re-projects the active document, and
-// closing leaves the feature's drafts untouched, as its own Close does.
+// host owns the feature's content and open state; the window's sidebar host is
+// told in the same handler, so the trailing column's reveal is a host state
+// change rather than a second animation. Opening also re-projects the active
+// document, and closing leaves the feature's drafts untouched, as its own
+// Close does.
 func (a *App) toggleInspector() {
 	if a == nil || a.features.properties == nil {
 		return
 	}
-	if a.features.properties.IsOpen() {
-		a.features.properties.Close()
-	} else {
+	open := !a.features.properties.IsOpen()
+	if open {
 		a.features.properties.Open()
+	} else {
+		a.features.properties.Close()
+	}
+	if host := a.sidebarHost(a.activeSession()); host != nil {
+		host.SetOpen(sidebarhost.Trailing, open)
 	}
 	a.invalidate()
 }
@@ -140,6 +148,9 @@ func (a *App) dispatchEditorHeader(action noteeditor.HeaderAction) {
 	case noteeditor.HeaderOpenProperties:
 		if a.features.properties != nil {
 			a.features.properties.Open()
+			if host := a.sidebarHost(a.activeSession()); host != nil {
+				host.SetOpen(sidebarhost.Trailing, true)
+			}
 			a.invalidate()
 		}
 	case noteeditor.HeaderToggleInspector:

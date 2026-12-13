@@ -31,6 +31,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/chrome"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
 )
 
 // inspectorPaper is the bench card's own colour, far from the window's, so a
@@ -78,7 +79,6 @@ func newInspectorMotionBench(t *testing.T, open *bool, width, height int, tabsOu
 				Background:  s.RGB(0, 0, 0), InspectorWidth: 340,
 			}
 		},
-		InspectorOpen: func() bool { return *b.open },
 		RenderCanvas: func(_ ui.Rect, _ MainSurface) {
 			// The editor card's own trailing edge, as the canvas sees it.
 			ui.Box().Label("bench-canvas-edge").Style(s.Position(s.Absolute), s.Right(0), s.Top(0), s.Width(1), s.Height(1))
@@ -115,8 +115,9 @@ func (b *inspectorMotionBench) warmUp() {
 func (b *inspectorMotionBench) run(t *testing.T, name string, opening bool, flip func()) []benchFrame {
 	t.Helper()
 	flip()
-	// The flip's own frame retargets the animation; the clock has not moved,
-	// so the sheet is still where it was.
+	// The trailing host owns the inspector's reveal. The flip retargets it;
+	// the clock has not moved, so the sheet is still where it was.
+	b.layout.SidebarHost().SetOpen(sidebarhost.Trailing, opening)
 	b.tester.Frame()
 	b.elapsed = 0
 	frames := []benchFrame{b.sample(name, 0, opening)}
@@ -214,7 +215,13 @@ func (b *inspectorMotionBench) report(t *testing.T, name string, frames []benchF
 func checkInspectorSlide(t *testing.T, name string, frames []benchFrame, opening bool, openCardX float32) {
 	t.Helper()
 	if opening && frames[0].CardSeen {
-		t.Errorf("open: the flip frame composes the card at x=%.1f with no sheet width: the feature is drawn bare beside the canvas", frames[0].CardX)
+		// The gesture retargets the host between frames, so the flip frame may
+		// already show the first slice of the sheet. What must never happen is
+		// the bare card: it has to be clipped at the rim, not standing on its
+		// settled open column.
+		if frames[0].CardX < openCardX+1 {
+			t.Errorf("open: the flip frame composes the card at x=%.1f, already at its open column %.1f: the feature is drawn bare beside the canvas", frames[0].CardX, openCardX)
+		}
 	}
 	if !opening && !frames[0].CardSeen {
 		t.Errorf("close: the flip frame drops the card although the sheet still has its full width")

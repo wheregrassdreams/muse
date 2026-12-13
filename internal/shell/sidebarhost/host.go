@@ -196,6 +196,10 @@ type sideState struct {
 	width   float32
 	reveal  float32
 	surface any
+	// openSig is the open flag as a binding reads it: the chrome toggle's icon
+	// and tooltip follow it, so a toggle changes the control without a body
+	// rebuild. It is made on the first build with the animated value.
+	openSig *ui.Signal[bool]
 	anim    *ui.Animated
 	// grip is the divider's hover, hold and capsule sizes. It is made with the
 	// animated reveal, on the first build, because 1.0 animates values rather
@@ -271,6 +275,11 @@ func (h *Host) State(s Side) State {
 // Limits reports one sidebar's resolved constants.
 func (h *Host) Limits(s Side) Limits { return h.side(s).lim }
 
+// Surface reports the value a sidebar was last asked to show. The host owns
+// it: there is no second copy in the application, and a surface switch is a
+// host call rather than a frame field.
+func (h *Host) Surface(s Side) any { return h.side(s).surface }
+
 // Persist returns what outlives the window. The width is always a real width:
 // a sidebar closed before it ever fitted still persists the value it would
 // open at, so a reload cannot turn a closed preference into an open default.
@@ -287,7 +296,51 @@ func (h *Host) Width(s Side) ui.Reader[float32] {
 	return fixedWidth(revealPeek(h.side(s)))
 }
 
-// fixedWidth is the reveal before the first animated value exists.
+// OpenReader reports one sidebar's open flag as a binding reads it. The band's
+// toggle reads this, so its icon and tooltip turn with the host's state while
+// the sidebar body and the canvas stay retained.
+func (h *Host) OpenReader(s Side) ui.Reader[bool] {
+	return sideOpen{h: h, side: s}
+}
+
+type sideOpen struct {
+	h    *Host
+	side Side
+}
+
+func (r sideOpen) Get() bool {
+	if r.h == nil {
+		return false
+	}
+	st := r.h.side(r.side)
+	if st.openSig != nil {
+		return st.openSig.Get()
+	}
+	return st.open
+}
+
+func (r sideOpen) Peek() bool {
+	if r.h == nil {
+		return false
+	}
+	return r.h.side(r.side).open
+}
+
+// SetRestWidth configures the width an open sidebar keeps, without reporting a
+// gesture: the shell states a derived width (the inspector's card plus its
+// seams) and the host carries it. A width that did not change does nothing.
+func (h *Host) SetRestWidth(s Side, width float32) {
+	st := h.side(s)
+	w := clampWidth(st.lim, width)
+	if w == st.width {
+		return
+	}
+	st.width = w
+	if st.open {
+		h.jump(st, st.restReveal())
+	}
+}
+
 type fixedWidth float32
 
 func (w fixedWidth) Get() float32  { return float32(w) }
@@ -318,6 +371,9 @@ func (h *Host) ensure() {
 			st.anim = ui.NewAnimated(st.restReveal(), h.cfg.Motion)
 			st.reveal = st.restReveal()
 		}
+		if st.openSig == nil {
+			st.openSig = ui.NewSignal(st.open)
+		}
 		if st.grip == nil {
 			st.grip = &gripState{
 				hover: ui.NewSignal(false),
@@ -335,6 +391,9 @@ func (h *Host) ensure() {
 func (h *Host) Restore(p Persisted) {
 	st := &h.leading
 	st.open = p.Open
+	if st.openSig != nil {
+		st.openSig.Set(p.Open)
+	}
 	if p.Width > 0 {
 		st.width = clampWidth(st.lim, p.Width)
 	} else {
@@ -368,6 +427,9 @@ func (h *Host) Toggle(s Side) {
 
 func (h *Host) setOpen(st *sideState, open bool) {
 	st.open = open
+	if st.openSig != nil {
+		st.openSig.Set(open)
+	}
 	if open && st.width <= 0 {
 		st.width = st.lim.Default
 	}
@@ -679,7 +741,11 @@ func (h *Host) divider(st *sideState, out layout.Output, rect ui.Rect) {
 	left := func() float32 {
 		reveal := max(revealOf(st), 0)
 		if st.side == Trailing {
-			return 0
+			// The divider is positioned in window coordinates, as the leading
+			// one is (its column starts at x=0). It stands on the trailing
+			// column's leading edge and stays inside the window while the
+			// column folds to nothing.
+			return max(min(out.WindowW-reveal, out.WindowW-hit), 0)
 		}
 		return max(reveal-hit, 0)
 	}

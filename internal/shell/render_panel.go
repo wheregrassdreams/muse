@@ -145,7 +145,7 @@ func (a *App) renderCollectionHome(pane ui.Rect) {
 	// while the tree is the panel showing: a stale answer from a panel
 	// since swapped would shrink copies over a sidebar that is not there.
 	folderDrop := ""
-	if a.panelOpen() && a.panelState.panel == shellui.SurfaceFiles {
+	if a.panelOpen() && a.shellSurface() == shellui.SurfaceFiles {
 		folderDrop = a.sidebar.drop.OverPath()
 	}
 	model := vaulthome.ViewModel{

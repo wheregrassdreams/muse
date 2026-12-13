@@ -33,14 +33,14 @@ func sidebarState(l *Layout) sidebarhost.State {
 
 func TestLayoutComposesSurfacesThroughPorts(t *testing.T) {
 	var order []string
-	open := true
+	open := ui.NewSignal(true)
 	layout := NewLayout(LayoutPorts{
 		Sidebar: testSidebar(true, 248),
 		Frame: func() Frame {
 			order = nil
-			return Frame{Surface: SurfaceAgent, Background: s.Hex("#fff"), InspectorWidth: 340}
+			return Frame{Background: s.Hex("#fff"), InspectorWidth: 340}
 		},
-		InspectorOpen: func() bool { return open },
+		InspectorOpen: open.Get,
 		RenderPanel: func(surface Surface) {
 			if surface != SurfaceAgent {
 				t.Errorf("panel surface = %v, want agent", surface)
@@ -51,6 +51,7 @@ func TestLayoutComposesSurfacesThroughPorts(t *testing.T) {
 		RenderInspector: func() { order = append(order, "inspector") },
 		RenderOverlays:  func(ui.Rect) { order = append(order, "overlays") },
 	})
+	layout.SidebarHost().SetSurface(sidebarhost.Leading, SurfaceAgent)
 	tester := ui.NewTester(layout.Render, 1000, 700)
 	tester.Frame()
 	if !reflect.DeepEqual(order, []string{"panel", "canvas", "inspector", "overlays"}) {
@@ -59,8 +60,7 @@ func TestLayoutComposesSurfacesThroughPorts(t *testing.T) {
 
 	// A shut sheet composes nothing: the feature's card would otherwise be
 	// drawn bare beside the canvas on the frame before the slide starts.
-	open = false
-	tester.Frame()
+	open.Set(false)
 	tester.Advance(250 * time.Millisecond)
 	tester.Frame()
 	if !reflect.DeepEqual(order, []string{"panel", "canvas", "overlays"}) {
@@ -164,7 +164,7 @@ func TestClosedCardPanelKeepsOnePullTarget(t *testing.T) {
 func TestLayoutOmitsVerticalSurfaceRail(t *testing.T) {
 	layout := NewLayout(LayoutPorts{
 		Sidebar:      testSidebar(true, 248),
-		Frame:        func() Frame { return Frame{Surface: SurfaceFiles} },
+		Frame:        func() Frame { return Frame{} },
 		RenderPanel:  func(Surface) {},
 		RenderCanvas: func(ui.Rect, MainSurface) {},
 	})

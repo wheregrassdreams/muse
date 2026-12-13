@@ -213,11 +213,11 @@ func TestTitleBandToggleReservesTheStripTrailingEdge(t *testing.T) {
 // its open column exactly; closing takes the column away again.
 func TestInspectorSheetTravelsAndCarriesTheReserve(t *testing.T) {
 	const width = 1000
-	open := false
+	open := ui.NewSignal(false)
 	layout := NewLayout(LayoutPorts{
 		Sidebar:       testSidebar(true, 248),
 		Frame:         func() Frame { return rightToggleFrame(InspectorToggleTitleBand) },
-		InspectorOpen: func() bool { return open },
+		InspectorOpen: open.Get,
 		RenderCanvas:  func(ui.Rect, MainSurface) {},
 		RenderTabs: func() {
 			ui.Box().Style(s.Width(s.Fill), s.Height(1)).Children(func() {
@@ -225,7 +225,7 @@ func TestInspectorSheetTravelsAndCarriesTheReserve(t *testing.T) {
 			})
 		},
 		RenderInspector: func() {
-			if !open {
+			if !open.Peek() {
 				return
 			}
 			ui.Box().Label("inspector-card").Style(s.Width(340), s.Height(s.Fill))
@@ -248,7 +248,7 @@ func TestInspectorSheetTravelsAndCarriesTheReserve(t *testing.T) {
 
 	// Open: one frame turns the state, the clock then moves, and mid-flight
 	// both the card and the strip's edge are strictly between their homes.
-	open = true
+	open.Set(true)
 	tester.Frame()
 	tester.Advance(60 * time.Millisecond)
 	card, ok := tester.Find("inspector-card")
@@ -281,7 +281,7 @@ func TestInspectorSheetTravelsAndCarriesTheReserve(t *testing.T) {
 
 	// Close: the same path the other way, then the sheet is gone and the
 	// reserve is the closed one's again.
-	open = false
+	open.Set(false)
 	tester.Frame()
 	tester.Advance(220 * time.Millisecond)
 	if _, ok := tester.Find("inspector-card"); ok {
@@ -300,13 +300,13 @@ func TestInspectorSheetTravelsAndCarriesTheReserve(t *testing.T) {
 // which is what keeps the top-right draggable.
 func TestTheSheetStartsOnTheBandFloor(t *testing.T) {
 	const width = 1000
-	open := true
+	open := ui.NewSignal(true)
 	frame := rightToggleFrame(InspectorTogglePageHeader)
 	frame.TabsOutside = true
 	layout := NewLayout(LayoutPorts{
 		Sidebar:       testSidebar(true, 248),
 		Frame:         func() Frame { return frame },
-		InspectorOpen: func() bool { return open },
+		InspectorOpen: open.Get,
 		RenderCanvas:  func(ui.Rect, MainSurface) {},
 		RenderTabs: func() {
 			ui.Box().Style(s.Width(s.Fill), s.Height(1)).Children(func() {
@@ -314,7 +314,7 @@ func TestTheSheetStartsOnTheBandFloor(t *testing.T) {
 			})
 		},
 		RenderInspector: func() {
-			if !open {
+			if !open.Peek() {
 				return
 			}
 			ui.Box().Label("inspector-card").Style(s.Width(340), s.Height(s.Fill))

@@ -98,11 +98,10 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 			ToggleInspector: a.toggleInspector,
 		},
 	})
-	// The surface is the app's decision; the host carries it for the surface
-	// host of the next phase, and the app sets it at construction and on every
-	// selection, never from inside the build.
+	// The surface is the host's; the app seeds the opening value once, from
+	// the same union the window starts on. Every later switch is a host call.
 	if sidebar := host.SidebarHost(); sidebar != nil {
-		sidebar.SetSurface(sidebarhost.Leading, a.shellSurface())
+		sidebar.SetSurface(sidebarhost.Leading, shellui.SurfaceFiles)
 	}
 	// One retained title band per window: the app owns the readers its window
 	// follows, the workbench owns the slots and the tab strip, and both read
@@ -128,10 +127,7 @@ func (a *App) newChromeHost(workbench *shellui.WorkbenchHost, session *windowSes
 		TabsInside: chromeReader[bool](func() bool {
 			return !a.chromeTabsOutside(session)
 		}),
-		InspectorOpen: chromeReader[bool](func() bool {
-			return activeInspectorTogglePlacement() == shellui.InspectorToggleTitleBand &&
-				a.features.properties != nil && a.features.properties.IsOpen()
-		}),
+		InspectorOpen:        shellui.ChromeInspectorOpen(sidebar),
 		BandMin:              appearance.ChromeBand,
 		TabHeight:            shellui.TabsHeight,
 		TabGap:               8,
@@ -177,9 +173,11 @@ func (a *App) sidebarHostConfig() sidebarhost.Config {
 	if a != nil && a.features.settings != nil {
 		open, width = a.features.settings.SidebarPreference()
 	}
+	trailing := sidebarhost.DefaultLimits(sidebarhost.Trailing)
+	trailing.Default = shellui.InspectorColumnWidth(propertypanel.SheetWidth)
 	return sidebarhost.Config{
 		Leading:  sidebarhost.DefaultLimits(sidebarhost.Leading),
-		Trailing: sidebarhost.DefaultLimits(sidebarhost.Trailing),
+		Trailing: trailing,
 		Default:  sidebarhost.Persisted{Open: open, Width: float32(width)},
 	}
 }
@@ -477,13 +475,14 @@ func (a *App) sidebarState(session *windowSession) sidebarhost.State {
 	return sidebarhost.State{Open: true, Width: 268, Reveal: 268}
 }
 
-// panelOpen reports the primary window's sidebar state, for the app's own
-// queries (menu checks, the outline row) that run outside a frame.
-func (a *App) panelOpen() bool { return a.sidebarState(nil).Open }
+// panelOpen reports the current window's sidebar state for the app's own
+// queries (menu checks, the outline row, the header). Outside a frame that is
+// the focused window, so a second window never reads the first one's host.
+func (a *App) panelOpen() bool { return a.sidebarState(a.activeSession()).Open }
 
-// sidebarReveal is the animated width the primary window's header and canvas
+// sidebarReveal is the animated width the current window's header and canvas
 // left inset follow.
-func (a *App) sidebarReveal() float32 { return a.sidebarState(nil).Reveal }
+func (a *App) sidebarReveal() float32 { return a.sidebarState(a.activeSession()).Reveal }
 
 // workbenchFrame describes the chrome of the window being drawn. Most of it is
 // the app's (the panel, the theme, the tab style); the window and the page
@@ -505,19 +504,17 @@ func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 		windowBlur, windowOpacity = appearance.WindowBlur, float32(appearance.WindowOpacity)
 	}
 	toggleIcon, toggleTooltip := componenticons.PanelLeftOpen(), i18n.AiSidebarShow()
-	if a.sidebarState(session).Open {
-		toggleIcon, toggleTooltip = componenticons.PanelLeftClose(), i18n.AiSidebarHide()
-	}
+	openIcon, openTooltip := componenticons.PanelLeftClose(), i18n.AiSidebarHide()
 	return shellui.Frame{
 		// One value, dressed by the shell and switched on by the canvas: the
 		// overview is the only cardless kind, and it still draws the strip on
 		// the editor's line because the flat dressing travels with it.
 		Main:        page,
 		TabsOutside: page.Kind == shellui.Document || !a.panelState.tabsInside,
-		Surface:     a.shellSurface(),
 		Window:      a.windowOf(session), HideMouseCursor: a.cursor.hidden,
 		CursorUntil:      a.cursor.until,
 		PanelToggleLabel: i18n.SidebarLabel(), PanelToggleHint: toggleTooltip, PanelToggleIcon: toggleIcon,
+		PanelToggleHintOpen: openTooltip, PanelToggleIconOpen: openIcon,
 		InspectorTogglePlacement: activeInspectorTogglePlacement(),
 		InspectorToggleLabel:     i18n.PropertyPanelLabel(),
 		InspectorToggleHint:      a.inspectorToggleHint(),
@@ -548,11 +545,28 @@ func (a *App) fontChoice() config.Font {
 	return a.features.settings.Runtime().Font
 }
 
+// shellSurface is the surface the window being drawn (or the focused one)
+// shows. The host owns it, so there is no second value for a switch to leave
+// behind.
 func (a *App) shellSurface() shellui.Surface {
-	if a == nil {
-		return shellui.SurfaceFiles
+	if h := a.sidebarHost(a.activeSession()); h != nil {
+		if surface, ok := h.Surface(sidebarhost.Leading).(shellui.Surface); ok {
+			return surface
+		}
 	}
-	return a.panelState.panel
+	return shellui.SurfaceFiles
+}
+
+// activeSession is the window the app's non-frame queries act for: the one
+// whose frame is building, else the focused one. nil is the first window.
+func (a *App) activeSession() *windowSession {
+	if a == nil {
+		return nil
+	}
+	if a.windowing.viewing != nil {
+		return a.windowing.viewing
+	}
+	return a.windowing.focused
 }
 
 // These dimensions are part of the existing canvas design. Keep them in the

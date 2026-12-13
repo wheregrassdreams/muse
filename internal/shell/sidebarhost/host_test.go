@@ -401,3 +401,168 @@ func TestFitUsesOneFloorAndOneDefault(t *testing.T) {
 		}
 	}
 }
+
+// TestOpenReaderFollowsTheHost: the toggle's binding reads the host's open
+// flag before and after the first build, and a state change moves it.
+func TestOpenReaderFollowsTheHost(t *testing.T) {
+	h := New(Config{Default: Persisted{Open: true, Width: 248}})
+	if !h.OpenReader(Leading).Get() {
+		t.Fatal("the reader says closed before the first build")
+	}
+	reader := h.OpenReader(Leading)
+	h.SetOpen(Leading, false)
+	if reader.Get() {
+		t.Fatal("the reader still says open after the fold")
+	}
+	// The first build makes the signal; later changes still reach it.
+	hc := newHostCase(t, Config{Default: Persisted{Open: true, Width: 248}})
+	hc.tester.Frame()
+	built := hc.host.OpenReader(Leading)
+	if !built.Get() {
+		t.Fatal("the reader says closed on the first build")
+	}
+	hc.host.SetOpen(Leading, false)
+	if built.Get() {
+		t.Fatal("the built reader did not follow the fold")
+	}
+	hc.host.SetOpen(Leading, true)
+	if !built.Get() {
+		t.Fatal("the built reader did not follow the reopen")
+	}
+	if hc.host.OpenReader(Trailing).Get() {
+		t.Fatal("the trailing sidebar starts closed")
+	}
+}
+
+// TestSetRestWidthConfiguresTheOpenColumnQuietly: the shell states a derived
+// width (the inspector's card plus its seams) and the host carries it without
+// reporting a gesture, because no user gesture happened.
+func TestSetRestWidthConfiguresTheOpenColumnQuietly(t *testing.T) {
+	calls := 0
+	h := New(Config{Default: Persisted{Open: true, Width: 248}, OnChange: func(Side, State) { calls++ }})
+	h.SetRestWidth(Trailing, 354)
+	if got := h.State(Trailing).Width; got != 354 {
+		t.Fatalf("trailing width = %.1f, want the configured 354", got)
+	}
+	if calls != 0 {
+		t.Fatalf("configuring a width reported %d gestures", calls)
+	}
+	h.SetRestWidth(Leading, 300)
+	if got := h.State(Leading).Width; got != 300 {
+		t.Fatalf("leading width = %.1f, want 300", got)
+	}
+	if calls != 0 {
+		t.Fatalf("configuring the open width reported %d gestures", calls)
+	}
+}
+
+// TestOneDividerDragMachineBothSides: only one divider can be under the
+// pointer, so a second BeginDrag while one is held is ignored and every move
+// goes to the held side. The trailing edge moves the other way, as the shared
+// machine defines.
+func TestOneDividerDragMachineBothSides(t *testing.T) {
+	h := New(Config{
+		Leading:  Limits{Min: 216, Max: 440, FoldAt: 120, OpenAt: 36, Default: 268},
+		Trailing: Limits{Min: 240, Max: 640, FoldAt: 160, OpenAt: 48, Default: 354},
+		Default:  Persisted{Open: true, Width: 248},
+	})
+	h.SetRestWidth(Trailing, 354)
+	h.SetOpen(Trailing, true)
+	h.BeginDrag(Leading, 248)
+	h.BeginDrag(Trailing, 1000) // ignored: the leading divider owns the drag
+	h.DragTo(238)
+	if got := h.State(Leading).Width; got != 238 {
+		t.Fatalf("leading width after the drag = %.1f, want 238", got)
+	}
+	if got := h.State(Trailing).Width; got != 354 {
+		t.Fatalf("the ignored trailing press moved its width to %.1f", got)
+	}
+	h.EndDrag()
+	if h.Dragging() {
+		t.Fatal("the drag stayed held after release")
+	}
+	// The trailing edge grows toward the left: a leftward move widens it.
+	h.BeginDrag(Trailing, 1000)
+	h.DragTo(900)
+	h.EndDrag()
+	if got := h.State(Trailing).Width; got != 454 {
+		t.Fatalf("trailing width after a 100 DIP left drag = %.1f, want 454", got)
+	}
+}
+
+// TestTrailingGesturesDoNotRewriteTheLeadingPreference: Persist is the leading
+// sidebar's opening preference; the inspector's open/close is a window state,
+// not a second persisted pair.
+func TestTrailingGesturesDoNotRewriteTheLeadingPreference(t *testing.T) {
+	var sides []Side
+	h := New(Config{
+		Leading:  Limits{Default: 268},
+		Trailing: Limits{Default: 354},
+		Default:  Persisted{Open: true, Width: 248},
+		OnChange: func(side Side, _ State) { sides = append(sides, side) },
+	})
+	h.SetRestWidth(Trailing, 354)
+	h.Toggle(Trailing)
+	h.SetWidth(Trailing, 400)
+	if len(sides) != 2 || sides[0] != Trailing || sides[1] != Trailing {
+		t.Fatalf("trailing gestures reported %v, want two trailing changes", sides)
+	}
+	if got := h.Persist(); got != (Persisted{Open: true, Width: 248}) {
+		t.Fatalf("Persist = %+v, want the leading 248", got)
+	}
+}
+
+// TestSurfacesAreTheHosts: the leading surface is host state, and reading it
+// after a switch is the one answer the shell uses.
+func TestSurfacesAreTheHosts(t *testing.T) {
+	h := New(Config{Default: Persisted{Open: true, Width: 248}})
+	if got := h.Surface(Leading); got != nil {
+		t.Fatalf("the host started with surface %v", got)
+	}
+	h.SetSurface(Leading, "outline")
+	if got := h.Surface(Leading); got != "outline" {
+		t.Fatalf("Surface = %v, want outline", got)
+	}
+	if got := h.Surface(Trailing); got != nil {
+		t.Fatalf("the trailing sidebar borrowed the leading surface: %v", got)
+	}
+}
+
+// TestTheTrailingDividerStaysInsideItsEdge: the right divider's strip is
+// painted on the sidebar's own side of the seam, below the title band, exactly
+// as the leading one is. It never starts outside the column that owns it.
+func TestTheTrailingDividerStaysInsideItsEdge(t *testing.T) {
+	h := New(Config{Trailing: Limits{Min: 240, Max: 640, Default: 354}})
+	h.SetRestWidth(Trailing, 354)
+	h.SetOpen(Trailing, true)
+	out := layout.Compute(layout.Input{
+		WindowW: testWindowW, WindowH: testWindowH, BandMin: 44,
+		TrailingSidebarWidth: 354,
+	})
+	tester := ui.NewTester(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			h.Render(Trailing, out, func(contract.Frame) {
+				ui.Box().Key("inspector-body").Label("inspector-body").
+					Style(s.Width(s.Fill), s.Height(s.Fill))
+			})
+		})
+	}, testWindowW, testWindowH)
+	tester.Frame()
+	divider, ok := tester.Find("调整面板宽度")
+	if !ok {
+		t.Fatal("the trailing divider is missing")
+	}
+	if divider.W < 12 {
+		t.Fatalf("trailing divider width = %.1f, want at least 12", divider.W)
+	}
+	if divider.X < out.TrailingSidebar.X-0.5 {
+		t.Fatalf("trailing divider starts at %.1f, outside its column %.1f", divider.X, out.TrailingSidebar.X)
+	}
+	if divider.X+divider.W > out.TrailingSidebar.X+out.TrailingSidebar.W+0.5 {
+		t.Fatalf("trailing divider ends at %.1f, past its column's %.1f",
+			divider.X+divider.W, out.TrailingSidebar.X+out.TrailingSidebar.W)
+	}
+	if divider.Y < 44 {
+		t.Fatalf("trailing divider top %.1f is inside the title band", divider.Y)
+	}
+}

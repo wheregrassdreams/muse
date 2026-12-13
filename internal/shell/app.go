@@ -361,7 +361,6 @@ func NewWithDependencies(deps Dependencies) *App {
 		agentState:    agentState{events: events.New[applicationagent.WorkspaceMutation]()},
 		sidebar:       sidebarState{scroll: ui.NewScrollState()},
 		panelState: panelState{
-			panel:        shellui.SurfaceFiles,
 			flat:         false,
 			tabsInside:   true,
 			themeApplied: -1,
@@ -716,10 +715,8 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 			a.home.visible = true
 			// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 			a.storage.directoryCatalog.Invalidate()
-			a.panelState.panel = shellui.SurfaceFiles
 			if h := a.sidebarHost(nil); h != nil {
-				h.SetSurface(sidebarhost.Leading, shellui.SurfaceFiles)
-				h.SetOpen(sidebarhost.Leading, true)
+				h.SelectPanel(shellui.SurfaceFiles)
 			}
 		},
 		Persist: a.workspaceRestorer.Persist,
@@ -884,7 +881,7 @@ func (a *App) editorOptionsFor(path, source string) editorui.Options {
 		ResolveWikiEmbed:            a.resolveWikiEmbed,
 		ResolveWikiLink:             a.resolveWikiLinkStyle,
 		OnImagePreview:              a.openImagePreview,
-		OutlineInSidebar:            func() bool { return a.panelOpen() && a.panelState.panel == shellui.SurfaceOutline },
+		OutlineInSidebar:            func() bool { return a.panelOpen() && a.shellSurface() == shellui.SurfaceOutline },
 		OpenOutlineInSidebar:        func() { a.selectPanel(shellui.SurfaceOutline) },
 		OnDiagramPreview:            a.openMermaidPreview,
 		OnTablePreview:              a.openTablePreview,
@@ -1127,13 +1124,14 @@ func (a *App) selectPanel(surface shellui.Surface) {
 	if a == nil {
 		return
 	}
-	if a.panelState.panel == surface && a.panelOpen() {
+	host := a.sidebarHost(a.activeSession())
+	if host == nil {
 		return
 	}
-	a.panelState.panel = surface
-	if host := a.sidebarHost(nil); host != nil {
-		host.SelectPanel(surface)
+	if current, ok := host.Surface(sidebarhost.Leading).(shellui.Surface); ok && current == surface && a.panelOpen() {
+		return
 	}
+	host.SelectPanel(surface)
 	a.invalidate()
 }
 
@@ -1143,16 +1141,15 @@ func (a *App) togglePanel(surface shellui.Surface) {
 	if a == nil {
 		return
 	}
-	host := a.sidebarHost(nil)
-	if a.panelOpen() && a.panelState.panel == surface {
-		if host != nil {
-			host.TogglePanel()
-		}
+	host := a.sidebarHost(a.activeSession())
+	if host == nil {
+		return
+	}
+	current, _ := host.Surface(sidebarhost.Leading).(shellui.Surface)
+	if a.panelOpen() && current == surface {
+		host.TogglePanel()
 	} else {
-		a.panelState.panel = surface
-		if host != nil {
-			host.SelectPanel(surface)
-		}
+		host.SelectPanel(surface)
 	}
 	a.invalidate()
 }

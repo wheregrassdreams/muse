@@ -32,7 +32,6 @@ func newChromeBandProbe(t *testing.T, width float32, tabsOutside bool) chromeBan
 			return Frame{
 				Main:                     MainSurface{Kind: Document},
 				TabsOutside:              tabsOutside,
-				Surface:                  SurfaceFiles,
 				PanelToggleLabel:         "sidebar",
 				PanelToggleHint:          "Show/Hide Sidebar",
 				PanelToggleIcon:          chromeBandIcon(),
@@ -98,6 +97,9 @@ func (p chromeBandProbe) panelState(t *testing.T, state string) {
 // homes: one frame of a 180 ms motion is already most of the way.
 func catchMid(t *testing.T, tester *ui.Tester, toggleX func() float32, lo, hi float32) {
 	t.Helper()
+	// The toggle reads the host's open flag as a binding, so the gesture
+	// invalidates the band: draw the flip's frame before measuring the tree.
+	tester.Frame()
 	for i := 0; i < 60; i++ {
 		// Check the frame already drawn: the first one after the gesture is
 		// often the only one with the control off both endpoints.

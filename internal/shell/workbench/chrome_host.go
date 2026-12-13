@@ -101,6 +101,31 @@ func (r chromePanelOpen) Peek() bool {
 	return r.h.State(sidebarhost.Leading).Open || r.h.Width(sidebarhost.Leading).Peek() > 0
 }
 
+// ChromeInspectorOpen reports whether the trailing sidebar (the properties
+// inspector) is the window's right column this frame. Like the panel's flag it
+// follows the reveal, so a sheet in flight keeps its band reserve until it has
+// landed. The host is the one owner: the feature's open state reaches the
+// shell through the host, not a second reader.
+func ChromeInspectorOpen(h *sidebarhost.Host) ui.Reader[bool] {
+	return chromeInspectorOpen{h: h}
+}
+
+type chromeInspectorOpen struct{ h *sidebarhost.Host }
+
+func (r chromeInspectorOpen) Get() bool {
+	if r.h == nil {
+		return false
+	}
+	return r.h.State(sidebarhost.Trailing).Open || r.h.Width(sidebarhost.Trailing).Get() > 0
+}
+
+func (r chromeInspectorOpen) Peek() bool {
+	if r.h == nil {
+		return false
+	}
+	return r.h.State(sidebarhost.Trailing).Open || r.h.Width(sidebarhost.Trailing).Peek() > 0
+}
+
 // ChromePanelReveal is the panel edge the band is laid out from. While the
 // panel moves, the reveal is used; it is held at the native controls' clear
 // zone so a narrow reveal cannot leave the leading zone empty (which would
@@ -233,10 +258,7 @@ func newLayoutChrome(l *Layout) *chromehost.Host {
 		TabsInside: chromeFunc[bool]{fn: func() bool {
 			return !l.bandFrame().TabsOutside
 		}},
-		InspectorOpen: chromeFunc[bool]{fn: func() bool {
-			return l.inspectorPlacement() == InspectorToggleTitleBand &&
-				l.ports.InspectorOpen != nil && l.ports.InspectorOpen()
-		}},
+		InspectorOpen:        ChromeInspectorOpen(l.sidebar),
 		BandMin:              appearance.ChromeBand,
 		TabHeight:            TabsHeight,
 		TabGap:               8,
@@ -318,7 +340,20 @@ func (l *Layout) renderPanelToggleSlot(r ui.Rect) {
 	if label == "" || icon == nil || r.W <= 0 || r.H <= 0 {
 		return
 	}
-	tooltip := frame.PanelToggleHint
+	// The icon and tooltip are the host's open flag read as a binding: a fold
+	// or an open turns the control in the band's own retained subtree, without
+	// the sidebar body, the canvas or the view being remade.
+	open := l.sidebar != nil && l.sidebar.OpenReader(sidebarhost.Leading).Get()
+	hint := frame.PanelToggleHint
+	if open {
+		if frame.PanelToggleIconOpen != nil {
+			icon = frame.PanelToggleIconOpen
+		}
+		if frame.PanelToggleHintOpen != "" {
+			hint = frame.PanelToggleHintOpen
+		}
+	}
+	tooltip := hint
 	if tooltip == "" {
 		tooltip = label
 	}
@@ -361,7 +396,6 @@ func (l *Layout) renderInspectorToggleSlot(r ui.Rect) {
 			if l.ports.Dispatch != nil {
 				l.ports.Dispatch(Action{Kind: ToggleInspector})
 			}
-			l.revealInspector()
 		},
 	}, func(button ui.Element) {
 		button.Style(
