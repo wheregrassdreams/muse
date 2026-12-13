@@ -1029,3 +1029,117 @@ const (
 ### 14.5 建议冻结
 
 Phase A 开始前先冻结这些名字，后续不再重命名。重命名成本远低于语义混淆成本。
+
+## 15. Page 的命名与拆分
+
+### 15.1 只有一个 PageShell
+
+`page` 不是一种“编辑器页面”或“图片页面”，而是窗口里的内容容器：
+
+```
+Page
+ ├─ PageHeader
+ ├─ PageMetadata
+ └─ PageBody
+     ├─ note editor
+     ├─ image viewer
+     └─ overview
+```
+
+- `PageMode` 只区分 `PageDocument` / `PageOverview`；
+- image 不是 PageMode，是 `PageDocument` 的 body；
+- header 属于 Page，不属于 editor/image；
+- `imagepage` 不应再有自己的 page/header 概念。
+
+### 15.2 现有 `internal/ui/pageshell` 就是 PageShell
+
+不新建 `internal/shell/page`，复用 `internal/ui/pageshell`：
+
+| 现在 | 建议 | 原因 |
+| --- | --- | --- |
+| `pageshell.Frame` | `pageshell.PageFrame` | 避免通用 `Frame` |
+| `pageshell.Slots` | `pageshell.PageSlots` | 明确 slot 属于 page |
+| `pageshell.Render` | `pageshell.RenderPage` | 动词 + 对象 |
+| `pageshell.MetadataRow` | `pageshell.PageMetadata` | 明确是 page 的 metadata |
+| `Slots.Chrome` | `PageSlots.Header` | header 不是“chrome” |
+| `Slots.Content` | `PageSlots.Body` | 内容就是 body |
+| `Slots.Metadata` | `PageSlots.Metadata` | 保持 |
+
+`PageFrame` 字段：
+
+```go
+type PageFrame struct {
+    BodyTop        float32 // body 第一行的 y
+    HeaderHeight   float32
+    MetadataHeight float32
+    Dress          PageDress // Card | Flat
+    Radius         float32
+}
+```
+
+### 15.3 workbench 侧的 PageSpec
+
+workbench 不再叫 `PageSurface`（和 UI 元素 surface 混淆）：
+
+```go
+type PageSpec struct {
+    Mode  PageMode
+    Dress PageDress
+}
+```
+
+- `Mode`：`PageDocument` / `PageOverview`
+- `Dress`：`PageCard` / `PageFlat`
+- 只有 workbench 决定 spec；
+- body 和 header 由 workbench 按 spec 注入。
+
+### 15.4 Page 相关命名表
+
+| 现在 | 建议 | 理由 |
+| --- | --- | --- |
+| `PageKind` | `PageMode` | 已定 |
+| `PageEditor` | `PageDocument` | image 也是 document |
+| `PageHome` | `PageOverview` | 产品语义 |
+| `PageSurface` | `PageSpec` | 避免和 ui.Element/Surface 混淆 |
+| `PageSurface.Kind` | `PageSpec.Mode` | 同上 |
+| `PageSurface.Flat` | `PageSpec.Dress` | 枚举优先 |
+| `renderEditorCanvas` | `renderPageBody` | 它画的是 page body，不是 editor canvas |
+| `renderCollectionHome` | `renderOverviewBody` | 明确 body |
+| `renderEditorHeaderOverlay` | 删除 | header 由 Page 画 |
+| `editorHeaderModel` | `documentHeaderModel` | note/image 共用 |
+| `editorHeaderH` | `documentHeaderH` | 同上 |
+| `pageTopInset` | `pageBodyTop` | 明确 body |
+| `editorEdge` | `pageScrollEdge` | edge 属于 page |
+| `imageSurfaceOptions.Header` | 删除 | image 只是 body |
+| `imagepage.SurfaceOptions` | `imagepage.BodyOptions` | 它只配置 body |
+
+### 15.5 Page 组件契约
+
+```go
+type PageModel struct {
+    Spec   PageSpec
+    Header func()
+    Body   func()
+}
+
+func RenderPage(model PageModel)
+```
+
+- `Page` 只负责 card/dress、header 高度、metadata、body 区域；
+- `Body` 不知道 panel/title bar/tabs；
+- `Header` 不知道 note/image；
+- note/image/overview 只提供 `Body`。
+
+### 15.6 为什么不再建 `internal/shell/page`
+
+- `pageshell` 已是共享布局原语，editor 也能用；
+- 再建 `shell/page` 会出现第二套 page frame；
+- workbench 已经是 page 的组装者，不需要多一层；
+- 只有以后 page host 出现独立状态（多 page 缓存、page 动画）才值得抽 `shell/pagehost`，届时叫 `Host`，避免 `page.Page` stutter。
+
+### 15.7 测试
+
+- `pageshell`：给定 `PageFrame` 的 header/body/metadata 几何；
+- workbench：`PageSpec` + body 注入，不测 note/image 内容；
+- note/image：只测自己的 body；
+- e2e：note/image 都只有一个 header；body 从 header 下方开始。
