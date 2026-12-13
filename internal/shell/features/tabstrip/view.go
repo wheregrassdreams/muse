@@ -4,6 +4,8 @@
 package tabstrip
 
 import (
+	"time"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
@@ -52,6 +54,9 @@ type Model struct {
 type State struct {
 	Dragging *ui.Signal[string]
 	Pointer  *ui.Signal[ui.Point]
+	From     *ui.Signal[int]
+	Target   *ui.Signal[int]
+	Scroll   *ui.ScrollState
 }
 
 // NewState makes an idle drag state.
@@ -59,6 +64,9 @@ func NewState() *State {
 	return &State{
 		Dragging: ui.NewSignal(""),
 		Pointer:  ui.NewSignal(ui.Point{}),
+		From:     ui.NewSignal(-1),
+		Target:   ui.NewSignal(-1),
+		Scroll:   ui.NewScrollState(),
 	}
 }
 
@@ -74,7 +82,7 @@ func Render(m Model) {
 	root := ui.Box().Style(s.Width(s.Fill), s.Height(pillH), s.NoShrink(true))
 	root.Children(func() {
 		row := ui.Row().Style(
-			s.Height(pillH), s.Width(s.Fill), s.NoShrink(true),
+			s.Height(pillH), s.NoShrink(true),
 			s.Gap(gap), s.Align(s.Center), s.Padding(0, 0, 0, 0),
 		)
 		if m.State != nil {
@@ -85,6 +93,24 @@ func Render(m Model) {
 				if x, y, ok := row.WindowToLocal(at.X, at.Y); ok {
 					m.State.Dragging.Set(carried.Tab)
 					m.State.Pointer.Set(ui.Point{X: x, Y: y})
+					from := -1
+					for i, tab := range m.Tabs {
+						if tab.ID == carried.Tab {
+							from = i
+							break
+						}
+					}
+					if from >= 0 {
+						m.State.From.Set(from)
+						target := int((x + 1) / (pillW + gap))
+						if target < 0 {
+							target = 0
+						}
+						if target > len(m.Tabs)-1 {
+							target = len(m.Tabs) - 1
+						}
+						m.State.Target.Set(target)
+					}
 				}
 			})
 		}
@@ -123,10 +149,32 @@ func renderPill(m Model, tab Tab, index int) {
 	}
 
 	pill := ui.ButtonBase().Key("tabsview-pill-"+tab.ID).Style(
-		s.Width(pillW), s.Height(pillH), s.NoShrink(true),
+		s.Height(pillH), s.NoShrink(true),
 		s.Padding(0, pillPad, 0, pillPad), s.Gap(8),
 		s.Align(s.Center), s.Radius(6), s.Cursor(s.CursorPointer),
+		ui.Animate(&ui.Transition{Position: true, Width: true, Opacity: true, Animation: ui.Animation{Duration: 120 * time.Millisecond}}),
 	)
+	if m.State != nil {
+		pill.Style(
+			s.Width(func() float32 {
+				if m.State.Dragging.Get() == tab.ID {
+					return 0
+				}
+				return pillW
+			}),
+			s.Opacity(func() float32 {
+				if m.State.Dragging.Get() == tab.ID {
+					return 0
+				}
+				return 1
+			}),
+			s.MarginLeft(func() float32 {
+				return gapShift(index, m.State.From.Get(), m.State.Target.Get())
+			}),
+		)
+	} else {
+		pill.Style(s.Width(pillW))
+	}
 	if bg != (s.Color{}) {
 		pill.Style(s.Background(bg))
 	} else {
@@ -215,4 +263,22 @@ func renderGhost(m Model) {
 				s.TextColor(theme.SidebarText(ui.Current().Theme().Dark)))
 		})
 	})
+}
+
+// gapShift opens the target gap by pushing later pills once the dragged pill
+// leaves the flow. It is pure so the strip's tests do not need a drag.
+func gapShift(i, from, target int) float32 {
+	if from < 0 || target < 0 || from == target || i == from {
+		return 0
+	}
+	if target > from {
+		if i > target {
+			return pillW + gap
+		}
+		return 0
+	}
+	if i >= target {
+		return pillW + gap
+	}
+	return 0
 }

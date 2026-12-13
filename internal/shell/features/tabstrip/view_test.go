@@ -53,3 +53,19 @@ func TestDragReorders(t *testing.T) {
 		t.Fatalf("actions = %+v", actions)
 	}
 }
+
+func TestGapShift(t *testing.T) {
+	cases := []struct {
+		i, from, target int
+		want            float32
+	}{
+		{0, 1, 2, 0}, {2, 1, 2, 0}, {3, 1, 2, pillW + gap},
+		{0, 2, 0, pillW + gap}, {1, 2, 0, pillW + gap}, {2, 2, 0, 0},
+		{1, 1, 1, 0},
+	}
+	for _, c := range cases {
+		if got := gapShift(c.i, c.from, c.target); got != c.want {
+			t.Fatalf("gapShift(%d,%d,%d)=%v want %v", c.i, c.from, c.target, got, c.want)
+		}
+	}
+}
