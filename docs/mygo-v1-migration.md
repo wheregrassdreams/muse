@@ -134,3 +134,15 @@ retained 行为与 markdown 图片/滚动。
   `h.frame()` 不再重建 View，导致 223 个失败。修复后 `internal/editor` 失败降到 5 个。
 - 全量失败包从 34 降到 19；其中 platform/theme 为 `reorg/tarn` 上同样存在的基线失败。
 - `go build`/`go vet`/e2e 5 条保持全绿。
+
+## 9. tab/sidebar 点击与长文滚动（2026-12-13）
+
+- 新增 e2e：`TestE2ETabClickSwitchesDocument`、`TestE2ESidebarModuleClickShowsOverview`；
+  `scripts/e2e.sh` 7 条全绿。
+- tab 标题 `ui.Text` 会吃掉命中，父 pill 的 `OnClick` 收不到：标题也绑 `Activate`。
+- retained 下 tab 进场动画没有后续帧，新 tab 宽度恒为 0：先直接 adopt 宽度（可见性优先，
+  动画待后续用 signal/animation 恢复）。
+- editor `ScrollView` 的内容高度改为响应式 `max(e.docH, e.viewH)`，修复长文档 max scroll
+  被初始静态高度卡住的问题。
+- 仍失败：tabs 拖放 → gap/motion 22 项；sidebar 滚轮/拖动；editor wheel 首帧 `viewH=0`
+  （draw 回调尚未测量）、virtual height index、inline code selection 像素。
