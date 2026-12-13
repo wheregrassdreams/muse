@@ -35,7 +35,14 @@ func TestE2ETabDragReorders(t *testing.T) {
 	if !ok {
 		t.Fatal("gamma tab not found")
 	}
-	tt.Drag(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, ui.Point{X: target.X + target.W/2, Y: target.Y + target.H/2})
+	from := ui.Point{X: r.X - 10, Y: r.Y + r.H/2}
+	to := ui.Point{X: target.X + target.W/2, Y: target.Y + target.H/2}
+	tt.Press(from, 0)
+	for step := 1; step <= 4; step++ {
+		f := float32(step) / 4
+		tt.MoveTo(ui.Point{X: from.X + (to.X-from.X)*f, Y: from.Y + (to.Y-from.Y)*f})
+	}
+	tt.Release(to)
 	tt.Frame()
 	got := app.TabOrder()
 	want := []string{"beta", "gamma", "alpha"}
