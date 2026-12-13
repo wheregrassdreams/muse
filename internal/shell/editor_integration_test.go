@@ -35,7 +35,7 @@ func clickSource(t *testing.T, a *App, tt *ui.Tester, needle string) {
 	if !ok {
 		t.Fatalf("no position for %q", needle)
 	}
-	tt.ClickAt(x+2, y)
+	tt.ClickAt(ui.Point{X: x + 2, Y: y})
 	tt.Frame()
 }
 
@@ -417,7 +417,7 @@ func TestMouseWheelHomeFixtureImagesStayRendered(t *testing.T) {
 	tt.Frame()
 	runtimeShot(t, tt, "home-mouse-wheel-000-top")
 	for i := 1; i <= 10; i++ {
-		tt.Wheel(900, 420, 0, 120)
+		tt.Wheel(ui.Point{X: 900, Y: 420}, 0, 120, false, 0)
 		tt.Advance(180 * time.Millisecond)
 		tt.Frame()
 		if i == 10 {
@@ -809,7 +809,7 @@ func TestHideMouseCursorAfterTypingAndVimInputUntilIdle(t *testing.T) {
 	tt := ui.NewTester(a.View, 1200, 800)
 	a.noteEditor().FocusCommands().Focus()
 	tt.Frame()
-	tt.Move(700, 400)
+	tt.MoveTo(ui.Point{X: 700, Y: 400})
 	tt.Type("x")
 	if !a.cursor.hidden {
 		t.Fatal("typing did not hide the mouse pointer")

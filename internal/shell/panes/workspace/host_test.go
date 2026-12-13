@@ -154,7 +154,7 @@ func TestHostRenderForwardsFocusActionsAndPaneContent(t *testing.T) {
 	if content.rendered == 0 {
 		t.Fatal("host did not project pane content")
 	}
-	tester.ClickAt(80, 80)
+	tester.ClickAt(ui.Point{X: 80, Y: 80})
 	if len(actions) == 0 || actions[len(actions)-1].Kind != FocusPane || actions[len(actions)-1].PaneID != "editor" {
 		t.Fatalf("focus actions = %+v", actions)
 	}

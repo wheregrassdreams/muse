@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/style"
-	"github.com/egoist/mygo/ui"
 )
 
 // TestInkFloors pins the floors the quiet ranks promise, measured per pixel:

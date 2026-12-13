@@ -222,7 +222,7 @@ func tabTestPageCanvas(t *testing.T, e *editorui.Editor, w, h int, scroll float3
 				t.Error("DrawPreview drew nothing")
 			}
 		})
-	}, w, h)
+	}, float32(w), float32(h))
 	tt.SetDark(dark)
 	tt.Frame()
 	return cv
@@ -300,7 +300,7 @@ func tabTestCard(t *testing.T, st *tabPreviewState, dark bool, at ui.Rect) *ui.T
 		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Paper(dark))).Children(func() {
 			renderTabPreviewCard(st, dark, 1, at, nil)
 		})
-	}, int(at.X+at.W+60), int(at.Y+at.H+60), ui.TesterOptions{Dark: dark})
+	}, float32(at.X+at.W+60), float32(at.Y+at.H+60), ui.TesterOptions{Dark: dark})
 	tt.Frame()
 	return tt
 }
@@ -753,12 +753,11 @@ func TestTabPreviewEntranceScalesAndFades(t *testing.T) {
 func TestTabPreviewIsInert(t *testing.T) {
 	at := ui.Rect{X: 20, Y: 20, W: tabPreviewWidth, H: tabPreviewHeight}
 	st := tabTestSnapshot(t, tabPreviewNote(), 267, 212, 0, false)
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	var scroll ui.ScrollState
+	scroll := ui.NewScrollState()
 	clicks := 0
 	tt := ui.NewTester(func() {
 		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
-			ui.ScrollView().TrackScroll(&scroll).Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			ui.ScrollView().TrackScroll(scroll).Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 				ui.Box().Style(style.Height(2000), style.Background(theme.Paper(false)))
 			})
 			// TODO(mygo 1.0): .Left(at.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -775,12 +774,12 @@ func TestTabPreviewIsInert(t *testing.T) {
 	tt.Frame()
 	before := tt.Image()
 
-	tt.Scroll(at.X+at.W/2, at.Y+at.H/2, 0, 120)
+	tt.Scroll(ui.Point{X: at.X + at.W/2, Y: at.Y + at.H/2}, 0, 120)
 	tt.Frame()
-	if scroll.Y != 0 {
-		t.Fatalf("a wheel over the card scrolled the page under it to %.1f", scroll.Y)
+	if scroll.Y() != 0 {
+		t.Fatalf("a wheel over the card scrolled the page under it to %.1f", scroll.Y())
 	}
-	tt.ClickAt(at.X+at.W/2, at.Y+at.H/2)
+	tt.ClickAt(ui.Point{X: at.X + at.W/2, Y: at.Y + at.H/2})
 	if clicks != 0 {
 		t.Fatalf("a click over the card reached %d things under it", clicks)
 	}
@@ -794,13 +793,13 @@ func TestTabPreviewIsInert(t *testing.T) {
 	}
 
 	// Input elsewhere still works: the card is a local shield, not a modal one.
-	tt.ClickAt(470, 320)
+	tt.ClickAt(ui.Point{X: 470, Y: 320})
 	if clicks != 1 {
 		t.Fatalf("a click beside the card reached %d targets, want 1", clicks)
 	}
-	tt.Scroll(100, 380, 0, 120)
+	tt.Scroll(ui.Point{X: 100, Y: 380}, 0, 120)
 	tt.Frame()
-	if scroll.Y <= 0 {
+	if scroll.Y() <= 0 {
 		t.Fatal("a wheel beside the card did not scroll the page")
 	}
 }
@@ -825,7 +824,7 @@ func tabPreviewWindow(a *App, w, h int) *ui.Tester {
 		ui.Column().Children(func() {
 			ui.Row().Style(style.Height(44), style.NoShrink(true)).Children(func() { a.renderTabsBar() })
 		})
-	}, w, h)
+	}, float32(w), float32(h))
 	tt.Frame()
 	return tt
 }
@@ -836,7 +835,7 @@ func tabPreviewWindow(a *App, w, h int) *ui.Tester {
 func hoverTab(t *testing.T, a *App, tt *ui.Tester, tabID workspace.TabID) ui.Rect {
 	t.Helper()
 	for x := float32(8); x < 632; x += 4 {
-		tt.Move(x, 22)
+		tt.MoveTo(ui.Point{X: x, Y: 22})
 		if a.tabs.hover.Valid && a.tabs.hover.TabID == string(tabID) {
 			tt.Frame()
 			return a.tabs.hover.Rect
@@ -860,7 +859,7 @@ func TestTabPreviewDwellQuickPassAndGrace(t *testing.T) {
 	ax, ay := alphaPill.X+alphaPill.W/2, alphaPill.Y+alphaPill.H/2
 	bx, by := betaPill.X+betaPill.W/2, betaPill.Y+betaPill.H/2
 
-	tt.Move(ax, ay)
+	tt.MoveTo(ui.Point{X: ax, Y: ay})
 	tt.Frame()
 	tt.Advance(200 * time.Millisecond)
 	if a.tabs.preview.shown {
@@ -875,15 +874,18 @@ func TestTabPreviewDwellQuickPassAndGrace(t *testing.T) {
 	}
 
 	// Leaving keeps it for the grace, then fades it over the fade time.
-	tt.Move(620, 380)
+	tt.MoveTo(ui.Point{X: 620, Y: 380})
 	tt.Frame()
+	// The tester's clock is not readable in 1.0; the leave grace is pinned by
+	// the deadline the frame itself recorded (leave + tabPreviewLeave).
+	leftAt := a.tabs.preview.closing
 	tt.Advance(150 * time.Millisecond)
-	if !a.tabs.preview.shown || a.tabs.preview.tabPreviewAlpha(tt.Now()) != 1 {
+	if !a.tabs.preview.shown || a.tabs.preview.tabPreviewAlpha(leftAt.Add(-70*time.Millisecond)) != 1 {
 		t.Fatalf("150 ms after leaving: shown=%v alpha=%.2f, want the card still at rest",
-			a.tabs.preview.shown, a.tabs.preview.tabPreviewAlpha(tt.Now()))
+			a.tabs.preview.shown, a.tabs.preview.tabPreviewAlpha(leftAt.Add(-70*time.Millisecond)))
 	}
 	tt.Advance(100 * time.Millisecond)
-	if got := a.tabs.preview.tabPreviewAlpha(tt.Now()); got <= 0 || got >= 1 {
+	if got := a.tabs.preview.tabPreviewAlpha(leftAt.Add(30 * time.Millisecond)); got <= 0 || got >= 1 {
 		t.Fatalf("250 ms after leaving the card's alpha is %.2f, want it fading", got)
 	}
 	tt.Advance(120 * time.Millisecond)
@@ -893,16 +895,16 @@ func TestTabPreviewDwellQuickPassAndGrace(t *testing.T) {
 
 	// A quick pass: 120 ms on Alpha, 160 ms on Beta, then away. Nothing may
 	// open, now or after the moment a stale leave fade would have shown it.
-	tt.Move(ax, ay)
+	tt.MoveTo(ui.Point{X: ax, Y: ay})
 	tt.Advance(120 * time.Millisecond)
-	tt.Move(bx, by)
+	tt.MoveTo(ui.Point{X: bx, Y: by})
 	tt.Advance(160 * time.Millisecond)
-	tt.Move(620, 380)
+	tt.MoveTo(ui.Point{X: 620, Y: 380})
 	tt.Frame()
 	for i := 0; i < 20; i++ {
 		tt.Advance(20 * time.Millisecond)
 		if a.tabs.preview.shown || a.tabs.preview.tabID != "" {
-			t.Fatalf("a quick pass flashed a card %v after leaving", tt.Now())
+			t.Fatalf("a quick pass flashed a card: shown=%v tab=%q", a.tabs.preview.shown, a.tabs.preview.tabID)
 		}
 	}
 }
@@ -919,14 +921,14 @@ func TestTabPreviewOneCardTravels(t *testing.T) {
 	betaPill := hoverTab(t, a, tt, tabByPath(t, a, "beta-note.md"))
 	ax, ay := alphaPill.X+alphaPill.W/2, alphaPill.Y+alphaPill.H/2
 	bx, by := betaPill.X+betaPill.W/2, betaPill.Y+betaPill.H/2
-	tt.Move(ax, ay)
+	tt.MoveTo(ui.Point{X: ax, Y: ay})
 	tt.Frame()
 	tt.Advance(800 * time.Millisecond)
 	if !a.tabs.preview.shown {
 		t.Fatal("the card did not open")
 	}
 	from := a.tabs.preview.at
-	tt.Move(bx, by)
+	tt.MoveTo(ui.Point{X: bx, Y: by})
 	tt.Frame()
 	if !a.tabs.preview.shown || a.tabs.preview.tabID == "" {
 		t.Fatal("crossing to the next pill dropped the card")
@@ -978,7 +980,7 @@ func TestTabPreviewCardAndTooltipAreAlternatives(t *testing.T) {
 	if name := strings.TrimSuffix(filepath.Base(a.tabs.hover.Path), filepath.Ext(a.tabs.hover.Path)); name != "" && name != tooltip {
 		tooltip += " · " + name
 	}
-	tt.Move(ax, ay)
+	tt.MoveTo(ui.Point{X: ax, Y: ay})
 	tt.Frame()
 	tt.Advance(800 * time.Millisecond)
 	if !a.tabs.preview.shown {
@@ -997,9 +999,9 @@ func TestTabPreviewCardAndTooltipAreAlternatives(t *testing.T) {
 	}
 	// With the card off, the tooltip is the hover affordance, and no card
 	// ever opens.
-	tt.Move(620, 380)
+	tt.MoveTo(ui.Point{X: 620, Y: 380})
 	tt.Frame()
-	tt.Move(ax, ay)
+	tt.MoveTo(ui.Point{X: ax, Y: ay})
 	tt.Frame()
 	tt.Advance(800 * time.Millisecond)
 	if a.tabs.preview.shown {
@@ -1053,7 +1055,7 @@ func TestTabPreviewShowsTheLiveBuffer(t *testing.T) {
 	tt := tabPreviewWindow(a, 640, 500)
 	alphaPill := hoverTab(t, a, tt, alphaTab)
 	ax, ay := alphaPill.X+alphaPill.W/2, alphaPill.Y+alphaPill.H/2
-	tt.Move(ax, ay)
+	tt.MoveTo(ui.Point{X: ax, Y: ay})
 	tt.Frame()
 	tt.Advance(800 * time.Millisecond)
 	tt.Frame()
@@ -1144,7 +1146,7 @@ func TestTabPreviewMirrorsTheTabsOwnScroll(t *testing.T) {
 	tt := tabPreviewWindow(a, 640, 400)
 	alphaPill := hoverTab(t, a, tt, alphaTab)
 	ax, ay := alphaPill.X+alphaPill.W/2, alphaPill.Y+alphaPill.H/2
-	tt.Move(ax, ay)
+	tt.MoveTo(ui.Point{X: ax, Y: ay})
 	tt.Frame()
 	tt.Advance(800 * time.Millisecond)
 	if !a.tabs.preview.shown {
@@ -1169,7 +1171,7 @@ func TestTabPreviewMirrorsTheTabsOwnScroll(t *testing.T) {
 	// Alpha's place.
 	betaPill := hoverTab(t, a, tt, betaTab)
 	bx, by := betaPill.X+betaPill.W/2, betaPill.Y+betaPill.H/2
-	tt.Move(bx, by)
+	tt.MoveTo(ui.Point{X: bx, Y: by})
 	tt.Frame()
 	tt.Advance(200 * time.Millisecond)
 	if got := a.tabs.preview.scroll; math.Abs(float64(got-betaScroll)) > 1 {
@@ -1397,7 +1399,7 @@ func TestTabPressSpringsBackAndClears(t *testing.T) {
 	mid := int(pill.Y + pill.H/2)
 	resting := tt.Image().RGBAAt(int(pill.X)+1, mid)
 
-	tt.Press(bx, by)
+	tt.Press(ui.Point{X: bx, Y: by}, 0)
 	tt.Frame()
 	if a.tabs.press.ID == "" {
 		t.Fatal("the press did not reach the strip")
@@ -1410,7 +1412,7 @@ func TestTabPressSpringsBackAndClears(t *testing.T) {
 		t.Fatal("the held pill's fill did not narrow on screen")
 	}
 
-	tt.Release(bx, by)
+	tt.Release(ui.Point{X: bx, Y: by})
 	var scales []float32
 	cleared := false
 	for i := 0; i < 24; i++ {
@@ -1447,7 +1449,7 @@ func TestTabPressSpringsBackAndClears(t *testing.T) {
 	// stale id either: the next pill is not the held one.
 	alphaPill := hoverTab(t, a, tt, tabByPath(t, a, "alpha-note.md"))
 	ax, ay := alphaPill.X+alphaPill.W/2, alphaPill.Y+alphaPill.H/2
-	tt.Press(ax, ay)
+	tt.Press(ui.Point{X: ax, Y: ay}, 0)
 	tt.Frame()
 	tt.Advance(100 * time.Millisecond)
 	if a.tabs.press.ID == "" {
@@ -1649,7 +1651,7 @@ func writePageAndCard(t *testing.T, path, src string, scroll float32, base strin
 				})
 			})
 		})
-	}, int(pageW+2*cardAt.X+cardAt.W), int(pageH), ui.TesterOptions{Dark: dark})
+	}, float32(pageW+2*cardAt.X+cardAt.W), float32(pageH), ui.TesterOptions{Dark: dark})
 	tt.SetScale(2)
 	tt.Frame()
 	tt.Frame()
@@ -1914,12 +1916,12 @@ func TestACardDraggedIntoAFolderShrinksItsCopyAndFadesItsSlot(t *testing.T) {
 	nearRect := rectRange{int(neighbour.X) + 4, int(neighbour.X+neighbour.W) - 4, int(neighbour.Y) + 4, int(neighbour.Y+neighbour.H) - 4}
 	rest := tt.Image()
 
-	tt.Press(card.X+card.W/2, card.Y+card.H/2)
-	tt.Move(card.X+card.W/2+6, card.Y+card.H/2+6)
+	tt.Press(ui.Point{X: card.X + card.W/2, Y: card.Y + card.H/2}, 0)
+	tt.MoveTo(ui.Point{X: card.X + card.W/2 + 6, Y: card.Y + card.H/2 + 6})
 	tt.Frame()
 	for step := 1; step <= 5; step++ {
 		f := float32(step) / 5
-		tt.Move(card.X+(atlas.X+60-card.X)*f, card.Y+(atlas.Y+atlas.H/2-card.Y)*f)
+		tt.MoveTo(ui.Point{X: card.X + (atlas.X+60-card.X)*f, Y: card.Y + (atlas.Y+atlas.H/2-card.Y)*f})
 		tt.Frame()
 	}
 	tt.Frame()
@@ -1935,7 +1937,7 @@ func TestACardDraggedIntoAFolderShrinksItsCopyAndFadesItsSlot(t *testing.T) {
 
 	// The drop lands: Home.md moves into the folder the scope showed. The
 	// mover may reconcile the vault a beat later, so poll with frames.
-	tt.Release(atlas.X+60, atlas.Y+atlas.H/2)
+	tt.Release(ui.Point{X: atlas.X + 60, Y: atlas.Y + atlas.H/2})
 	moved := false
 	for i := 0; i < 100 && !moved; i++ {
 		tt.Frame()

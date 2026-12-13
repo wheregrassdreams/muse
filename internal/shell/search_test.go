@@ -26,10 +26,7 @@ import (
 // a frame in the middle of the open animation still has the field focused.
 func TestWorkspaceSearchKeepsTheCaretFromTheShortcut(t *testing.T) {
 	a := New()
-	var ctx *ui.Context
 	tt := ui.NewTester(func() {
-		c := ui.Current()
-		ctx = c
 		a.View()
 	}, 1200, 800)
 	tt.Frame()
@@ -38,7 +35,7 @@ func TestWorkspaceSearchKeepsTheCaretFromTheShortcut(t *testing.T) {
 	if !a.features.workspaceSearch.IsOpen() {
 		t.Fatal("the workspace search shortcut did not open the pane")
 	}
-	if !a.features.workspaceSearch.InputFocused(ctx) {
+	if !a.features.workspaceSearch.InputFocused() {
 		t.Fatal("the pane opened without the query field's focus")
 	}
 	if _, hint := tt.Find(i18n.SearchFieldPlaceholder()); hint {
@@ -53,7 +50,7 @@ func TestWorkspaceSearchKeepsTheCaretFromTheShortcut(t *testing.T) {
 	// keyboard must still belong to the field.
 	tt.Advance(40 * time.Millisecond)
 	tt.Frame()
-	if !a.features.workspaceSearch.InputFocused(ctx) {
+	if !a.features.workspaceSearch.InputFocused() {
 		t.Fatal("the open animation took the focus away from the query field")
 	}
 }
@@ -351,7 +348,7 @@ func clickTreeRow(t *testing.T, tt *ui.Tester, label string) {
 	if !ok {
 		t.Fatalf("tree item %q missing", label)
 	}
-	tt.ClickAt(r.X+4, r.Y+r.H/2)
+	tt.ClickAt(ui.Point{X: r.X + 4, Y: r.Y + r.H/2})
 }
 
 func keyTestWorkspace(t *testing.T) string {
@@ -374,5 +371,5 @@ func rightClickTreeRow(t *testing.T, tt *ui.Tester, label string) {
 	if !ok {
 		t.Fatalf("tree item %q missing", label)
 	}
-	tt.RightClickAt(r.X+4, r.Y+r.H/2)
+	tt.RightClickAt(ui.Point{X: r.X + 4, Y: r.Y + r.H/2})
 }

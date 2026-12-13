@@ -272,7 +272,7 @@ func sidebarIconPixels(img *image.RGBA, row ui.Rect) []byte {
 // typeIconInk frames, parks the pointer away from the rows and returns the
 // type row's icon slot as drawn.
 func typeIconInk(tester *ui.Tester, label string) []byte {
-	tester.Move(1100, 700)
+	tester.MoveTo(ui.Point{X: 1100, Y: 700})
 	tester.Frame()
 	row, ok := tester.Find(label)
 	if !ok {
@@ -374,7 +374,7 @@ func TestTypeRowRenameChangesTheLabelNotTheType(t *testing.T) {
 	if err := tester.ChooseMenuItem(i18n.SidebarTypeRename()); err != nil {
 		t.Fatalf("start the rename: %v", err)
 	}
-	field, ok := tester.Access(i18n.SidebarTypeRename())
+	field, ok := tester.AccessNamed(i18n.SidebarTypeRename())
 	if !ok || field.Value != "Project" || !field.Focused {
 		t.Fatalf("rename field = %+v (present=%v), want the row's own label focused", field, ok)
 	}

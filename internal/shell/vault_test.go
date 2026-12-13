@@ -159,12 +159,12 @@ func trashTargetRect(t *testing.T, tt *ui.Tester) ui.Rect {
 func dragBetween(tt *ui.Tester, from, to ui.Rect) {
 	fromX, fromY := from.X+from.W/2, from.Y+from.H/2
 	toX, toY := to.X+to.W/2, to.Y+to.H/2
-	tt.Press(fromX, fromY)
+	tt.Press(ui.Point{X: fromX, Y: fromY}, 0)
 	for step := 1; step <= 4; step++ {
 		f := float32(step) / 4
-		tt.Move(fromX+(toX-fromX)*f, fromY+(toY-fromY)*f)
+		tt.MoveTo(ui.Point{X: fromX + (toX-fromX)*f, Y: fromY + (toY-fromY)*f})
 	}
-	tt.Release(toX, toY)
+	tt.Release(ui.Point{X: toX, Y: toY})
 	tt.Frame()
 }
 
@@ -483,7 +483,7 @@ func TestHomeCardPreviewIsInert(t *testing.T) {
 	})
 	// Smaller than the fixture's overview: the rows overflow, so the page
 	// has somewhere to scroll.
-	tt.SetSize(800, 600)
+	tt.Resize(float32(800), float32(600))
 	a.selectCollection("all")
 	tt.SetWindowActive(true)
 	tt.Frame()
@@ -493,13 +493,13 @@ func TestHomeCardPreviewIsInert(t *testing.T) {
 		t.Fatalf("no Atlas Overview card; texts: %v", tt.Texts())
 	}
 	// A wheel over the preview turns the overview.
-	before := a.home.scroll.Y
-	tt.Move(card.X+card.W/2, card.Y+150)
+	before := a.home.scroll.Y()
+	tt.MoveTo(ui.Point{X: card.X + card.W/2, Y: card.Y + 150})
 	tt.Frame()
-	tt.Wheel(card.X+card.W/2, card.Y+150, 0, 120)
+	tt.Wheel(ui.Point{X: card.X + card.W/2, Y: card.Y + 150}, 0, 120, false, 0)
 	tt.Advance(200 * time.Millisecond)
 	tt.Frame()
-	if got := a.home.scroll.Y; got <= before {
+	if got := a.home.scroll.Y(); got <= before {
 		t.Fatalf("a wheel over a card scrolled nothing: the page's scroll %v -> %v", before, got)
 	}
 
@@ -510,9 +510,9 @@ func TestHomeCardPreviewIsInert(t *testing.T) {
 		t.Fatalf("no Atlas Overview card after returning to the overview")
 	}
 	// A click on the preview, in the card's body, opens the note.
-	tt.Move(card.X+card.W/2, card.Y+200)
+	tt.MoveTo(ui.Point{X: card.X + card.W/2, Y: card.Y + 200})
 	tt.Frame()
-	tt.ClickAt(card.X+card.W/2, card.Y+200)
+	tt.ClickAt(ui.Point{X: card.X + card.W/2, Y: card.Y + 200})
 	waitDocument(t, tt, func() bool {
 		return strings.HasSuffix(a.documentPath(), "Projects/Atlas/Overview.md")
 	})
@@ -609,11 +609,11 @@ func TestSelfReferenceDeletesLikeAnyOtherText(t *testing.T) {
 		if !ok {
 			t.Fatalf("no window point for link end %d", end)
 		}
-		tt.Press(x1+0.5, y)
+		tt.Press(ui.Point{X: x1 + 0.5, Y: y}, 0)
 		tt.Frame()
-		tt.Move(x2+2, y)
+		tt.MoveTo(ui.Point{X: x2 + 2, Y: y})
 		tt.Frame()
-		tt.Release(x2+2, y)
+		tt.Release(ui.Point{X: x2 + 2, Y: y})
 		tt.Frame()
 	}
 
@@ -843,7 +843,7 @@ func TestSelfReferenceLinkNavigationPolicy(t *testing.T) {
 		if !ok {
 			t.Fatalf("no window point for link at %d", start)
 		}
-		tt.ClickAt(x, y)
+		tt.ClickAt(ui.Point{X: x, Y: y})
 		tt.Frame()
 	}
 

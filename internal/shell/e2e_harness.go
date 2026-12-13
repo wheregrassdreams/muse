@@ -169,7 +169,7 @@ func (a *E2EApp) ClickTreeRow(t testing.TB, tt *ui.Tester, label string) {
 	if !ok {
 		t.Fatalf("tree item %q missing", label)
 	}
-	tt.ClickAt(r.X+4, r.Y+r.H/2)
+	tt.ClickAt(ui.Point{X: r.X + 4, Y: r.Y + r.H/2})
 }
 
 // ClickSource clicks the editor at the start of the first occurrence of
@@ -190,7 +190,7 @@ func (a *E2EApp) ClickSource(t testing.TB, tt *ui.Tester, needle string) {
 	if !ok {
 		t.Fatalf("no position for %q", needle)
 	}
-	tt.ClickAt(x+2, y)
+	tt.ClickAt(ui.Point{X: x + 2, Y: y})
 	tt.Frame()
 }
 

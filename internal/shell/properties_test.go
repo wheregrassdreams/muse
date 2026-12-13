@@ -24,7 +24,7 @@ func TestPropertiesInspectorKeepsFileSidebarAndSource(t *testing.T) {
 	// The floating card reveals its header only while the pointer is over the
 	// top strip, so park it there before clicking Info.
 	if ed, ok := tt.Find("文档"); ok {
-		tt.Move(ed.X+ed.W/2, ed.Y+6)
+		tt.MoveTo(ui.Point{X: ed.X + ed.W/2, Y: ed.Y + 6})
 		tt.Frame()
 	}
 	if err := tt.Click("信息"); err != nil {

@@ -356,12 +356,12 @@ func TestShots(t *testing.T) {
 		// The row's controls while the pointer is on it: Pin and Hide are
 		// icons with their words in tooltips, and the value does not move.
 		if value, ok := tt.Find(i18n.PropertyNoValue()); ok {
-			tt.Move(value.X+value.W/2, value.Y+value.H/2)
+			tt.MoveTo(ui.Point{X: value.X + value.W/2, Y: value.Y + value.H/2})
 			tt.Frame()
 			shot("properties-hover-" + appearance)
 			shotCrop("properties-hover-"+appearance+"-pane",
 				image.Rect(1030*shotScale, 28*shotScale, 1400*shotScale, 520*shotScale))
-			tt.Move(0, 0)
+			tt.MoveTo(ui.Point{X: 0, Y: 0})
 			tt.Frame()
 		}
 
@@ -585,11 +585,11 @@ func TestRightToggleShots(t *testing.T) {
 					for i := 0; i < 3; i++ {
 						tt.Frame()
 					}
-					tt.Move(4, 4)
+					tt.MoveTo(ui.Point{X: 4, Y: 4})
 					tt.Frame()
 					shot("right-toggle-" + placement.name + "-" + appearance.name + "-" + open.name + "-away")
 					crop("right-toggle-" + placement.name + "-" + appearance.name + "-" + open.name + "-away-band")
-					tt.Move(placement.hoverX, placement.hoverY)
+					tt.MoveTo(ui.Point{X: placement.hoverX, Y: placement.hoverY})
 					tt.Frame()
 					tt.Frame()
 					shot("right-toggle-" + placement.name + "-" + appearance.name + "-" + open.name + "-over")
@@ -639,11 +639,11 @@ func shotSidebarDiscipline(t *testing.T, dir, appearanceName string, dark bool) 
 			{Path: "note-0.md", Title: "Note 0"},
 			{Path: "note-1.md", Title: "Note 1"},
 		},
-		Scroll: &ui.ScrollState{}, ScrollIndicator: &scrollbar.Indicator{}, ScrollBar: &sidebar.BarDrag{},
+		Scroll: ui.NewScrollState(), ScrollIndicator: &scrollbar.Indicator{}, ScrollBar: &sidebar.BarDrag{},
 	}
-	var overflowScroll ui.ScrollState
+	overflowScroll := ui.NewScrollState()
 	var overflowIndicator scrollbar.Indicator
-	overflow := disciplineSidebarModel(&overflowScroll, &overflowIndicator)
+	overflow := disciplineSidebarModel(overflowScroll, &overflowIndicator)
 
 	mount := func(model sidebar.ViewModel) *ui.Tester {
 		t.Helper()
@@ -660,11 +660,11 @@ func shotSidebarDiscipline(t *testing.T, dir, appearanceName string, dark bool) 
 	}
 	hover := func(tt *ui.Tester, label string) {
 		t.Helper()
-		row, ok := tt.Access(label)
+		row, ok := tt.AccessNamed(label)
 		if !ok {
 			t.Fatalf("%s: row %q missing; texts=%q", appearanceName, label, tt.Texts())
 		}
-		tt.Move(row.Bounds.X+row.Bounds.W/2, row.Bounds.Y+row.Bounds.H/2)
+		tt.MoveTo(ui.Point{X: row.Bounds.X + row.Bounds.W/2, Y: row.Bounds.Y + row.Bounds.H/2})
 		tt.Frame()
 	}
 	shot := func(tt *ui.Tester, name string) {
@@ -683,7 +683,7 @@ func shotSidebarDiscipline(t *testing.T, dir, appearanceName string, dark bool) 
 	shot(ttOver, "overflow-rest")
 
 	// One wheel move: the bar is up, the rows and their wash have not moved.
-	ttOver.Scroll(140, 320, 0, 48)
+	ttOver.Scroll(ui.Point{X: 140, Y: 320}, 0, 48)
 	ttOver.Frame()
 	hover(ttOver, "Projects")
 	shot(ttOver, "overflow-mid-scroll")
@@ -719,7 +719,7 @@ func shotAgentDiscipline(t *testing.T, dir, appearanceName string, dark bool) {
 	tt.Frame()
 	writeScrollShot(t, filepath.Join(dir, "agent-"+appearanceName+"-rest.png"), tt.Image())
 
-	tt.Scroll(220, 320, 0, 160)
+	tt.Scroll(ui.Point{X: 220, Y: 320}, 0, 160)
 	tt.Frame()
 	writeScrollShot(t, filepath.Join(dir, "agent-"+appearanceName+"-mid-scroll.png"), tt.Image())
 }
@@ -746,7 +746,7 @@ func shotSearchDiscipline(t *testing.T, dir, appearanceName string, dark bool) {
 	tt.Frame()
 	writeScrollShot(t, filepath.Join(dir, "search-"+appearanceName+"-rest.png"), tt.Image())
 
-	tt.Scroll(500, 380, 0, 160)
+	tt.Scroll(ui.Point{X: 500, Y: 380}, 0, 160)
 	tt.Frame()
 	writeScrollShot(t, filepath.Join(dir, "search-"+appearanceName+"-mid-scroll.png"), tt.Image())
 }

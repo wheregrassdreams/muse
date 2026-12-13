@@ -370,7 +370,7 @@ func TestHistoryRestoresHorizontalScrollAndFolds(t *testing.T) {
 	if !ok {
 		t.Fatal("the code block has no place in the window")
 	}
-	tt.Scroll(x, y, 70, 0)
+	tt.Scroll(ui.Point{X: x, Y: y}, 70, 0)
 	tt.Frame()
 	want := editorPlace(t, a)
 	if len(want.Horizontal) == 0 || want.Horizontal[0].X <= 0 {
@@ -997,13 +997,13 @@ func tabStripWindow(a *App) *ui.Tester {
 // lets go there, the gesture that asks for a window of its own.
 func dragPillOut(tt *ui.Tester, pill ui.Rect) {
 	x, y := pill.X+pill.W/2, pill.Y+pill.H/2
-	tt.Press(x, y)
+	tt.Press(ui.Point{X: x, Y: y}, 0)
 	for step := 1; step <= 4; step++ {
 		f := float32(step) / 4
-		tt.Move(x+(700-x)*f, y)
+		tt.MoveTo(ui.Point{X: x + (700-x)*f, Y: y})
 	}
 	tt.Frame()
-	tt.Release(700, y)
+	tt.Release(ui.Point{X: 700, Y: y})
 	tt.Frame()
 }
 

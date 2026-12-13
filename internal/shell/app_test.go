@@ -124,12 +124,12 @@ func TestWorkspaceSearchClosesOnBackdropClick(t *testing.T) {
 
 	// Clicking inside the dialog keeps it open and continues to target the
 	// search input. A press on the dimmed area closes it.
-	tt.ClickAt(400, 120)
+	tt.ClickAt(ui.Point{X: 400, Y: 120})
 	tt.Frame()
 	if !a.features.workspaceSearch.IsOpen() {
 		t.Fatal("clicking inside the search dialog closed it")
 	}
-	tt.ClickAt(20, 20)
+	tt.ClickAt(ui.Point{X: 20, Y: 20})
 	tt.Frame()
 	if a.features.workspaceSearch.IsOpen() {
 		t.Fatal("clicking outside the search dialog did not close it")
@@ -272,7 +272,7 @@ func TestSidebarModulesInsetFromWindowEdge(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			a := New()
 			a.features.settings.Dispatch(Action{Kind: AssistantEnabledChanged, Enabled: true})
-			tt := ui.NewTester(a.View, tc.width, 800)
+			tt := ui.NewTester(a.View, float32(tc.width), 800)
 			tt.Frame()
 			for _, label := range []string{"搜索笔记库", "AI 助手", "新建文档"} {
 				r, ok := tt.Find(label)
@@ -308,7 +308,7 @@ func TestSidebarOpensAtAShareOfTheWindow(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := New()
-			ui.NewTester(a.View, tc.window, 700).Frame()
+			ui.NewTester(a.View, float32(tc.window), 700).Frame()
 			if a.panelState.panelWidth != tc.want {
 				t.Fatalf("sidebar opens at %.0f for a %d window, want %.0f", a.panelState.panelWidth, tc.window, tc.want)
 			}
@@ -444,23 +444,23 @@ func TestSidebarHandleSlowDragAndReverseCatchUp(t *testing.T) {
 	// translates to panel widths: the handle's centre sits at width-6, so the
 	// glyph under the pointer follows the drag one-for-one.
 	x, y := edge.X+edge.W/2, edge.Y+edge.H/2
-	tt.Press(x, y)
+	tt.Press(ui.Point{X: x, Y: y}, 0)
 	tt.Frame()
 	for _, delta := range []float32{-8, -16, -24, -32, -40, -48} {
-		tt.Move(x+delta, y)
+		tt.MoveTo(ui.Point{X: x + delta, Y: y})
 		tt.Frame()
 	}
 	if !a.panelState.panelOpen {
 		t.Fatal("slow drag collapsed the sidebar before crossing the fold threshold")
 	}
 	// Above the fold threshold the panel is open and already at its floor.
-	tt.Move(130, y)
+	tt.MoveTo(ui.Point{X: 130, Y: y})
 	tt.Frame()
 	if !a.panelState.panelOpen || a.panelState.panelWidth != 152 {
 		t.Fatalf("drag above the fold: open=%v width=%v, want open at the 152 floor", a.panelState.panelOpen, a.panelState.panelWidth)
 	}
 	// Below the fold threshold the panel folds away.
-	tt.Move(100, y)
+	tt.MoveTo(ui.Point{X: 100, Y: y})
 	tt.Frame()
 	tt.Frame()
 	if a.panelState.panelOpen {
@@ -468,7 +468,7 @@ func TestSidebarHandleSlowDragAndReverseCatchUp(t *testing.T) {
 	}
 	// Reverse before the handle: the open threshold reopens the panel at its
 	// floor, not at the pointer, so the catch-up below still has to run.
-	tt.Move(140, y)
+	tt.MoveTo(ui.Point{X: 140, Y: y})
 	tt.Frame()
 	tt.Frame()
 	if !a.panelState.panelOpen {
@@ -478,22 +478,22 @@ func TestSidebarHandleSlowDragAndReverseCatchUp(t *testing.T) {
 	if width != 152 {
 		t.Fatalf("reopened width = %v, want the 152 floor rather than the pointer", width)
 	}
-	tt.Move(width-4, y) // pointer is still left of the target edge
+	tt.MoveTo(ui.Point{X: width - 4, Y: y}) // pointer is still left of the target edge
 	tt.Frame()
 	if a.panelState.panelWidth != width {
 		t.Fatalf("handle catch-up changed width early: width=%v want=%v", a.panelState.panelWidth, width)
 	}
-	tt.Move(width+6, y) // pointer reaches the panel edge
+	tt.MoveTo(ui.Point{X: width + 6, Y: y}) // pointer reaches the panel edge
 	tt.Frame()
 	if a.panelState.panelWidth != width {
 		t.Fatalf("catching the grip changed width: width=%v want=%v", a.panelState.panelWidth, width)
 	}
-	tt.Move(width+26, y)
+	tt.MoveTo(ui.Point{X: width + 26, Y: y})
 	tt.Frame()
 	if a.panelState.panelWidth <= width {
 		t.Fatalf("drag did not resume resizing after catch-up: width=%v start=%v", a.panelState.panelWidth, width)
 	}
-	tt.Release(width+26, y)
+	tt.Release(ui.Point{X: width + 26, Y: y})
 	tt.Frame()
 }
 

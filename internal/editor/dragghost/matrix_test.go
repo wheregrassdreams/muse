@@ -203,7 +203,7 @@ func drawSnap(t *testing.T, frame render.Frame, box ui.Rect, rasterW, rasterH fl
 					ui.Rect{X: pad, Y: pad, W: float32(w), H: float32(h)}, ui.ImageOptions{})
 			}
 		})
-	}, w+2*pad, h+2*pad)
+	}, float32(w+2*pad), float32(h+2*pad))
 	tester.SetScale(1)
 	// The canvas the first frame drew is shown from the next one.
 	tester.Frame()

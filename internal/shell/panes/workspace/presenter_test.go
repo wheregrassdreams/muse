@@ -72,7 +72,7 @@ func TestRenderRecursivelyRendersOnlyActiveTabPanes(t *testing.T) {
 	if inactive.rendered != 0 {
 		t.Fatalf("inactive tab rendered %d times", inactive.rendered)
 	}
-	tester.ClickAt(100, 100)
+	tester.ClickAt(ui.Point{X: 100, Y: 100})
 	if focusedAction.Kind != FocusPane || focusedAction.PaneID != "left" {
 		t.Fatalf("click action = %+v, want focus of left pane", focusedAction)
 	}

@@ -62,7 +62,7 @@ func anchorFixture(t *testing.T) (*App, *ui.Tester) {
 		_, ok := a.workspace.vault.Document("Projects/Long.md")
 		return ok
 	})
-	tt.SetSize(1200, 800)
+	tt.Resize(float32(1200), float32(800))
 	a.openPathNow(filepath.Join(a.root, "Projects", "Long.md"))
 	for i := 0; i < 3; i++ {
 		tt.Frame()
@@ -91,7 +91,7 @@ func linkRect(t *testing.T, a *App, label string) ui.Rect {
 // settles the frame that reports it.
 func hoverLink(t *testing.T, tt *ui.Tester, rect ui.Rect) {
 	t.Helper()
-	tt.Move(rect.X+rect.W/2, rect.Y+rect.H/2)
+	tt.MoveTo(ui.Point{X: rect.X + rect.W/2, Y: rect.Y + rect.H/2})
 	tt.Frame()
 }
 
@@ -193,7 +193,7 @@ func TestWikiHoverPreviewReHoverAfterScrollUsesTheCurrentRect(t *testing.T) {
 
 	nav := a.noteEditor().NavigationCommands()
 	scrollAt := pagePoint(before)
-	tt.Scroll(scrollAt.X, scrollAt.Y, 0, 200)
+	tt.Scroll(ui.Point{X: scrollAt.X, Y: scrollAt.Y}, 0, 200)
 	tt.Frame()
 	tt.Frame()
 	if got := nav.ScrollY(); got < 200 {
@@ -201,12 +201,12 @@ func TestWikiHoverPreviewReHoverAfterScrollUsesTheCurrentRect(t *testing.T) {
 	}
 
 	now := linkRect(t, a, "beta target")
-	if !stale.Contains(now.X+now.W/2, now.Y+now.H/2) {
+	if !stale.Contains(ui.Point{X: now.X + now.W/2, Y: now.Y + now.H/2}) {
 		t.Fatalf("link %+v does not sit inside the old popover %+v: the fixture no longer reproduces the report", now, stale)
 	}
 	// Leave, then come back to the link where it is now: the next hover must
 	// open on the link's current rect, not the one the popover still shows.
-	tt.Move(now.X+now.W/2, a.panelState.overlayPane.Y+8)
+	tt.MoveTo(ui.Point{X: now.X + now.W/2, Y: a.panelState.overlayPane.Y + 8})
 	tt.Frame()
 	hoverLink(t, tt, now)
 	time.Sleep(linkpreview.DwellDelay + 40*time.Millisecond)
@@ -263,7 +263,7 @@ func TestWikiHoverPreviewAnchorsTheLinkUnderThePointerAfterScroll(t *testing.T) 
 
 	// Close it first: an open popover would cover the second link and take the
 	// pointer's moves itself.
-	tt.Move(pagePoint(first).X, pagePoint(first).Y)
+	tt.MoveTo(ui.Point{X: pagePoint(first).X, Y: pagePoint(first).Y})
 	tt.Frame()
 	time.Sleep(linkpreview.LeaveDelay + 40*time.Millisecond)
 	tt.Frame()
@@ -272,7 +272,7 @@ func TestWikiHoverPreviewAnchorsTheLinkUnderThePointerAfterScroll(t *testing.T) 
 	}
 
 	scrollAt := pagePoint(first)
-	tt.Scroll(scrollAt.X, scrollAt.Y, 0, 200)
+	tt.Scroll(ui.Point{X: scrollAt.X, Y: scrollAt.Y}, 0, 200)
 	tt.Frame()
 	tt.Frame()
 
@@ -334,7 +334,7 @@ func TestWorkspaceSearchModalCoversWikiPreview(t *testing.T) {
 
 	// The preview is positioned partly under the dialog. A pointer over that
 	// overlap must belong to the modal, not activate the obscured preview.
-	tt.Move(940, 600)
+	tt.MoveTo(ui.Point{X: 940, Y: 600})
 	tt.Frame()
 	if tt.HasText("This hover preview must stay below the search dialog") || a.surfaces.linkPreview.Snapshot().OverlayHovered {
 		t.Fatal("hover preview stayed visible or received the pointer above the search dialog")
@@ -358,14 +358,14 @@ func TestWikiPreviewClosesAfterScrolledExit(t *testing.T) {
 	}
 	runtimeShot(t, tt, "wiki-preview-trigger-visible")
 
-	tt.Move(card.X+card.W/2, card.Y+card.H/2)
+	tt.MoveTo(ui.Point{X: card.X + card.W/2, Y: card.Y + card.H/2})
 	tt.Frame()
-	tt.Scroll(card.X+card.W/2, card.Y+card.H/2, 0, 90)
+	tt.Scroll(ui.Point{X: card.X + card.W/2, Y: card.Y + card.H/2}, 0, 90)
 	tt.Frame()
 	if !tt.HasText("链接预览") || !a.surfaces.linkPreview.Snapshot().LeaveAt.IsZero() || !a.surfaces.linkPreview.Snapshot().OverlayHovered {
 		t.Fatalf("scrolling inside preview lost its hover grace: state=%+v text=%q", a.surfaces.linkPreview.Snapshot(), tt.Texts())
 	}
-	tt.Move(0, 0)
+	tt.MoveTo(ui.Point{X: 0, Y: 0})
 	tt.Frame()
 	time.Sleep(linkpreview.LeaveDelay + time.Millisecond)
 	tt.Frame()
@@ -442,7 +442,7 @@ func TestWikiPreviewUsesActualHoveredLinkBounds(t *testing.T) {
 	// current editor layout so first-frame geometry changes do not stale it.
 	x := float32(540)
 	runtimeShot(t, tt, "wiki-preview-actual-link-before")
-	tt.Move(x, y)
+	tt.MoveTo(ui.Point{X: x, Y: y})
 	tt.Frame()
 	preview := a.surfaces.linkPreview.Snapshot()
 	if preview.Target != "Projects/Atlas/Overview" || !preview.Anchor.Valid() {
@@ -451,7 +451,7 @@ func TestWikiPreviewUsesActualHoveredLinkBounds(t *testing.T) {
 	// The anchor is the document place, and this frame's rect out of it still
 	// holds the pointer: the preview is placed on the link the pointer found.
 	bounds, ok := a.noteEditor().NavigationCommands().RangeRect(preview.Anchor.From, preview.Anchor.To)
-	if !ok || bounds.W <= 0 || !bounds.Contains(x, y) {
+	if !ok || bounds.W <= 0 || !bounds.Contains(ui.Point{X: x, Y: y}) {
 		t.Fatalf("resolved preview anchor %+v (ok=%v) does not hold the hovered point (%.1f,%.1f)", bounds, ok, x, y)
 	}
 	time.Sleep(linkpreview.DwellDelay + 30*time.Millisecond)
@@ -600,7 +600,7 @@ func TestFixtureEmbeddedNoteRendersReadOnlyWithoutLinkPreview(t *testing.T) {
 		t.Fatalf("embedded note resolver returned path=%q ok=%v source=%q", path, ok, source)
 	}
 	runtimeShot(t, tt, "wiki-note-embed")
-	tt.Move(430, 536)
+	tt.MoveTo(ui.Point{X: 430, Y: 536})
 	tt.Frame()
 	time.Sleep(linkpreview.DwellDelay + 30*time.Millisecond)
 	tt.Frame()
@@ -713,7 +713,7 @@ func TestVaultDocumentPathHeaderIsVaultRelative(t *testing.T) {
 		t.Fatal("no editor")
 	}
 	hoverHeader := func() {
-		tt.Move(ed.X+ed.W/2, ed.Y+6)
+		tt.MoveTo(ui.Point{X: ed.X + ed.W/2, Y: ed.Y + 6})
 		tt.Frame()
 		tt.Frame()
 	}

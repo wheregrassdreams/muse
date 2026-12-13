@@ -46,7 +46,7 @@ func openRailPanel(t *testing.T) (*ui.Tester, editorui.NavigationCommands) {
 	if !ok {
 		t.Fatal("the rail is not drawn")
 	}
-	tt.Move(rail.X+rail.W-4, rail.Y+rail.H/2)
+	tt.MoveTo(ui.Point{X: rail.X + rail.W - 4, Y: rail.Y + rail.H/2})
 	tt.Frame()
 	tt.Advance(300 * time.Millisecond)
 	tt.Frame()
@@ -64,10 +64,10 @@ func TestOneClickOnARailRowJumpsAndSettles(t *testing.T) {
 		t.Fatal("the panel's row is not drawn")
 	}
 	cx, cy := row.X+row.W/2, row.Y+row.H/2
-	tt.Move(cx, cy)
+	tt.MoveTo(ui.Point{X: cx, Y: cy})
 	tt.Frame()
 	before := nav.Caret()
-	tt.ClickAt(cx, cy)
+	tt.ClickAt(ui.Point{X: cx, Y: cy})
 	tt.Frame()
 	if nav.Caret() == before {
 		t.Fatalf("one click left the caret at %d: the press did not reach the row", before)
@@ -212,7 +212,7 @@ func clickAt(t *testing.T, tt *ui.Tester, text string) {
 	if !ok {
 		t.Fatalf("no element shows %q; the frame shows %q", text, tt.Texts())
 	}
-	tt.ClickAt(rect.X+rect.W/2, rect.Y+rect.H/2)
+	tt.ClickAt(ui.Point{X: rect.X + rect.W/2, Y: rect.Y + rect.H/2})
 	tt.Frame()
 }
 
@@ -247,7 +247,7 @@ func TestClickingNeverMovesTheShell(t *testing.T) {
 
 	// A sidebar collection row returns to the overview of 全部笔记.
 	row := findRect(t, tt, "全部笔记")
-	tt.ClickAt(row.X+20, row.Y+row.H/2)
+	tt.ClickAt(ui.Point{X: row.X + 20, Y: row.Y + row.H/2})
 	tt.Frame()
 	assertStill(t, "clicking a sidebar collection row", editorChrome[:len(chrome)], tt)
 
@@ -259,7 +259,7 @@ func TestClickingNeverMovesTheShell(t *testing.T) {
 	overview := recordRects(t, tt, rectsWith(chrome, countLabel, "搜索这些笔记…", "New note")...)
 
 	// Clicking the header's title changes nothing at all.
-	tt.ClickAt(400, 84)
+	tt.ClickAt(ui.Point{X: 400, Y: 84})
 	tt.Frame()
 	assertStill(t, "clicking the overview title", overview, tt)
 
@@ -274,7 +274,7 @@ func TestClickingNeverMovesTheShell(t *testing.T) {
 
 	// Clicking the editor's body moves the caret, not the page.
 	editor := recordRects(t, tt, rectsWith(chrome, "文档")...)
-	tt.ClickAt(600, 500)
+	tt.ClickAt(ui.Point{X: 600, Y: 500})
 	tt.Frame()
 	assertStill(t, "clicking the editor body", editor, tt)
 
@@ -288,7 +288,7 @@ func TestClickingNeverMovesTheShell(t *testing.T) {
 	// Back on the overview, its circular plus makes a note in the collection
 	// and leaves for the editor the same way.
 	row = findRect(t, tt, "全部笔记")
-	tt.ClickAt(row.X+20, row.Y+row.H/2)
+	tt.ClickAt(ui.Point{X: row.X + 20, Y: row.Y + row.H/2})
 	tt.Frame()
 	homeRects := recordRects(t, tt, chrome...)
 	clickAt(t, tt, "New note")

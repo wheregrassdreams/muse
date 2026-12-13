@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/style"
-	"github.com/egoist/mygo/ui"
 )
 
 func TestPresetCatalogAndFallback(t *testing.T) {

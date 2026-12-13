@@ -19,7 +19,7 @@ func render(t *testing.T, width, height int, draw func(p *ui.Painter)) *image.RG
 		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(255, 255, 255))).Draw(func(p *ui.Painter, _ ui.Rect) {
 			draw(p)
 		})
-	}, width, height)
+	}, float32(width), float32(height))
 	tt.SetScale(1)
 	return tt.Image()
 }

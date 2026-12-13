@@ -338,7 +338,7 @@ func TestHeaderFadeOffCoversTheHeader(t *testing.T) {
 	if !ok {
 		t.Fatal("no editor")
 	}
-	tt.Move(ed.X+ed.W/2, ed.Y+6)
+	tt.MoveTo(ui.Point{X: ed.X + ed.W/2, Y: ed.Y + 6})
 	tt.Frame()
 	tt.Frame()
 	a.setHeaderFade(false)

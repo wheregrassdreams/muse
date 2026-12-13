@@ -95,7 +95,7 @@ func TestMediaPageShots(t *testing.T) {
 			// The properties sheet over the note.
 			a.features.properties.Open()
 			settle(3)
-			tt.Move(4, 4)
+			tt.MoveTo(ui.Point{X: 4, Y: 4})
 			tt.Frame()
 			shot(t, tt, "media-note-properties-"+appearance.name)
 			a.features.properties.Close()
@@ -108,7 +108,7 @@ func TestMediaPageShots(t *testing.T) {
 			settle(4)
 			a.features.properties.Open()
 			settle(3)
-			tt.Move(4, 4)
+			tt.MoveTo(ui.Point{X: 4, Y: 4})
 			tt.Frame()
 			shot(t, tt, "media-picture-properties-"+appearance.name)
 			shotCrop(t, tt, "media-picture-properties-"+appearance.name+"-pane",
@@ -120,7 +120,7 @@ func TestMediaPageShots(t *testing.T) {
 			// live here and nowhere else.
 			a.openImagePreview(picturePath)
 			settle(4)
-			tt.Move(4, 4)
+			tt.MoveTo(ui.Point{X: 4, Y: 4})
 			tt.Frame()
 			shot(t, tt, "media-overlay-"+appearance.name)
 			a.closeImagePreview()
@@ -136,7 +136,7 @@ func TestMediaPageShots(t *testing.T) {
 			settle(2)
 			tt.Advance(time.Second)
 			settle(4)
-			tt.Move(4, 4)
+			tt.MoveTo(ui.Point{X: 4, Y: 4})
 			tt.Frame()
 			shot(t, tt, "media-beside-note-"+appearance.name)
 			shotCrop(t, tt, "media-beside-note-"+appearance.name+"-pages",
@@ -645,7 +645,7 @@ func TestImageTabPolishShots(t *testing.T) {
 		tt := strip()
 		shotTheme(a, tt, dark)
 		pill := hoverTab(t, a, tt, tabByPath(t, a, "Sunset.png"))
-		tt.Move(pill.X+pill.W/2, pill.Y+pill.H/2)
+		tt.MoveTo(ui.Point{X: pill.X + pill.W/2, Y: pill.Y + pill.H/2})
 		tt.Frame()
 		tt.Advance(800 * time.Millisecond)
 		if !a.tabs.preview.shown {
@@ -667,7 +667,7 @@ func TestImageTabPolishShots(t *testing.T) {
 		shotTheme(a, tt, dark)
 		// Let the hover card that the previous shot opened finish leaving, so
 		// this frame is only about the menu.
-		tt.Move(880, 360)
+		tt.MoveTo(ui.Point{X: 880, Y: 360})
 		tt.Advance(500 * time.Millisecond)
 		tt.Frame()
 		if err := tt.Click(i18n.DocumentMore()); err != nil {
@@ -764,7 +764,7 @@ func TestAnImageTabsHoverCardIsAPictureWithItsFacts(t *testing.T) {
 	tt := tabPreviewWindow(a, 640, 420)
 	capturesBefore := tabPreviewSnapshotBuilds
 	pill := hoverTab(t, a, tt, tabByPath(t, a, "photo.png"))
-	tt.Move(pill.X+pill.W/2, pill.Y+pill.H/2)
+	tt.MoveTo(ui.Point{X: pill.X + pill.W/2, Y: pill.Y + pill.H/2})
 	tt.Frame()
 	tt.Advance(800 * time.Millisecond)
 
@@ -1105,7 +1105,7 @@ func TestImageNoteFromTheSidebarOpensAsATab(t *testing.T) {
 	if !ok {
 		t.Fatalf("image row missing from the tree: %v", tt.Texts())
 	}
-	tt.ClickAt(row.X+4, row.Y+row.H/2)
+	tt.ClickAt(ui.Point{X: row.X + 4, Y: row.Y + row.H/2})
 	tt.Frame()
 
 	if got := len(a.workspace.state.Tabs); got != 1 {

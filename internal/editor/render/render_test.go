@@ -237,7 +237,7 @@ func TestProjectHTMLBlockStylesAndMapsSegments(t *testing.T) {
 			t.Errorf("segment %d = (%d, %q), want (%d, %q)", i, got.Kind, got.Text, expected.kind, expected.text)
 		}
 	}
-	if segments[0].Style.Weight < 600 {
+	if s.Resolve(segments[0].Style.Style).FontWeight() < 600 {
 		t.Errorf("bold tag was not projected into its text style: %+v", segments[0].Style)
 	}
 	if segments[1].SourceStart != 54 || segments[1].SourceEnd != 55 {
@@ -260,7 +260,7 @@ func TestProjectHTMLBlockPreservesPreAndHidesCommentsAndScripts(t *testing.T) {
 	if got != "one  two\nthree\nvisible done" {
 		t.Fatalf("projected text = %q", got)
 	}
-	if len(segments) == 0 || s.Resolve(segments[0].Style).Font() != "mono" {
+	if len(segments) == 0 || s.Resolve(segments[0].Style.Style).Font() != "mono" {
 		t.Errorf("pre style was not resolved: %+v", segments)
 	}
 }
@@ -287,50 +287,67 @@ func TestResolveInlineStyleAppliesHostPaletteAndSemanticOverrides(t *testing.T) 
 		MarkBackground: s.RGB(240, 220, 80), Mono: "mono", Font: "body",
 	}
 
-	heading := ResolveInlineStyle(base, InlineStyle{Heading: true, Bold: true}, 16)
-	if heading.Color != base.Heading || heading.Weight != 600 {
-		t.Fatalf("heading span = %+v", heading)
+	heading := s.Resolve(ResolveInlineStyle(base, InlineStyle{Heading: true, Bold: true}, 16).Style)
+	if heading.TextColor() != base.Heading || heading.FontWeight() != 600 {
+		t.Fatalf("heading style = %+v", heading)
 	}
-	invalid := ResolveInlineStyle(base, InlineStyle{Link: true, LinkInvalid: true}, 16)
-	if !invalid.Underline || !invalid.DottedUnderline || invalid.Color == base.Link {
-		t.Fatalf("invalid link span = %+v", invalid)
+	invalidInk := base.Link.Mix(base.LinkHover, 0).Mix(base.Muted, .45)
+	wantInvalid := ui.Span{Style: s.Of(
+		s.TextColor(invalidInk),
+		s.FontWeight(0),
+		s.Font(""),
+		s.FontSize(0),
+		s.Italic(false),
+		s.Underline(true),
+		s.DottedUnderline(true),
+		s.Strikethrough(false),
+		s.DecorationColor(invalidInk),
+		s.DecorationThickness(1),
+		s.UnderlineOffset(1.6),
+		s.Background(s.Transparent),
+		s.Radius(0),
+		s.Padding(0, 0),
+		s.BaselineShift(0),
+	)}
+	if got := ResolveInlineStyle(base, InlineStyle{Link: true, LinkInvalid: true}, 16); !reflect.DeepEqual(got, wantInvalid) {
+		t.Fatalf("invalid link style = %+v, want dotted underline in %+v", got, wantInvalid)
 	}
-	hover := ResolveInlineStyle(base, InlineStyle{Link: true, LinkInvalid: true, LinkHover: true}, 16)
-	if hover.Color != base.LinkHover {
-		t.Fatalf("hover color = %+v, want %+v", hover.Color, base.LinkHover)
+	hover := s.Resolve(ResolveInlineStyle(base, InlineStyle{Link: true, LinkInvalid: true, LinkHover: true}, 16).Style)
+	if hover.TextColor() != base.LinkHover {
+		t.Fatalf("hover color = %+v, want %+v", hover.TextColor(), base.LinkHover)
 	}
-	code := ResolveInlineStyle(base, InlineStyle{Code: true}, 16)
-	if code.Font != base.Mono || code.Size != 14 || code.Background != base.InlineCodeBackground || code.Color != base.InlineCodeText {
-		t.Fatalf("code span = %+v", code)
+	code := s.Resolve(ResolveInlineStyle(base, InlineStyle{Code: true}, 16).Style)
+	if code.Font() != base.Mono || code.FontSize() != 14 || code.Background() != base.InlineCodeBackground || code.TextColor() != base.InlineCodeText {
+		t.Fatalf("code style = %+v", code)
 	}
-	marker := ResolveInlineStyle(base, InlineStyle{Code: true, Marker: true, Italic: true, Under: true}, 16)
-	if marker.Font != base.Font || marker.Color != base.Marker || marker.Italic || marker.Underline || marker.Background != (s.Color{}) {
-		t.Fatalf("revealed marker span = %+v", marker)
+	marker := s.Resolve(ResolveInlineStyle(base, InlineStyle{Code: true, Marker: true, Italic: true, Under: true}, 16).Style)
+	if marker.Font() != base.Font || marker.TextColor() != base.Marker || marker.Italic() || marker.Underline() || marker.Background() != (s.Color{}) {
+		t.Fatalf("revealed marker style = %+v", marker)
 	}
-	sub := ResolveInlineStyle(base, InlineStyle{Sub: true}, 16)
-	if sub.Size != 12 || sub.BaselineShift >= 0 {
-		t.Fatalf("subscript span = %+v", sub)
+	sub := s.Resolve(ResolveInlineStyle(base, InlineStyle{Sub: true}, 16).Style)
+	if sub.FontSize() != 12 || sub.BaselineShift() >= 0 {
+		t.Fatalf("subscript style = %+v", sub)
 	}
 }
 
 func TestResolveInlineStyleCarriesBodyAndMonoWeights(t *testing.T) {
 	base := Style{Text: s.RGB(20, 30, 40), Font: "body", Mono: "mono", BodyWeight: 500, MonoWeight: 700}
 
-	body := ResolveInlineStyle(base, InlineStyle{}, 16)
-	if body.Weight != 500 {
-		t.Errorf("body weight = %d, want 500", body.Weight)
+	body := s.Resolve(ResolveInlineStyle(base, InlineStyle{}, 16).Style)
+	if body.FontWeight() != 500 {
+		t.Errorf("body weight = %d, want 500", body.FontWeight())
 	}
-	bold := ResolveInlineStyle(base, InlineStyle{Bold: true}, 16)
-	if bold.Weight != 600 {
-		t.Errorf("bold weight = %d, want the 600 step above the body", bold.Weight)
+	bold := s.Resolve(ResolveInlineStyle(base, InlineStyle{Bold: true}, 16).Style)
+	if bold.FontWeight() != 600 {
+		t.Errorf("bold weight = %d, want the 600 step above the body", bold.FontWeight())
 	}
-	code := ResolveInlineStyle(base, InlineStyle{Code: true}, 16)
-	if code.Weight != 700 {
-		t.Errorf("code weight = %d, want 700", code.Weight)
+	code := s.Resolve(ResolveInlineStyle(base, InlineStyle{Code: true}, 16).Style)
+	if code.FontWeight() != 700 {
+		t.Errorf("code weight = %d, want 700", code.FontWeight())
 	}
-	heading := ResolveInlineStyle(base, InlineStyle{Heading: true}, 16)
-	if heading.Weight != 0 {
-		t.Errorf("heading span weight = %d, want the heading scale's", heading.Weight)
+	heading := s.Resolve(ResolveInlineStyle(base, InlineStyle{Heading: true}, 16).Style)
+	if heading.FontWeight() != 0 {
+		t.Errorf("heading span weight = %d, want the heading scale's", heading.FontWeight())
 	}
 }
 
@@ -348,23 +365,23 @@ func TestResolveInlineStyleLinkRestAndHover(t *testing.T) {
 		Text: s.RGB(20, 30, 40), Muted: s.RGB(80, 90, 100),
 		Link: s.RGB(20, 60, 180), LinkHover: s.RGB(100, 20, 180),
 	}
-	internal := ResolveInlineStyle(base, InlineStyle{Link: true}, 15)
-	if internal.Color != base.Link || internal.Underline {
+	internal := s.Resolve(ResolveInlineStyle(base, InlineStyle{Link: true}, 15).Style)
+	if internal.TextColor() != base.Link || internal.Underline() {
 		t.Fatalf("internal link at rest = %+v, want link ink and no underline", internal)
 	}
-	external := ResolveInlineStyle(base, InlineStyle{Link: true, LinkExternal: true}, 15)
-	if !external.Underline || external.UnderlineOffset != 1.5 || external.DecorationThickness != 1 {
+	external := s.Resolve(ResolveInlineStyle(base, InlineStyle{Link: true, LinkExternal: true}, 15).Style)
+	if !external.Underline() || external.UnderlineOffset() != 1.5 || external.DecorationThickness() != 1 {
 		t.Fatalf("external link at rest = %+v, want a 1 DIP hairline 1.5 below the baseline", external)
 	}
-	if external.DecorationColor.A == 255 || external.DecorationColor.A == 0 {
-		t.Fatalf("external rest underline alpha = %d, want a quiet hairline", external.DecorationColor.A)
+	if external.DecorationColor().A == 255 || external.DecorationColor().A == 0 {
+		t.Fatalf("external rest underline alpha = %d, want a quiet hairline", external.DecorationColor().A)
 	}
-	hover := ResolveInlineStyle(base, InlineStyle{Link: true, LinkGlow: 1}, 15)
-	if hover.Color != base.LinkHover || !hover.Underline || hover.DecorationColor.A != 255 {
+	hover := s.Resolve(ResolveInlineStyle(base, InlineStyle{Link: true, LinkGlow: 1}, 15).Style)
+	if hover.TextColor() != base.LinkHover || !hover.Underline() || hover.DecorationColor().A != 255 {
 		t.Fatalf("hovered internal link = %+v, want the lifted ink and its full underline", hover)
 	}
-	half := ResolveInlineStyle(base, InlineStyle{Link: true, LinkGlow: .5}, 15)
-	if half.Color == base.Link || half.Color == base.LinkHover {
+	half := s.Resolve(ResolveInlineStyle(base, InlineStyle{Link: true, LinkGlow: .5}, 15).Style)
+	if half.TextColor() == base.Link || half.TextColor() == base.LinkHover {
 		t.Fatalf("mid-transition link = %+v, want a mix of rest and hover", half)
 	}
 }
@@ -408,7 +425,7 @@ func TestProjectSourceTokensClipsAndFillsGaps(t *testing.T) {
 		{Start: 2, End: 4, Style: base},
 		{Start: 4, End: 7, Style: ui.Span{Style: s.TextColor(s.RGB(20, 180, 40))}},
 		{Start: 7, End: 10, Style: base},
-		{Start: 10, End: 12, Style: ui.Span{Style: s.Of(s.TextColor(base.Color), s.Italic(true))}},
+		{Start: 10, End: 12, Style: ui.Span{Style: s.Of(s.TextColor(s.Resolve(base.Style).TextColor()), s.Italic(true))}},
 	}
 	if !reflect.DeepEqual(runs, want) {
 		t.Fatalf("runs = %+v, want %+v", runs, want)

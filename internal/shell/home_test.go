@@ -155,7 +155,7 @@ func openOverview(t *testing.T, tt *ui.Tester) {
 	if !ok {
 		t.Fatalf("no collection row; texts=%q", tt.Texts())
 	}
-	tt.ClickAt(row.X+20, row.Y+row.H/2)
+	tt.ClickAt(ui.Point{X: row.X + 20, Y: row.Y + row.H/2})
 	tt.Frame()
 }
 
@@ -234,7 +234,7 @@ func TestHomeCanvasStaysPaneSizedAcrossATabLoop(t *testing.T) {
 		if !ok || tab.Y > 60 {
 			t.Fatalf("round %d: no tab pill to return to; rect=%v texts=%q", round, tab, tt.Texts())
 		}
-		tt.ClickAt(tab.X+10, tab.Y+tab.H/2)
+		tt.ClickAt(ui.Point{X: tab.X + 10, Y: tab.Y + tab.H/2})
 		tt.Frame()
 		tt.Frame()
 		if a.home.visible {
@@ -282,7 +282,7 @@ func TestHoverPreviewClosesWithTheCanvasItWasAnchoredTo(t *testing.T) {
 		_, ok := a.workspace.vault.Document("Projects/Atlas/Overview.md")
 		return ok
 	})
-	tt.SetSize(1200, 800)
+	tt.Resize(float32(1200), float32(800))
 	tt.SetWindowActive(true)
 	tt.Frame()
 	tt.Frame()
