@@ -156,7 +156,7 @@ type editorTableUIHost struct{ editor *Editor }
 func (h editorTableUIHost) Frame() tableui.Frame {
 	e := h.editor
 	e.sync()
-	frame := tableui.Frame{ScrollY: e.scroll.Y, ScopeID: e.uiScopeID}
+	frame := tableui.Frame{ScrollY: e.scroll.Y(), ScopeID: e.uiScopeID}
 	if drag := e.tableHandleDrag; drag != nil {
 		frame.Drag = &tableui.DragPreview{
 			LineStart: drag.lineStart, Axis: drag.axis, First: drag.first, Last: drag.last,
@@ -167,7 +167,7 @@ func (h editorTableUIHost) Frame() tableui.Frame {
 			frame.Drag.DragImage, frame.Drag.DragW, frame.Drag.DragH = drag.ghost.Raster, drag.ghost.Box.W, drag.ghost.Box.H
 		}
 	}
-	for _, leaf := range e.paintVisibleSpan(e.scroll.Y-32, e.scroll.Y+e.viewH+32) {
+	for _, leaf := range e.paintVisibleSpan(e.scroll.Y()-32, e.scroll.Y()+e.viewH+32) {
 		if leaf.kind != kTable || leaf.tab == nil || leaf.geom == nil || e.foldHidden(leaf) {
 			continue
 		}
@@ -369,7 +369,7 @@ func (h editorTableUIHost) MenuInput(lineStart int, button, viewport ui.Rect, ev
 		return e.scrollTableOverlay(t, event)
 	}
 	if event.Kind == ui.InputPointerMove {
-		e.hover(button.X+event.X-viewport.X, button.Y+event.Y-viewport.Y+e.scroll.Y)
+		e.hover(button.X+event.X-viewport.X, button.Y+event.Y-viewport.Y+e.scroll.Y())
 	}
 	return false
 }

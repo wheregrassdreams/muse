@@ -35,7 +35,12 @@ type Host interface {
 	// as one host transaction.
 	EdgeAction(Action) (Result, error)
 	Focus()
-	MenuInput(lineStart int, button, viewport ui.Rect, event ui.InputEvent) bool
+	// MenuScroll offers the overlay the wheel over its chrome; it reports
+	// whether the host took it.
+	MenuScroll(lineStart int, button, viewport ui.Rect, event ui.ScrollEvent) bool
+	// MenuHover reports the pointer moving over the chrome, in the
+	// button's own box.
+	MenuHover(lineStart int, button, viewport ui.Rect, x, y float32)
 	// HandleGrowth is how far a handle is grown right now, in [0,1], without
 	// changing where it is heading. The view reads the resting shape before it
 	// chooses a transition: a handle only shrinks into a bar that its resting
@@ -127,38 +132,53 @@ func (c Component) EdgesView(viewport ui.Rect, pointer ui.Point, frame Frame, da
 			}
 			lineStart, controlBounds, hitBounds := table.LineStart, bounds, trigger
 			zlayers.Build(zlayers.BlockDecoration, func() {
-				// TODO(mygo 1.0): .Left(controlBounds.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Top(controlBounds.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Width(controlBounds.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Height(controlBounds.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-				el := ui.Box().Key(edgeKey{frame.ScopeID, lineStart, column}).Style(s.Position(s.Absolute), s.Left(controlBounds.X), s.Top(controlBounds.Y), s.Width(controlBounds.W), s.Height(controlBounds.H), s.Cursor(s.CursorPointer)).Label(label).Tooltip(label).
-					HandleInput(func(event ui.InputEvent) bool { return c.host.MenuInput(lineStart, controlBounds, viewport, event) })
-				// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
-				_, _, over := el.PointerPosition()
-				near := hitBounds.Contains(viewport.X+pointer.X, viewport.Y+pointer.Y-frame.ScrollY)
-				// A drag's pointer still fills a box, but it is not a hover:
-				// the plate stays dark while something is dragged past it.
-				// TODO(mygo 1.0): c.HoverSuppressed is not in 1.0's *ui.Context
-				shown := (over || near) && !ctx.HoverSuppressed()
+				// The plate grows under the pointer: v1 keeps that hover in a
+				// signal, and the painter reads it as it paints.
+				hovered := ui.NewSignal(false)
+				el := ui.Box().Key(edgeKey{frame.ScopeID, lineStart, column}).Style(s.Position(s.Absolute), s.Left(controlBounds.X), s.Top(controlBounds.Y), s.Width(controlBounds.W), s.Height(controlBounds.H), s.Cursor(s.CursorPointer)).Label(label).Tooltip(label)
+				el.OnScroll(func(event ui.ScrollEvent) bool {
+					return c.host.MenuScroll(lineStart, controlBounds, viewport, event)
+				}).OnPointerMove(func(x, y float32) {
+					c.host.MenuHover(lineStart, controlBounds, viewport, x, y)
+				}).OnHover(func(in bool) {
+					if hovered.Peek() == in {
+						return
+					}
+					hovered.Set(in)
+					el.Repaint()
+				})
+				windowPoint := ui.Point{X: viewport.X + pointer.X, Y: viewport.Y + pointer.Y - frame.ScrollY}
+				near := hitBounds.Contains(windowPoint)
+				// A drag's moves belong to what was pressed in v1, so a drag
+				// never enters this hover; the old HoverSuppressed guard has
+				// no counterpart left to ask for.
 				background, _ := tableControlColors(dark)
 				// The plus is a control mark, so it takes the family's quiet
 				// glyph ink rather than the table furniture's lighter tone
 				// (which measures under the 3:1 non-text floor on the plate).
 				ink := tabletheme.SidebarIconQuiet(dark)
-				if shown {
-					// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-					ctx.After(40 * time.Millisecond)
-					el.Draw(func(p *ui.Painter, r ui.Rect) {
-						p.Fill(r, background, min(r.W, r.H)/2)
-					})
+				el.Draw(func(p *ui.Painter, r ui.Rect) {
+					if !hovered.Peek() && !near {
+						return
+					}
+					p.Fill(r, background, min(r.W, r.H)/2)
+				})
+				if hovered.Peek() || near {
+					// The plate appears a frame after the pointer reaches it;
+					// ask for that frame.
+					ctx.After(40*time.Millisecond, el.Repaint)
 				}
 				// The plus is the family's registered mark at 2.0, not two
 				// hand-drawn rects: 12 DIP is Lucide's own weight on the grid.
 				el.Children(func() {
 					ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Justify(s.Center), s.Align(s.Center)).IgnoreInput(true).Children(func() {
-						icon := ui.Icon(icons.PlusMark()).Style(s.Width(12), s.Height(12), s.TextColor(ink))
-						reveal.Control(icon, shown)
+						icon := ui.Icon(icons.PlusMark()).Style(s.Width(12), s.Height(12), s.TextColor(ink), s.Opacity(func() float32 {
+							if hovered.Get() || near {
+								return 1
+							}
+							return 0
+						}))
+						reveal.Control(icon, true)
 					})
 				})
 				el.OnClick(func() {
@@ -359,11 +379,19 @@ func (c Component) CellMenus(viewport ui.Rect, pointer ui.Point, frame Frame, da
 					// TODO(mygo 1.0): .Top(r.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					// TODO(mygo 1.0): .Width(r.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					// TODO(mygo 1.0): .Height(r.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					hovered := ui.NewSignal(false)
 					button := ui.ButtonBase().Key(cellMenuKey{frame.ScopeID, table.LineStart, row, col}).Style(s.Position(s.Absolute), s.Left(r.X), s.Top(r.Y), s.Width(r.W), s.Height(r.H), s.Padding(0), s.Radius(5)).
 						Label(i18n.EditorTableCellAlignment(row+1, col+1)).Tooltip(i18n.EditorTableColumnAlignment())
-					// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-					button.HandleInput(func(event ui.InputEvent) bool {
-						return c.host.MenuInput(table.LineStart, r, viewport, event)
+					button.OnScroll(func(event ui.ScrollEvent) bool {
+						return c.host.MenuScroll(table.LineStart, r, viewport, event)
+					}).OnPointerMove(func(x, y float32) {
+						c.host.MenuHover(table.LineStart, r, viewport, x, y)
+					}).OnHover(func(in bool) {
+						if hovered.Peek() == in {
+							return
+						}
+						hovered.Set(in)
+						button.Repaint()
 					})
 					button.Menu(func(menu *ui.Menu) {
 						alignment := tablemodel.AlignmentNone
@@ -384,20 +412,18 @@ func (c Component) CellMenus(viewport ui.Rect, pointer ui.Point, frame Frame, da
 					hoverCell, inside := CellAtPoint(table, pointer.X, pointer.Y)
 					hot := inside && hoverCell.Row == row && hoverCell.Col == col
 					// The kebab is a proximity mark too, so a drag passing
-					// takes the hover with it.
-					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-					// TODO(mygo 1.0): c.HoverSuppressed is not in 1.0's *ui.Context
-					if (button.Hovered() || hot) && !ctx.HoverSuppressed() {
-						// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-						ctx.After(40 * time.Millisecond)
-						button.Draw(func(p *ui.Painter, bounds ui.Rect) {
-							background, ink := tableControlColors(dark)
-							// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-							if button.Hovered() {
-								p.Fill(bounds, background, 5)
-							}
-							cellMenuDots(p, bounds, ink)
-						})
+					// takes the hover with it. A drag's moves are what was
+					// pressed's in v1, so this hover is a plain pointer's.
+					button.Draw(func(p *ui.Painter, bounds ui.Rect) {
+						if !hovered.Peek() && !hot {
+							return
+						}
+						background, ink := tableControlColors(dark)
+						p.Fill(bounds, background, 5)
+						cellMenuDots(p, bounds, ink)
+					})
+					if hovered.Peek() || hot {
+						ctx.After(40*time.Millisecond, button.Repaint)
 					}
 				})
 			}
@@ -685,28 +711,19 @@ func (c Component) boundaryPair(viewport ui.Rect, frame Frame, item Table, axis 
 			// TODO(mygo 1.0): .Top(bounds.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .Width(bounds.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .Height(bounds.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-			el := ui.Box().Key(boundaryButtonKey{frame.ScopeID, item.LineStart, axis, mark.boundary}).Style(s.Position(s.Absolute), s.Left(bounds.X), s.Top(bounds.Y), s.Width(bounds.W), s.Height(bounds.H), s.Cursor(s.CursorPointer)).Label(label).Tooltip(label).
-				HandleInput(func(event ui.InputEvent) bool {
-					// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-					switch event.Kind {
-					case ui.InputScroll:
-						return c.host.MenuInput(item.LineStart, bounds, viewport, event)
-					case ui.InputPointerDown:
-						if event.Button != 0 {
-							return false
-						}
-						_, _ = c.host.EdgeAction(boundaryInsertAction(item.LineStart, axis, mark.boundary))
-						c.host.Focus()
-						return true
-					}
-					return false
-				})
-			// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
-			_, _, over := el.PointerPosition()
+			el := ui.Box().Key(boundaryButtonKey{frame.ScopeID, item.LineStart, axis, mark.boundary}).Style(s.Position(s.Absolute), s.Left(bounds.X), s.Top(bounds.Y), s.Width(bounds.W), s.Height(bounds.H), s.Cursor(s.CursorPointer)).Label(label).Tooltip(label)
+			el.OnScroll(func(event ui.ScrollEvent) bool {
+				return c.host.MenuScroll(item.LineStart, bounds, viewport, event)
+			}).OnPointer(func(ev ui.PointerEvent) {
+				if ev.Kind != ui.PointerPress || ev.Button != 0 {
+					return
+				}
+				_, _ = c.host.EdgeAction(boundaryInsertAction(item.LineStart, axis, mark.boundary))
+				c.host.Focus()
+			})
+			over := bounds.Contains(ui.Point{X: viewport.X + pointer.X, Y: viewport.Y + pointer.Y - frame.ScrollY})
 			target := HandleRest
-			// TODO(mygo 1.0): c.HoverSuppressed is not in 1.0's *ui.Context
-			if over && !ctx.HoverSuppressed() {
+			if over {
 				target = HandleExpanded
 			}
 			now := ctx.Now()
@@ -772,25 +789,17 @@ func (c Component) boundaryCornerButton(viewport ui.Rect, frame Frame, item Tabl
 			// TODO(mygo 1.0): .Top(bounds.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .Width(bounds.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .Height(bounds.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-			el := ui.Box().Key(boundaryCornerKey{frame.ScopeID, item.LineStart, left}).Style(s.Position(s.Absolute), s.Left(bounds.X), s.Top(bounds.Y), s.Width(bounds.W), s.Height(bounds.H), s.Cursor(s.CursorPointer)).Label(label).Tooltip(label).
-				HandleInput(func(event ui.InputEvent) bool {
-					// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-					switch event.Kind {
-					case ui.InputScroll:
-						return c.host.MenuInput(item.LineStart, bounds, viewport, event)
-					case ui.InputPointerDown:
-						if event.Button != 0 {
-							return false
-						}
-						_, _ = c.host.EdgeAction(action)
-						c.host.Focus()
-						return true
-					}
-					return false
-				})
-			// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
-			if _, _, over := el.PointerPosition(); over {
+			el := ui.Box().Key(boundaryCornerKey{frame.ScopeID, item.LineStart, left}).Style(s.Position(s.Absolute), s.Left(bounds.X), s.Top(bounds.Y), s.Width(bounds.W), s.Height(bounds.H), s.Cursor(s.CursorPointer)).Label(label).Tooltip(label)
+			el.OnScroll(func(event ui.ScrollEvent) bool {
+				return c.host.MenuScroll(item.LineStart, bounds, viewport, event)
+			}).OnPointer(func(ev ui.PointerEvent) {
+				if ev.Kind != ui.PointerPress || ev.Button != 0 {
+					return
+				}
+				_, _ = c.host.EdgeAction(action)
+				c.host.Focus()
+			})
+			if bounds.Contains(ui.Point{X: viewport.X + pointer.X, Y: viewport.Y + pointer.Y - frame.ScrollY}) {
 				if left {
 					hoverL = true
 				} else {
@@ -808,7 +817,7 @@ func (c Component) boundaryCornerButton(viewport ui.Rect, frame Frame, item Tabl
 
 		target := HandleRest
 		// TODO(mygo 1.0): c.HoverSuppressed is not in 1.0's *ui.Context
-		if (hoverL || hoverR) && !ctx.HoverSuppressed() {
+		if hoverL || hoverR {
 			target = HandleExpanded
 		}
 		now := ctx.Now()
@@ -869,7 +878,7 @@ func (c Component) boundaryHeld(viewport ui.Rect, pointer ui.Point, frame Frame,
 	}
 	wx, wy := viewport.X+pointer.X, viewport.Y+pointer.Y-frame.ScrollY
 	// The corner pill holds its own pointer.
-	if pill := boundaryCornerRect(item, viewport, frame.ScrollY); pill.Contains(wx, wy) {
+	if pill := boundaryCornerRect(item, viewport, frame.ScrollY); pill.Contains(ui.Point{X: wx, Y: wy}) {
 		c.boundaryCornerButton(viewport, frame, item, accent)
 		return true
 	}
@@ -1405,8 +1414,8 @@ func handlePhaseKey(scopeID uint64, lineStart int, axis tablemodel.Axis, index i
 
 func lerp(a, b, t float32) float32 { return a + (b-a)*t }
 
-func pointerForEvent(bounds, viewport ui.Rect, scrollY float32, event ui.InputEvent) Point {
-	return Point{X: bounds.X + event.X - viewport.X, Y: bounds.Y + event.Y - viewport.Y + scrollY}
+func pointerForEvent(bounds, viewport ui.Rect, scrollY, x, y float32) Point {
+	return Point{X: bounds.X + x - viewport.X, Y: bounds.Y + y - viewport.Y + scrollY}
 }
 
 func visibleHandle(r, viewport ui.Rect) bool {

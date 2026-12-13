@@ -35,7 +35,7 @@ func (e *Editor) caretRest(now time.Time) time.Duration {
 // part of its painted position the box cannot see: without it a wheel would
 // move the caret across the screen while the rest clock kept running.
 func (e *Editor) observeCaret(now time.Time, off int, r ui.Rect, travelling bool) time.Duration {
-	scroll := ui.Point{X: e.scroll.X, Y: e.scroll.Y}
+	scroll := ui.Point{X: e.scroll.X(), Y: e.scroll.Y()}
 	if travelling || !e.caretPainted || off != e.caretPaintedOffset || r != e.caretPaintedRect || scroll != e.caretPaintedScroll {
 		e.restartCaretStill(now)
 	}

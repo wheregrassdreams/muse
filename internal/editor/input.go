@@ -23,6 +23,44 @@ type tableCellDragState struct {
 	crossed              bool
 }
 
+// keyInput maps v1's key event to the editor's key path.
+func (e *Editor) keyInput(ev ui.KeyEvent) bool {
+	return e.input(ui.InputEvent{Kind: ui.InputKeyDown, Key: ev.Key, Physical: ev.Physical, Code: ev.Code, Mods: ev.Mods, Repeat: ev.Repeat})
+}
+
+// pointerInput maps v1's pointer event to the editor's press, drag and release
+// path. Moves of a press carry the button pressing, as the old kind did.
+func (e *Editor) pointerInput(ev ui.PointerEvent) bool {
+	kind := ui.InputPointerMove
+	switch ev.Kind {
+	case ui.PointerPress:
+		kind = ui.InputPointerDown
+	case ui.PointerRelease, ui.PointerCancel:
+		kind = ui.InputPointerUp
+	}
+	return e.input(ui.InputEvent{
+		Kind: kind, X: ev.X, Y: ev.Y, Button: ev.Button, Clicks: ev.Clicks,
+		Mods: ev.Mods, Pointer: ev.Pointer, Pressure: ev.Pressure,
+		Canceled: ev.Kind == ui.PointerCancel,
+	})
+}
+
+// pointerHover feeds the unpressed pointer to the editor's hover path.
+func (e *Editor) pointerHover(x, y float32) bool {
+	return e.input(ui.InputEvent{Kind: ui.InputPointerMove, X: x, Y: y})
+}
+
+// scrollEvent is the v1 wheel and touchpad path: the editor's own scrolling
+// wins where it can take it, and the scroll view scrolls the page otherwise.
+func (e *Editor) scrollEvent(ev ui.ScrollEvent) bool {
+	before := e.scroll.Y()
+	handled := e.scrollBlock(ev)
+	if e.scroll.Y() != before {
+		e.claimReaderScroll()
+	}
+	return handled
+}
+
 // input takes the editor's input as it comes: keys, text typed, the edit
 // commands of the menus, and the pointer.
 func (e *Editor) input(ev ui.InputEvent) bool {
@@ -124,12 +162,10 @@ func (e *Editor) input(ev ui.InputEvent) bool {
 			return true
 		}
 		return e.drag(ev)
-	case ui.InputScroll:
-		return e.scrollBlock(ev)
 	case ui.InputPointerUp:
 		if e.scrollbarThumb.dragging {
 			e.scrollbarThumb.dragging = false
-			e.scrollbarThumb.holdUntil = ev.Time.Add(scrollbar.VisibleFor)
+			e.scrollbarThumb.holdUntil = ui.Current().Now().Add(scrollbar.VisibleFor)
 			return true
 		}
 		if e.horizontalDrag != nil {
@@ -206,9 +242,9 @@ func (e *Editor) page(down, extend bool) {
 	e.setCaretAtPoint(off, y, extend)
 	e.goalX, e.hasGoal = g, true
 	if down {
-		e.scroll.Y = min(e.scroll.Y+h, e.scroll.MaxY)
+		e.scroll.ScrollTo(e.scroll.X(), min(e.scroll.Y()+h, e.scroll.MaxY()))
 	} else {
-		e.scroll.Y = max(e.scroll.Y-h, 0)
+		e.scroll.ScrollTo(e.scroll.X(), max(e.scroll.Y()-h, 0))
 	}
 	e.invalidate()
 }
@@ -483,7 +519,7 @@ func (e *Editor) autoScroll() bool {
 	if !e.pointerDrag.active || e.viewH <= 0 {
 		return false
 	}
-	top, bottom := e.scroll.Y, e.scroll.Y+e.viewH
+	top, bottom := e.scroll.Y(), e.scroll.Y()+e.viewH
 	var d float32
 	switch {
 	case e.pointerY < top:
@@ -493,12 +529,12 @@ func (e *Editor) autoScroll() bool {
 	default:
 		return false
 	}
-	y := max(min(e.scroll.Y+d, e.scroll.MaxY), 0)
-	if y == e.scroll.Y {
+	y := max(min(e.scroll.Y()+d, e.scroll.MaxY()), 0)
+	if y == e.scroll.Y() {
 		return false
 	}
-	e.pointerY += y - e.scroll.Y
-	e.scroll.Y = y
+	e.pointerY += y - e.scroll.Y()
+	e.scroll.ScrollTo(e.scroll.X(), y)
 	e.dragTo(e.pointerX, e.pointerY)
 	return true
 }

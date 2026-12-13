@@ -84,7 +84,7 @@ func (e *Editor) RangeRect(from, to int) (ui.Rect, bool) {
 	}
 	// The leaves are laid out in the page's own coordinates; the scroll
 	// decides which band of them the reader can see.
-	top := e.scroll.Y
+	top := e.scroll.Y()
 	if e.viewH <= 0 || r.Y+r.H <= top || r.Y >= top+e.viewH {
 		return ui.Rect{}, false
 	}
@@ -296,7 +296,7 @@ func (e *Editor) horizontalOverflowFade(page ui.Rect) {
 		return
 	}
 	// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	for _, l := range e.paintVisibleSpan(e.scroll.Y, e.scroll.Y+e.viewH) {
+	for _, l := range e.paintVisibleSpan(e.scroll.Y(), e.scroll.Y()+e.viewH) {
 		if l.kind == kTable || l.h <= 0 {
 			continue
 		}
@@ -312,7 +312,7 @@ func (e *Editor) horizontalOverflowFade(page ui.Rect) {
 		if !left && !right {
 			continue
 		}
-		top := page.Y + vp.Y - e.scroll.Y
+		top := page.Y + vp.Y - e.scroll.Y()
 		bottom := min(top+vp.H, page.Y+page.H)
 		top = max(top, page.Y)
 		if bottom-top <= 0 {
@@ -691,8 +691,8 @@ func (e *Editor) visibleRenderBlocks(resources *editorRenderResources) []render.
 	e.paintMu.Lock()
 	defer e.paintMu.Unlock()
 	e.layoutIfNeeded()
-	top := e.scroll.Y - 40
-	bottom := e.scroll.Y + e.viewH + 40
+	top := e.scroll.Y() - 40
+	bottom := e.scroll.Y() + e.viewH + 40
 	if e.viewH <= 0 {
 		bottom = e.docH
 	}

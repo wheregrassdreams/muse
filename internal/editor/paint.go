@@ -57,7 +57,7 @@ func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 	frame, resources := e.buildPageFrame(p, r, top, bottom, r, false)
 	render.Paint(p, frame, resources)
 	if e.scrollbarShown {
-		p.Scrollbar(e.visualScrollbar(ui.Rect{X: r.X, Y: r.Y + e.scroll.Y, W: r.W, H: e.viewH}), ui.ScrollbarState{Dragging: e.scrollbarThumb.dragging})
+		p.Scrollbar(e.visualScrollbar(ui.Rect{X: r.X, Y: r.Y + e.scroll.Y(), W: r.W, H: e.viewH}), ui.ScrollbarState{Dragging: e.scrollbarThumb.dragging})
 	}
 }
 

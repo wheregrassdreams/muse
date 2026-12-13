@@ -491,14 +491,42 @@ func (l *Layout) currentFrame() Frame {
 // panelTarget is where the sidebar's reveal width heads this build: folded at
 // zero, or the configured width (268 when the frame carries none).
 func panelTarget(frame Frame) float32 {
-	if !frame.PanelOpen {
+	return panelTargetFor(frame.PanelOpen, frame.PanelWidth)
+}
+
+// panelTargetFor is the width the reveal heads for a given open state: the
+// toggle uses it to start the motion as it dispatches, without waiting for the
+// next build.
+func panelTargetFor(open bool, width float32) float32 {
+	if !open {
 		return 0
 	}
-	width := frame.PanelWidth
 	if width <= 0 {
 		width = 268
 	}
 	return width
+}
+
+// revealPanel starts the sidebar's motion toward target now. A retained view
+// does not rebuild on the action, so the control that dispatches it also moves
+// the animated value.
+func (l *Layout) revealPanel(target float32) {
+	if l.motion == nil {
+		return
+	}
+	l.panelTransition = true
+	l.panelDirect = false
+	l.motion.panel.Animate(target, panelRevealAnimation)
+}
+
+// revealInspector starts the sheet's motion toward what InspectorOpen now
+// reports, for the same reason revealPanel exists.
+func (l *Layout) revealInspector() {
+	if l.motion == nil || l.ports.InspectorOpen == nil {
+		return
+	}
+	target, _ := l.sheetTarget(l.currentFrame(), chrome.Window(), l.ports.InspectorOpen())
+	l.motion.sheet.Animate(target, panelRevealAnimation)
 }
 
 // sheetTarget is where the inspector sheet's width heads, plus the span that
@@ -1076,6 +1104,7 @@ func (l *Layout) renderPanelToggle(frame Frame, motion *layoutMotion, band chrom
 	top := band.CentreTop(panelToggleSize)
 	panelToggleButton("shell-panel-toggle", label, tooltip, icon, func() {
 		live := l.currentFrame()
+		l.revealPanel(panelTargetFor(!live.PanelOpen, live.PanelWidth))
 		if l.ports.Dispatch != nil {
 			l.ports.Dispatch(Action{Kind: TogglePanel, PanelOpen: !live.PanelOpen, PanelWidth: live.PanelWidth, Surface: live.Surface})
 		}
@@ -1150,6 +1179,7 @@ func (l *Layout) renderInspectorToggleAtTitleBand(frame Frame, band chrome.Frame
 			if l.ports.Dispatch != nil {
 				l.ports.Dispatch(Action{Kind: ToggleInspector})
 			}
+			l.revealInspector()
 		},
 	}, func(button ui.Element) {
 		button.Style(style.Position(style.Absolute), style.Right(right), style.Top(top))

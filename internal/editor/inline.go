@@ -1104,7 +1104,7 @@ func (e *Editor) wikiSuggestionsView(viewport ui.Rect) {
 		return ui.Rect{X: viewport.X + r.X, Y: viewport.Y + r.Y, W: r.W, H: r.H}
 	}
 	anchor = inlineui.Anchor{Token: lift(anchor.Token), Line: lift(anchor.Line)}
-	e.wikiPopup.SetBounds(inlineui.Bounds(window, anchor, e.scroll.Y, frame.RowCount()))
+	e.wikiPopup.SetBounds(inlineui.Bounds(window, anchor, e.scroll.Y(), frame.RowCount()))
 	frame = e.wikiPopup.Frame()
 	inlineui.Render(frame, e.applyWikiSuggestionAction)
 }

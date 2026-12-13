@@ -634,8 +634,7 @@ func (e *Editor) View() ui.Element {
 		if remaining <= 0 {
 			e.vimController().ClearPending()
 		} else {
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(remaining)
+			c.After(remaining, func() { e.vimController().ClearPending() })
 		}
 	}
 	if !e.focused && e.pointerDrag.active {
@@ -719,7 +718,7 @@ func (e *Editor) View() ui.Element {
 		// page is the scrolling viewport: a dropped item lands on the page,
 		// whichever line the pointer happens to be over.
 		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-		page := ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).Scrollbars(false).TrackScroll(&e.scroll).Bind(&e.scrollHandle)
+		page := ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).Scrollbars(false).TrackScroll(&e.scroll).Ref(&e.scrollHandle)
 		sc := page
 		if e.opts.Edge != nil && e.scroll.Y() > 0.5 {
 			e.opts.Edge(b, e.scroll.Y())
@@ -753,54 +752,61 @@ func (e *Editor) View() ui.Element {
 				// TODO(mygo 1.0): .Cursor(cursor) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Cursor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
 				// TODO(mygo 1.0): HandleTextInput is gone: el.TextInputClient(client), or el.TextClient(tc)
-				el := ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(h), style.Cursor(cursor)).Focusable().FocusRing(false).Bind(&e.handle).
+				vaultOver := ui.NewSignal(false)
+				el := ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(h), style.Cursor(cursor)).Focusable().FocusRing(false).Ref(&e.handle).
 					Role(ui.RoleTextField).Label(label).
-					HandleTextInput(e.imeClient).
-					HandleInput(e.scrollInput).Draw(drawEditor).ContextMenu(e.menu)
+					TextInputClient(e.imeClient).
+					OnKey(func(ev ui.KeyEvent) bool { return e.keyInput(ev) }).
+					OnPointer(func(ev ui.PointerEvent) { e.pointerInput(ev) }).
+					OnScroll(func(ev ui.ScrollEvent) bool { return e.scrollEvent(ev) }).
+					Draw(drawEditor).ContextMenu(e.menu)
+				el.Style(style.Cursor(func() style.CursorShape {
+					if vaultOver.Get() {
+						return style.CursorCopy
+					}
+					return cursor
+				}))
+				el.OnPointerMove(func(x, y float32) {
+					// Read the native surface every move: scrolling under a
+					// stationary mouse changes its document-space cell, too.
+					tablePointer = ui.Point{X: x, Y: y}
+					e.pointerHover(x, y)
+				})
+				el.OnFileDrop(func(files []string) {
+					e.setCaret(e.hitTest(tablePointer.X, tablePointer.Y), false)
+					e.dropFiles(files)
+				})
+				// A vault item's drag writes the insertion the preview paints;
+				// the drop reads the same value, so the promise and the write
+				// cannot disagree.
+				el.OnDragMove(func(_ dragdrop.VaultItem, at ui.Point) {
+					if x, y, inside := el.WindowToLocal(at.X, at.Y); inside {
+						dragInsertOffset = vaultItemInsertionOffset(true, x, y, e.hitTest)
+					}
+				})
+				el.OnDragOver(func(_ dragdrop.VaultItem, in bool) {
+					vaultOver.Set(in)
+					if in && e.opts.OnVaultItemDragOver != nil {
+						e.opts.OnVaultItemDragOver()
+					}
+				})
+				el.OnDrop(func(item dragdrop.VaultItem, at ui.Point) {
+					vaultOver.Set(false)
+					if dragInsertOffset >= 0 {
+						e.setCaret(dragInsertOffset, false)
+					} else if x, y, inside := el.WindowToLocal(at.X, at.Y); inside {
+						e.setCaret(e.hitTest(x, y), false)
+					}
+					e.dropVaultItem(item)
+				})
 				if e.focusQuiet {
 					// A block's control gives the keyboard back without the
 					// reveal ui gives a Focus: the caret did not move, so the
 					// page stays where the person scrolled it (focusWithoutScroll).
 					e.focusQuiet = false
-					// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
-					el.Focus(ui.FocusOptions{PreventScroll: true})
+					el.Focus()
 				}
 				text = el
-				// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
-				if px, py, over := el.PointerPosition(); over {
-					// Read the native surface every frame: scrolling under a
-					// stationary mouse changes its document-space cell, too.
-					tablePointer = ui.Point{X: px, Y: py}
-				}
-				// TODO(mygo 1.0): DroppedFiles() is gone: use .OnFileDrop(func(files []string) { … })
-				if files := el.DroppedFiles(); len(files) > 0 {
-					if x, y, ok := el.PointerPosition(); ok {
-						e.setCaret(e.hitTest(x, y), false)
-					}
-					e.dropFiles(files)
-				}
-				// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if _, over := ui.DragOver[dragdrop.VaultItem](el); over {
-					// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-					el.Cursor(style.CursorCopy)
-					if x, y, inside := el.PointerPosition(); inside {
-						dragInsertOffset = vaultItemInsertionOffset(true, x, y, e.hitTest)
-					}
-					if e.opts.OnVaultItemDragOver != nil {
-						e.opts.OnVaultItemDragOver()
-					}
-				}
-				// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if drop, ok := ui.Drop[dragdrop.VaultItem](el); ok {
-					if dragInsertOffset >= 0 {
-						e.setCaret(dragInsertOffset, false)
-					} else if x, y, over := el.PointerPosition(); over {
-						e.setCaret(e.hitTest(x, y), false)
-					}
-					e.dropVaultItem(drop)
-				}
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if e.smoothCursorOverlayEnabled() {
 					// Counter the Scroll content transform so this pass stays a
@@ -809,7 +815,7 @@ func (e *Editor) View() ui.Element {
 					// TODO(mygo 1.0): .Top(e.scroll.Y()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					// TODO(mygo 1.0): .Width(e.elemW) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					// TODO(mygo 1.0): .Height(e.viewH) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Box().Style(style.Position(style.Absolute), style.Top(e.scroll.Y()), style.Left(0), style.Width(e.elemW), style.Height(e.viewH)).PassThrough(true).Draw(func(p *ui.Painter, bounds ui.Rect) {
+					ui.Box().Style(style.Position(style.Absolute), style.Top(func() style.Length { return style.Px(e.scroll.Y()) }), style.Left(0), style.Width(e.elemW), style.Height(e.viewH)).PassThrough(true).Draw(func(p *ui.Painter, bounds ui.Rect) {
 						e.paintMu.Lock()
 						defer e.paintMu.Unlock()
 						e.paintCaretLayer(p, bounds.X, bounds.Y-e.scroll.Y())
@@ -828,7 +834,7 @@ func (e *Editor) View() ui.Element {
 					// handle: the first frame's passes have no width, and a
 					// margin computed there would put the row beside its text.
 					row := pageshell.MetadataRow(e.columnMaxWidth(), e.columnPadX(), func(column ui.Element) {
-						column.Bind(&e.headerHandle).Children(func() { e.opts.Header() })
+						column.Ref(&e.headerHandle).Children(func() { e.opts.Header() })
 					})
 					row.Key("document-header").ZIndex(zlayers.Content.Stack())
 					e.headerLaid = true
@@ -857,8 +863,7 @@ func (e *Editor) View() ui.Element {
 			// the pointer in the stable viewport, then project it through the
 			// current scroll. A cached document Y can otherwise appear outside
 			// the viewport and start a self-sustaining selection autoscroll.
-			px, py, _ := sc.PointerPosition()
-			e.pointerX, e.pointerY = px, py+e.scroll.Y()
+			e.pointerX, e.pointerY = tablePointer.X, tablePointer.Y+e.scroll.Y()
 		}
 		motion.Frame(e.autoScroll())
 		// The image and table under the pointer carry the shared block action
@@ -903,8 +908,7 @@ func (e *Editor) View() ui.Element {
 		}
 		if e.elemW <= 0 {
 			// The first frame has no size yet: lay out again at the next.
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(time.Millisecond)
+			c.After(time.Millisecond, func() { e.invalidate() })
 		}
 	})
 	// Closing the frame ends a block drag no handle reported, so a released
@@ -1275,8 +1279,7 @@ func (e *Editor) advanceVisibleImageAssets() {
 	}
 	visit(e)
 	if nextFrame > 0 {
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(nextFrame)
+		c.After(nextFrame, func() { e.invalidate() })
 	}
 }
 

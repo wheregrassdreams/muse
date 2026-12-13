@@ -232,6 +232,13 @@ func (o Options) withDefaults() Options {
 	return o
 }
 
+// windowTheme is the theme the view is made in. The renderer styles every
+// block from it as it builds: a theme switch rebuilds the host, which asks
+// again, so the read is once on purpose here.
+func windowTheme() *ui.Theme {
+	return ui.Untrack(func() *ui.Theme { return ui.Current().Theme() })
+}
+
 // View draws the document natively: a scrollable column of blocks, built
 // from the ui package with no webview and no frontend build. It draws no bar
 // of its own: a host that lets it scroll as a page — the hover card — owns
@@ -389,8 +396,7 @@ func (s rstyle) fitMedia(band float32) (float32, bool) {
 }
 
 func (s rstyle) body() style.Color {
-	c := ui.Current()
-	return BodyTextColor(c.Theme().Dark)
+	return BodyTextColor(windowTheme().Dark)
 }
 
 func renderBlocks(blocks []mdrender.Block, depth int, s rstyle) {
@@ -405,13 +411,12 @@ func renderBlocks(blocks []mdrender.Block, depth int, s rstyle) {
 }
 
 func renderBlock(b mdrender.Block, depth int, s rstyle) {
-	c := ui.Current()
 	if s.o.RenderBlock != nil {
 		if s.o.RenderBlock(b) {
 			return
 		}
 	}
-	t := c.Theme()
+	t := windowTheme()
 	switch b.Kind {
 	case Heading:
 		s.heading = true
@@ -491,14 +496,13 @@ func renderBlock(b mdrender.Block, depth int, s rstyle) {
 // renderCode uses a quiet neutral panel, comfortable
 // padding, and no always-visible language badge.
 func renderCode(b mdrender.Block, s rstyle) {
-	c := ui.Current()
 	if strings.EqualFold(strings.TrimSpace(b.Lang), "mermaid") {
 		if d, ok := diagramFromCode(b.Text); ok {
 			renderDiagram(d, s)
 			return
 		}
 	}
-	t := c.Theme()
+	t := windowTheme()
 	code := ui.Column().Style(style.Width(style.Fill), style.Gap(0), style.Padding(s.o.BodyFontSize*0.875, s.o.BodyFontSize), style.Radius(6), style.Background(CodePanelColor(t.Dark)))
 	if s.o.OnCopyCode != nil {
 		code.ContextMenu(func(m *ui.Menu) {
@@ -621,8 +625,7 @@ func codeEdgesAt(x, maxX, y, maxY float32) edgefade.Edges {
 }
 
 func renderList(b mdrender.Block, depth int, s rstyle) {
-	c := ui.Current()
-	t := c.Theme()
+	t := windowTheme()
 	indent := float32(depth) * s.o.IndentStep
 	ui.Column().Style(style.Gap(s.o.BodyFontSize*0.2), style.Padding(0, 0, 0, indent)).Children(func() {
 		for idx, it := range b.Items {
@@ -679,8 +682,7 @@ func taskBox(checked bool, t *ui.Theme) ui.Element {
 // columns are sized from their cells and fitted to the content width, so a
 // wide table reads as a narrower one instead of running past the card.
 func renderTable(b mdrender.Block, s rstyle) {
-	c := ui.Current()
-	t := c.Theme()
+	t := windowTheme()
 	cols := 0
 	for _, row := range b.Rows {
 		if len(row) > cols {
@@ -822,8 +824,7 @@ func previewTableWidths(b mdrender.Block, s rstyle, cols int, ts tableSizing) []
 
 // measureCellText is the width of a table cell's text at font.
 func measureCellText(cell mdrender.Cell, font float32, mono string) float32 {
-	c := ui.Current()
-	t := c.Theme()
+	t := windowTheme()
 	spans := make([]ui.Span, 0, len(cell.Inlines))
 	for _, sp := range cell.Inlines {
 		attrs := []style.Attr{style.FontSize(font)}
@@ -861,7 +862,7 @@ func cellAlign(a []Align, i int) style.Alignment {
 // File and network reads happen in ImageAsset loaders, outside this draw.
 func renderImage(b mdrender.Block, s rstyle) {
 	c := ui.Current()
-	t := c.Theme()
+	t := windowTheme()
 	path := ""
 	if s.o.ResolveImage != nil {
 		path = s.o.ResolveImage(b.Src, s.o.BaseDir, s.o.AssetRoot)
@@ -1229,8 +1230,7 @@ func uiSpans(spans []Span, s rstyle) []ui.Span {
 // uiSpan converts one model span. Every look it carried as a field before
 // v1 is a style attribute now.
 func uiSpan(sp Span, s rstyle) ui.Span {
-	c := ui.Current()
-	t := c.Theme()
+	t := windowTheme()
 	u := ui.Span{Text: sp.Text}
 	if sp.SoftBreak && s.o.SoftBreaksAsSpaces && !s.preserveSoftBreaks {
 		u.Text = " "

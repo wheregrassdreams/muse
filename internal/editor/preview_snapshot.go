@@ -55,13 +55,13 @@ func (e *Editor) DrawPreview(p *ui.Painter, theme *ui.Theme, scroll float32, wid
 		e.setLook(theme)
 	}
 
-	savedW, savedX, savedH, savedScroll := e.colW, e.colX, e.viewH, e.scroll.Y
+	savedW, savedX, savedH, savedScroll := e.colW, e.colX, e.viewH, e.scroll.Y()
 	changed := false
-	if e.scroll.Y != scroll {
+	if e.scroll.Y() != scroll {
 		// A virtual layout shapes the band around the editor's own scroll;
 		// the preview's band is the tab's scroll, which a detached page has
 		// not been scrolled to yet.
-		e.scroll.Y = scroll
+		e.scroll.ScrollTo(e.scroll.X(), scroll)
 		changed = true
 	}
 	if width > 0 && (e.colW != width || e.colX != 0) {
@@ -102,7 +102,8 @@ func (e *Editor) DrawPreview(p *ui.Painter, theme *ui.Theme, scroll float32, wid
 	})
 
 	if changed {
-		e.colW, e.colX, e.viewH, e.scroll.Y = savedW, savedX, savedH, savedScroll
+		e.colW, e.colX, e.viewH = savedW, savedX, savedH
+		e.scroll.ScrollTo(e.scroll.X(), savedScroll)
 		e.leavesLaid = false
 		e.laidKey = laid{}
 	}

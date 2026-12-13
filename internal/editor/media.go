@@ -387,7 +387,7 @@ func (h editorInlineMathHost) CaretOffset() int { return h.editor.Caret() }
 
 func (h editorInlineMathHost) Viewport() (media.Viewport, float32) {
 	e := h.editor
-	return media.Viewport{X: e.viewport.X, Y: e.viewport.Y, W: e.viewport.W, H: e.viewport.H}, e.scroll.Y
+	return media.Viewport{X: e.viewport.X, Y: e.viewport.Y, W: e.viewport.W, H: e.viewport.H}, e.scroll.Y()
 }
 
 func (h editorInlineMathHost) TextStyle() (float32, string, bool) {

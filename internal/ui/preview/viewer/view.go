@@ -21,6 +21,13 @@ import (
 // local gesture values they share are captured when the view is made, as the
 // per-frame build shared them before, and the window size is a binding so a
 // retained host re-lays the overlay out when the window resizes.
+// windowTheme is the theme the view is made in. The viewer styles its card
+// and its controls from it as it builds: a theme switch rebuilds the host,
+// which asks again, so the read is once on purpose here.
+func windowTheme() *ui.Theme {
+	return ui.Untrack(func() *ui.Theme { return ui.Current().Theme() })
+}
+
 func Render(m Model, dispatch func(Action)) {
 	c := ui.Current()
 	if c == nil || !m.Open {
@@ -198,7 +205,6 @@ func Render(m Model, dispatch func(Action)) {
 // renderCanvas draws, bottom to top: the opaque plate, the content, the text
 // selection, and the overflow fades. The chrome is drawn after them.
 func renderCanvas(m Model, selection Selection, key string, frame Frame, emit func(Action)) {
-	c := ui.Current()
 	canvasBox := func() ui.Element {
 		return ui.Box().Style(s.Position(s.Absolute), s.Left(frame.Canvas.X), s.Top(frame.Canvas.Y), s.Width(frame.Canvas.W), s.Height(frame.Canvas.H)).IgnoreInput(true)
 	}
@@ -217,7 +223,7 @@ func renderCanvas(m Model, selection Selection, key string, frame Frame, emit fu
 		clip := canvasBox().Key(key + "-plate-clip").Style(s.Overflow(s.Clip))
 		clip.Children(func() {
 			el := ui.Box().Key(key+"-plate").Style(s.Position(s.Absolute), s.Left(rect.X), s.Top(rect.Y), s.Width(rect.W), s.Height(rect.H), s.Radius(radius)).IgnoreInput(true)
-			theme.DressCard(el, c.Theme().Dark)
+			theme.DressCard(el, windowTheme().Dark)
 		})
 	}
 
@@ -271,7 +277,6 @@ func renderCanvas(m Model, selection Selection, key string, frame Frame, emit fu
 // top-right, on the viewer's chrome band. width is the window's, so the title
 // can stop short of the controls instead of running under them.
 func renderToolbar(m Model, key string, width float32, emit func(Action)) {
-	c := ui.Current()
 	if m.Title != "" {
 		titleWidth := m.TitleWidth(width)
 		ui.Column().Key(key+"-title").Style(s.Position(s.Absolute), s.Top(theme.ChromeInset), s.Left(theme.ChromeInset), s.Width(titleWidth), s.Gap(1)).Children(func() {
@@ -284,7 +289,7 @@ func renderToolbar(m Model, key string, width float32, emit func(Action)) {
 
 	// The backdrop is near-black in every appearance, so the row is built under
 	// the dark theme even when the window is light.
-	controls := *c.Theme()
+	controls := *windowTheme()
 	controls.Dark = true
 	ui.Themed(&controls).Style(s.Background(s.Transparent), s.Position(s.Absolute), s.Top(controlTop), s.Right(theme.ChromeInset), s.Width(m.ControlWidth()), s.Height(controlrow.Size)).
 		Children(func() {

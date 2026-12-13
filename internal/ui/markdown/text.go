@@ -330,8 +330,7 @@ func (g *classGraph) width() float32  { return g.model.Width() }
 func (g *classGraph) height() float32 { return g.model.Height() }
 
 func renderClass(g *classGraph, _ rstyle) {
-	c := ui.Current()
-	t := c.Theme()
+	t := windowTheme()
 	ui.Box().Style(style.Width(style.Fill), style.Height(g.height())).Draw(func(p *ui.Painter, r ui.Rect) { g.draw(p, r, t) })
 }
 
@@ -494,7 +493,6 @@ func renderInlineMath(spans []Span, s rstyle, size float32, weight int, lineHeig
 }
 
 func layoutInlineMath(spans []Span, s rstyle, size float32, weight int, lineHeight float32) *inlineLayout {
-	c := ui.Current()
 	maxW := s.inlineWidth()
 	body := size
 	if body <= 0 {
@@ -533,7 +531,7 @@ func layoutInlineMath(spans []Span, s rstyle, size float32, weight int, lineHeig
 	}
 	for _, sp := range spans {
 		if sp.Math {
-			if visual := RenderMathVisual(sp.Text, float64(body), c.Theme().Dark, false, s.o.Font); visual != nil && visual.Bitmap() != nil {
+			if visual := RenderMathVisual(sp.Text, float64(body), windowTheme().Dark, false, s.o.Font); visual != nil && visual.Bitmap() != nil {
 				bmp := visual.Bitmap()
 				w, h := bmp.Size()
 				iw := float32(w) * 72 / texmath.MathDPI
@@ -565,7 +563,7 @@ func layoutInlineMath(spans []Span, s rstyle, size float32, weight int, lineHeig
 			u.Text = tok
 			// Shape it as the fallback painter does: the theme's family,
 			// with the size the run's style now sets.
-			w := ui.ShapeRichText([]ui.Span{u}, style.Of(style.Font(c.Theme().Font), style.FontSize(c.Theme().FontSize)), 0).Width
+			w := ui.ShapeRichText([]ui.Span{u}, style.Of(style.Font(windowTheme().Font), style.FontSize(windowTheme().FontSize)), 0).Width
 			add(inlineRun{span: u, w: w, space: tok == " "})
 		}
 	}

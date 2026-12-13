@@ -64,7 +64,7 @@ func (e *Editor) captureScrollAnchor() {
 // moved: the reader's place is the authority, so the anchor starts there
 // instead of pulling the page back.
 func (e *Editor) anchorAtViewport() scrollAnchor {
-	span := e.paintVisibleSpan(e.scroll.Y, e.scroll.Y+e.viewH)
+	span := e.paintVisibleSpan(e.scroll.Y(), e.scroll.Y()+e.viewH)
 	if len(span) == 0 {
 		return scrollAnchor{}
 	}
@@ -75,8 +75,8 @@ func (e *Editor) anchorAtViewport() scrollAnchor {
 	return scrollAnchor{
 		place:  l.lineStart,
 		y:      l.y,
-		screen: l.y - e.scroll.Y,
-		scroll: e.scroll.Y,
+		screen: l.y - e.scroll.Y(),
+		scroll: e.scroll.Y(),
 		rev:    e.Session.Revision(),
 		valid:  true,
 	}
@@ -102,7 +102,7 @@ func (e *Editor) settleScrollAnchor() {
 	// writes scroll.Y; the reader's wheel, a reveal, or the toolkit clamping
 	// the offset to a shorter document did. The new offset is the truth —
 	// re-capture there rather than compensating and fighting the move.
-	if delta := float64(e.scroll.Y) - float64(a.scroll); delta > 1 || delta < -1 {
+	if delta := float64(e.scroll.Y()) - float64(a.scroll); delta > 1 || delta < -1 {
 		next := e.anchorAtViewport()
 		next.settled = true
 		*a = next
@@ -122,15 +122,15 @@ func (e *Editor) settleScrollAnchor() {
 	// already moved it, and writing the captured offset back would brake the
 	// glide one sub-pixel step at a time. A clamp is a legitimately different
 	// screen position, so the anchor records where it actually ended up.
-	want := e.scroll.Y + (r.Y - a.y)
+	want := e.scroll.Y() + (r.Y - a.y)
 	want = min(max(want, 0), max(e.docH-e.viewH, 0))
-	if want != e.scroll.Y {
-		e.scroll.Y = want
+	if want != e.scroll.Y() {
+		e.scroll.ScrollTo(e.scroll.X(), want)
 	}
 	a.place = place
 	a.y = r.Y
-	a.scroll = e.scroll.Y
-	a.screen = r.Y - e.scroll.Y
+	a.scroll = e.scroll.Y()
+	a.screen = r.Y - e.scroll.Y()
 }
 
 // anchorRectAt resolves a capture's source place to the rect of the block
@@ -336,14 +336,13 @@ func (e *Editor) takeScrollCompensation() float32 {
 // a key that pages the view. Recording that as the coming frame's cause stops
 // the anchor and the caret reveal from pulling the page back to where the
 // reader was.
-func (e *Editor) scrollInput(ev ui.InputEvent) bool {
-	before := e.scroll.Y
-	handled := e.input(ev)
+func (e *Editor) scrollInput(ev ui.ScrollEvent) bool {
+	before := e.scroll.Y()
+	handled := e.scrollBlock(ev)
 	// A wheel can be left to the scroll container (this hook returns false and
 	// the container moves the view), so a scroll is a reader scroll even when
 	// this event did not move scroll.Y itself.
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	if ev.Kind == ui.InputScroll || e.scroll.Y != before {
+	if e.scroll.Y() != before {
 		e.claimReaderScroll()
 	}
 	return handled
@@ -425,29 +424,29 @@ func scrollbarLength(view, content float32) float32 {
 // extent while preserving its position as a fraction of the real scroll range.
 func (e *Editor) visualScrollbar(box ui.Rect) ui.Scrollbar {
 	view := box.H
-	if view <= 0 || e.scroll.MaxY <= 0 {
+	if view <= 0 || e.scroll.MaxY() <= 0 {
 		return ui.Scrollbar{Box: box, View: view, Content: view}
 	}
 	length := max(e.scrollbarThumb.length, float32(24))
 	inner := max(view-4, 1)
 	length = min(length, inner)
 	content := max(view+1, inner*view/length)
-	fraction := min(max(e.scroll.Y/e.scroll.MaxY, 0), 1)
+	fraction := min(max(e.scroll.Y()/e.scroll.MaxY(), 0), 1)
 	return ui.Scrollbar{
 		Box: box, View: view, Content: content,
 		Offset: fraction * (content - view),
 	}
 }
 
-func (e *Editor) scrollbarPointerDown(ev ui.InputEvent) bool {
-	if ev.Button != 0 || !e.scrollbarShown || e.viewH <= 0 || e.scroll.MaxY <= 0 || ev.X < e.elemW-18 || ev.X > e.elemW {
+func (e *Editor) scrollbarPointerDown(ev ui.PointerEvent) bool {
+	if ev.Button != 0 || !e.scrollbarShown || e.viewH <= 0 || e.scroll.MaxY() <= 0 || ev.X < e.elemW-18 || ev.X > e.elemW {
 		return false
 	}
-	y := ev.Y - e.scroll.Y
+	y := ev.Y - e.scroll.Y()
 	if y < 0 || y > e.viewH {
 		return false
 	}
-	box := ui.Rect{X: e.elemRect.X, Y: e.scroll.Y + e.elemRect.Y, W: e.elemW, H: e.viewH}
+	box := ui.Rect{X: e.elemRect.X, Y: e.scroll.Y() + e.elemRect.Y, W: e.elemW, H: e.viewH}
 	bar := e.visualScrollbar(box)
 	start, length := bar.Thumb()
 	start -= box.Y
@@ -459,7 +458,7 @@ func (e *Editor) scrollbarPointerDown(ev ui.InputEvent) bool {
 		travel := max(e.viewH-4-length, 0)
 		if travel > 0 {
 			fraction := min(max((y-length/2-2)/travel, 0), 1)
-			e.scroll.Y = fraction * e.scroll.MaxY
+			e.scroll.ScrollTo(e.scroll.X(), fraction*e.scroll.MaxY())
 		}
 		s.dragging, s.grab = true, length/2
 	}
@@ -467,7 +466,7 @@ func (e *Editor) scrollbarPointerDown(ev ui.InputEvent) bool {
 	return true
 }
 
-func (e *Editor) dragScrollbarThumb(ev ui.InputEvent) bool {
+func (e *Editor) dragScrollbarThumb(ev ui.PointerEvent) bool {
 	s := &e.scrollbarThumb
 	if !s.dragging {
 		return false
@@ -475,10 +474,10 @@ func (e *Editor) dragScrollbarThumb(ev ui.InputEvent) bool {
 	view := e.viewH
 	length := min(max(s.length, float32(24)), max(view-4, 1))
 	travel := max(view-4-length, 0)
-	if travel > 0 && e.scroll.MaxY > 0 {
-		y := ev.Y - e.scroll.Y
+	if travel > 0 && e.scroll.MaxY() > 0 {
+		y := ev.Y - e.scroll.Y()
 		fraction := min(max((y-s.grab-2)/travel, 0), 1)
-		e.scroll.Y = fraction * e.scroll.MaxY
+		e.scroll.ScrollTo(e.scroll.X(), fraction*e.scroll.MaxY())
 	}
 	e.invalidate()
 	return true
@@ -601,7 +600,7 @@ func (e *Editor) setBlockHorizontal(l *leaf, x float32) bool {
 	return true
 }
 
-func (e *Editor) scrollBlock(ev ui.InputEvent) bool {
+func (e *Editor) scrollBlock(ev ui.ScrollEvent) bool {
 	if e.scrollDiagram(ev) {
 		if ev.Mods&ui.Shift == 0 && ev.DY != 0 {
 			e.scrollDocumentBy(ev.DY)
@@ -650,7 +649,7 @@ func (e *Editor) diagramAt(x, y float32) (*leaf, *leafView, ui.Rect, float32, bo
 
 // scrollDiagram scrolls an overflowing diagram sideways; the caller keeps
 // the vertical component available to the document viewport.
-func (e *Editor) scrollDiagram(ev ui.InputEvent) bool {
+func (e *Editor) scrollDiagram(ev ui.ScrollEvent) bool {
 	_, v, box, contentW, ok := e.diagramAt(ev.X, ev.Y)
 	if !ok {
 		return false
@@ -668,13 +667,13 @@ func (e *Editor) scrollDiagram(ev ui.InputEvent) bool {
 }
 
 func (e *Editor) scrollDocumentBy(dy float32) {
-	e.scroll.Y = min(max(e.scroll.Y+dy, 0), e.scroll.MaxY)
+	e.scroll.ScrollTo(e.scroll.X(), min(max(e.scroll.Y()+dy, 0), e.scroll.MaxY()))
 	e.invalidate()
 }
 
 // Table controls live in root overlays rather than under ui.Scroll. Route
 // their wheel events explicitly to the same owning block/document surface.
-func (e *Editor) scrollTableOverlay(t *leaf, ev ui.InputEvent) bool {
+func (e *Editor) scrollTableOverlay(t *leaf, ev ui.ScrollEvent) bool {
 	if e.tableHandleDrag != nil {
 		e.finishTableHandleDrag(true)
 	}

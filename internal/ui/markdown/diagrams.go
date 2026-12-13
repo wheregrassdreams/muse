@@ -36,8 +36,7 @@ var piePalette = []string{
 }
 
 func renderPie(chart *diagrams.PieChart) {
-	c := ui.Current()
-	t := c.Theme()
+	t := windowTheme()
 	ui.Box().Style(style.Width(style.Fill), style.Height(286)).Draw(func(p *ui.Painter, r ui.Rect) { drawPie(p, r, t, chart) })
 }
 
@@ -94,8 +93,7 @@ func drawPie(p *ui.Painter, r ui.Rect, t *ui.Theme, chart *diagrams.PieChart) {
 }
 
 func renderGantt(chart *diagrams.GanttChart) {
-	c := ui.Current()
-	t := c.Theme()
+	t := windowTheme()
 	ui.Box().Style(style.Width(style.Fill), style.Height(chart.Height())).Draw(func(p *ui.Painter, r ui.Rect) { drawGantt(p, r, t, chart) })
 }
 
@@ -258,8 +256,7 @@ func (d *sketchDiagram) shapeBitmap(w, h int, scale float32) *ui.Bitmap {
 }
 
 func renderSequence(graph *diagrams.SequenceDiagram) {
-	c := ui.Current()
-	t := c.Theme()
+	t := windowTheme()
 	ui.Box().Style(style.Width(style.Fill), style.Height(graph.Height())).Draw(func(p *ui.Painter, r ui.Rect) { drawSequence(p, r, t, graph) })
 }
 
@@ -417,7 +414,6 @@ func diagramFromCode(code string) (Diagram, bool) {
 // is wider than a card keeps its proportions instead of spilling past the
 // card's edge.
 func renderDiagram(d Diagram, s rstyle) {
-	c := ui.Current()
 	nw, nh := d.Width(), d.Height(d.Width())
 	if nw <= 0 || nh <= 0 {
 		return
@@ -448,7 +444,7 @@ func renderDiagram(d Diagram, s rstyle) {
 	if m := s.o.Preview; m != nil && boxH < m.MinMedia() {
 		return
 	}
-	t := c.Theme()
+	t := windowTheme()
 	ui.Box().Style(style.Width(style.Fill), style.Height(boxH)).Draw(func(p *ui.Painter, r ui.Rect) {
 		x := r.X + max((r.W-nw*final)/2, 0)
 		p.Transform(ui.Scaling(final, final).Around(x, r.Y), func() {
@@ -551,8 +547,7 @@ func (g *mermaidGraph) width() float32  { return g.model.Width() }
 func (g *mermaidGraph) height() float32 { return g.model.Height() }
 
 func renderMermaid(g *mermaidGraph, _ rstyle) {
-	c := ui.Current()
-	t := c.Theme()
+	t := windowTheme()
 	ui.Box().Style(style.Width(style.Fill), style.Height(g.height())).Draw(func(p *ui.Painter, r ui.Rect) { g.draw(p, r, t) })
 }
 

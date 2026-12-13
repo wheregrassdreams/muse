@@ -402,6 +402,16 @@ const backdropAlpha = 0.32
 // header, Links to Here and Links in This Note as two sections, and the
 // selected source's quote in the optional preview column.
 func Render(model Model, state *pickerui.State, dispatch func(Action)) {
+	// The rows' selection is the surface's own signal: a key or a hover asks
+	// for the next index, and the card is made again from it, which is what
+	// starts the preview's debounce.
+	selected := ui.NewSignal(model.Selected)
+	selecting := func(action Action) {
+		if action.Kind == Select {
+			selected.Set(action.Index)
+		}
+		dispatch(action)
+	}
 	backdrop := ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(0), style.Align(style.Center), style.Justify(style.Center), style.Background(style.RGBA(0, 0, 0, backdropAlpha))).Modal()
 
 	// A press on the scrim dismisses; the card holds its own presses, so a
@@ -409,8 +419,12 @@ func Render(model Model, state *pickerui.State, dispatch func(Action)) {
 	// scrim covers the window and every press is inside it.
 	backdrop.OnClick(func() { dispatch(Action{Kind: Dismiss}) })
 	backdrop.Children(func() {
-		panel := pickerui.Render(frame(model, dispatch), state)
-		panel.Style(style.MaxHeight(style.Percent(90)))
+		ui.Dynamic(func() {
+			shown := model
+			shown.Selected = selected.Get()
+			panel := pickerui.Render(frame(shown, selecting), state)
+			panel.Style(style.MaxHeight(style.Percent(90)))
+		})
 	})
 	backdrop.OverlayShortcut(0, ui.KeyEscape, func() {
 		dispatch(Action{Kind: Dismiss})

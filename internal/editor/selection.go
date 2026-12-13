@@ -215,7 +215,7 @@ func (e *Editor) Place() Place {
 	return Place{
 		Caret:      caret,
 		Selection:  TextRange{Start: anchor, End: head},
-		Scroll:     e.scroll.Y,
+		Scroll:     e.scroll.Y(),
 		Horizontal: e.horizontalScrolls(),
 		Folds:      e.foldRanges(),
 		Mode:       mode,
@@ -282,14 +282,14 @@ func (e *Editor) RestorePlace(place Place) bool {
 	e.cancelPageJump()
 
 	scroll := max(0, place.Scroll)
-	maxScroll := e.scroll.MaxY
+	maxScroll := e.scroll.MaxY()
 	if e.docH > 0 {
 		maxScroll = max(e.docH-e.viewH, 0)
 	}
 	if maxScroll > 0 && scroll > maxScroll {
 		scroll = maxScroll
 	}
-	e.scroll.Y = scroll
+	e.scroll.ScrollTo(e.scroll.X(), scroll)
 	e.restoreHorizontalScrolls(place.Horizontal)
 	e.restoreVimMode(place.Mode, anchor != head)
 	e.invalidate()

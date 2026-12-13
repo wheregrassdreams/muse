@@ -474,7 +474,7 @@ type Editor struct {
 	// headerHandle is the optional document header's box. Its committed
 	// height is the page's header reservation: a row that draws nothing
 	// reserves nothing.
-	headerHandle ui.Handle
+	headerHandle ui.Element
 	headerLaid   bool
 	// viewTop and viewBottom bound the shaped band in content coordinates:
 	// a large document shapes only leaves near them (see layoutDoc). They
@@ -491,8 +491,8 @@ type Editor struct {
 	scrollIndicator scrollbar.Indicator
 	scrollbarThumb  scrollbarThumbState
 	scrollbarShown  bool
-	scrollHandle    ui.Handle
-	handle          ui.Handle
+	scrollHandle    ui.Element
+	handle          ui.Element
 	// focusQuiet asks View for the focus without the reveal ui gives a
 	// Focus since v0.10.0, which would scroll the page back to the caret.
 	focusQuiet bool
@@ -945,7 +945,7 @@ func (e *Editor) ResetForDocumentOpen() {
 	e.vimHighlights, e.vimCurrent, e.vimHighlightsActive = nil, -1, false
 	e.feedbackState.CancelYankFlash()
 	e.feedbackState.CancelSearchPulse()
-	e.scroll.Y = 0
+	e.scroll.ScrollTo(e.scroll.X(), 0)
 	e.hasGoal = false
 }
 
@@ -1624,10 +1624,10 @@ func (e *Editor) RestorePosition(caret int, scroll float32) bool {
 	e.scrollPlacement = 0
 	e.hasGoal = false
 	scroll = max(0, scroll)
-	if e.scroll.MaxY > 0 && scroll > e.scroll.MaxY {
-		scroll = e.scroll.MaxY
+	if e.scroll.MaxY() > 0 && scroll > e.scroll.MaxY() {
+		scroll = e.scroll.MaxY()
 	}
-	e.scroll.Y = scroll
+	e.scroll.ScrollTo(e.scroll.X(), scroll)
 	// Stop a page-jump glide at the restored offset rather than at the offset
 	// the jump was heading for.
 	e.cancelPageJump()
@@ -1637,13 +1637,13 @@ func (e *Editor) RestorePosition(caret int, scroll float32) bool {
 
 // ScrollY returns how far the document is scrolled, in DIPs: 0 when its
 // first line is at the top of the view, as the header's fade ramps in from.
-func (e *Editor) ScrollY() float32 { return e.scroll.Y }
+func (e *Editor) ScrollY() float32 { return e.scroll.Y() }
 
 func (e *Editor) cancelPageJump() {
 	if e.scroll.Scrolling() {
 		// ScrollState's one-nanosecond linear animation is its public way to
 		// stop a glide while preserving the ScrollState/Handle binding.
-		e.scroll.ScrollTo(e.scroll.X, e.scroll.Y, ui.Animation{Duration: time.Nanosecond, Ease: ui.Linear})
+		e.scroll.ScrollTo(e.scroll.X(), e.scroll.Y(), ui.Animation{Duration: time.Nanosecond, Ease: ui.Linear})
 	}
 }
 

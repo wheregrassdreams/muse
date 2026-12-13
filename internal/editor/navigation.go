@@ -274,13 +274,13 @@ func (e *Editor) railCurrent() int {
 	if !ok {
 		// No caret on screen: the scroll position answers, and the two ends of
 		// the document keep their first and last heading.
-		if e.scroll.Y <= railEdge {
+		if e.scroll.Y() <= railEdge {
 			return 0
 		}
-		if maxOff := e.docH - e.viewH; maxOff > 0 && e.scroll.Y >= maxOff-railEdge {
+		if maxOff := e.docH - e.viewH; maxOff > 0 && e.scroll.Y() >= maxOff-railEdge {
 			return n - 1
 		}
-		line = e.scroll.Y + e.viewH/2
+		line = e.scroll.Y() + e.viewH/2
 	}
 	i := sort.Search(n, func(i int) bool { return e.virtualYFor(e.railLeaves[i]) > line })
 	return max(i-1, 0)
@@ -298,7 +298,7 @@ func (e *Editor) railCaretLine() (float32, bool) {
 	if !ok || r.H <= 0 {
 		return 0, false
 	}
-	if r.Y < e.scroll.Y || r.Y >= e.scroll.Y+e.viewH {
+	if r.Y < e.scroll.Y() || r.Y >= e.scroll.Y()+e.viewH {
 		return 0, false
 	}
 	return r.Y, true
