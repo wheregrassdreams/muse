@@ -320,6 +320,7 @@ func (a *App) openNoteInTab(path string) {
 	if a == nil || strings.TrimSpace(path) == "" {
 		return
 	}
+	a.pruneEmptyTabs()
 	a.refreshWorkspace()
 	a.refreshTabs()
 	if a.editorVisible != nil {
@@ -1049,4 +1050,33 @@ func (a *App) searchThumbnail(path string) *ui.Bitmap {
 		return nil
 	}
 	return a.thumbnailForSize(path, searchui.SlotSize)
+}
+
+// pruneEmptyTabs removes placeholder tabs whose panes have no document path.
+// A restored empty workspace can carry one; it would otherwise survive beside
+// the first real tab and be dropped by Restore later, making the last close
+// look like it removed every tab.
+func (a *App) pruneEmptyTabs() {
+	if a == nil || a.workspace.session == nil {
+		return
+	}
+	state := a.workspace.session.Snapshot()
+	changed := false
+	for _, tab := range state.Tabs {
+		empty := true
+		for _, pane := range tab.Panes() {
+			if strings.TrimSpace(pane.Document.Path) != "" {
+				empty = false
+				break
+			}
+		}
+		if empty {
+			if _, err := a.workspace.session.CloseTab(tab.ID); err == nil {
+				changed = true
+			}
+		}
+	}
+	if changed {
+		a.workspace.state = a.workspace.session.Snapshot()
+	}
 }

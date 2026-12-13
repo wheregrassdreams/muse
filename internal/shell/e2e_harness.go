@@ -114,7 +114,23 @@ func NewE2EBareApp() *E2EApp {
 }
 
 // SetWorkspace points the app at root and opens the vault's file tree.
-func (a *E2EApp) SetWorkspace(root string) { a.setWorkspace(root) }
+func (a *E2EApp) SetWorkspace(root string) {
+	a.setWorkspace(root)
+	if a.workspace.session == nil {
+		return
+	}
+	// The harness starts from a blank session. Give it the vault root too, or
+	// Restore later rejects every document as outside the vault and drops the
+	// surviving tabs.
+	state := a.workspace.session.Snapshot()
+	state.Version = 1
+	state.VaultPath = root
+	state.Tabs = nil
+	state.ActiveTab = ""
+	if _, err := a.workspace.session.Restore(state); err == nil {
+		a.workspace.state = a.workspace.session.Snapshot()
+	}
+}
 
 // HomeVisible reports whether the overview page is showing.
 func (a *E2EApp) HomeVisible() bool { return a.home.visible }
