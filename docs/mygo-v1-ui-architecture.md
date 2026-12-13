@@ -403,3 +403,161 @@ func ComputeChrome(bar ui.TitleBar, windowW float32, panelReveal float32,
 - 截图：macOS 左灯、Windows 右按钮、全屏三态各一张。
 
 测试注入方式：`ChromeModel` 接受 `ui.Reader[ui.TitleBar]`；App 生产实现用 `ui.Current().TitleBar()`，测试用固定 `ui.NewSignal(ui.TitleBar{...})`。不在新代码里读 `runtime.GOOS`。
+
+## 10. Title bar 里给 tab bar 的空间
+
+> 上一节只定义了 `StripLeading/Trailing`，还不够：tab strip 是 title band 里的一个**行区域**，必须和 brand row、traffic lights、caption buttons、window drag 区一起分区。
+
+### 10.1 TitleZones
+
+```go
+type TitleZones struct {
+    Band      ui.Rect // 整个 title band
+    Brand     ui.Rect // sidebar 品牌行（open 时）
+    Tabs      ui.Rect // tab strip 行（TabsOutside 时）
+    Drag      []ui.Rect // 剩余可拖窗口区
+    Controls  []ui.Rect // 不可绘制/命中区
+}
+```
+
+输入：
+
+```go
+type TitleInput struct {
+    Bar          ui.TitleBar
+    WindowW      float32
+    PanelReveal  float32 // 0..target
+    PanelOpen    bool
+    TabsOutside  bool
+    TabHeight    float32
+    BrandInset   float32
+    TabGap       float32
+    TabTop       float32 // 0 = 垂直居中
+}
+```
+
+### 10.2 Band
+
+```go
+bandH := max(Bar.Height, appearance.ChromeBand)
+Band  = {0, 0, WindowW, bandH}
+```
+
+- 有 tabs outside：`bandH >= TabHeight + 2*TabTop`
+- 没有 tabs outside：band 仍保留给窗口控件和 drag；tab 行在 page header 内，不在 band 里。
+
+### 10.3 Brand 区
+
+panel open（含动画中）：
+
+```go
+brandX := max(nativeLeading, 0)
+brandW := max(PanelReveal - brandX, 0)
+Brand  = {brandX, 0, brandW, bandH}
+```
+
+- macOS traffic lights 在 `nativeLeading` 之内，品牌行从灯后开始；
+- panel 宽度小于 lights 区时，Brand 宽度为 0，不画品牌文字；
+- panel closed 时 Brand 为空。
+
+### 10.4 Tabs 区
+
+`TabsOutside=true`：
+
+```go
+tabsX := max(PanelReveal, nativeLeading)
+if PanelOpen {
+    tabsX += TabGap
+} else {
+    tabsX += CanvasInset
+}
+tabsRight := WindowW - Trailing
+tabsY := 0
+if TabTop == 0 {
+    tabsY = max((bandH-TabHeight)/2, 0)
+} else {
+    tabsY = TabTop
+}
+Tabs = {tabsX, tabsY, max(tabsRight-tabsX, 0), TabHeight}
+```
+
+`TabsOutside=false`：
+
+- `Tabs` 在 page card 的 header 行里，不在 band；
+- band 里只有 Brand、控件、drag；
+- tab 的左右边界复用 PageShell 的 `PageLeading/Trailing`，保证和 page card 对齐。
+
+约束：
+
+- `Tabs.X >= nativeLeading`，绝不相交 `ControlsClear`；
+- `Tabs.X + Tabs.W <= WindowW - nativeTrailing`；
+- panel 动画时 `tabsX` 用 `PanelReveal` 连续变化；
+- panel open 但 `PanelReveal < nativeLeading` 时，tabs 仍从 `nativeLeading` 开始，不能压 traffic lights。
+
+### 10.5 Drag 区
+
+从 Band 减去以下区域：
+
+- `Controls`（traffic lights / caption buttons）；
+- `Brand`；
+- `Tabs`（tab pill 和 + 按钮是子命中；空 tab strip 仍可拖）；
+- 任何标题栏按钮（panel toggle / inspector toggle / window menu）。
+
+结果写入 `Drag []Rect`，只对空白 band 和空 tab strip 调 `DragWindow()`。不能对整个 band 无条件 `DragWindow()`，否则会像当前 tab 一样把子元素拖拽吞掉。
+
+### 10.6 sidebar 开/关时的 title 布局
+
+**open**
+
+```
+[lights][ brand ][ tabs ................ ][ caption ]
+        panel edge
+```
+
+- 品牌区在 sidebar 内；
+- tab 从 sidebar 右缘开始；
+- page 从 sidebar 右缘开始。
+
+**closed**
+
+```
+[lights][ tabs .......................... ][ caption ]
+```
+
+- 无品牌区；
+- tab 从 lights 后开始；
+- page 也从 lights 后开始。
+
+**动画中**
+
+- `Brand` 宽度和 `Tabs.X` 都从 `PanelReveal` 连续派生；
+- 不允许一个用 target bool、一个用动画值；
+- `TabTop` 固定，不随 panel 变化。
+
+### 10.7 与 `TabsOutside` 配置
+
+- `TabsOutside=true`：tab 行就是 title band 的一行，page 从 band 下开始；
+- `TabsOutside=false`：tab 行在 page card 顶部；title band 不为其留高度，但仍保留控件和 drag；
+- 两种模式共用 `TitleZones`，只是 `Tabs` 的父容器不同；
+- 用户切换配置时只改 `TabsOutside` signal，不重建整树。
+
+### 10.8 测试
+
+纯函数表驱动：
+
+| 场景 | 断言 |
+| --- | --- |
+| macOS panel closed | Tabs.X ≥ Bar.Left；Tabs 不与 Controls[0] 相交 |
+| macOS panel open 0/50/100% | Tabs.X 连续；Brand 从 lights 后开始；Brand 与 Tabs 不相交 |
+| Windows panel open/closed | Tabs 右缘 ≤ WindowW - Bar.Right；Tabs 不与 caption 区相交 |
+| 全屏 | Controls 为空；Tabs.X 只由 app inset 决定 |
+| TabsOutside=false | Tabs 不在 Band；Band 的 Drag 覆盖剩余空白 |
+| 极窄窗口 | Tabs.W 不为负；低于最小宽度时 tab 横向滚动，不挤掉控件 |
+
+集成/e2e：
+
+- 拖动 tab：pointer 起点在 Tabs 区内，不触发 window drag；
+- 点击空 tab strip：能拖窗口；
+- 点击 traffic lights 右侧空白：不误触 tab；
+- resize：Tabs.W 连续变化，tab 数不变；
+- 截图：macOS open/closed、Windows open/closed、全屏、tabs inside/outside。
