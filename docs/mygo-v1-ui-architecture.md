@@ -252,3 +252,154 @@ pointer/key event
 - e2e 全绿（含 geometry 用例）；
 - 关键截图通过；
 - 结构上只有一个 PageShell / 一个 header 路径 / 一个 panel width 来源。
+
+## 9. Title bar / window chrome
+
+title bar 必须和 page/sidebar 一样进入 LayoutModel，不能再用零散的 `bar.Left`、`bar.Right`、`HeaderInset` 临时算。
+
+### 9.1 输入
+
+v1 只暴露一个 reader：
+
+```go
+type ui.TitleBar struct {
+    Height, Left, Right, Bottom float32
+    ControlsLeft, ControlsRight float32
+}
+```
+
+含义：
+
+- `Left/Right`：窗口控件**占用的空间**，给内容留白用；
+- `ControlsLeft/ControlsRight`：控件**实际盒子**，用来避免绘制/命中到按钮；
+- `Height`：隐藏 title bar 时系统报告的 band 高度；全屏/普通标题栏时为 0；
+- macOS：traffic lights 在左，`Left > 0`，`Right = 0`；
+- Windows/Linux：caption buttons 在右，`Right > 0`，`Left = 0`；
+- 全屏：全为 0。
+
+ChromeLayout 不读 `runtime.GOOS`。平台差异只通过这组数值进入。
+
+### 9.2 输出
+
+```go
+type ChromeLayout struct {
+    BandHeight      float32
+    SidebarLeading  float32 // brand/rows 必须让开 traffic lights
+    PageLeading     float32 // page card 左边
+    StripLeading    float32 // 第一个 tab
+    Trailing        float32 // tab/page 右边，让开 caption buttons
+    PanelToggleX    float32
+    InspectorToggleX float32
+    ControlsClear   []ui.Rect // native controls 的不可绘制/不可命中区
+    DragRegion      ui.Rect
+}
+```
+
+纯函数：
+
+```go
+func ComputeChrome(bar ui.TitleBar, windowW float32, panelReveal float32,
+    panelOpen bool, inspector bool) ChromeLayout
+```
+
+不依赖 `ui.Current()`，可直接表驱动测试。
+
+### 9.3 计算规则
+
+设：
+
+- `band = max(bar.Height, appearance.ChromeBand)`：系统隐藏标题栏时用应用 band；普通标题栏也有自己的 band，不能变成 0；
+- `panel = panelReveal`（动画中的 sidebar 宽度，0..target）；
+- `nativeLeading = max(bar.Left, bar.ControlsLeft)`；
+- `nativeTrailing = max(bar.Right, bar.ControlsRight)`.
+
+则：
+
+1. `BandHeight = band`
+2. `SidebarLeading = nativeLeading`：sidebar 品牌行/行内容必须让开 traffic lights
+3. `PageLeading = panelOpen ? panel : nativeLeading`
+   - sidebar 展开时 page 从 sidebar 右缘开始，traffic lights 在 sidebar 里；
+   - sidebar 关闭时 page 从窗口控件之后开始。
+4. `StripLeading = panelOpen ? panel + tabStripGap : nativeLeading + CanvasInset`
+5. `Trailing = max(nativeTrailing, inspectorToggleReserve)`
+6. `PanelToggleX = panelOpen ? panel + toggleInset : nativeLeading + toggleInset`
+7. `InspectorToggleX = windowW - Trailing + toggleInset`（如果 inspector 开启）
+8. `ControlsClear`：
+   - macOS：`{0, 0, ControlsLeft, band}`
+   - Windows：`{windowW - ControlsRight, 0, ControlsRight, band}`
+   - 全屏：empty
+9. `DragRegion`：band 内减去 `ControlsClear`、tab pills、所有按钮；空白 band 和空 tab strip 可 `DragWindow`。
+
+动画期间 `panelReveal` 连续变化，`PageLeading/StripLeading/PanelToggleX` 都连续跟随，不需要每帧重建。
+
+### 9.4 sidebar 两种状态
+
+**panel open**
+
+- sidebar 占 `[0, panel)`；
+- 品牌行从 `SidebarLeading` 开始，不压 traffic lights；
+- tab strip 从 `panel + gap` 开始；
+- page card 从 `panel` 开始；
+- panel toggle 在 sidebar 右缘。
+
+**panel closed**
+
+- 没有 sidebar；
+- 品牌行不画；
+- tab strip 从 `nativeLeading + CanvasInset` 开始；
+- page 从 `nativeLeading` 开始；
+- panel toggle 在 `nativeLeading + inset`，不能压 traffic lights。
+
+**动画中**
+
+- 用 `panelReveal` 而不是 target bool；
+- 所有 leading/toggle 值从同一 reveal 派生；
+- 不允许一部分组件用 target、一部分用动画值。
+
+### 9.5 macOS / Windows / 全屏
+
+- macOS：
+  - traffic lights 的左边界由 `ControlsLeft` 给出；
+  - 不在 lights 上画 tab、按钮、drag 命中；
+  - `Right` 可能为 0；
+  - 全屏时 traffic lights 隐藏，`Left/ControlsLeft = 0`，page/tab 自动回到窗口左缘。
+- Windows/Linux：
+  - caption buttons 在右，`ControlsRight` 是按钮区；
+  - tab strip 和 page 的 trailing 都减去 `ControlsRight`；
+  - 不在按钮区画 inspector toggle；
+  - 全屏时 `Right/ControlsRight = 0`，trailing 只剩 inspector toggle。
+- 普通标题栏（非 hidden title bar）：
+  - `Height = 0`，`Left/Right = 0`；
+  - 应用仍画自己的 `appearance.ChromeBand`，不依赖系统按钮；
+  - 此时没有 `ControlsClear`。
+
+### 9.6 与 page header 的关系
+
+- title bar band 在 page 外；
+- page header 在 PageShell 的 Column 内，从 band 下方开始；
+- header 不参与 title bar 的 leading/trailing 计算；
+- sidebar 的 leading 只影响 sidebar 内容，不影响 page header；
+- page header 的宽度由 page card 宽度决定，不由 `bar.Right` 直接决定；page card 已经按 `Trailing` 收窄。
+
+### 9.7 测试
+
+纯函数表驱动：
+
+| 场景 | 断言 |
+| --- | --- |
+| macOS panel closed | tab/page x ≥ `bar.Left`; 内容不与 `ControlsClear[0]` 相交 |
+| macOS panel open 0/50/100% | `StripLeading`/`PageLeading` 连续且 ≥ panel；brand x ≥ `bar.ControlsLeft` |
+| Windows panel closed | tab/page 右缘 ≤ `windowW - bar.Right`; 不与 caption 区相交 |
+| Windows panel open | 同上；panel toggle 不在 caption 区 |
+| 全屏 | leading/trailing 只由 app inset 决定；无 ControlsClear |
+| 普通标题栏 | band = ChromeBand；Left/Right = 0 |
+| inspector 开 | trailing 至少 inspector toggle 宽度 |
+
+集成/e2e：
+
+- 窗口 resize：panel closed 时 page 左边距随 `bar.Left` 变；
+- panel open/close 动画：tab strip 连续移动，不跳；
+- macOS/Windows 用注入的 `ui.TitleBar` 值跑同一套几何断言；
+- 截图：macOS 左灯、Windows 右按钮、全屏三态各一张。
+
+测试注入方式：`ChromeModel` 接受 `ui.Reader[ui.TitleBar]`；App 生产实现用 `ui.Current().TitleBar()`，测试用固定 `ui.NewSignal(ui.TitleBar{...})`。不在新代码里读 `runtime.GOOS`。
