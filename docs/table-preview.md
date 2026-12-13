@@ -9,6 +9,12 @@
 - 共享组件负责：遮罩、标题和命令行、缩放/平移/复位、背景点击关闭、选区高亮、plate 绘制、淡出。
 - `tablepreview` 负责：数据快照、行内样式解析、表格布局、网格/文字绘制、文字层与 action 映射。
 
+> **2026-12-13 superseded**：`features/tablepreview` 不再是独立包。表格预览是
+> `internal/shell/features/viewer/table.go`（薄 kind 文件）；生命周期、缩放/按压与窗口宿主由同包的
+> `session.go`/`host.go` 共享，渲染契约仍是 `internal/ui/preview/viewer`。下文的
+> `tablepreview.Controller` 即 `viewer.NewTableHost`（`Controller[TableSnapshot]`），
+> `tablepreview.NewContent` 即 `viewer.NewTableContent`；见 `docs/reorg-plan.md` 决策 25。
+
 ## 1. 数据快照
 
 编辑器侧 API（`nativeui/workbench/features/editor`）：

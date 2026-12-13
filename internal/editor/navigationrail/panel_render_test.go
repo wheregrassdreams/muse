@@ -113,7 +113,7 @@ func renderPanelAppearance(t *testing.T, dir, name string, dark bool) {
 	// the panel's inset so no row is hovered under the strip.
 	h.tt.MoveTo(ui.Point{X: open.PanelRect.X + 3, Y: open.PanelRect.Y + 3})
 	h.tt.Frame()
-	h.frame.Active = 12
+	h.setActive(12)
 	for i := 0; i < 5; i++ {
 		h.tt.Advance(30 * time.Millisecond)
 		h.tt.Frame()
@@ -122,7 +122,7 @@ func renderPanelAppearance(t *testing.T, dir, name string, dark bool) {
 	h.tt.Advance(400 * time.Millisecond)
 	h.tt.Frame()
 	writeRailShot(t, dir, name+"-panel-wash-down-settled", h.tt.Image())
-	h.frame.Active = 11
+	h.setActive(11)
 	for i := 0; i < 5; i++ {
 		h.tt.Advance(30 * time.Millisecond)
 		h.tt.Frame()
@@ -150,12 +150,12 @@ func renderPanelAppearance(t *testing.T, dir, name string, dark bool) {
 	h.tt.MoveTo(ui.Point{X: open.PanelRect.X + 80, Y: actionY})
 	h.tt.Frame()
 	writeRailShot(t, dir, name+"-panel-action", h.tt.Image())
-	h.sidebarOpen = true
+	h.setSidebarOpen(true)
 	h.tt.Frame()
 	writeRailShot(t, dir, name+"-panel-action-shown", h.tt.Image())
 
 	// Closing: the ink dims while the box goes back into the rail.
-	h.sidebarOpen = false
+	h.setSidebarOpen(false)
 	h.tt.MoveTo(ui.Point{X: 4, Y: 4})
 	h.tt.Frame()
 	h.tt.Frame()

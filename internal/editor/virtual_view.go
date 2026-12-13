@@ -683,6 +683,9 @@ func (e *Editor) View() ui.Element {
 	if b.W > 0 {
 		e.setElementWidth(b.W)
 		e.viewH = b.H
+		if os.Getenv("TARN_VIEWH_DEBUG") != "" {
+			fmt.Fprintf(os.Stderr, "VIEWH frame=%d viewH=%.6f docH=%.6f content=%.6f scroll=%.6f handle=(%.2f,%.2f,%.2f,%.2f)\n", e.frame, e.viewH, e.docH, e.contentH.Get(), e.scroll.Y(), b.X, b.Y, b.W, b.H)
+		}
 	}
 	// The metadata row draws what its document has: nothing for a note with
 	// no type, backlinks or summary. It reports its drawn height, so the page

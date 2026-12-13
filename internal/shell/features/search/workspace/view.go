@@ -5,7 +5,6 @@ package workspace
 import (
 	"fmt"
 	"strings"
-	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -13,7 +12,6 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
-	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 	"github.com/wheregrassdreams/tarn/internal/ui/scroll/wheelscope"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
@@ -102,26 +100,17 @@ func render(state *state, view View, dispatch func(Action)) {
 		return
 	}
 	state.syncSignals()
-	t := c.Theme()
-	reduce := c.Preferences().ReduceMotion
-	now := c.Now()
-	p, closing, done := state.motion(now, reduce)
-	if done {
-		state.visible = false
-		state.visibleSig.Set(false)
+	p := state.ensureMotion()
+	if p == nil || !state.visible {
 		return
 	}
-	state.visible = true
+	// A pane opened before a window existed (a package test) starts its
+	// entrance here, on the first build that can make animated values.
+	if state.open && !state.closing && p.Target() != 1 {
+		p.Set(1)
+	}
+	t := c.Theme()
 	state.visibleSig.Set(true)
-	scale, alpha := surfacePose(p, closing)
-	if reduce {
-		scale, alpha, p = 1, 1, 1
-	}
-	state.scaleSig.Set(scale)
-	state.alphaSig.Set(alpha)
-	if !reduce && !done {
-		state.animate(c)
-	}
 
 	// The dialog sets its signal false on Escape or a press outside. The
 	// app's close runs then, and the layer is held back open for the exit
@@ -149,7 +138,8 @@ func render(state *state, view View, dispatch func(Action)) {
 	var body ui.Element
 	ui.DialogBase(state.visibleSig, func(backdrop, panel ui.Element) {
 		backdrop.Style(s.Background(func() s.Color {
-			return s.RGBA(0, 0, 0, backdropAlpha(t.Dark)*state.alphaSig.Get())
+			_, opacity := surfacePose(p.Get(), state.closing)
+			return s.RGBA(0, 0, 0, backdropAlpha(t.Dark)*opacity)
 		}))
 		panel.Style(s.Width(surface.paneW), s.Height(surface.paneH),
 			s.MaxWidth(s.Percent(94)), s.MaxHeight(s.Percent(90)), s.Padding(0), s.Gap(0), s.Radius(surface.paneRadius),
@@ -157,8 +147,17 @@ func render(state *state, view View, dispatch func(Action)) {
 			s.Shadow(s.BoxShadow{X: 0, Y: 1, Blur: 2, Spread: 0, Color: s.RGBA(0, 0, 0, shadowClose(t.Dark))}),
 			s.Shadow(s.BoxShadow{X: 0, Y: 8, Blur: 20, Spread: shadowSpread(t.Dark), Color: s.RGBA(0, 0, 0, shadowFar(t.Dark))}),
 			s.Overflow(s.Clip),
-			s.Opacity(func() float32 { return state.alphaSig.Get() }),
-			s.Scale(func() float32 { return state.scaleSig.Get() }),
+			// The pane's pose is the one animated value: it opens on
+			// Reveal and closes on Scroll, and the frame clock moves it with
+			// no rebuild.
+			s.Opacity(func() float32 {
+				_, opacity := surfacePose(p.Get(), state.closing)
+				return opacity
+			}),
+			s.Scale(func() float32 {
+				scale, _ := surfacePose(p.Get(), state.closing)
+				return scale
+			}),
 			s.Origin(0.5, 0.5))
 		panel.Children(func() {
 			renderHeader(state, view, dispatch, submit)
@@ -184,34 +183,6 @@ func render(state *state, view View, dispatch func(Action)) {
 		// its end the wheel stops instead of moving the page behind the
 		// dialog.
 		wheelscope.Claim(backdrop, body, state.scroll)
-	})
-	motion.Frame(state.visible && !reduce && (state.closing || p < 1))
-}
-
-// surfaceFrame paces the surface's own open/close motion.
-const surfaceFrame = 16 * time.Millisecond
-
-// animate advances the surface's open/close pose while it still moves. The
-// motion's own clock stays the one source of the endpoints.
-func (s *state) animate(c *ui.Context) {
-	if s == nil || c == nil {
-		return
-	}
-	c.After(surfaceFrame, func() {
-		p, closing, _ := s.motion(c.Now(), false)
-		scale, alpha := surfacePose(p, closing)
-		s.scaleSig.Set(scale)
-		s.alphaSig.Set(alpha)
-		if closing && p <= 0 {
-			s.visible = false
-			s.closing = false
-			s.visibleSig.Set(false)
-			return
-		}
-		if !closing && p >= 1 {
-			return
-		}
-		s.animate(c)
 	})
 }
 

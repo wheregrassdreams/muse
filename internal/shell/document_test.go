@@ -1234,7 +1234,11 @@ func TestFM002ImageDocumentClearsTheNotesHiddenFrontmatter(t *testing.T) {
 	// app.go:2442); the note behind the image is the one configured.
 	a.configureActiveNote(0)
 	tt.Frame()
-	a.surfaces.imageDocument.Close()
+	imageTab, _, ok := a.tabForPath(image)
+	if !ok {
+		t.Fatal("the image has no tab to close")
+	}
+	a.closeTab(imageTab)
 	tt.Frame()
 	tt.Frame()
 
@@ -1245,7 +1249,7 @@ func TestFM002ImageDocumentClearsTheNotesHiddenFrontmatter(t *testing.T) {
 
 // The note keeps its frontmatter hidden whichever way the picture is opened —
 // the shipped image tab (openNoteInTab routes a picture there) and the
-// assistant's focused-pane viewer — and whichever order the two are opened in.
+// assistant's explicit image open — and whichever order the two are opened in.
 func TestFM002HideSurvivesTheImageInBothOrders(t *testing.T) {
 	const src = "---\naliases:\n  - Atlas Overview\n---\n# Atlas Overview\n\nBody.\n"
 	imageBytes, err := base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
@@ -1305,15 +1309,14 @@ func TestFM002HideSurvivesTheImageInBothOrders(t *testing.T) {
 			},
 		},
 		{
-			name: "note then the focused-pane viewer",
+			name: "note then the assistant image open",
 			setup: func(t *testing.T, a *App, tt *ui.Tester, note, image string) {
 				a.openPathNow(note)
 				tt.Frame()
 				a.openImageDocument(image, true)
 				tt.Frame()
 				a.configureActiveNote(0)
-				a.surfaces.imageDocument.Close()
-				tt.Frame()
+				closeImageTab(t, a, tt, image)
 			},
 		},
 	} {

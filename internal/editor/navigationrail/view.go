@@ -6,7 +6,6 @@ package navigationrail
 import (
 	"image/color"
 	"math"
-	"time"
 
 	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -51,16 +50,50 @@ type state struct {
 	Ys       []float32
 	Pitch    float32
 	Ticks    []tickMotion
-	Anim     bool
 	Panel    panelState
 	bounds   ui.Rect
 	frame    Frame
 	panel    Panel
 	preview  func(int) Preview
 	jump     func(uint64, int)
+	// wakeSig is the panel clock's alarm: its state is plain Go read while the
+	// rail runs, so a pointer handler or a dwell timer that changes it bumps
+	// this signal, and the panel Watch runs the clock again. The animated
+	// values need none of this: they move themselves and the bindings that read
+	// them follow.
+	wakeSig *ui.Signal[uint64]
+	// hoverSig and activeSig are the pointer's tooth and the frame's active
+	// one as signals, so a hover heads the teeth and the wash without the host
+	// building the rail again. They mirror Hover and Active for snapshots.
+	hoverSig, activeSig *ui.Signal[int]
+	// motionPending is a window-owned setup already asked for, and styles are
+	// the plain targets the teeth fall back to for the frame before the
+	// animated values exist.
+	motionPending bool
+	styles        []tickStyle
 }
 
-func newState() state { return state{Hover: -1, Active: -1} }
+func newState() state {
+	s := state{Hover: -1, Active: -1}
+	s.ensureSignals()
+	return s
+}
+
+// ensureSignals makes the signals the rail reads reactively: its own build
+// requests, the pointer's tooth, the frame's active tooth. A signal carries no
+// window, so a zero state may call this anywhere.
+func (s *state) ensureSignals() {
+	if s.wakeSig == nil {
+		s.wakeSig = ui.NewSignal(uint64(0))
+	}
+	if s.hoverSig == nil {
+		s.hoverSig = ui.NewSignal(-1)
+	}
+	if s.activeSig == nil {
+		s.activeSig = ui.NewSignal(-1)
+	}
+	s.Panel.ensureSignals()
+}
 
 func (s *state) Reset() {
 	if s == nil {
@@ -69,67 +102,134 @@ func (s *state) Reset() {
 	*s = newState()
 }
 
-// wake asks for the frame that carries a hover change into the rail's panel
-// animation. The rail's state is plain Go read by Draw, so a handler that
-// changes it must ask the window for the next frame itself.
+// wake asks for the panel clock to run again. The rail's state is plain Go
+// read while the rail builds, so a handler or a dwell timer that changes it
+// bumps the signal the rail watches; the next run reads the new state and
+// heads the animated values with it.
 func (s *state) wake() {
-	if s == nil {
+	if s == nil || s.wakeSig == nil {
 		return
 	}
-	motion.Frame(true)
+	s.wakeSig.Set(s.wakeSig.Peek() + 1)
 }
 
-// ensureTicks keeps one spring bundle per heading. A row that appears with a
-// new projection opens already settled: an entrance would read as the rail
-// flashing, and the tick must never be seen coming from nothing.
-func (s *state) ensureTicks(count int, frame Frame, now time.Time) {
+// ensureTicks keeps one animated bundle per heading. A row that appears with
+// a new projection opens already settled: an entrance would read as the rail
+// flashing, and the tick must never be seen coming from nothing. The values
+// are made while the window is current and kept on the rail's state, so the
+// same ones are headed and drawn on later builds.
+func (s *state) ensureTicks(count int, frame Frame) {
 	if len(s.Ticks) > count {
 		s.Ticks = s.Ticks[:count]
 	}
+	active, hover := s.activeSig.Peek(), s.hoverSig.Peek()
 	for len(s.Ticks) < count {
 		i := len(s.Ticks)
-		s.Ticks = append(s.Ticks, newTickMotion(tickStyleFor(i == s.Active, false, frame), now))
+		s.Ticks = append(s.Ticks, newTickMotion(tickStyleFor(i == active, i == hover, frame)))
 	}
 }
 
 // Draw paints the rail and reports heading jumps through the supplied host
 // action. Preview data is requested only for the currently hovered heading.
+//
+// The rail is built once per frame the host hands it. What changes between
+// those frames — the pointer's tooth, the panel's clock, the values the window
+// moves — is reactive: signals and the animated values' own bindings, not a
+// rebuild. That keeps the rail's elements (and so the pointer's hover) where
+// they are while the panel opens and closes over them.
 func (s *state) Draw(bounds ui.Rect, frame Frame, panel Panel, preview func(int) Preview, jump func(uint64, int)) {
 	ctx := ui.Current()
 	if s == nil || ctx == nil {
 		return
 	}
+	s.ensureSignals()
 	if !frame.Visible || len(frame.Items) < 2 {
 		s.Hover, s.Active = -1, -1
 		s.Rect = ui.Rect{}
-		s.Ys, s.Ticks = nil, nil
-		s.Panel = panelState{}
+		s.Ys, s.Ticks, s.styles = nil, nil, nil
+		s.Panel.reset()
 		return
 	}
 	s.bounds, s.frame, s.panel, s.preview, s.jump = bounds, frame, panel, preview, jump
+	s.Active = frame.Active
+	s.activeSig.Set(frame.Active)
+	s.Ys = Positions(s.Ys, len(frame.Items), bounds.H-2*Inset, &s.Pitch)
+	// The animated values belong to the window, not to a build: a rail used in
+	// an editor pane may be built again (a tab, a resize), and an Animated made
+	// inside that build would stop with it. They are made from a timer, which
+	// runs as a handler with the window current, and the rail runs again once
+	// they are there. Until then the teeth draw their plain targets, which are
+	// the values the springs seed with, so the first frame already looks right.
+	s.requestMotion()
 	s.build()
-	wasMoving := s.Anim
-	_, moving := s.panelWait(ctx.Now())
-	motion.Frame(wasMoving || moving)
 }
 
-// build draws one frame of the rail from the state the Draw call and the
-// frame loop left.
+// motionReady reports whether every animated value the current frame needs
+// exists, including one bundle per heading and the panel's.
+func (s *state) motionReady() bool {
+	if len(s.Ticks) != len(s.frame.Items) {
+		return false
+	}
+	if s.panel.Titles != nil && s.Panel.Open == nil {
+		return false
+	}
+	return true
+}
+
+// requestMotion asks for the animated values to be made, once: the timer runs
+// as a handler, so they outlive the build that asked for them, and the wake it
+// sends runs the rail with them in hand.
+func (s *state) requestMotion() {
+	if s.motionPending || s.motionReady() {
+		return
+	}
+	ctx := ui.Current()
+	if ctx == nil {
+		return
+	}
+	s.motionPending = true
+	ctx.After(0, func() {
+		s.motionPending = false
+		s.makeMotion()
+		s.wake()
+	})
+}
+
+// makeMotion makes the animated values of the current frame. It runs with the
+// window current and outside any build.
+func (s *state) makeMotion() {
+	s.ensureTicks(len(s.frame.Items), s.frame)
+	if s.panel.Titles != nil {
+		s.Panel.ensureMotion()
+	}
+}
+
+// panelKey is what the panel's clock follows: a new build request, the
+// pointer's tooth, the pointer on the panel, and the frame's active heading.
+// It is comparable, so a run that changes nothing wakes nothing.
+type panelKey struct {
+	wake       uint64
+	hover      int
+	panelHover bool
+	active     int
+}
+
+// build draws the rail from the state the host and the reactive pieces left.
 func (s *state) build() {
 	ctx := ui.Current()
 	frame, bounds, panel, jump := s.frame, s.bounds, s.panel, s.jump
 	_ = s.preview
-	s.Anim = false
-	s.Active = frame.Active
-	now := ctx.Now()
-	still := ctx.Preferences().ReduceMotion
 	avail := bounds.H - 2*Inset
-	s.Ys = Positions(s.Ys, len(frame.Items), avail, &s.Pitch)
-	s.ensureTicks(len(frame.Items), frame, now)
-	for i := range s.Ticks {
+	s.styles = s.styles[:0]
+	for i := range frame.Items {
+		// The style this build heads each tooth for, and the plain value it
+		// draws with until the animated bundle exists. Reduced motion is the
+		// animated value's own policy: a spring jumps to its target, and the
+		// ink still lands on a visible fraction.
 		style := tickStyleFor(i == s.Active, i == s.Hover, frame)
-		if s.Ticks[i].advance(style, now, still) {
-			s.Anim = true
+		s.styles = append(s.styles, style)
+		if i < len(s.Ticks) {
+			s.Ticks[i].target(style)
 		}
 	}
 	strip := ui.Rect{X: bounds.X + bounds.W - Width - Inset, Y: bounds.Y + Inset, W: Width, H: avail}
@@ -145,7 +245,7 @@ func (s *state) build() {
 		// OnPointerMove and press moves to what was pressed, so a drag never
 		// enters here and the old HoverSuppressed guard is not needed.
 		// The rail's surface is the teeth's band, not the column behind them.
-		ui.Box().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(strip.X), mygostyle.Top(strip.Y), mygostyle.Width(strip.W), mygostyle.Height(strip.H), mygostyle.Cursor(mygostyle.CursorPointer)).Label(i18n.EditorHeadingNavigation()).
+		rail := ui.Box().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(strip.X), mygostyle.Top(strip.Y), mygostyle.Width(strip.W), mygostyle.Height(strip.H), mygostyle.Cursor(mygostyle.CursorPointer)).Label(i18n.EditorHeadingNavigation()).
 			OnPointerMove(func(x, y float32) {
 				hover := -1
 				if InTrigger(s.Ys, y) {
@@ -155,10 +255,11 @@ func (s *state) build() {
 					return
 				}
 				s.Hover = hover
+				s.hoverSig.Set(hover)
 			}).OnHover(func(in bool) {
 			if !in && s.Hover != -1 {
 				s.Hover = -1
-				s.wake()
+				s.hoverSig.Set(-1)
 			}
 		}).OnClick(func() {
 			// While the panel is open it owns every press in its own box;
@@ -169,16 +270,58 @@ func (s *state) build() {
 			jump(frame.Revision, frame.Items[s.Hover].Offset)
 		}).
 			Draw(func(p *ui.Painter, r ui.Rect) {
-				drawTicks(p, r, s.Ys, s.Pitch, s.Ticks)
+				drawTicks(p, r, s.Ys, s.Pitch, s.Ticks, s.styles)
 			})
-		railHover := s.Hover >= 0
-		s.advancePanel(frame, panel, now, still, railHover)
-		// The panel is the rail's only hover surface: the old single-heading
-		// card is retired (see DrawPreview), so nothing is painted here until
-		// the surface itself is drawn below.
-		if s.Panel.draws(now) {
-			s.drawPanel(bounds, frame, panel, jump, now)
+		// The teeth are painted from their animated values, so an Effect reads
+		// each one and repaints the rail while any of them travels. It is not
+		// a rebuild: the comb is one drawing and the values are what move.
+		if len(s.Ticks) > 0 {
+			ui.Effect(func() {
+				for i := range s.Ticks {
+					s.Ticks[i].watch()
+				}
+				rail.Repaint()
+			})
 		}
+		// A hover or a new active heading heads the teeth for a new style
+		// without building the rail again.
+		ui.Watch(func() [2]int {
+			return [2]int{s.hoverSig.Get(), s.activeSig.Get()}
+		}, func(key, _ [2]int) {
+			for i := range s.Ticks {
+				if i >= len(frame.Items) {
+					break
+				}
+				s.Ticks[i].target(tickStyleFor(i == key[1], i == key[0], frame))
+			}
+		})
+		// The panel's clock runs on the pointer's tooth, the pointer on the
+		// panel, the frame's active heading and the dwell and grace timers.
+		ui.Watch(func() panelKey {
+			return panelKey{
+				wake:       s.wakeSig.Get(),
+				hover:      s.hoverSig.Get(),
+				panelHover: s.Panel.hoverSigValue(),
+				active:     s.activeSig.Get(),
+			}
+		}, func(key, _ panelKey) {
+			s.advancePanel(frame, panel, ctx.Now())
+		})
+		// The surface is drawn while it is open or either of its values is
+		// still carrying it: reading Settled here subscribes the run to the
+		// rest, so the surface goes when the last value lands, not from a
+		// polled clock.
+		ui.Watch(s.Panel.drawable, func(draw, _ bool) {
+			if !draw {
+				s.Panel.reset()
+			}
+			s.Panel.setVisible(draw)
+		})
+		// The panel is the rail's only hover surface: the old single-heading
+		// card is retired (see DrawPreview).
+		ui.Show(s.Panel.visible, func() {
+			s.drawPanel(bounds, frame, panel, jump)
+		})
 	})
 }
 
@@ -240,9 +383,9 @@ func (h *Handle) Snapshot() RailSnapshot {
 		Hover: h.state.Hover, Active: h.state.Active, Rect: h.state.Rect,
 		Ys: append([]float32(nil), h.state.Ys...), Pitch: h.state.Pitch,
 		PanelOn: panel.On, PanelOpen: panel.ease(),
-		PanelRect: panel.Rect, PanelBox: panel.Box, PanelVeil: panel.Veil,
+		PanelRect: panel.Rect, PanelBox: panel.boxAt(openPeek(panel)), PanelVeil: panel.veil(),
 		PanelScroll: scroll,
-		Wash:        panel.Wash.Value, PanelHoverRow: panel.HoverRow,
+		Wash:        panel.wash(), PanelHoverRow: panel.HoverRow,
 	}
 }
 
@@ -309,100 +452,111 @@ func tickRect(strip ui.Rect, pitch, centerY, length, height float32) ui.Rect {
 	}
 }
 
-// drawTicks paints one tooth per row. Each mark has its own small springs;
+// drawTicks paints one tooth per row. Each mark has its own animated values;
 // no tick's rect depends on another tick's state, so hovering one cannot move
 // its neighbours.
-func drawTicks(p *ui.Painter, r ui.Rect, ys []float32, pitch float32, ticks []tickMotion) {
+func drawTicks(p *ui.Painter, r ui.Rect, ys []float32, pitch float32, ticks []tickMotion, styles []tickStyle) {
 	if p == nil || pitch <= 0 {
 		return
 	}
-	n := min(len(ys), len(ticks))
+	n := min(len(ys), len(styles))
 	for i := 0; i < n; i++ {
-		mark := tickRect(r, pitch, r.Y+ys[i], ticks[i].length.Value, ticks[i].height.Value)
+		style := styles[i]
+		if i < len(ticks) && ticks[i].length != nil {
+			style = ticks[i].shown()
+		}
+		mark := tickRect(r, pitch, r.Y+ys[i], style.Length, style.Height)
 		if mark.W <= 0 || mark.H <= 0 {
 			continue
 		}
-		p.Fill(mark, ticks[i].ink.color(), mark.H/2)
+		var ink mygostyle.Color
+		if i < len(ticks) && ticks[i].length != nil {
+			ink = ticks[i].ink.color()
+		} else {
+			ink = style.Ink
+		}
+		p.Fill(mark, ink, mark.H/2)
 	}
 }
 
-// tickMotion is one tooth's length, height and ink. They share the house
-// spring, so the mark starts moving on the frame the pointer arrives and
-// carries its velocity if the pointer crosses to another heading.
+// tickMotion is one tooth's length, height and ink as animated values on the
+// house spring, so the mark starts moving on the frame the pointer arrives and
+// carries its velocity if the pointer crosses to another heading. The values
+// are made while the view builds and kept on the rail's state; a build heads
+// them, Draw reads them, and the rail's Effect repaints while they travel.
 type tickMotion struct {
-	length, height motion.Spring
+	length, height *ui.Animated
 	ink            inkMotion
 }
 
-func newTickMotion(style tickStyle, now time.Time) tickMotion {
+func newTickMotion(style tickStyle) tickMotion {
 	return tickMotion{
-		length: motion.Spring{Value: style.Length, Target: style.Length, At: now},
-		height: motion.Spring{Value: style.Height, Target: style.Height, At: now},
-		ink:    newInkMotion(style.Ink, now),
+		length: ui.NewAnimated(style.Length, motion.HouseSpring),
+		height: ui.NewAnimated(style.Height, motion.HouseSpring),
+		ink:    newInkMotion(style.Ink),
 	}
 }
 
-// advance moves the tooth toward style and reports whether any axis is still
-// travelling. Reduced motion snaps instead, but always onto a non-zero ink:
-// the mark can be quiet, never absent.
-func (t *tickMotion) advance(style tickStyle, now time.Time, still bool) bool {
-	t.length.Target = style.Length
-	t.height.Target = style.Height
-	if still {
-		t.length.Value, t.length.Velocity, t.length.At = style.Length, 0, now
-		t.height.Value, t.height.Velocity, t.height.At = style.Height, 0, now
-		t.ink.snap(style.Ink, now)
-		return false
-	}
-	t.length.Advance(now)
-	t.height.Advance(now)
-	t.ink.advance(style.Ink, now)
-	return !t.length.Landed() || !t.height.Landed() || !t.ink.landed()
+// target heads the tooth for style. A target naming the style it already heads
+// for is left alone, so a repaint retargets nothing.
+func (t *tickMotion) target(style tickStyle) {
+	t.length.Set(style.Length)
+	t.height.Set(style.Height)
+	t.ink.target(style.Ink)
 }
 
-// inkMotion springs the four channels of the ink, not only its opacity.
-// Hovering changes both the host colour (marker → muted, heading → heading)
-// and the token fraction, and a channel-wise spring is what keeps the first
-// hovered frame from jumping to the new grey before the fade has begun.
+// shown is the tooth as it is drawn this frame.
+func (t *tickMotion) shown() tickStyle {
+	return tickStyle{Length: t.length.Peek(), Height: t.height.Peek(), Ink: t.ink.color()}
+}
+
+// watch reads the animated values, subscribing the caller so it runs again on
+// every frame they move: the rail's Effect uses it to repaint the comb.
+func (t *tickMotion) watch() {
+	t.length.Get()
+	t.height.Get()
+	t.ink.watch()
+}
+
+// inkMotion is the four channels of the ink, each on the house spring, not
+// only the opacity. Hovering changes both the host colour (marker → muted,
+// heading → heading) and the token fraction, and a channel-wise spring is what
+// keeps the first hovered frame from jumping to the new grey before the fade
+// has begun.
 type inkMotion struct {
-	r, g, b, a motion.Spring
+	r, g, b, a *ui.Animated
 }
 
-func newInkMotion(c mygostyle.Color, now time.Time) inkMotion {
+func newInkMotion(c mygostyle.Color) inkMotion {
 	return inkMotion{
-		r: motion.Spring{Value: float32(c.R), Target: float32(c.R), At: now},
-		g: motion.Spring{Value: float32(c.G), Target: float32(c.G), At: now},
-		b: motion.Spring{Value: float32(c.B), Target: float32(c.B), At: now},
-		a: motion.Spring{Value: float32(c.A), Target: float32(c.A), At: now},
+		r: ui.NewAnimated(float32(c.R), motion.HouseSpring),
+		g: ui.NewAnimated(float32(c.G), motion.HouseSpring),
+		b: ui.NewAnimated(float32(c.B), motion.HouseSpring),
+		a: ui.NewAnimated(float32(c.A), motion.HouseSpring),
 	}
 }
 
-func (m *inkMotion) snap(c mygostyle.Color, now time.Time) {
-	m.r.Value, m.r.Velocity, m.r.At, m.r.Target = float32(c.R), 0, now, float32(c.R)
-	m.g.Value, m.g.Velocity, m.g.At, m.g.Target = float32(c.G), 0, now, float32(c.G)
-	m.b.Value, m.b.Velocity, m.b.At, m.b.Target = float32(c.B), 0, now, float32(c.B)
-	m.a.Value, m.a.Velocity, m.a.At, m.a.Target = float32(c.A), 0, now, float32(c.A)
+func (m *inkMotion) target(c mygostyle.Color) {
+	m.r.Set(float32(c.R))
+	m.g.Set(float32(c.G))
+	m.b.Set(float32(c.B))
+	m.a.Set(float32(c.A))
 }
 
-func (m *inkMotion) advance(c mygostyle.Color, now time.Time) {
-	m.r.Target, m.g.Target, m.b.Target, m.a.Target = float32(c.R), float32(c.G), float32(c.B), float32(c.A)
-	m.r.Advance(now)
-	m.g.Advance(now)
-	m.b.Advance(now)
-	m.a.Advance(now)
-}
-
-func (m *inkMotion) landed() bool {
-	return m.r.Landed() && m.g.Landed() && m.b.Landed() && m.a.Landed()
+func (m *inkMotion) watch() {
+	m.r.Get()
+	m.g.Get()
+	m.b.Get()
+	m.a.Get()
 }
 
 func (m *inkMotion) color() mygostyle.Color {
 	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
 	return mygostyle.Color{
-		R: channel(m.r.Value),
-		G: channel(m.g.Value),
-		B: channel(m.b.Value),
-		A: alphaChannel(m.a.Value),
+		R: channel(m.r.Peek()),
+		G: channel(m.g.Peek()),
+		B: channel(m.b.Peek()),
+		A: alphaChannel(m.a.Peek()),
 	}
 }
 

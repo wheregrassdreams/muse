@@ -10,6 +10,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/editor/floattoolbar"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
 	"github.com/wheregrassdreams/tarn/internal/ui/icons"
+	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"image"
 	"image/color"
@@ -582,41 +583,39 @@ func TestHandleExitForDecidesFromTheRestingState(t *testing.T) {
 // starts from where the mark is, so re-entering a shrinking handle grows it
 // from its current size rather than snapping it shut and reopening.
 func TestHandleClockReversesFromTheGrowthItReached(t *testing.T) {
-	var clock HandleClock
 	const key = "row"
-	start := time.Unix(0, 0)
-	clock.Phase(key, HandleExpanded, start)
-	mid := start.Add(handleOpen / 2)
-	grown := clock.Growth(key, mid)
+	host := &clockHost{key: key}
+	tt := ui.NewTester(func() { host.HandleWake(key) }, 100, 100)
+	tt.Frame()
+
+	host.HandlePhase(key, HandleExpanded, time.Time{})
+	tt.Advance(motion.Fast.Duration / 2)
+	grown := host.HandleGrowth(key, time.Time{})
 	if grown <= 0 || grown >= 1 {
 		t.Fatalf("growth halfway open = %v, want between 0 and 1", grown)
 	}
 
-	since, from := clock.Phase(key, HandleRest, mid)
-	if !since.Equal(mid) || from != grown {
-		t.Fatalf("reversal started at %v from %v, want %v from %v", since, from, mid, grown)
+	move := host.HandlePhase(key, HandleRest, time.Time{})
+	if got := move.Peek(); got != grown {
+		t.Fatalf("growth the instant after reversing = %v, want the %v it had", got, grown)
 	}
-	if got := clock.Growth(key, mid); got != from {
-		t.Fatalf("growth the instant after reversing = %v, want the %v it had", got, from)
+	tt.Advance(motion.Reveal.Duration / 2)
+	turned := host.HandleGrowth(key, time.Time{})
+	if turned <= 0 || turned >= grown {
+		t.Fatalf("growth halfway back = %v, want between 0 and %v", turned, grown)
 	}
-
-	turnedAt := mid.Add(handleClose / 2)
-	turned := clock.Growth(key, turnedAt)
-	if turned <= 0 || turned >= from {
-		t.Fatalf("growth halfway back = %v, want between 0 and %v", turned, from)
-	}
-	if _, again := clock.Phase(key, HandleExpanded, turnedAt); again != turned {
-		t.Fatalf("re-entering mid-shrink starts from %v, want the %v on screen", again, turned)
+	if again := host.HandlePhase(key, HandleExpanded, time.Time{}); again.Peek() != turned {
+		t.Fatalf("re-entering mid-shrink starts from %v, want the %v on screen", again.Peek(), turned)
 	}
 }
 
-// clockHost keeps the real HandleClock so a frame strip can watch the
-// animation the editor would run, with the tester's clock in place of
-// Context.Now.
+// clockHost keeps the handle values the editor would, so a frame strip can
+// watch the animation the editor runs, with the tester's clock in place of the
+// window's.
 type clockHost struct {
-	frame Frame
-	clock HandleClock
-	key   string
+	frame   Frame
+	handles map[string]*ui.Animated
+	key     string
 	// grow and target are the row handle's state in the last built frame.
 	grow   float32
 	target HandleTarget
@@ -629,20 +628,46 @@ func (*clockHost) Focus()                                                {}
 func (*clockHost) MenuScroll(int, ui.Rect, ui.Rect, ui.ScrollEvent) bool { return false }
 func (*clockHost) MenuHover(int, ui.Rect, ui.Rect, float32, float32)     {}
 
-func (h *clockHost) HandleGrowth(key string, now time.Time) float32 {
-	return h.clock.Growth(key, now)
+func (h *clockHost) HandleWake(key string) {
+	if h.handles == nil {
+		h.handles = make(map[string]*ui.Animated)
+	}
+	from := float32(0)
+	if old := h.handles[key]; old != nil {
+		from = old.Peek()
+	}
+	h.handles[key] = ui.NewAnimated(from, motion.Fast)
 }
 
-func (h *clockHost) HandlePhase(key string, target HandleTarget, now time.Time) (time.Time, float32) {
+func (h *clockHost) HandleGrowth(key string, _ time.Time) float32 {
+	if anim := h.handles[key]; anim != nil {
+		return anim.Peek()
+	}
+	return 0
+}
+
+func (h *clockHost) HandlePhase(key string, target HandleTarget, _ time.Time) HandleMotion {
 	if key == h.key {
 		h.target = target
 	}
-	return h.clock.Phase(key, target, now)
+	if target == HandleHidden {
+		delete(h.handles, key)
+		return FixedMotion(0)
+	}
+	anim := h.handles[key]
+	if anim == nil {
+		return FixedMotion(target.Growth())
+	}
+	if anim.Target() != target.Growth() {
+		anim.Animate(target.Growth(), target.Animation())
+	}
+	return AnimatedMotion(anim)
 }
 
-// ToolbarPhase reports the toolbar already where it is going: the clock tests
-// below are about the handles.
-func (*clockHost) ToolbarPhase(string, ui.Rect, bool, floattoolbar.Model, time.Time, bool) (ui.Rect, float32, bool) {
+// ToolbarPrepare and ToolbarPhase are nothing here: the clock tests below are
+// about the handles.
+func (*clockHost) ToolbarPrepare() {}
+func (*clockHost) ToolbarPhase(string, ui.Rect, bool, floattoolbar.Model, bool) (ui.Rect, float32, bool) {
 	return ui.Rect{}, 0, false
 }
 
@@ -716,12 +741,18 @@ func sampleHandleLeave(t *testing.T, name string, x, y float32, at ui.Point) []i
 	host.key = handlePhaseKey(host.frame.ScopeID, 3, tablemodel.Rows, 0)
 	component := New(host)
 	pointer := previewPoint(140, 160)
+	// The pointer is part of the chrome's frame, so a move rebuilds the pass:
+	// the resting state each handle reads is the pointer's cell, not the one
+	// it had when the view was first made.
+	rev := ui.NewSignal(uint64(0))
+	refresh := func() { rev.Set(rev.Peek() + 1) }
 	tt := ui.NewTester(func() {
-		c := ui.Current()
-		// TODO(mygo 1.0): .Background(theme.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Themed(theme).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Background)).Children(func() {
-			component.SelectionHandles(previewViewport, pointer, host.frame, 16, theme.Accent, false)
-			host.grow = host.clock.Growth(host.key, c.Now())
+		ui.Dynamic(func() {
+			rev.Get()
+			// TODO(mygo 1.0): .Background(theme.Background) became an attribute of a style made once, as the view runs once: if it changes, give it a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Themed(theme).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Background)).Children(func() {
+				component.SelectionHandles(previewViewport, pointer, host.frame, 16, theme.Accent, false)
+			})
 		})
 	}, 900, 400)
 	tt.SetScale(2)
@@ -730,6 +761,7 @@ func sampleHandleLeave(t *testing.T, name string, x, y float32, at ui.Point) []i
 	tt.MoveTo(ui.Point{X: 140, Y: 160})
 	tt.Frame()
 	tt.Advance(200 * time.Millisecond)
+	host.grow = host.HandleGrowth(host.key, time.Time{})
 	if host.grow != 1 {
 		t.Fatalf("the handle did not reach its plate: grow = %v", host.grow)
 	}
@@ -741,9 +773,11 @@ func sampleHandleLeave(t *testing.T, name string, x, y float32, at ui.Point) []i
 	// Leave: the frame that chooses the transition, then five samples.
 	tt.MoveTo(ui.Point{X: x, Y: y})
 	pointer = at
+	refresh()
 	tt.Frame()
 	record := func(label string) {
 		img := tt.Image()
+		host.grow = host.HandleGrowth(host.key, time.Time{})
 		frames = append(frames, cropFrame(img, scaledRect(handleFrameStrip, 2)))
 		span := blueSpan(img, 140, 146, 174)
 		spans = append(spans, span)
@@ -1544,19 +1578,24 @@ func (h *testHost) InsertMark(int) (tablemodel.Axis, int, bool) {
 // ClearInsertMark spends the pair.
 func (h *testHost) ClearInsertMark() { h.mark = false }
 
+// HandleWake makes no value: this host draws every handle where it is.
+func (*testHost) HandleWake(string) {}
+
 // HandleGrowth reports a handle that has never opened: the pixel tests assert
 // what a handle paints, not how long it takes to get there.
 func (*testHost) HandleGrowth(string, time.Time) float32 { return 0 }
 
 // HandlePhase reports every phase as already reached, at the shape its target
 // names.
-func (*testHost) HandlePhase(_ string, target HandleTarget, _ time.Time) (time.Time, float32) {
-	return time.Time{}, target.growth()
+func (*testHost) HandlePhase(_ string, target HandleTarget, _ time.Time) HandleMotion {
+	return FixedMotion(target.Growth())
 }
 
-// ToolbarPhase reports the toolbar already where it is going, fully veiled
-// when shown: the pixel tests assert what a bar paints, not how it travels.
-func (*testHost) ToolbarPhase(key string, target ui.Rect, shown bool, bar floattoolbar.Model, _ time.Time, _ bool) (ui.Rect, float32, bool) {
+// ToolbarPrepare makes no values, and ToolbarPhase reports the toolbar already
+// where it is going, fully veiled when shown: the pixel tests assert what a bar
+// paints, not how it travels.
+func (*testHost) ToolbarPrepare() {}
+func (*testHost) ToolbarPhase(key string, target ui.Rect, shown bool, bar floattoolbar.Model, _ bool) (ui.Rect, float32, bool) {
 	if shown {
 		return target, 1, false
 	}

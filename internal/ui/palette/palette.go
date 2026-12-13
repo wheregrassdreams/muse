@@ -80,7 +80,7 @@ type Shell struct {
 func Render(s Shell) {
 	c := ui.Current()
 	t := c.Theme()
-	selected := clamp(s.Selected, s.RowCount)
+	selected := NewList(s.RowCount, s.Selected).Selected()
 	ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGBA(0, 0, 0, ScrimAlpha))).Children(func() {
 		ui.Column().Style(style.Width(Width), style.Margin(topMargin, style.AutoMargin, 0, style.AutoMargin), style.Radius(cardRadius), style.Background(style.Palette.
 			Background), style.BorderWidth(1), style.BorderColor(style.Palette.
@@ -139,11 +139,4 @@ func Render(s Shell) {
 			})
 		})
 	})
-}
-
-func clamp(index, count int) int {
-	if count <= 0 {
-		return 0
-	}
-	return max(0, min(index, count-1))
 }

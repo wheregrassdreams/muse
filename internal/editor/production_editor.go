@@ -420,7 +420,10 @@ type Editor struct {
 	// selection leaves its table; anchor/caret alone cannot encode a rectangle.
 	tableDocumentRegion *tableSelection
 	tableVirtualEdit    *tableVirtualEditState
-	tableHandleClock    tableui.HandleClock
+	// tableHandles is each table handle's growth, keyed by its phase key. The
+	// values are made when the pointer arrives, on the window's frame clock,
+	// so the strip-to-plate travel is mygo's, not a clock of the editor's.
+	tableHandles        map[string]*ui.Animated
 	tableHandleSettleAt time.Time
 	tableHandleDrag     *tableHandleDrag
 	// tableToolbarClock and tableToolbarBar are the axis toolbar's host-side

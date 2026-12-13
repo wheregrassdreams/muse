@@ -2,7 +2,6 @@ package workspace
 
 import (
 	"strings"
-	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -87,9 +86,9 @@ const (
 	// The pane arrives; it does not appear. The first frame is already a
 	// visible surface, a fifth smaller than it will be, and the last frame is
 	// the full pane. The close is the same route backwards, and its fade runs
-	// to zero so the surface does not cut out at partial opacity.
-	surfaceOpenDuration  = 180 * time.Millisecond
-	surfaceCloseDuration = 170 * time.Millisecond
+	// to zero so the surface does not cut out at partial opacity. The
+	// durations and easing are the shared motion tokens: Reveal opens and
+	// Scroll closes.
 	surfaceOpenScale     = 0.98
 	surfaceOpenOpacity   = 0.72
 	surfaceBackdropDark  = 0.14
@@ -100,20 +99,15 @@ const (
 // resting place, to the scale and opacity it is painted at. The open starts
 // at a visible alpha and a 0.98 scale, never at zero: the surface is already
 // there in the first frame, arriving. The close is the reverse route, but its
-// opacity ends at zero so it can leave.
+// opacity ends at zero so it can leave. The easing is the animated value's,
+// so the mapping itself is linear in p.
 func surfacePose(p float32, closing bool) (scale, opacity float32) {
 	p = clamp01(p)
+	scale = surfaceOpenScale + (1-surfaceOpenScale)*p
 	if closing {
-		e := easeOutCubic(1 - p)
-		return 1 - (1-surfaceOpenScale)*e, 1 - e
+		return scale, p
 	}
-	e := easeOutCubic(p)
-	return surfaceOpenScale + (1-surfaceOpenScale)*e, surfaceOpenOpacity + (1-surfaceOpenOpacity)*e
-}
-
-func easeOutCubic(p float32) float32 {
-	inv := 1 - clamp01(p)
-	return 1 - inv*inv*inv
+	return scale, surfaceOpenOpacity + (1-surfaceOpenOpacity)*p
 }
 
 func clamp01(v float32) float32 {

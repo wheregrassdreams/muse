@@ -224,6 +224,7 @@ func (a *App) endWindowSession(session *windowSession) {
 	if a == nil || session == nil {
 		return
 	}
+	a.forgetStrip(session)
 	if a.windowing.focused == session {
 		a.windowing.focused = nil
 	}

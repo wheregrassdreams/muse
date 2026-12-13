@@ -87,6 +87,51 @@ func lastAction(t *testing.T, actions []Action) Action {
 	return actions[len(actions)-1]
 }
 
+// TestQuickOpenKeepsControlNavigation pins that sharing the key map did not
+// hand Quick Open the command palette's arrows: Ctrl-N/Ctrl-P move it, and a
+// step past either end keeps the row and still consumes the key.
+func TestQuickOpenKeepsControlNavigation(t *testing.T) {
+	state := state{Open: true}
+	var actions []Action
+	tester := ui.NewTester(func() {
+		Render(ViewModel{State: state, Rows: testRows{
+			{Path: "/a.md", Title: "A"},
+			{Path: "/b.md", Title: "B"},
+		}}, func(action Action) {
+			actions = append(actions, action)
+			if action.Kind == MoveSelection {
+				state.Selected = action.Index
+			}
+		})
+	}, 800, 600)
+	tester.Frame()
+	tester.Key(0, ui.KeyDown)
+	tester.Frame()
+	if len(actions) != 0 {
+		t.Fatalf("Down moved Quick Open: %+v", actions)
+	}
+	tester.Key(0, ui.KeyUp)
+	tester.Frame()
+	if len(actions) != 0 {
+		t.Fatalf("Up moved Quick Open: %+v", actions)
+	}
+	tester.Key(ui.Ctrl, ui.KeyP)
+	tester.Frame()
+	if got := lastAction(t, actions); got.Kind != MoveSelection || got.Index != 0 {
+		t.Fatalf("Ctrl-P action = %+v, want move-selection index 0", got)
+	}
+	tester.Key(ui.Ctrl, ui.KeyN)
+	tester.Frame()
+	if got := lastAction(t, actions); got.Kind != MoveSelection || got.Index != 1 {
+		t.Fatalf("Ctrl-N action = %+v, want move-selection index 1", got)
+	}
+	tester.Key(ui.Ctrl, ui.KeyN)
+	tester.Frame()
+	if got := lastAction(t, actions); got.Kind != MoveSelection || got.Index != 1 {
+		t.Fatalf("Ctrl-N at the last row = %+v, want move-selection index 1", got)
+	}
+}
+
 // TestSelectedRowWearsTheRowToken pins the one row-selection paint: the
 // selected row is theme.RowSelected composited over the panel, never a blue of
 // its own, and a hovered row is the shared row hover, a step lighter.

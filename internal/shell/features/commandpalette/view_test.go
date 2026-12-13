@@ -128,6 +128,41 @@ func TestSelectedCommandWearsTheRowToken(t *testing.T) {
 	}
 }
 
+// TestCommandPaletteKeepsArrowNavigation pins that sharing the key map did not
+// hand the command palette Quick Open's Ctrl-N/Ctrl-P: arrows move it, and a
+// move past either end dispatches nothing.
+func TestCommandPaletteKeepsArrowNavigation(t *testing.T) {
+	var actions []Action
+	tester := ui.NewTester(func() {
+		Render(ViewModel{Commands: []Command{
+			{ID: "open", Name: "Open File"},
+			{ID: "save", Name: "Save Note"},
+		}}, func(action Action) { actions = append(actions, action) })
+	}, 800, 600)
+	tester.Frame()
+	tester.Key(ui.Ctrl, ui.KeyN)
+	tester.Frame()
+	if len(actions) != 0 {
+		t.Fatalf("Ctrl-N moved the command palette: %+v", actions)
+	}
+	tester.Key(0, ui.KeyUp)
+	tester.Frame()
+	if len(actions) != 0 {
+		t.Fatalf("Up on the first row dispatched %+v", actions)
+	}
+	tester.Key(0, ui.KeyDown)
+	tester.Key(0, ui.KeyDown)
+	tester.Frame()
+	if len(actions) != 2 {
+		t.Fatalf("repeated Down dispatched %+v, want two moves", actions)
+	}
+	for _, got := range actions {
+		if got.Kind != MoveSelection || got.Index != 1 {
+			t.Fatalf("Down action = %+v, want move-selection index 1", got)
+		}
+	}
+}
+
 // pixel reads a rendered pixel as a theme colour.
 func pixel(img *image.RGBA, x, y int) s.Color {
 	c := img.RGBAAt(x, y)

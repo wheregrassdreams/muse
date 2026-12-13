@@ -314,7 +314,8 @@ func (a *App) syncNativeNoteCommands() {
 
 // shownDocumentIsImage reports whether the document app-wide commands act on
 // is a picture: the focused window's pane when a window has the keyboard, else
-// the workspace's shown pane.
+// the workspace's shown pane. A picture is a pane document like a note, so
+// both answers come from the pane's own path.
 func (a *App) shownDocumentIsImage() bool {
 	if a == nil {
 		return false
@@ -322,8 +323,5 @@ func (a *App) shownDocumentIsImage() bool {
 	if a.windowing.focused != nil && a.windowing.focused.Pane != "" {
 		return a.imagePanePath(a.windowing.focused.Pane) != ""
 	}
-	if a.imagePanePath(a.focusedPane()) != "" {
-		return true
-	}
-	return a.focusedPaneImageOpen()
+	return a.imagePanePath(a.focusedPane()) != ""
 }

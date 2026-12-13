@@ -16,7 +16,6 @@ import (
 	propertypanel "github.com/wheregrassdreams/tarn/internal/shell/features/properties"
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/sidebar"
-	tabsui "github.com/wheregrassdreams/tarn/internal/shell/features/tabstriplegacy"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/vaulthome"
 	"github.com/wheregrassdreams/tarn/internal/shell/layout"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
@@ -92,18 +91,7 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 		},
 		RenderChromeSlots: a.renderChromeSlots,
 		RenderTabs: func() {
-			if a.tabsRev == nil {
-				ui.DynamicOn(func() uint64 { return a.tabsRev.Get() }, func(uint64) {
-					a.renderTabsBarFor(session)
-				})
-				return
-			}
-			ui.DynamicOn(func() uint64 { return a.tabsRev.Get() }, func(uint64) {
-				a.renderTabsBarFor(session)
-			})
-		},
-		DrawEditorJoin: func(surface ui.Element, pageInset float32, page s.Color, radius float32) {
-			a.tabs.join.Paint(surface, pageInset, page, radius)
+			a.renderTabsBarFor(session)
 		},
 		RenderEditorHeader: func() {},
 		RenderInspector:    func() { a.features.properties.RenderSidebar() },
@@ -564,10 +552,6 @@ func (a *App) renderWindow(session *windowSession) {
 	if session == nil {
 		a.fitPanelWidth()
 	}
-	// The strip fills the join while it draws; the editor surface reads it
-	// later in this same frame. A window that draws no joined strip leaves it
-	// empty rather than inheriting the last frame's.
-	a.tabs.join = tabsui.Join{}
 	// The document's chrome layer opens before anything in the window builds,
 	// so every menu, popover and tooltip opened later paints above the whole
 	// zlayers ladder; its own children are ordered by that ladder.

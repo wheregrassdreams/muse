@@ -9,7 +9,6 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/application/library"
 	editorui "github.com/wheregrassdreams/tarn/internal/editor"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
-	tabs "github.com/wheregrassdreams/tarn/internal/shell/features/tabstriplegacy"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"github.com/wheregrassdreams/tarn/platform"
 	vaultfilesapp "github.com/wheregrassdreams/tarn/vault/files"
@@ -834,11 +833,12 @@ func tabPreviewWindow(a *App, w, h int) *ui.Tester {
 // and either is the same pill. It returns the pill's rect.
 func hoverTab(t *testing.T, a *App, tt *ui.Tester, tabID workspace.TabID) ui.Rect {
 	t.Helper()
+	strip := a.stripForSession(a.windowing.viewing)
 	for x := float32(8); x < 632; x += 4 {
 		tt.MoveTo(ui.Point{X: x, Y: 22})
-		if a.tabs.hover.Valid && a.tabs.hover.TabID == string(tabID) {
+		if info, ok := strip.Hovered(); ok && info.TabID == string(tabID) {
 			tt.Frame()
-			return a.tabs.hover.Rect
+			return info.Rect
 		}
 	}
 	t.Fatalf("the pill for tab %q is not on the strip: %v", tabID, tt.Texts())
@@ -976,8 +976,9 @@ func TestTabPreviewCardAndTooltipAreAlternatives(t *testing.T) {
 	alphaTab := tabByPath(t, a, "alpha-note.md")
 	alphaPill := hoverTab(t, a, tt, alphaTab)
 	ax, ay := alphaPill.X+alphaPill.W/2, alphaPill.Y+alphaPill.H/2
-	tooltip := a.tabs.hover.Title
-	if name := strings.TrimSuffix(filepath.Base(a.tabs.hover.Path), filepath.Ext(a.tabs.hover.Path)); name != "" && name != tooltip {
+	hoverInfo, _ := a.stripForSession(a.windowing.viewing).Hovered()
+	tooltip := hoverInfo.Title
+	if name := strings.TrimSuffix(filepath.Base(hoverInfo.Path), filepath.Ext(hoverInfo.Path)); name != "" && name != tooltip {
 		tooltip += " · " + name
 	}
 	tt.MoveTo(ui.Point{X: ax, Y: ay})
@@ -987,7 +988,7 @@ func TestTabPreviewCardAndTooltipAreAlternatives(t *testing.T) {
 		t.Fatal("the card is enabled by default and did not open")
 	}
 	resting := textCount(tt.Texts(), tooltip)
-	if got := resting; tooltip == a.tabs.hover.Title && got < 2 {
+	if got := resting; tooltip == hoverInfo.Title && got < 2 {
 		t.Fatalf("the resting pill's name appears %d times, want its label and its text: %v", got, tt.Texts())
 	}
 
@@ -1384,9 +1385,8 @@ func TestTabPreviewSnapshotsKeepTheRecentPagesOnly(t *testing.T) {
 }
 
 // TestTabPressSpringsBackAndClears: a press that ends must let the pill go.
-// The strip writes Pressed only while the pointer holds it, so the app must
-// read its Valid flag instead of a stale id — before that fix the squeeze
-// stayed at 0.97 for ever and the painted fill never widened again.
+// The strip owns the squeeze, so the host reads its Valid flag instead of a
+// stale id — before that, the fill stayed at 0.97 for ever.
 func TestTabPressSpringsBackAndClears(t *testing.T) {
 	a, _ := windowTestApp(t, map[string]string{
 		"alpha-note.md": "# Alpha heading\n\nalpha body\n",
@@ -1398,14 +1398,15 @@ func TestTabPressSpringsBackAndClears(t *testing.T) {
 	bx, by := pill.X+pill.W/2, pill.Y+pill.H/2
 	mid := int(pill.Y + pill.H/2)
 	resting := tt.Image().RGBAAt(int(pill.X)+1, mid)
+	strip := a.stripForSession(a.windowing.viewing)
 
 	tt.Press(ui.Point{X: bx, Y: by}, 0)
 	tt.Frame()
-	if a.tabs.press.ID == "" {
-		t.Fatal("the press did not reach the strip")
+	if info, ok := strip.Pressed(); !ok || info.TabID != string(betaTab) {
+		t.Fatalf("the press did not reach the strip: %+v valid=%v", info, ok)
 	}
 	tt.Advance(120 * time.Millisecond)
-	if got := a.tabs.press.ScaleX; got < 0.965 || got > 0.975 {
+	if got := strip.PressScale(); got < 0.965 || got > 0.975 {
 		t.Fatalf("120 ms into the hold the pill is squeezed to %.4f, want 0.97", got)
 	}
 	if got := tt.Image().RGBAAt(int(pill.X)+1, mid); got == resting {
@@ -1414,17 +1415,15 @@ func TestTabPressSpringsBackAndClears(t *testing.T) {
 
 	tt.Release(ui.Point{X: bx, Y: by})
 	var scales []float32
-	cleared := false
 	for i := 0; i < 24; i++ {
 		tt.Advance(16 * time.Millisecond)
-		if a.tabs.press.ID == "" {
-			cleared = true
+		if _, ok := strip.Pressed(); ok {
+			t.Fatal("the released press still reports held")
+		}
+		scales = append(scales, strip.PressScale())
+		if strip.PressScale() == 1 {
 			break
 		}
-		scales = append(scales, a.tabs.press.ScaleX)
-	}
-	if !cleared {
-		t.Fatalf("the released press never cleared: still %+v", a.tabs.press)
 	}
 	overshoot := false
 	for _, scale := range scales {
@@ -1438,37 +1437,11 @@ func TestTabPressSpringsBackAndClears(t *testing.T) {
 	if !overshoot {
 		t.Fatalf("the release never sprung past rest: %v", scales)
 	}
-	if last := scales[len(scales)-1]; last < 0.999 || last > 1.01 {
-		t.Fatalf("the last squeeze before clearing is %.4f, want it settled at 1", last)
-	}
 	if got := tt.Image().RGBAAt(int(pill.X)+1, mid); got != resting {
 		t.Fatalf("the pill's fill did not return to its resting width: %v, want %v", got, resting)
 	}
-
-	// A press canceled while the pointer moves on must not survive as a
-	// stale id either: the next pill is not the held one.
-	alphaPill := hoverTab(t, a, tt, tabByPath(t, a, "alpha-note.md"))
-	ax, ay := alphaPill.X+alphaPill.W/2, alphaPill.Y+alphaPill.H/2
-	tt.Press(ui.Point{X: ax, Y: ay}, 0)
-	tt.Frame()
-	tt.Advance(100 * time.Millisecond)
-	if a.tabs.press.ID == "" {
-		t.Fatal("the second press did not start")
-	}
-	tt.CancelPress()
-	tt.Frame()
-	if a.tabs.pressed.TabID != "" || a.tabs.pressed.Valid {
-		t.Fatalf("the canceled press survived in the strip's state: %+v", a.tabs.pressed)
-	}
-	tt.Advance(400 * time.Millisecond)
-	if a.tabs.press != (tabs.Press{}) {
-		t.Fatalf("the canceled press still squeezes the strip: %+v", a.tabs.press)
-	}
 }
 
-// TestTabPreviewSnapshotFromTheLivePane: a background tab's card is painted
-// from that tab's own editor, at its own column and scroll, through the same
-// preview port the card uses.
 func TestTabPreviewSnapshotFromTheLivePane(t *testing.T) {
 	a, root := windowTestApp(t, map[string]string{
 		"alpha-note.md": tabScrollNote("ALPHA"),

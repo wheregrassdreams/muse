@@ -7,10 +7,9 @@ import (
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/i18n"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
-	imagepageui "github.com/wheregrassdreams/tarn/internal/shell/features/imagepage"
+	propertypanel "github.com/wheregrassdreams/tarn/internal/shell/features/properties"
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
-	"github.com/wheregrassdreams/tarn/internal/shell/features/tabstrip"
-	tabs "github.com/wheregrassdreams/tarn/internal/shell/features/tabstriplegacy"
+	tabs "github.com/wheregrassdreams/tarn/internal/shell/features/tabstrip"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
 	hostingui "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
@@ -41,159 +40,63 @@ func (a *App) renderTabsBarFor(session *windowSession) {
 	home := a.home.visible && session == nil
 	flat := a.panelState.flat && !home
 	strip := flat && !a.panelState.tabsInside
-	mode := tabs.Card
-	style := tabs.Floating
+	mode := tabs.ModeCard
+	style := tabs.StyleFloating
 	switch {
 	case strip:
-		mode, style = tabs.Strip, tabs.Chrome
+		mode, style = tabs.ModeStrip, tabs.StyleChrome
 	case flat:
-		mode, style = tabs.Flat, tabs.Inline
+		mode, style = tabs.ModeFlat, tabs.StyleInline
 	case a.panelState.tabsInside:
-		style = tabs.Inline
+		style = tabs.StyleInline
 	}
-	tabsState := a.workspace.state
-	if a.tabsView != nil {
-		tabsState = a.tabsView.Snapshot()
-	}
-	activeID := tabsState.ActiveTab
+	activeID := string(a.workspace.state.ActiveTab)
 	if session != nil {
-		activeID = session.Tab
-	}
-	dirty := false
-	if !home && activeID != "" {
-		dirty = a.documentSnapshotFor(session).Dirty
+		activeID = string(session.Tab)
 	}
 	history := a.historyFor(session)
-	model := tabs.ViewModel{
-		Mode: mode, Style: style, HomeActive: home,
+
+	bar := a.stripFor(session, c)
+	if entry := a.strips[c]; entry != nil {
+		entry.dark = c.Theme().Dark
+	}
+	bar.SetMode(mode)
+	bar.SetStyle(style)
+	bar.SetChrome(tabs.Chrome{
+		HomeActive: home,
 		// Style experiment: the strip is tabs only. Home stays a rail
 		// destination, so the pill no longer takes the first slot.
-		ShowHome: false, ShowHistory: flat && a.panelState.tabsInside,
-		CanBack:    history != nil && history.CanMove(-1),
-		CanForward: history != nil && history.CanMove(1),
-		ShowInfo:   flat && a.panelState.tabsInside, ShowMore: flat && a.panelState.tabsInside,
-		Scroll: a.tabs.scroll,
-		Drag:   &a.tabs.drag,
-		// The strip's own motion memory rides with the reorder state, which
-		// this window already hands it every frame.
-		Motion:  &a.tabs.drag.Motion,
-		Press:   &a.tabs.press,
-		Pressed: &a.tabs.pressed,
-		Hover:   &a.tabs.hover,
-		Join:    &a.tabs.join,
-		// The card and the tooltip are two channels for the same answer, so
-		// only the one the user chose shows: no tip while the card is enabled.
-		HideTooltip: a.tabPreviewCardEnabled(),
-		// Window controls drawn by the platform sit outside the strip; the bar
-		// must not pad a second time next to them.
-		RightInset: c.TitleBar().Get().Right,
+		ShowHome:    false,
+		ShowHistory: flat && a.panelState.tabsInside,
+		CanBack:     history != nil && history.CanMove(-1),
+		CanForward:  history != nil && history.CanMove(1),
+		ShowInfo:    flat && a.panelState.tabsInside,
+		ShowMore:    flat && a.panelState.tabsInside,
+	})
+	bar.SetTabs(a.projectStripTabs(session, c.Theme().Dark))
+	if flat && a.panelState.tabsInside {
+		bar.SetMenu(a.tabMoreItems(workspace.TabID(activeID)))
+	} else {
+		bar.SetMenu(nil)
 	}
 	switch style {
-	case tabs.Chrome:
-		model.Surface = theme.Chrome(c.Theme().Dark)
-	case tabs.Inline:
-		model.Surface = theme.Paper(c.Theme().Dark)
+	case tabs.StyleChrome:
+		bar.SetSurface(theme.Chrome(c.Theme().Dark))
+	case tabs.StyleInline:
+		bar.SetSurface(theme.Paper(c.Theme().Dark))
 	default:
-		model.Surface = theme.Canvas(c.Theme().Dark)
+		bar.SetSurface(theme.Canvas(c.Theme().Dark))
 	}
-	for _, tab := range tabsState.Tabs {
-		path, absolute := "", ""
-		if panes := tab.Panes(); len(panes) > 0 {
-			absolute = panes[0].Document.Path
-			if relative, ok := a.vaultRelativePath(absolute); ok {
-				path = relative
-			}
-		}
-		var thumb *ui.Bitmap
-		// The registered type answers both questions: its ID labels the tab,
-		// and IsMedia says whether the body is the file's own content rather
-		// than the editor's. The strip must not re-derive that from the
-		// surface field, or a type that changes how it opens would still draw
-		// an image tab.
-		typeID, isImage := tabTypeFacts(absolute)
-		if isImage {
-			thumb = a.thumbnailFor(absolute)
-		}
-		model.Tabs = append(model.Tabs, tabs.Tab{
-			ID: string(tab.ID), Title: a.tabTitle(tab),
-			Active: !home && tab.ID == activeID,
-			Dirty:  dirty && tab.ID == activeID,
-			Path:   path, Type: typeID, Image: isImage, Thumbnail: thumb,
-		})
-	}
-	if flat && a.panelState.tabsInside {
-		model.MoreItems = a.tabMoreItems(activeID)
-	}
-	// The strip fills Hover and Pressed while it draws; clear them whole, so a
-	// pill that stopped hovering or a press that ended cannot survive as a
-	// stale id after the frame that reported it.
-	a.tabs.hover, a.tabs.pressed = tabs.Hover{}, tabs.Pressed{}
-	tabs.Render(model, func(action tabs.Action) {
-		switch action.Kind {
-		case tabs.Activate:
-			// The click speaks for the pill: a card describing where it goes
-			// would arrive after the jump it describes.
-			a.tabs.preview.muted = action.TabID
-			a.tabs.preview.mutedSeen = c.Now()
-			// A click on a pill moves that window's tab, not the shared
-			// workspace's: the source window keeps the tab it was showing.
-			if session != nil {
-				a.showSessionTab(session, workspace.TabID(action.TabID))
-				return
-			}
-			a.activateTab(workspace.TabID(action.TabID))
-		case tabs.Close:
-			a.closeTab(workspace.TabID(action.TabID))
-		case tabs.CloseOthers:
-			a.closeOtherTabs(workspace.TabID(action.TabID))
-		case tabs.CopyPath:
-			a.copyVaultPath(action.Path)
-		case tabs.CopyLink:
-			a.copyVaultLink(action.Path, action.Label)
-		case tabs.Reveal:
-			a.revealInSidebar(action.Path)
-		case tabs.MoveTab:
-			if a.workspace.session == nil {
-				return
-			}
-			if err := a.workspace.session.MoveTab(workspace.TabID(action.TabID), action.Index); err != nil {
-				return
-			}
-			a.workspace.state = a.workspace.session.Snapshot()
-			a.persistWorkspace(a.workspace.state)
-			a.invalidate()
-		case tabs.OpenPath:
-			if absolute, ok := a.absoluteVaultPath(action.Path); ok {
-				a.openNoteInTab(absolute)
-			}
-		case tabs.OpenInNewWindow:
-			// The pill stays in this strip and the note opens in a window of
-			// its own: the same workspace, viewed twice.
-			a.openTabWindow(workspace.TabID(action.TabID), action.Path)
-		case tabs.New:
-			if a.root != "" {
-				a.newFileIn(a.activeDirectory())
-			} else {
-				a.newDoc()
-			}
-		case tabs.Home:
-			a.showHome()
-		case tabs.Back:
-			a.withSession(session, func() { a.navigateDocumentHistory(-1) })
-		case tabs.Forward:
-			a.withSession(session, func() { a.navigateDocumentHistory(1) })
-		case tabs.Info:
-			a.withSession(session, func() {
-				a.dispatchEditorHeader(noteeditor.HeaderAction{Kind: noteeditor.HeaderOpenProperties})
-			})
-		case tabs.More:
-			a.withSession(session, func() { a.dispatchTabMore(action.ItemID, activeID) })
-		}
-	})
-	// The card lives after the strip so it can sit over the page below it, and
-	// follows the hover the strip reported while drawing.
-	a.updateTabPress()
-	a.updateTabPreview()
+	// Window controls drawn by the platform sit outside the strip; the bar
+	// must not pad a second time next to them.
+	bar.SetRightInset(c.TitleBar().Get().Right)
+	// The card and the tooltip are two channels for the same answer, so only
+	// the one the user chose shows: no tip while the card is enabled.
+	bar.SetHideTooltip(a.tabPreviewCardEnabled())
+	bar.View()
+
+	hover, _ := bar.Hovered()
+	a.updateTabPreview(hover)
 	ui.Overlay(func() { a.renderTabPreview() })
 }
 
@@ -327,7 +230,7 @@ func (a *App) openNoteInTab(path string) {
 	}
 	a.pruneEmptyTabs()
 	a.refreshWorkspace()
-	defer a.refreshTabs()
+	defer a.syncTabStrips()
 	if a.editorVisible != nil {
 		a.editorVisible.Set(true)
 	}
@@ -376,6 +279,14 @@ func (a *App) openNoteInTab(path string) {
 // whose pane is the image document. Opening the same path twice therefore
 // focuses the first tab rather than duplicating it.
 func (a *App) openImageInTab(path string) {
+	a.openImageInTabRecording(path, true)
+}
+
+// openImageInTabRecording is openImageInTab with the history push made
+// optional: a caller that restores a place rather than navigating (the
+// assistant's explicit image effect with record=false) still opens the tab but
+// does not record a new entry.
+func (a *App) openImageInTabRecording(path string, record bool) {
 	if a == nil || strings.TrimSpace(path) == "" {
 		return
 	}
@@ -385,7 +296,9 @@ func (a *App) openImageInTab(path string) {
 	if tabID, paneID, ok := a.tabForPath(path); ok {
 		a.activateTabPane(tabID, paneID)
 		a.sidebar.selectedPath = path
-		a.recordNavigation(path)
+		if record {
+			a.recordNavigation(path)
+		}
 		a.invalidate()
 		return
 	}
@@ -393,10 +306,10 @@ func (a *App) openImageInTab(path string) {
 		return
 	}
 	if a.activePaneIsBlank() {
-		a.openInFocusedPane(path)
+		a.openInFocusedPaneRecording(path, record)
 		return
 	}
-	a.createTabForPath(path)
+	a.createTabForPathRecording(path, record)
 }
 
 // activePaneIsBlank reports whether the workspace still shows its scratch
@@ -451,6 +364,13 @@ func sameDocumentPath(left, right string) bool {
 }
 
 func (a *App) createTabForPath(path string) {
+	a.createTabForPathRecording(path, true)
+}
+
+// createTabForPathRecording is createTabForPath with the history push made
+// optional. Capturing the outgoing document's place still happens: whichever
+// entry the reader leaves, it must keep where it was left.
+func (a *App) createTabForPathRecording(path string, record bool) {
 	if a == nil || a.workspace.session == nil || a.workspace.host == nil {
 		return
 	}
@@ -479,7 +399,9 @@ func (a *App) createTabForPath(path string) {
 	}
 	a.sidebar.selectedPath = path
 	a.home.visible = false
-	a.recordNavigation(path)
+	if record {
+		a.recordNavigation(path)
+	}
 	a.configureActiveNote(0)
 	a.queueLinkIndexSnapshot()
 	a.persistWorkspace(a.workspace.state)
@@ -522,7 +444,7 @@ func (a *App) activateTab(tabID workspace.TabID) {
 	}
 	a.restoreActiveTab()
 	a.refreshWorkspace()
-	a.refreshTabs()
+	a.syncTabStrips()
 }
 
 // frameSession is the auxiliary window whose frame is being dispatched for,
@@ -612,7 +534,7 @@ func (a *App) closeTab(tabID workspace.TabID) {
 	if a == nil || a.workspace.session == nil {
 		return
 	}
-	defer a.refreshTabs()
+	defer a.syncTabStrips()
 	state := a.workspace.session.Snapshot()
 	var closed workspace.Tab
 	found := false
@@ -813,28 +735,36 @@ func (a *App) tabTargetLeavesDocuments(target string) bool {
 	return pathAtOrInside(filepath.Join(root, ".trash"), target)
 }
 
-// paneImage is one workspace pane showing an image document. The image is a
-// normal pane surface now, so a picture tab owns its own viewer instead of
-// borrowing the focused note pane. The content identity is kept so a replaced
-// surface cannot release the one that replaced it.
+// paneImage is one workspace pane showing a media document. The picture is a
+// body of the note editor's page surface, so a picture tab owns its own page
+// instead of borrowing the focused note pane. The content identity is kept so
+// a replaced surface cannot release the one that replaced it.
 type paneImage struct {
 	path    string
-	content *imagepageui.Content
+	content *noteeditor.MediaContent
 }
 
-// openImagePane creates the image document surface for one workspace pane.
-// It is the image sibling of openWorkspacePane's note editor: the tab host
-// only names a path, and the same viewer the focused-pane image used renders
-// the pane body, zoom and pan included.
+// openImagePane creates the media body for one workspace pane. It is the image
+// sibling of openWorkspacePane's note editor: the tab host only names a path,
+// and the note editor's page surface renders the pane body. The image and the
+// note therefore share one page frame, one metadata line and one lifecycle.
 func (a *App) openImagePane(request workspaceui.PaneRequest) (hostingui.Handle, error) {
 	if a == nil || a.windowing.windows == nil {
 		return hostingui.Handle{}, errors.New("nativeui: workspace window host is unavailable")
 	}
-	surface := a.imageSurfaceOptions()
-	surface.LocalFiles = a.storage.imageFiles
-	var content *imagepageui.Content
-	surface.OnClose = func() { a.releasePaneImage(request.PaneID, content) }
-	content, hasImage := imagepageui.NewContent(request.Path, a.storage.imageCache, surface)
+	// The metadata row projects from this pane's own path, not from the active
+	// document: a background picture pane must not wear the focused note's
+	// type or links. A relocate reopens the picture, so the closure asks the
+	// body for its current path.
+	var content *noteeditor.MediaContent
+	path := func() string {
+		if content != nil {
+			return content.Path()
+		}
+		return request.Path
+	}
+	var hasImage bool
+	content, hasImage = noteeditor.NewMediaContent(request.Path, a.storage.imageCache, a.storage.imageFiles, a.imagePageOptions(path), a.imageMediaCallbacks(request.PaneID, func() *noteeditor.MediaContent { return content }))
 	handle, err := a.windowing.windows.Open(content, hostingui.Placement{
 		Host: workspaceui.MainHost, Pane: hostingui.PaneID(request.PaneID), Layer: hostingui.PaneContent,
 	})
@@ -857,10 +787,32 @@ func (a *App) openImagePane(request workspaceui.PaneRequest) (hostingui.Handle, 
 	return handle, nil
 }
 
+// imageMediaCallbacks are the app ports a picture pane's media body is built
+// with. The load callback is the one that leaves Loading: the decode finishes
+// on a worker, so the repaint request and the failure notice are marshalled to
+// the UI thread. Without that request the pane stays on its loading label
+// until something else draws.
+func (a *App) imageMediaCallbacks(pane workspace.PaneID, content func() *noteeditor.MediaContent) noteeditor.MediaCallbacks {
+	return noteeditor.MediaCallbacks{
+		OnOpenPreview: a.openImagePreview,
+		OnCopy:        a.copyImageObject,
+		OnClose:       func() { a.releasePaneImage(pane, content()) },
+		OnImageLoad: func() {
+			a.onMain(func() {
+				media := content()
+				if media != nil && !media.State().TooLarge() && !media.State().HasImage() {
+					a.notice(i18n.ImageDecodeError(filepath.Base(media.Path())))
+				}
+				a.invalidate()
+			})
+		},
+	}
+}
+
 // releasePaneImage forgets one pane's image surface when it closes. The
 // identity check keeps a replaced surface from releasing its successor, which
 // the window host opens before it closes the old content.
-func (a *App) releasePaneImage(pane workspace.PaneID, content *imagepageui.Content) {
+func (a *App) releasePaneImage(pane workspace.PaneID, content *noteeditor.MediaContent) {
 	if a == nil || a.surfaces.imagePanes == nil {
 		return
 	}
@@ -900,20 +852,24 @@ func (a *App) selectImageDocument(path string) {
 	}
 }
 
-// imageSurfaceOptions is the surface the media document draws in either home:
-// the focused-pane viewer and a media tab share the header, metadata line,
-// backlinks, preview and copy actions, so only the placement differs.
-func (a *App) imageSurfaceOptions() imagepageui.SurfaceOptions {
-	return imagepageui.SurfaceOptions{
-		PageTopInset: func() float32 { return a.pageTopInset() },
-		// The line above the page is the note's component. It is projected from
-		// this pane's own path, not from the active document: a background
-		// picture pane must not wear the focused note's type or links.
-		DocumentType:  func() string { return i18n.MediaDocumentType() },
-		BacklinkCount: func(path string) int { return len(a.backlinkSourcesFor(path)) },
-		OnBacklinks:   a.openLinks,
-		OnOpenPreview: a.openImagePreview,
-		OnCopy:        a.copyImageObject,
+// imagePageOptions is the page chrome a media body draws in: the note page's
+// top inset and the note's metadata component on the note's row. The app owns
+// the row's projection, so the editor surface never imports the properties
+// feature.
+func (a *App) imagePageOptions(path func() string) noteeditor.PageOptions {
+	return noteeditor.PageOptions{
+		TopInset:       func() float32 { return a.pageTopInset() },
+		MetadataHeight: func() float32 { return propertypanel.MetadataRowHeight },
+		Metadata: func() {
+			propertypanel.RenderMetadataLine(propertypanel.ViewModel{
+				DocumentType:  i18n.MediaDocumentType(),
+				BacklinkCount: len(a.backlinkSourcesFor(path())),
+			}, func(action propertypanel.Action) {
+				if action.Kind == propertypanel.OpenBacklinks {
+					a.openLinks()
+				}
+			})
+		},
 	}
 }
 
@@ -1086,61 +1042,86 @@ func (a *App) pruneEmptyTabs() {
 	}
 }
 
-// renderCleanTabs is the clean-room strip, behind TARN_CLEAN_TABS until its
-// screenshots match the legacy renderer.
-func (a *App) renderCleanTabs() {
+// ---- Per-window strip registry ----
+
+// stripEntry is one window's tab bar. The workspace's tabs are shared, but a
+// strip's scroll, hover, press, drag and reveal belong to the window showing
+// it.
+type stripEntry struct {
+	session *windowSession
+	strip   *tabs.Strip
+	// dark is the appearance the entry last drew in, so a model change
+	// outside a frame can project icons in the same appearance.
+	dark bool
+}
+
+// stripFor returns the strip of the window whose context c is, making it on
+// the first frame that window draws. It must run while that window's view is
+// current.
+func (a *App) stripFor(session *windowSession, c *ui.Context) *tabs.Strip {
+	if a.strips == nil {
+		a.strips = map[*ui.Context]*stripEntry{}
+	}
+	entry := a.strips[c]
+	if entry == nil {
+		entry = &stripEntry{session: session}
+		a.strips[c] = entry
+	}
+	if entry.session != session {
+		entry.session = session
+	}
+	if entry.strip == nil {
+		entry.strip = tabs.New(tabs.Options{
+			Dispatch: func(action tabs.Action) { a.dispatchStripAction(session, action) },
+		})
+	}
+	return entry.strip
+}
+
+// frameStrip returns the strip of the window building this frame, if it has
+// one yet.
+func (a *App) frameStrip() *tabs.Strip {
+	c := ui.Current()
+	if a == nil || c == nil {
+		return nil
+	}
+	if entry := a.strips[c]; entry != nil {
+		return entry.strip
+	}
+	return nil
+}
+
+// forgetStrip drops a closed window's strip, and with it its scroll, drag and
+// animation state. It is called from the window's end, where no frame of that
+// window can be building.
+func (a *App) forgetStrip(session *windowSession) {
 	if a == nil {
 		return
 	}
-	if a.tabs.clean == nil {
-		a.tabs.clean = tabstrip.NewState()
+	for c, entry := range a.strips {
+		if entry.session == session {
+			delete(a.strips, c)
+		}
 	}
+}
+
+// projectStripTabs maps the durable workspace's tabs onto what a strip draws,
+// with the active tab resolved for session.
+func (a *App) projectStripTabs(session *windowSession, dark bool) []tabs.Tab {
 	state := a.workspace.state
 	if a.tabsView != nil {
 		state = a.tabsView.Snapshot()
 	}
-	active := state.ActiveTab
-	model := tabstrip.Model{
-		Mode:  tabstrip.Card,
-		Style: tabstrip.Floating,
-		State: a.tabs.clean,
-		Dispatch: func(action tabstrip.Action) {
-			switch action.Kind {
-			case tabstrip.Activate:
-				a.activateTab(workspace.TabID(action.TabID))
-			case tabstrip.Close:
-				a.closeTab(workspace.TabID(action.TabID))
-			case tabstrip.CloseOthers:
-				a.closeOtherTabs(workspace.TabID(action.TabID))
-			case tabstrip.MoveTab:
-				if a.workspace.session == nil {
-					return
-				}
-				if err := a.workspace.session.MoveTab(workspace.TabID(action.TabID), action.Index); err != nil {
-					return
-				}
-				a.workspace.state = a.workspace.session.Snapshot()
-				a.persistWorkspace(a.workspace.state)
-				a.refreshTabs()
-			case tabstrip.New:
-				if a.root != "" {
-					a.newFileIn(a.activeDirectory())
-				} else {
-					a.newDoc()
-				}
-			case tabstrip.Back:
-				a.navigateDocumentHistory(-1)
-			case tabstrip.Forward:
-				a.navigateDocumentHistory(1)
-			case tabstrip.CopyPath:
-				a.copyVaultPath(action.Path)
-			case tabstrip.CopyLink:
-				a.copyVaultLink(action.Path, action.Label)
-			case tabstrip.Reveal:
-				a.revealInSidebar(action.Path)
-			}
-		},
+	home := a.home.visible && session == nil
+	activeID := state.ActiveTab
+	if session != nil {
+		activeID = session.Tab
 	}
+	dirty := false
+	if !home && activeID != "" {
+		dirty = a.documentSnapshotFor(session).Dirty
+	}
+	out := make([]tabs.Tab, 0, len(state.Tabs))
 	for _, tab := range state.Tabs {
 		path, absolute := "", ""
 		if panes := tab.Panes(); len(panes) > 0 {
@@ -1149,10 +1130,100 @@ func (a *App) renderCleanTabs() {
 				path = relative
 			}
 		}
-		model.Tabs = append(model.Tabs, tabstrip.Tab{
-			ID: string(tab.ID), Title: a.tabTitle(tab), Path: path,
-			Active: tab.ID == active,
+		var thumb *ui.Bitmap
+		typeID, isImage := tabTypeFacts(absolute)
+		if isImage {
+			thumb = a.thumbnailFor(absolute)
+		}
+		out = append(out, tabs.Tab{
+			ID: string(tab.ID), Title: a.tabTitle(tab),
+			Active: !home && tab.ID == activeID,
+			Dirty:  dirty && tab.ID == activeID,
+			Path:   path, Type: typeID, Image: isImage, Thumbnail: thumb,
 		})
 	}
-	tabstrip.Render(model)
+	return out
+}
+
+// dispatchStripAction is the strip's one intent channel for a window.
+func (a *App) dispatchStripAction(session *windowSession, action tabs.Action) {
+	c := ui.Current()
+	switch action.Kind {
+	case tabs.Activate:
+		if c != nil {
+			a.tabs.preview.muted = action.TabID
+			a.tabs.preview.mutedSeen = c.Now()
+		}
+		if session != nil {
+			a.showSessionTab(session, workspace.TabID(action.TabID))
+			return
+		}
+		a.activateTab(workspace.TabID(action.TabID))
+	case tabs.Close:
+		a.closeTab(workspace.TabID(action.TabID))
+	case tabs.CloseOthers:
+		a.closeOtherTabs(workspace.TabID(action.TabID))
+	case tabs.CopyPath:
+		a.copyVaultPath(action.Path)
+	case tabs.CopyLink:
+		a.copyVaultLink(action.Path, action.Label)
+	case tabs.Reveal:
+		a.revealInSidebar(action.Path)
+	case tabs.MoveTab:
+		if a.workspace.session == nil {
+			return
+		}
+		if err := a.workspace.session.MoveTab(workspace.TabID(action.TabID), action.Index); err != nil {
+			return
+		}
+		a.workspace.state = a.workspace.session.Snapshot()
+		a.persistWorkspace(a.workspace.state)
+		a.invalidate()
+	case tabs.OpenPath:
+		if absolute, ok := a.absoluteVaultPath(action.Path); ok {
+			a.openNoteInTab(absolute)
+		}
+	case tabs.OpenInNewWindow:
+		a.openTabWindow(workspace.TabID(action.TabID), action.Path)
+	case tabs.NewTab:
+		if a.root != "" {
+			a.newFileIn(a.activeDirectory())
+		} else {
+			a.newDoc()
+		}
+	case tabs.Home:
+		a.showHome()
+	case tabs.Back:
+		a.withSession(session, func() { a.navigateDocumentHistory(-1) })
+	case tabs.Forward:
+		a.withSession(session, func() { a.navigateDocumentHistory(1) })
+	case tabs.Info:
+		a.withSession(session, func() {
+			a.dispatchEditorHeader(noteeditor.HeaderAction{Kind: noteeditor.HeaderOpenProperties})
+		})
+	case tabs.More:
+		a.withSession(session, func() { a.dispatchTabMore(action.ItemID, activeIDFor(a, session)) })
+	}
+}
+
+// activeIDFor is the tab a window shows, which a more-menu command acts on.
+func activeIDFor(a *App, session *windowSession) workspace.TabID {
+	if session != nil {
+		return session.Tab
+	}
+	return a.workspace.state.ActiveTab
+}
+
+// stripForSession returns the strip a window draws, for the host's reads
+// outside that window's own frame (tests, the preview card).
+func (a *App) stripForSession(session *windowSession) *tabs.Strip {
+	if a == nil {
+		return nil
+	}
+	for _, entry := range a.strips {
+		if entry.session == session {
+			return entry.strip
+		}
+	}
+	return nil
 }

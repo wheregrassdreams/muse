@@ -350,31 +350,45 @@ func (e *Editor) scrollInput(ev ui.ScrollEvent) bool {
 
 const scrollbarThumbSettle = 180 * time.Millisecond
 
+// scrollbarThumbState keeps the bar's view and content extents steady while
+// the document is moving and eases them to the latest measurement after
+// scrolling settles.
+//
+// The extents are not just the length: a thumb's place is a fraction of the
+// content, so a content height that grows as an offscreen block is measured
+// would pull the thumb backwards on a frame where the scroll offset did not
+// move. A bar that kept only its length steady still jittered. Both numbers
+// therefore come from the same frozen pair, and scrolling is monotone by
+// construction.
 type scrollbarThumbState struct {
 	initialized bool
 	lastOffset  float32
-	length      float32
-	heldLength  float32
-	holdUntil   time.Time
-	animFrom    float32
-	animStarted time.Time
-	dragging    bool
-	grab        float32
+	// view and content are the extents the bar draws and hit-tests with.
+	// A resize or a newly measured block updates them once the scroll that
+	// moved the viewport has settled, never in the middle of a gesture.
+	view, content float32
+	holdUntil     time.Time
+	animFromView  float32
+	animFromCont  float32
+	animStarted   time.Time
+	dragging      bool
+	grab          float32
 }
 
-// update keeps the thumb's length steady while the document is moving and
-// eases it to the latest measured extent after scrolling settles.
+// update freezes the bar's extents while the document is moving and eases
+// them to the latest measured extent after scrolling settles. Half a DIP is
+// the settle threshold: a subpixel measurement change is not worth a frame.
 func (s *scrollbarThumbState) update(now time.Time, offset, view, content float32, visible bool) (show, animate bool) {
-	natural := scrollbarLength(view, content)
+	if view <= 0 {
+		return false, false
+	}
+	content = max(content, view)
 	if !s.initialized {
 		s.initialized = true
 		s.lastOffset = offset
-		s.length = natural
+		s.view, s.content = view, content
 	}
 	if offset != s.lastOffset {
-		if !now.Before(s.holdUntil) {
-			s.heldLength = s.length
-		}
 		s.holdUntil = now.Add(scrollbar.VisibleFor)
 		s.animStarted = time.Time{}
 	}
@@ -383,59 +397,54 @@ func (s *scrollbarThumbState) update(now time.Time, offset, view, content float3
 		return true, false
 	}
 	if now.Before(s.holdUntil) {
-		if s.heldLength > 0 {
-			s.length = s.heldLength
-		}
+		// The reader owns the viewport. Keep the extents of the frame the
+		// gesture started in, so the thumb moves only with the offset.
 		return visible, false
 	}
-	if s.heldLength > 0 && math.Abs(float64(natural-s.heldLength)) > 0.5 {
+	if math.Abs(float64(view-s.view)) > 0.5 || math.Abs(float64(content-s.content)) > 0.5 {
 		if s.animStarted.IsZero() {
-			s.animFrom = s.length
+			s.animFromView, s.animFromCont = s.view, s.content
 			s.animStarted = now
 		}
 		progress := min(float32(now.Sub(s.animStarted))/float32(scrollbarThumbSettle), 1)
 		// Ease out cubic to make the small size correction feel settled.
 		eased := 1 - float32(math.Pow(float64(1-progress), 3))
-		s.length = s.animFrom + (natural-s.animFrom)*eased
+		s.view = s.animFromView + (view-s.animFromView)*eased
+		s.content = s.animFromCont + (content-s.animFromCont)*eased
 		if progress < 1 {
 			return true, true
 		}
-		s.length = natural
-		s.heldLength = 0
-		s.animStarted = time.Time{}
-	} else {
-		s.length = natural
-		s.heldLength = 0
-		s.animStarted = time.Time{}
 	}
+	s.view, s.content = view, content
+	s.animStarted = time.Time{}
 	return visible, false
 }
 
-func scrollbarLength(view, content float32) float32 {
-	if view <= 0 || content <= view {
-		return 0
+// extents returns the pair the bar is drawn with. Until the first update
+// runs, or when the bar has nothing to scroll, the current measurement is
+// used.
+func (s *scrollbarThumbState) extents(view, content float32) (float32, float32) {
+	if !s.initialized || s.view <= 0 || s.content <= s.view {
+		return view, max(content, view)
 	}
-	bar := ui.Scrollbar{Box: ui.Rect{H: view}, View: view, Content: content}
-	_, length := bar.Thumb()
-	return length
+	return s.view, s.content
 }
 
-// visualScrollbar keeps the thumb length independent of the true document
-// extent while preserving its position as a fraction of the real scroll range.
+// visualScrollbar draws the thumb from one stable pair of extents: its
+// length and its place are computed from the same content, so a block that
+// measures itself during a scroll cannot move the thumb against the offset.
 func (e *Editor) visualScrollbar(box ui.Rect) ui.Scrollbar {
 	view := box.H
-	if view <= 0 || e.scroll.MaxY() <= 0 {
+	maxY := e.scroll.MaxY()
+	if view <= 0 || maxY <= 0 {
 		return ui.Scrollbar{Box: box, View: view, Content: view}
 	}
-	length := max(e.scrollbarThumb.length, float32(24))
-	inner := max(view-4, 1)
-	length = min(length, inner)
-	content := max(view+1, inner*view/length)
-	fraction := min(max(e.scroll.Y()/e.scroll.MaxY(), 0), 1)
-	return ui.Scrollbar{
-		Box: box, View: view, Content: content,
-		Offset: fraction * (content - view),
+	shownView, shownContent := e.scrollbarThumb.extents(view, view+maxY)
+	if shownContent <= shownView {
+		return ui.Scrollbar{Box: box, View: view, Content: view}
 	}
+	offset := min(max(e.scroll.Y(), 0), shownContent-shownView)
+	return ui.Scrollbar{Box: box, View: shownView, Content: shownContent, Offset: offset}
 }
 
 func (e *Editor) scrollbarPointerDown(ev ui.PointerEvent) bool {
@@ -451,15 +460,14 @@ func (e *Editor) scrollbarPointerDown(ev ui.PointerEvent) bool {
 	start, length := bar.Thumb()
 	start -= box.Y
 	s := &e.scrollbarThumb
-	s.heldLength = length
 	if y >= start && y <= start+length {
 		s.dragging, s.grab = true, y-start
 	} else {
-		travel := max(e.viewH-4-length, 0)
-		if travel > 0 {
-			fraction := min(max((y-length/2-2)/travel, 0), 1)
-			e.scroll.ScrollTo(e.scroll.X(), fraction*e.scroll.MaxY())
-		}
+		// The click centres the thumb under the pointer, so the place it
+		// lands is the one the bar's own geometry reports, not one computed
+		// from a separately measured length.
+		target := bar.OffsetAt(box.Y + y - length/2)
+		e.scroll.ScrollTo(e.scroll.X(), min(max(target, 0), e.scroll.MaxY()))
 		s.dragging, s.grab = true, length/2
 	}
 	e.invalidate()
@@ -471,14 +479,16 @@ func (e *Editor) dragScrollbarThumb(ev ui.PointerEvent) bool {
 	if !s.dragging {
 		return false
 	}
-	view := e.viewH
-	length := min(max(s.length, float32(24)), max(view-4, 1))
-	travel := max(view-4-length, 0)
-	if travel > 0 && e.scroll.MaxY() > 0 {
-		y := ev.Y - e.scroll.Y()
-		fraction := min(max((y-s.grab-2)/travel, 0), 1)
-		e.scroll.ScrollTo(e.scroll.X(), fraction*e.scroll.MaxY())
+	if e.viewH <= 0 || e.scroll.MaxY() <= 0 {
+		return false
 	}
+	box := ui.Rect{X: e.elemRect.X, Y: e.scroll.Y() + e.elemRect.Y, W: e.elemW, H: e.viewH}
+	bar := e.visualScrollbar(box)
+	y := ev.Y - e.scroll.Y()
+	// The thumb follows the hand at the place it was grabbed, as the bar's
+	// own Thumb/OffsetAt pair lays it out.
+	target := bar.OffsetAt(box.Y + y - s.grab)
+	e.scroll.ScrollTo(e.scroll.X(), min(max(target, 0), e.scroll.MaxY()))
 	e.invalidate()
 	return true
 }

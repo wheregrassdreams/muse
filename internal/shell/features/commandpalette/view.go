@@ -122,24 +122,30 @@ func (s *state) Apply(action Action) {
 
 func (s state) ViewModel(commands []Command) ViewModel {
 	commands = filter(s.query, commands)
-	return ViewModel{Query: s.query, Selected: clamp(s.selected, len(commands)), Commands: commands}
+	return ViewModel{Query: s.query, Selected: palette.NewList(len(commands), s.selected).Clamp(), Commands: commands}
 }
 
 func Render(model ViewModel, dispatch func(Action)) {
-	ui.Shortcut(0, ui.KeyEscape, func() {
-		dispatchAction(dispatch, Action{Kind: Dismiss})
-	})
-	selected := clamp(model.Selected, len(model.Commands))
-	ui.Shortcut(0, ui.KeyUp, func() {
-		if selected > 0 {
-			dispatchAction(dispatch, Action{Kind: MoveSelection, Index: selected - 1})
+	selected := palette.NewList(len(model.Commands), model.Selected).Clamp()
+	keymap := palette.Keymap{
+		Up:      palette.Binding{Key: ui.KeyUp},
+		Down:    palette.Binding{Key: ui.KeyDown},
+		Confirm: palette.Binding{Key: ui.KeyEnter},
+		Dismiss: palette.Binding{Key: ui.KeyEscape},
+	}
+	keymap.Bind(func(verb palette.Verb) {
+		switch verb {
+		case palette.VerbUp, palette.VerbDown:
+			// The command palette moves from the selection its model
+			// rendered, not from a row an earlier key moved within the same
+			// frame: the filtered model is what the arrows read.
+			if next, moved := palette.NewList(len(model.Commands), selected).Move(verb.Step()); moved {
+				dispatchAction(dispatch, Action{Kind: MoveSelection, Index: next})
+			}
+		case palette.VerbDismiss:
+			dispatchAction(dispatch, Action{Kind: Dismiss})
 		}
-	})
-	ui.Shortcut(0, ui.KeyDown, func() {
-		if selected < len(model.Commands)-1 {
-			dispatchAction(dispatch, Action{Kind: MoveSelection, Index: selected + 1})
-		}
-	})
+	}, palette.VerbUp, palette.VerbDown, palette.VerbDismiss)
 
 	palette.Render(palette.Shell{
 		Query:       model.Query,
@@ -170,18 +176,13 @@ func Render(model ViewModel, dispatch func(Action)) {
 	})
 }
 
+// executeSelected is the Enter intent for the clamped row Render read; an
+// empty list dismisses.
 func executeSelected(commands []Command, selected int) Action {
 	if len(commands) == 0 {
 		return Action{Kind: Dismiss}
 	}
-	return Action{Kind: Execute, ID: commands[clamp(selected, len(commands))].ID}
-}
-
-func clamp(index, count int) int {
-	if count == 0 {
-		return 0
-	}
-	return max(0, min(index, count-1))
+	return Action{Kind: Execute, ID: commands[selected].ID}
 }
 
 func dispatchAction(dispatch func(Action), action Action) {

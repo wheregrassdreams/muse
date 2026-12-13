@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/text/input"
+	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
@@ -85,11 +86,6 @@ var picker = pickerMetrics{
 	shadowLight: 0.12,
 }
 
-// pickerFadeIn is the surface's only motion: a plain fade, no scale. It
-// appears beside the caret, where a grow would read as a bounce. Reduce Motion
-// settles it at once.
-const pickerFadeIn = 120 * time.Millisecond
-
 // Suggestion is a detached row presented by the inline-link popup.
 type Suggestion struct {
 	// Target is the row's stable identity: the vault-relative path the vault
@@ -109,19 +105,71 @@ type Suggestion struct {
 }
 
 // pickerRuntime is the state a rendered picker owns across frames: where its
-// wheel scrolled it, the scroll-only indicator's window, and whether a
-// keyboard move should be revealed. It is separate from the row data so a
-// frame can still be read as a detached snapshot.
+// wheel scrolled it, the scroll-only indicator's window, whether a keyboard
+// move should be revealed, and the panel's one entrance value. It is separate
+// from the row data so a frame can still be read as a detached snapshot.
 type pickerRuntime struct {
 	scroll    *ui.ScrollState
 	indicator scrollbar.Indicator
 	reveal    bool
+	// fade is the panel's entrance: 0 at the opening frame, 1 at rest, made
+	// once when the panel opens and never by a frame that only draws it.
+	fade *ui.Animated
+	// window is the window fade belongs to. A value paints only in the
+	// window that made it, so a runtime drawn in another window (a test
+	// snapshot, a rebuilt window) makes a fresh one.
+	window *ui.Context
 }
 
 // newPickerRuntime is the per-open state: a ScrollState is a signal pair in
 // v1, so its zero value has nowhere to keep an offset.
 func newPickerRuntime() *pickerRuntime {
-	return &pickerRuntime{scroll: ui.NewScrollState()}
+	r := &pickerRuntime{scroll: ui.NewScrollState()}
+	r.ensureFade(0)
+	return r
+}
+
+// ensureFade returns the panel's entrance, making it on first use. It must run
+// while a window is current: the value belongs to the window's frame clock.
+// The panel is also exercised by package tests with no window, where there is
+// no fade and the surface draws at rest. elapsed is how long the panel has
+// been open; a build that arrives after the entrance is over (a late frame, a
+// test snapshot) shows the panel whole instead of replaying it.
+//
+// The token is Fast rather than Fade: the picker is an opacity change that has
+// always settled at once under Reduce Motion, and Fade's NonMotion would keep
+// it running. The 120 ms duration is the same; the easing is the house
+// ease-out instead of the old linear ramp.
+func (r *pickerRuntime) ensureFade(elapsed time.Duration) *ui.Animated {
+	if r == nil {
+		return nil
+	}
+	c := currentContext()
+	if c == nil {
+		return nil
+	}
+	if r.fade != nil && r.window == c {
+		return r.fade
+	}
+	r.window = c
+	r.fade = ui.NewAnimated(0, motion.Fast)
+	if elapsed >= motion.Fast.Duration {
+		r.fade.Jump(1)
+	} else {
+		r.fade.Set(1)
+	}
+	return r.fade
+}
+
+// currentContext is ui.Current with a nil answer outside a window, where the
+// picker is also driven by tests.
+func currentContext() (c *ui.Context) {
+	defer func() {
+		if recover() != nil {
+			c = nil
+		}
+	}()
+	return ui.Current()
 }
 
 // Frame is a detached read-only view of the popup, with no editor, parser,

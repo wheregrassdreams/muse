@@ -13,7 +13,7 @@ import (
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/internal/editor"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
-	tabs "github.com/wheregrassdreams/tarn/internal/shell/features/tabstriplegacy"
+	tabs "github.com/wheregrassdreams/tarn/internal/shell/features/tabstrip"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
@@ -103,7 +103,7 @@ func (a *App) tabPreviewCardEnabled() bool {
 
 // updateTabPreview advances the dwell, the slide and the leave grace from the
 // hover the strip reported this frame.
-func (a *App) updateTabPreview() {
+func (a *App) updateTabPreview(hover tabs.HoverInfo) {
 	c := ui.Current()
 	if !a.tabPreviewCardEnabled() {
 		// The tooltip is the channel now: no dwell, no timers, and a card
@@ -115,7 +115,6 @@ func (a *App) updateTabPreview() {
 	}
 	now := c.Now()
 	st := &a.tabs.preview
-	hover := a.tabs.hover
 	// A pill the pointer just clicked is not asking for a preview: the click
 	// already did what the card would describe. The mute lifts as soon as the
 	// pointer rests on another pill, or leaves this one, so the card is only
@@ -132,7 +131,7 @@ func (a *App) updateTabPreview() {
 		}
 	}
 	if hover.Valid && hover.TabID == st.muted {
-		hover = tabs.Hover{}
+		hover = tabs.HoverInfo{}
 	}
 
 	if hover.Valid {
@@ -331,79 +330,6 @@ func (a *App) renderTabPreview() {
 	renderTabPreviewCard(st, st.dark, alpha, at, func(p *ui.Painter) {
 		a.captureTabPreview(p, st)
 	})
-}
-
-// ---- Pill press ----
-
-// A pill's press is a squeeze along the strip: it compresses while the pointer
-// holds it and springs back with a small overshoot when it is let go, so a
-// press reads as a physical touch rather than a click animation that plays
-// after the fact.
-const (
-	tabPressDown = 90 * time.Millisecond
-	tabPressUp   = 200 * time.Millisecond
-	// tabPressDepth is the strip's share of the shared press depth: the same
-	// squeeze a lifted card takes (theme.PressDepth), so a held press reads
-	// as one gesture everywhere.
-	tabPressDepth = theme.PressDepth
-)
-
-type tabPressState struct {
-	id       string
-	at       time.Time
-	released time.Time
-}
-
-// updateTabPress advances the squeeze from the pill the strip reported.
-func (a *App) updateTabPress() {
-	c := ui.Current()
-	now := c.Now()
-	// Valid is authoritative: the strip reports the hold, and a TabID left
-	// over from an earlier frame must not keep the pill squeezed.
-	held := ""
-	if a.tabs.pressed.Valid {
-		held = a.tabs.pressed.TabID
-	}
-	if held != "" {
-		if a.tabs.hold.id != held {
-			a.tabs.hold = tabPressState{id: held, at: now}
-		}
-		a.tabs.press = tabs.Press{ID: held, ScaleX: pressDepth(now.Sub(a.tabs.hold.at))}
-		motion.Frame(true)
-		return
-	}
-	if a.tabs.press.ID == "" {
-		return
-	}
-	if a.tabs.hold.released.IsZero() {
-		a.tabs.hold.released = now
-	}
-	if scale, live := pressRelease(now.Sub(a.tabs.hold.released)); live {
-		a.tabs.press.ScaleX = scale
-		motion.Frame(true)
-		return
-	}
-	a.tabs.press, a.tabs.hold = tabs.Press{}, tabPressState{}
-}
-
-// pressDepth is the squeeze a hold has reached: it eases in over tabPressDown
-// and then stays put, which is what a held press looks like.
-func pressDepth(since time.Duration) float32 {
-	t := float32(since) / float32(tabPressDown)
-	t = min(max(t, 0), 1)
-	return 1 - tabPressDepth*ui.EaseOut(t)
-}
-
-// pressRelease is the spring back: past 1 a hair, then settled.
-func pressRelease(since time.Duration) (float32, bool) {
-	t := float32(since) / float32(tabPressUp)
-	switch {
-	case t < 0.35:
-		return 1 - tabPressDepth + tabPressDepth*1.33*ui.EaseOut(t/0.35), true
-	case t < 1:
-		return 1 + tabPressDepth*0.33*(1-ui.EaseInOut((t-0.35)/0.65)), true
-	}
-	return 1, false
 }
 
 // ---- Page snapshot cache ----

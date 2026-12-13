@@ -5,12 +5,11 @@
 package grip
 
 import (
-	"time"
-
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/internal/ui/icons"
+	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
@@ -40,27 +39,26 @@ const (
 	BarThickness float32 = 2
 )
 
-// The motions of a grip, and the card's two. There is no shared motion token
-// in the app, and the drawer handle reads this package's alpha ramp already,
-// so its motions live here too: a small affordance answers at once, then
-// settles.
+// The motions of a grip, and the card's two. They are aliases of the shared
+// motion tokens, kept under this package's names for the surfaces that read
+// them: the timing numbers live in internal/ui/motion, not here.
 var (
 	// InkMotion is how fast the dots' opacity follows the pointer. It is
 	// NonMotion because an opacity moves nothing on screen: the dots still
 	// deepen for a desktop that asks for less motion.
-	InkMotion = ui.Animation{Duration: 120 * time.Millisecond, Ease: ui.EaseOut, NonMotion: true}
+	InkMotion = motion.Fade
 	// BarMotion is how fast the insertion bar slides to a new boundary: long
 	// enough to read as a move rather than a jump, short enough to follow the
 	// hand.
-	BarMotion = ui.Animation{Duration: 150 * time.Millisecond, Ease: ui.EaseOut}
+	BarMotion = motion.Lift
 	// LiftMotion is how fast a card rises to the pointer and settles back: a
 	// plain ease, not a spring — every pose frame repaints the card and its
 	// shadows, so the raise reads through a short glide, and a bounce would
 	// only bill the renderer for frames the eye reads as wobble.
-	LiftMotion = ui.Animation{Duration: 150 * time.Millisecond, Ease: ui.EaseOut}
+	LiftMotion = motion.Lift
 	// PressMotion is the held press's squeeze: the tab pill's own 90 ms down,
 	// so a press lands as one gesture everywhere.
-	PressMotion = ui.Animation{Duration: 90 * time.Millisecond, Ease: ui.EaseOut}
+	PressMotion = motion.Press
 )
 
 // State is how much a grip is asked for: it rests quiet, it reads a little

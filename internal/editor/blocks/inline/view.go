@@ -3,7 +3,6 @@ package inlineui
 import (
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -11,7 +10,6 @@ import (
 	"github.com/wheregrassdreams/tarn/i18n"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
-	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 	"github.com/wheregrassdreams/tarn/internal/ui/scroll"
 	"github.com/wheregrassdreams/tarn/internal/ui/scroll/wheelscope"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
@@ -42,11 +40,6 @@ func Render(state Frame, dispatch func(Action)) {
 		return
 	}
 	t := c.Theme()
-	now := c.Now()
-	reduce := c.Preferences().ReduceMotion
-	alpha := pickerOpacity(now.Sub(state.opened), reduce)
-	// A fade needs frames until it lands. Once at 1 it asks for none.
-	motion.Frame(!reduce && alpha < 1)
 
 	// The scroll offset lives in the popup's runtime, so a replaced frame
 	// keeps the list where the wheel left it.
@@ -54,6 +47,9 @@ func Render(state Frame, dispatch func(Action)) {
 	if state.runtime != nil && state.runtime.scroll != nil {
 		scroll = state.runtime.scroll
 	}
+	// The panel's entrance is the runtime's animated value, made when the
+	// panel opened; a build only binds it, and must never make a new one.
+	fade := state.runtime.ensureFade(c.Now().Sub(state.opened))
 	ui.Overlay(func() {
 		var inner ui.Rect
 		// TODO(mygo 1.0): .Left(state.bounds.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -62,7 +58,7 @@ func Render(state Frame, dispatch func(Action)) {
 		// TODO(mygo 1.0): .Height(state.bounds.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .Shadow(style.RGBA(0, 0, 0, shadowAlpha(t.Dark))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .Opacity(alpha) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		panel := ui.Column().Style(style.Position(style.Absolute), style.Left(state.bounds.X), style.Top(state.bounds.Y), style.Width(state.bounds.W), style.Height(state.bounds.H), style.Padding(picker.padding), style.Gap(0), style.Radius(picker.panelRadius), style.Background(theme.Paper(t.Dark)), style.BorderWidth(picker.border), style.BorderColor(theme.PaperBorder(t.Dark)), style.Shadow(style.BoxShadow{X: 0, Y: 10, Blur: 28, Spread: -5, Color: style.RGBA(0, 0, 0, shadowAlpha(t.Dark))}), style.Opacity(alpha), style.Overflow(style.Clip)).Label(i18n.EditorWikiLinkSuggestions())
+		panel := ui.Column().Style(style.Position(style.Absolute), style.Left(state.bounds.X), style.Top(state.bounds.Y), style.Width(state.bounds.W), style.Height(state.bounds.H), style.Padding(picker.padding), style.Gap(0), style.Radius(picker.panelRadius), style.Background(theme.Paper(t.Dark)), style.BorderWidth(picker.border), style.BorderColor(theme.PaperBorder(t.Dark)), style.Shadow(style.BoxShadow{X: 0, Y: 10, Blur: 28, Spread: -5, Color: style.RGBA(0, 0, 0, shadowAlpha(t.Dark))}), fadeOpacity(fade), style.Overflow(style.Clip)).Label(i18n.EditorWikiLinkSuggestions())
 		panel.Children(func() {
 			inner = renderRows(state, rows, t, dispatch).Bounds()
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -364,15 +360,14 @@ func shadowAlpha(dark bool) float32 {
 	return picker.shadowLight
 }
 
-// pickerOpacity is the fade's curve: zero at the opening frame, one after
-// 120 ms, and linear in between. There is no transform in it by design; the
-// panel appears where the caret already is, so it must not grow.
-func pickerOpacity(elapsed time.Duration, reduce bool) float32 {
-	if reduce || elapsed >= pickerFadeIn {
-		return 1
+// fadeOpacity is the panel's opacity: the animated entrance at paint, so a
+// frame that draws the panel runs no binding and no value is copied. A panel
+// with no window (a package test) shows whole. There is no transform in the
+// entrance by design; the panel appears where the caret already is, so it
+// must not grow.
+func fadeOpacity(fade *ui.Animated) style.Attr {
+	if fade == nil {
+		return ui.LiveOpacity(float32(1))
 	}
-	if elapsed <= 0 {
-		return 0
-	}
-	return float32(elapsed) / float32(pickerFadeIn)
+	return ui.LiveOpacity(fade)
 }

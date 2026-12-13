@@ -7,6 +7,12 @@
 - 视图状态（缩放、平移、按下位置、文字选区）：由调用方放在自己的 model 里，每帧传进来。
 - 组件本身无状态，`Render` 可以被反复重建。
 
+> **2026-12-13 superseded**：上面“宿主/生命周期留在各 feature 包”的分工已废。三个 previewer 现在是
+> `internal/shell/features/viewer` 的三个薄 kind 文件（`image.go`/`table.go`/`mermaid.go`）；生命周期、
+> 缩放/平移、按压/关闭与 invalidate 收在该包的 `session.go`，窗口句柄装配在 `host.go`。本包仍是
+> 纯渲染契约（`Model`/`Policy`/`Content`/`Render`），文中 `features/imagepreview` 等说法同此失效；
+> 见 `docs/reorg-plan.md` 决策 25。
+
 ## 1. 公共 API
 
 ### 1.1 Model

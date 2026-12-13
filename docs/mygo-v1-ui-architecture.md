@@ -1047,9 +1047,9 @@ Page
 ```
 
 - `PageMode` 只区分 `PageDocument` / `PageOverview`；
-- image 不是 PageMode，是 `PageDocument` 的 body；
-- header 属于 Page，不属于 editor/image；
-- `imagepage` 不应再有自己的 page/header 概念。
+- image 不是 PageMode，是 `PageDocument` 的 body；**2026-12-13 起该 body 住在 note editor 的页 surface**（`internal/shell/editor/surface` 的 media body：`media.go`/`media_view.go`），不再是独立页包；
+- header 属于 Page，不属于 editor/image；图片页的 frame/header/metadata/lifecycle 因此全部由 note editor 页提供；
+- `features/imagepage` 已删除：`imagepage` 不能再有自己的 page/header 概念；lightbox/viewer 仍是独立 overlay，不并入页。
 
 ### 15.2 现有 `internal/ui/pageshell` 就是 PageShell
 
@@ -1110,8 +1110,10 @@ type PageSpec struct {
 | `editorHeaderH` | `documentHeaderH` | 同上 |
 | `pageTopInset` | `pageBodyTop` | 明确 body |
 | `editorEdge` | `pageScrollEdge` | edge 属于 page |
-| `imageSurfaceOptions.Header` | 删除 | image 只是 body |
-| `imagepage.SurfaceOptions` | `imagepage.BodyOptions` | 它只配置 body |
+| `imageSurfaceOptions.Header` | 删除 | image 只是 body，header 由 note editor 页画 |
+| `imagepage.SurfaceOptions` | `noteeditor.PageOptions` + `MediaCallbacks` | 图片并入 note editor 页 surface：page chrome 选项与 note 共用，media 回调只留开 viewer/复制/加载完成 |
+
+**2026-12-13 supersession**：`imagepage` 一行已被取代——图片 body 并入 note editor 页 surface（`internal/shell/editor/surface` 的 media body：`media.go`/`media_view.go`），`internal/shell/features/imagepage` 删除；原则不变：image 仍是 `PageDocument` 的 body、header 属于 Page。三份预览面（image/table/mermaid）另合并为 `internal/shell/features/viewer`，`internal/ui/preview/viewer` 只留渲染契约（详见 reorg-plan 决策 25）。
 
 ### 15.5 Page 组件契约
 
@@ -1279,10 +1281,12 @@ MainArea
 | `PageLeading` | `MainLeading` | 主内容左缘 |
 | `pageTopInset` | `mainTop` | 主内容区顶部 |
 | `renderPageBody` | `renderMainBody` | 画 body |
-| `imagepage` | `imagebody` | 只作为 body |
+| `imagepage` | `imagebody`（note editor 的 media body） | 不是独立页：body 并入 `shell/editor/surface`（`media.go`/`media_view.go`），`features/imagepage` 删除 |
 | `pageshell` | `mainarea`（包名可后定） | 共享 frame |
 
 `MainArea` 的“Area”不是布局区域的重复，而是明确它是主内容容器；`MainFrame` 是它的几何。
+
+**2026-12-13 supersession**：上表 `imagepage → imagebody` 一行按“body 住在 note editor 页 surface”落——`features/imagepage` 删除，page frame/header/metadata/lifecycle 由 note editor 页提供，viewer 仍是独立 overlay；`MainArea`/`MainBody` 的命名结论不受影响（image 仍是 body，不是 page kind）。
 
 ### 17.4 包命名
 

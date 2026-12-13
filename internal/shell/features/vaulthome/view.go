@@ -16,7 +16,6 @@ import (
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
-	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 	"github.com/wheregrassdreams/tarn/internal/ui/preview/peek"
 	scrollui "github.com/wheregrassdreams/tarn/internal/ui/scroll"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
@@ -453,8 +452,6 @@ func gridView(cards []Card, dark bool, state *GridState, pageW float32, scroll *
 			bandTop := scrollY - homeBodyTop - 2*gridCullOverscan
 			bandBottom := scrollY + windowH - homeBodyTop + 2*gridCullOverscan
 			slots := layout.window(cards, bandTop, bandBottom)
-			now := c.Now()
-			moving := false
 			// A band whose cards sit at the stretch cap hands its spare width to
 			// the two sides, split evenly: the cards stop at the cap and the page
 			// breathes instead of carrying poster-wide sheets.
@@ -500,21 +497,33 @@ func gridView(cards []Card, dark bool, state *GridState, pageW float32, scroll *
 							si := items[k]
 							slot := slots[si]
 							card := cards[layout.bandStart+si]
-							// A card whose column moved slides there: its slot is
-							// fixed by the layout, the pose carries it.
-							tx, ty, onWay := state.place(card.Path, slot.x, slot.y, now)
-							if onWay {
-								moving = true
-							}
+							// A card whose column moved slides on its animated
+							// offset: the layout already puts it in the new
+							// column, and the offset eases back to zero from
+							// where the card showed.
+							m := state.motionFor(c, card.Path, gridPoint{x: slot.x, y: slot.y})
+							off := m.offset()
 							// A card outside the window keeps its place in the
 							// flow as an empty sheet of the same height. It is
 							// not built, so its note, its preview and its layers
-							// cost nothing until it comes near.
-							if !cardInView(slot, ty, scroll, windowH) {
+							// cost nothing until it comes near. The offset is
+							// read without subscribing: the cull is the frame's
+							// and the value drives the paint.
+							if !cardInView(slot, off.y, scroll, windowH) {
 								gridSheet(slot.h)
 								continue
 							}
-							ui.Box().Style(s.Translate(tx, ty)).Children(func() {
+							box := ui.Box()
+							// The offset moves the card at paint, with no rebuild
+							// while it travels. A card at rest keeps the identity
+							// transform the old pose always set, so the card is
+							// still the same containing block for its own content.
+							if off != (gridPoint{}) {
+								box.Style(ui.LivePose(ui.AnimatedPose{X: m.ax, Y: m.ay}))
+							} else {
+								box.Style(s.Translate(0, 0))
+							}
+							box.Children(func() {
 								noteCard(card, dark, layout.cardW, slot.h, moveFolders, shrinkDrag, still, dispatch)
 							})
 						}
@@ -529,10 +538,6 @@ func gridView(cards []Card, dark bool, state *GridState, pageW float32, scroll *
 					ui.Box().Style(s.Width(pad), s.NoShrink(true))
 				}
 			})
-			motion.Frame(moving)
-			if moving {
-				state.requestFrame(c, 16*time.Millisecond)
-			}
 		})
 	})
 }

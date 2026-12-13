@@ -4,8 +4,6 @@
 package outline
 
 import (
-	"time"
-
 	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
@@ -150,42 +148,50 @@ func tickRect(row ui.Rect, level int, length, height float32) ui.Rect {
 	}
 }
 
-// tickMotion is one tick's three axes. They share the house spring (the same
-// primitive as the tab preview and the editor's heading rail), so length,
-// height and ink all start moving on the frame the pointer arrives and keep
-// their velocity if the pointer crosses to another tick.
+// tickMotion is one tick's three axes as animated values. They share the house
+// spring (the same primitive as the tab preview and the editor's heading
+// rail), so length, height and ink all start moving on the frame the pointer
+// arrives and keep their velocity if the pointer crosses to another tick. The
+// window moves them; the Draw below reads them and the row's Watch keeps the
+// row painting while they travel, so nothing advances a spring by hand.
 type tickMotion struct {
-	length motion.Spring
-	height motion.Spring
-	ink    motion.Spring
+	length *ui.Animated
+	height *ui.Animated
+	ink    *ui.Animated
 }
 
-func newTickMotion(style tickStyle, now time.Time) tickMotion {
+func newTickMotion(style tickStyle) tickMotion {
 	return tickMotion{
-		length: motion.Spring{Value: style.Length, Target: style.Length, At: now},
-		height: motion.Spring{Value: style.Height, Target: style.Height, At: now},
-		ink:    motion.Spring{Value: style.Ink, Target: style.Ink, At: now},
+		length: ui.NewAnimated(style.Length, motion.HouseSpring),
+		height: ui.NewAnimated(style.Height, motion.HouseSpring),
+		ink:    ui.NewAnimated(style.Ink, motion.HouseSpring),
 	}
 }
 
-// advance moves the three springs toward style and reports whether any of them
-// is still travelling. When the desktop asks for less motion they snap
-// instead; either way they can never start from zero, because every target is
-// a non-zero ink and the initial value is the inactive ink.
-func (t *tickMotion) advance(style tickStyle, now time.Time, still bool) bool {
-	t.length.Target = style.Length
-	t.height.Target = style.Height
-	t.ink.Target = style.Ink
-	if still {
-		t.length.Value, t.length.Velocity, t.length.At = style.Length, 0, now
-		t.height.Value, t.height.Velocity, t.height.At = style.Height, 0, now
-		t.ink.Value, t.ink.Velocity, t.ink.At = style.Ink, 0, now
-		return false
+// target heads the three axes for style. A target that names the same style is
+// left alone, so a frame that only repaints retargets nothing.
+func (t *tickMotion) target(style tickStyle) {
+	t.length.Set(style.Length)
+	t.height.Set(style.Height)
+	t.ink.Set(style.Ink)
+}
+
+// shown is the tick as it is drawn this frame.
+func (t *tickMotion) shown() tickStyle {
+	return tickStyle{
+		Length: t.length.Peek(),
+		Height: t.height.Peek(),
+		Ink:    t.ink.Peek(),
 	}
-	t.length.Advance(now)
-	t.height.Advance(now)
-	t.ink.Advance(now)
-	return !t.length.Landed() || !t.height.Landed() || !t.ink.Landed()
+}
+
+// tickFrame is what a row's Watch reads: the style the tick is headed for, from
+// the active row and the pointer, and the three values it shows now, so the
+// Watch runs again on every frame the values move and repaints the row. It is
+// comparable, so an unchanged frame wakes nothing.
+type tickFrame struct {
+	style               tickStyle
+	length, height, ink float32
 }
 
 type state struct {
@@ -209,15 +215,16 @@ func (s *state) ensure() {
 	}
 }
 
-func (s *state) ensureTicks(count int, now time.Time) {
+func (s *state) ensureTicks(count int) {
 	if len(s.ticks) > count {
 		s.ticks = s.ticks[:count]
 	}
 	for len(s.ticks) < count {
 		// A row that appears with the projection opens settled: an entrance
 		// animation would make the rail flash, and the tick must never be
-		// seen coming from nothing.
-		s.ticks = append(s.ticks, newTickMotion(tickStyleFor(len(s.ticks) == s.activeRow, false), now))
+		// seen coming from nothing. The animated values are made while the
+		// view builds and kept here, so later frames reuse them.
+		s.ticks = append(s.ticks, newTickMotion(tickStyleFor(len(s.ticks) == s.activeRow, false)))
 	}
 }
 
@@ -284,7 +291,7 @@ func render(s *state, model ViewModel, dispatch func(Action)) {
 		return
 	}
 
-	s.ensureTicks(len(model.Headings), c.Now())
+	s.ensureTicks(len(model.Headings))
 	tickIndex := make(map[int]int, len(model.Headings))
 	for i, heading := range model.Headings {
 		tickIndex[heading.Offset] = i
@@ -327,20 +334,27 @@ func render(s *state, model ViewModel, dispatch func(Action)) {
 
 		hovered := ui.NewSignal(false)
 		row.OnHover(func(in bool) { hovered.Set(in) })
+		tick := &s.ticks[i]
 		row.Draw(func(p *ui.Painter, r ui.Rect) {
-			tick := &s.ticks[i]
-			moving := tick.advance(tickStyleFor(s.active.Peek() == i, hovered.Peek()), p.Now(), p.ReduceMotion())
-			mark := tickRect(r, heading.Level, tick.length.Value, tick.height.Value)
-			p.Fill(mark, mygostyle.Palette.Text.Alpha(tick.ink.Value), tick.height.Value/2)
-			if moving {
-				p.AnimationFrame()
-			}
+			style := tick.shown()
+			mark := tickRect(r, heading.Level, style.Length, style.Height)
+			p.Fill(mark, mygostyle.Palette.Text.Alpha(style.Ink), style.Height/2)
 		})
-		// A hover or a caret move changes what the tick draws, not what the row
-		// holds: repaint it rather than rebuild it.
-		ui.Effect(func() {
-			s.active.Get()
-			hovered.Get()
+		// The tick is one Watch: the active row and the pointer choose the
+		// style it heads for, and reading the three values it shows keeps the
+		// row painting on every frame they travel. It writes the targets, so it
+		// is a Watch rather than an Effect, and repaints rather than rebuilds:
+		// a hover or a caret move changes what the mark draws, not what the row
+		// holds.
+		ui.Watch(func() tickFrame {
+			return tickFrame{
+				style:  tickStyleFor(s.active.Get() == i, hovered.Get()),
+				length: tick.length.Get(),
+				height: tick.height.Get(),
+				ink:    tick.ink.Get(),
+			}
+		}, func(frame, _ tickFrame) {
+			tick.target(frame.style)
 			row.Repaint()
 		})
 		row.Children(func() {

@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 	"github.com/wheregrassdreams/tarn/internal/ui/preview/peek"
 )
 
@@ -20,8 +21,17 @@ type GridState struct {
 	// while the grid had no width to lay out at. It is a diagnostic for the
 	// host and its tests, which must not infer a card's size from the window.
 	cardW float32
-	pos   map[string]gridPoint
-	moves map[string]gridMove
+	// motion is where each card that has shown already shows, as an offset
+	// from the slot the layout gives it. The layout owns the slot; the animated
+	// offset slides the card between slots, including across columns, which a
+	// position transition cannot do.
+	motion map[string]*gridCardMotion
+	// pendingMotions are cards with no offset yet. They are made in a timer
+	// callback, not in the view: an animated value made while the grid's
+	// Dynamic builds belongs to that build and is disposed with the next one,
+	// which would freeze a card mid-slide.
+	pendingMotions  map[string]gridPoint
+	motionScheduled bool
 	// pending is the width the page measured last, while the grid still
 	// lays out at width: a resize only moves the columns once it settles.
 	pending      float32
@@ -38,9 +48,10 @@ type GridState struct {
 	layout gridLayoutState
 	// tick asks the grid's binding to build again for a frame the layout
 	// still owes: a width that is being measured, a resize that is settling,
-	// a large layout's next slice, or a card on its way to a new place. 1.0
-	// views run once, so a c.After callback bumps this signal instead of
-	// asking the window to rebuild the view.
+	// or a large layout's next slice. A card's own slide needs no rebuild:
+	// its animated offset moves at paint. 1.0 views run once, so a c.After
+	// callback bumps this signal instead of asking the window to rebuild the
+	// view.
 	tick *ui.Signal[uint64]
 }
 
@@ -147,12 +158,6 @@ func (s *GridState) Scrolling(scroll *ui.ScrollState, now time.Time) bool {
 // gridPoint is where a card's column puts it, in the grid's space.
 type gridPoint struct{ x, y float32 }
 
-// gridMove is a card on its way from one place to another.
-type gridMove struct {
-	from, to gridPoint
-	start    time.Time
-}
-
 const (
 	// gridCardWidth is the width a card aims for; the grid keeps them between
 	// the least and the join floor, adding or dropping columns rather than
@@ -180,8 +185,6 @@ const (
 	// past it by the join floor's design (see gridCardJoinWidth).
 	gridCardMaxWidth = 230
 	gridColsMax      = 6
-	// gridMoveDuration is how long a card takes to reach its new place.
-	gridMoveDuration = 240 * time.Millisecond
 	// cardA4 is a card's width over its height: the proportions of a page of
 	// A4, which is the tallest a card gets.
 	cardA4 = 0.7071
@@ -610,51 +613,108 @@ func (l *gridLayoutState) columnEnd(col int) float32 {
 	return l.last[col] + l.remaining()
 }
 
-// place returns how far key still is from where its column now puts it, and
-// whether it is on its way. The card's place is kept as where it shows, not
-// where it is headed, so a column change mid-slide retargets from what the
-// eye sees instead of jumping there.
-func (s *GridState) place(key string, x, y float32, now time.Time) (dx, dy float32, moving bool) {
-	if s.pos == nil {
-		s.pos = make(map[string]gridPoint)
-		s.moves = make(map[string]gridMove)
+// gridCardMotion is a card's offset from the slot the layout gives it: the
+// card shows at its slot plus this offset. A card changing columns keeps its
+// element in the new column and makes up the difference in the offset, which
+// is why the offset can be non-zero while the slot is already the new one.
+type gridCardMotion struct {
+	ax, ay *ui.Animated
+	slot   gridPoint
+}
+
+// newGridCardMotion makes a card's offset, resting at its slot. It must run
+// while a window is current; grid cards are made in the grid's own timer, so
+// the value belongs to no component build.
+func newGridCardMotion(slot gridPoint) *gridCardMotion {
+	m := &gridCardMotion{
+		ax:   ui.NewAnimated(0, motion.Move),
+		ay:   ui.NewAnimated(0, motion.Move),
+		slot: slot,
 	}
-	target := gridPoint{x: x, y: y}
-	cur, seen := s.pos[key]
-	if !seen {
-		s.pos[key] = target
-		return 0, 0, false
+	// First place: the card is already in its slot rather than sliding in
+	// from the grid's origin.
+	m.ax.Jump(0)
+	m.ay.Jump(0)
+	return m
+}
+
+// retarget heads the card for the slot the layout now gives it, from where
+// it shows: the offset jumps by the slot's move and eases back to zero, so a
+// column change or a resize slides the card instead of cutting it there.
+func (m *gridCardMotion) retarget(slot gridPoint) {
+	if m == nil || m.slot == slot {
+		return
 	}
-	if move, ok := s.moves[key]; ok {
-		if move.to != target {
-			// The layout changed under it: carry on from where it shows.
-			move = gridMove{from: cur, to: target, start: now}
-			s.moves[key] = move
-		}
-		k := float32(now.Sub(move.start)) / float32(gridMoveDuration)
-		if k >= 1 {
-			delete(s.moves, key)
-			s.pos[key] = target
-			return 0, 0, false
-		}
-		e := 1 - (1-k)*(1-k)*(1-k)
-		cur = gridPoint{
-			x: move.from.x + (move.to.x-move.from.x)*e,
-			y: move.from.y + (move.to.y-move.from.y)*e,
-		}
-		s.pos[key] = cur
-		if abs32(cur.x-x) < 0.25 && abs32(cur.y-y) < 0.25 {
-			delete(s.moves, key)
-			s.pos[key] = target
-			return 0, 0, false
-		}
-		return cur.x - x, cur.y - y, true
+	m.ax.Jump(m.slot.x + m.ax.Peek() - slot.x)
+	m.ay.Jump(m.slot.y + m.ay.Peek() - slot.y)
+	m.ax.Set(0)
+	m.ay.Set(0)
+	m.slot = slot
+}
+
+// offset is how far the card shows from its slot, which is what culling
+// reads: a card on its way in from an old column is still in the band.
+func (m *gridCardMotion) offset() gridPoint {
+	if m == nil {
+		return gridPoint{}
 	}
-	if cur == target {
-		return 0, 0, false
+	return gridPoint{x: m.ax.Peek(), y: m.ay.Peek()}
+}
+
+// motionFor returns where the card shows relative to its slot, retargeting it
+// when the layout moved it, and schedules the value when the card has none
+// yet. Cards are made lazily: a large collection pays for the cards near the
+// window, not for all of them.
+func (s *GridState) motionFor(c *ui.Context, key string, slot gridPoint) *gridCardMotion {
+	if m := s.motion[key]; m != nil {
+		m.retarget(slot)
+		return m
 	}
-	s.moves[key] = gridMove{from: cur, to: target, start: now}
-	return cur.x - x, cur.y - y, true
+	if s.pendingMotions == nil {
+		s.pendingMotions = make(map[string]gridPoint)
+	}
+	s.pendingMotions[key] = slot
+	s.scheduleMotions(c)
+	return nil
+}
+
+// scheduleMotions makes the offsets the binding asked for in a timer
+// callback. The callback runs outside the build's reactive owner, so the
+// values outlive the Dynamic rebuilds that would otherwise dispose them.
+func (s *GridState) scheduleMotions(c *ui.Context) {
+	if s.motionScheduled || len(s.pendingMotions) == 0 || c == nil {
+		return
+	}
+	s.motionScheduled = true
+	c.After(0, func() {
+		s.motionScheduled = false
+		if len(s.pendingMotions) == 0 || currentContext() == nil {
+			return
+		}
+		if s.motion == nil {
+			s.motion = make(map[string]*gridCardMotion)
+		}
+		for key, slot := range s.pendingMotions {
+			if s.motion[key] == nil {
+				s.motion[key] = newGridCardMotion(slot)
+			}
+		}
+		clear(s.pendingMotions)
+		if tick := s.tickSignal(); tick != nil {
+			tick.Set(tick.Peek() + 1)
+		}
+	})
+}
+
+// currentContext is ui.Current with a nil answer outside a window, where a
+// timer that outlived its window may still run.
+func currentContext() (c *ui.Context) {
+	defer func() {
+		if recover() != nil {
+			c = nil
+		}
+	}()
+	return ui.Current()
 }
 
 func abs32(v float32) float32 {

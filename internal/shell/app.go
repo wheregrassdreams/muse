@@ -47,10 +47,7 @@ import (
 	dialogsui "github.com/wheregrassdreams/tarn/internal/shell/features/dialogs/export"
 	filedialogs "github.com/wheregrassdreams/tarn/internal/shell/features/dialogs/files"
 	explorer "github.com/wheregrassdreams/tarn/internal/shell/features/explorer"
-	imagepageui "github.com/wheregrassdreams/tarn/internal/shell/features/imagepage"
-	imagepreviewui "github.com/wheregrassdreams/tarn/internal/shell/features/imagepreview"
 	linkpreview "github.com/wheregrassdreams/tarn/internal/shell/features/linkpreview"
-	"github.com/wheregrassdreams/tarn/internal/shell/features/mermaidpreview"
 	naviconpicker "github.com/wheregrassdreams/tarn/internal/shell/features/naviconpicker"
 	outlineui "github.com/wheregrassdreams/tarn/internal/shell/features/outline"
 	propertypanel "github.com/wheregrassdreams/tarn/internal/shell/features/properties"
@@ -58,8 +55,8 @@ import (
 	findreplaceui "github.com/wheregrassdreams/tarn/internal/shell/features/search/findreplace"
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/sidebar"
-	tablepreviewui "github.com/wheregrassdreams/tarn/internal/shell/features/tablepreview"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/vaulthome"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/viewer"
 	"github.com/wheregrassdreams/tarn/internal/shell/tabsstate"
 	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	commands "github.com/wheregrassdreams/tarn/internal/ui/commands"
@@ -91,11 +88,13 @@ var openDialog = mygo.Dialog.Open
 type App struct {
 	// sidebarRev rebuilds only the sidebar when its model changes; workspaceRev
 	// does the same for the page/editor area.
-	sidebarRev                *ui.Signal[uint64]
-	workspaceRev              *ui.Signal[uint64]
-	editorVisible             *ui.Signal[bool]
-	pageOverride              *shellui.PageKind
-	tabsRev                   *ui.Signal[uint64]
+	sidebarRev    *ui.Signal[uint64]
+	workspaceRev  *ui.Signal[uint64]
+	editorVisible *ui.Signal[bool]
+	pageOverride  *shellui.PageKind
+	// strips are the tab bars of the live windows: one retained strip per
+	// window context, with its own scroll, hover, press and drag.
+	strips                    map[*ui.Context]*stripEntry
 	tabsView                  *tabsstate.Projection
 	overlayRev                *ui.Signal[uint64]
 	building                  bool
@@ -335,7 +334,6 @@ func NewWithDependencies(deps Dependencies) *App {
 		sidebarRev:    ui.NewSignal(uint64(0)),
 		workspaceRev:  ui.NewSignal(uint64(0)),
 		editorVisible: ui.NewSignal(true),
-		tabsRev:       ui.NewSignal(uint64(0)),
 		overlayRev:    ui.NewSignal(uint64(0)),
 		agentState:    agentState{events: events.New[applicationagent.WorkspaceMutation]()},
 		sidebar:       sidebarState{scroll: ui.NewScrollState()},
@@ -359,7 +357,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		documents:       documentPorts{},
 		dialogs:         dialogState{documentDialogs: documentdialogs.NewHandle(), commandPalette: commandpalette.NewController()},
 		surfaces:        surfaceState{imagePanes: make(map[workspace.PaneID]*paneImage)},
-		tabs:            tabsState{scroll: ui.NewScrollState()},
+		tabs:            tabsState{},
 	}
 	a.applyDependencies(deps, true)
 	// The document facade owns the read-side use cases; App localizes the
@@ -523,7 +521,7 @@ func NewWithDependencies(deps Dependencies) *App {
 			}
 		}
 	})
-	a.surfaces.imagePreview = imagepreviewui.NewNativeHost(imagepreviewui.NativePorts{
+	a.surfaces.imagePreview = viewer.NewImageHost(viewer.ImageOptions{
 		Windows: a.windowing.windows, ImageCache: a.storage.imageCache, LocalFiles: a.storage.imageFiles,
 		DocumentDir: a.docDir,
 		CopyImage: func(source string) {
@@ -534,13 +532,18 @@ func NewWithDependencies(deps Dependencies) *App {
 		OnMain: a.onMain, Invalidate: a.invalidate,
 		OnError: func(err error) { a.notice(err.Error()) },
 	})
-	a.surfaces.tablePreview = tablepreviewui.NewNativeHost(tablepreviewui.NativePorts{
+	a.surfaces.tablePreview = viewer.NewTableHost(viewer.TableOptions{
 		Windows:    a.windowing.windows,
 		Font:       a.tablePreviewFont,
 		Invalidate: a.invalidate,
 		OnError:    func(err error) { a.notice(err.Error()) },
 	})
-	a.surfaces.imageDocument = newImageDocumentController(a)
+	a.surfaces.mermaidPreview = viewer.NewMermaidHost(viewer.MermaidOptions{
+		Windows:    a.windowing.windows,
+		Placement:  hostingui.Placement{Host: workspaceui.MainHost, Layer: hostingui.Overlay},
+		Invalidate: a.invalidate,
+		OnError:    func(err error) { a.notice(err.Error()) },
+	})
 	a.features.settings = NewNativeHost(NativePorts{
 		Configuration: deps.Configuration,
 		Assistant:     a.agentState.host,
@@ -1325,6 +1328,14 @@ func (a *App) requestOpen(path string) {
 // durable workspace session. The caller has already announced the selection:
 // this only performs the workspace transition and its bookkeeping.
 func (a *App) openInFocusedPane(path string) {
+	a.openInFocusedPaneRecording(path, true)
+}
+
+// openInFocusedPaneRecording is openInFocusedPane with the history push made
+// optional: a caller that is restoring a place rather than navigating (the
+// assistant's explicit image effect with record=false) still needs the pane
+// transition but not a second history entry.
+func (a *App) openInFocusedPaneRecording(path string, record bool) {
 	if a == nil || a.workspace.session == nil || a.workspace.host == nil {
 		return
 	}
@@ -1346,7 +1357,9 @@ func (a *App) openInFocusedPane(path string) {
 	}
 	a.workspace.state, a.workspace.activePane = plan.State, plan.PaneID
 	a.sidebar.selectedPath = path
-	a.recordNavigation(path)
+	if record {
+		a.recordNavigation(path)
+	}
 	a.configureActiveNote(0)
 	a.queueLinkIndexSnapshot()
 	a.persistWorkspace(plan.State)
@@ -1578,15 +1591,22 @@ func (a *App) refreshOverlays() {
 	a.overlayRev.Update(func(v uint64) uint64 { return v + 1 })
 }
 
-// refreshTabs rebuilds only the tab strip after a tab transition.
-func (a *App) refreshTabs() {
-	if a == nil || a.tabsRev == nil {
+// syncTabStrips pushes a tab transition into every live strip. The strips are
+// retained: their signals carry the change, and no host revision rebuilds
+// them.
+func (a *App) syncTabStrips() {
+	if a == nil {
 		return
 	}
 	if a.tabsView != nil {
 		a.tabsView.Refresh()
 	}
-	a.tabsRev.Update(func(v uint64) uint64 { return v + 1 })
+	for _, entry := range a.strips {
+		if entry.strip == nil {
+			continue
+		}
+		entry.strip.SetTabs(a.projectStripTabs(entry.session, entry.dark))
+	}
 }
 
 // refreshWorkspace rebuilds the page/editor subtree after a structural
@@ -2146,80 +2166,29 @@ func (a *App) quickOpenOpen() bool {
 	return a != nil && a.surfaces.quickOpen != nil && a.surfaces.quickOpen.IsOpen()
 }
 
-func newImageDocumentController(a *App) *imagepageui.Controller {
-	return imagepageui.NewController(imagepageui.Ports{
-		Host: a.windowing.windows,
-		Placement: func() hostingui.Placement {
-			return hostingui.Placement{Host: "main", Pane: hostingui.PaneID(a.focusedPane()), Layer: hostingui.PaneContent}
-		},
-		Cache:   func() images.CacheStore { return a.storage.imageCache },
-		Files:   func() images.LocalFiles { return a.storage.imageFiles },
-		Surface: a.imageSurfaceOptions(),
-		OnSelectedPath: func(path string) {
-			a.selectImageDocument(path)
-		},
-		OnRecordHistory: a.recordNavigation,
-		OnNotice: func(err error) {
-			if err != nil {
-				a.notice(err.Error())
-			}
-		},
-		OnDecodeError: func(path string) { a.notice(i18n.ImageDecodeError(filepath.Base(path))) },
-		OnChanged: func() {
-			a.invalidate()
-		},
-		OnMain: a.onMain,
-	})
-}
-
+// openImageDocument opens a picture for a caller that is not the tab strip —
+// today the assistant's explicit image effect. It takes the same transition
+// every other picture open takes: one tab whose pane body is the media page.
+// The note the reader was on keeps its own tab and its place, exactly as the
+// deleted focused-pane viewer restored it when its overlay closed.
 func (a *App) openImageDocument(path string, record bool) {
-	if path == "" || a.surfaces.imageDocument == nil {
+	if a == nil {
 		return
 	}
-	// The image document takes the pane next, so the note still showing keeps
-	// its place in history. An image has no position of its own.
-	if record {
-		a.captureNavigationPosition()
-	}
-	_ = a.surfaces.imageDocument.Open(path, record)
+	a.openImageInTabRecording(path, record)
 }
 
 // imageDocumentOpen reports whether the window being drawn shows a picture.
-// An image tab is the normal case; the focused-pane controller remains for the
-// assistant's explicit "open this image" effect.
+// A picture is a pane document like a note, so the pane's own path answers.
 func (a *App) imageDocumentOpen() bool {
-	if a == nil {
-		return false
-	}
-	if a.imagePanePath(a.activeViewPane()) != "" {
-		return true
-	}
-	return a.focusedPaneImageOpen()
-}
-
-func (a *App) focusedPaneImageOpen() bool {
-	// The focused-pane viewer belongs to the first window: a torn-out window
-	// shows its own tab's pane.
-	return a.windowing.viewing == nil && a.surfaces.imageDocument != nil && a.surfaces.imageDocument.IsOpen()
+	return a != nil && a.imagePanePath(a.activeViewPane()) != ""
 }
 
 func (a *App) imageDocumentPath() string {
 	if a == nil {
 		return ""
 	}
-	if path := a.imagePanePath(a.activeViewPane()); path != "" {
-		return path
-	}
-	if !a.focusedPaneImageOpen() {
-		return ""
-	}
-	if path, ok := a.activeHistory().Current(); ok && doctypes.IsImagePath(path) {
-		return path
-	}
-	if path := a.surfaces.imageDocument.Path(); path != "" {
-		return path
-	}
-	return a.sidebar.selectedPath
+	return a.imagePanePath(a.activeViewPane())
 }
 
 // routeExplorerAction is deliberately small: the feature owns presentation
@@ -2982,25 +2951,12 @@ func (a *App) openImagePreview(source string) {
 }
 
 func (a *App) openMermaidPreview(source string, result diagrams.Result) {
-	if a == nil || a.windowing.windows == nil {
+	if a == nil || a.windowing.windows == nil || a.surfaces.mermaidPreview == nil {
 		return
 	}
-	if !a.surfaces.mermaidHandle.IsZero() {
-		_ = a.windowing.windows.Close(a.surfaces.mermaidHandle)
-		a.surfaces.mermaidHandle = hostingui.Handle{}
-	}
-	content := mermaidpreview.NewContent(source, result, func() {
-		a.surfaces.mermaidHandle = hostingui.Handle{}
-		a.invalidate()
-	})
-	handle, err := a.windowing.windows.Open(content, hostingui.Placement{Host: workspaceui.MainHost, Layer: hostingui.Overlay})
-	if err != nil {
-		content.Close()
+	if err := a.surfaces.mermaidPreview.Open(viewer.MermaidRequest{Source: source, Model: result}); err != nil {
 		a.notice(err.Error())
-		return
 	}
-	a.surfaces.mermaidHandle = handle
-	a.invalidate()
 }
 
 func (a *App) closeImagePreview() {
@@ -3023,7 +2979,7 @@ func (a *App) openTablePreview(snapshot editorui.TableSnapshot) {
 	if a.surfaces.linkPreview != nil {
 		a.surfaces.linkPreview.Clear()
 	}
-	err := a.surfaces.tablePreview.Open(tablepreviewui.TableSnapshot{
+	err := a.surfaces.tablePreview.Open(viewer.TableSnapshot{
 		Cells: snapshot.Cells, Alignments: snapshot.Alignments, HeaderRows: snapshot.HeaderRows,
 	})
 	if err != nil {
@@ -3033,7 +2989,7 @@ func (a *App) openTablePreview(snapshot editorui.TableSnapshot) {
 
 // tablePreviewFont is the document's body type when the preview opens. The
 // preview continues the page's type instead of shrinking to a card's.
-func (a *App) tablePreviewFont() tablepreviewui.Font {
+func (a *App) tablePreviewFont() viewer.Font {
 	family := ""
 	if a != nil && a.features.settings != nil {
 		font := a.features.settings.Runtime().Font
@@ -3041,7 +2997,7 @@ func (a *App) tablePreviewFont() tablepreviewui.Font {
 			family = editorFontFamily(font)
 		}
 	}
-	return tablepreviewui.Font{Family: family, Size: a.editorBodySize(), LineHeight: a.editorBodyLineHeight()}
+	return viewer.Font{Family: family, Size: a.editorBodySize(), LineHeight: a.editorBodyLineHeight()}
 }
 
 func (a *App) tablePreviewOpen() bool {
@@ -3085,13 +3041,12 @@ type agentState struct {
 }
 
 type surfaceState struct {
-	imagePreview    imagepreviewui.Host
-	tablePreview    tablepreviewui.Host
-	imageDocument   *imagepageui.Controller
+	imagePreview    viewer.ImageHost
+	tablePreview    viewer.TableHost
 	imagePanes      map[workspace.PaneID]*paneImage
 	mediaSizes      sync.Map
 	quickOpen       *quickopenui.Controller
-	mermaidHandle   hostingui.Handle
+	mermaidPreview  viewer.MermaidHost
 	backlinksHandle hostingui.Handle
 	linkPreview     linkpreview.Host
 	navIconPicker   *naviconpicker.Controller

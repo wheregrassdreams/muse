@@ -9,7 +9,6 @@ import (
 	applicationwindow "github.com/wheregrassdreams/tarn/internal/application/window"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/commandpalette"
-	"github.com/wheregrassdreams/tarn/internal/shell/features/imagepage"
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
 	interactions "github.com/wheregrassdreams/tarn/internal/ui/commands"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
@@ -220,8 +219,8 @@ func newMediaShotApp(t *testing.T) (*App, *ui.Tester, string, string) {
 
 // The image page's chrome is the note page's chrome: its metadata line stands
 // on the note's column and line, and its controls end on the document header's
-// column. These are the integration checks; the imagepage package pins the
-// component and the control geometry.
+// column. These are the integration checks; the note editor surface's media
+// tests pin the component and the control geometry.
 
 // TestImagePageChromeMatchesANotePage opens a note and a picture that both have
 // two backlinks, then compares the two pages' chrome in the real window.
@@ -1081,7 +1080,7 @@ func isImageContent(t *testing.T, a *App, pane workspace.PaneID) bool {
 	}
 	isImage := false
 	err := a.windowing.windows.WithContent(handle, func(content hostingui.Content) error {
-		_, isImage = content.(*imagepage.Content)
+		_, isImage = content.(*noteeditor.MediaContent)
 		return nil
 	})
 	if err != nil {
@@ -1293,10 +1292,12 @@ func TestImageTabClosesReordersAndNamesItsWindow(t *testing.T) {
 	}
 }
 
-// TestTheFocusedPaneImagePathStillReachesTheController: a caller that is not
-// the tab strip — today the assistant's explicit image effect — keeps the old
-// focused-pane viewer and does not create a tab.
-func TestTheFocusedPaneImagePathStillReachesTheController(t *testing.T) {
+// TestTheAssistantImageOpenTakesTheSharedMediaTab: a caller that is not the
+// tab strip — today the assistant's explicit image effect — opens the picture
+// through the same tab transition every other open takes. The note keeps its
+// own tab, so closing the picture returns to it: that is what the deleted
+// focused-pane viewer did when its overlay closed.
+func TestTheAssistantImageOpenTakesTheSharedMediaTab(t *testing.T) {
 	dir := t.TempDir()
 	path := writeImageTabPicture(t, dir, "photo.png")
 	note := filepath.Join(dir, "note.md")
@@ -1306,17 +1307,66 @@ func TestTheFocusedPaneImagePathStillReachesTheController(t *testing.T) {
 	a := newFileTreeTestApp(t, dir)
 	a.setWorkspace(dir)
 	a.openNoteInTab(note)
+	noteTab := a.workspace.state.ActiveTab
 	tabsBefore := len(a.workspace.state.Tabs)
 
 	a.openImageDocument(path, true)
-	if got := len(a.workspace.state.Tabs); got != tabsBefore {
-		t.Fatalf("the focused-pane image path created a tab: %d tabs, want %d", got, tabsBefore)
-	}
 	if !a.imageDocumentOpen() || a.imageDocumentPath() != path {
-		t.Fatalf("focused-pane image open=%v path=%q, want %q", a.imageDocumentOpen(), a.imageDocumentPath(), path)
+		t.Fatalf("assistant image open=%v path=%q, want %q", a.imageDocumentOpen(), a.imageDocumentPath(), path)
 	}
-	if a.surfaces.imageDocument.Handle().IsZero() {
-		t.Fatal("the focused-pane image content has no host handle")
+	if got := len(a.workspace.state.Tabs); got != tabsBefore+1 {
+		t.Fatalf("the assistant image open left %d tabs, want %d", got, tabsBefore+1)
+	}
+	if _, ok := a.tabByID(noteTab); !ok {
+		t.Fatal("the assistant image open took the note's tab")
+	}
+	imageTab, imagePane := imageTabPane(t, a, path)
+	if imageTab.ID == noteTab {
+		t.Fatal("the image replaced the note's own tab")
+	}
+	if !isImageContent(t, a, imagePane) {
+		t.Fatal("the image tab's pane body is not the note editor's media page")
+	}
+
+	a.closeTab(imageTab.ID)
+	if a.imageDocumentOpen() {
+		t.Fatal("the closed image tab is still the shown document")
+	}
+	if got := a.workspace.state.ActiveTab; got != noteTab {
+		t.Fatalf("closing the picture left tab %q active, want the note's %q", got, noteTab)
+	}
+}
+
+// TestAnImageTabLeavesLoadingWhenTheDecodeFinishes: the picture decodes off
+// the frame, so the page must draw the still once the body reports it. Before
+// the media body carried the load callback an image tab stayed on the loading
+// label until some other part of the window asked for a frame.
+func TestAnImageTabLeavesLoadingWhenTheDecodeFinishes(t *testing.T) {
+	dir := t.TempDir()
+	path := writeImageTabPicture(t, dir, "photo.png")
+	a := newFileTreeTestApp(t, dir)
+	a.setWorkspace(dir)
+	tt := ui.NewTester(a.View, 1200, 800)
+	a.openNoteInTab(path)
+	_, pane := imageTabPane(t, a, path)
+	open := a.surfaces.imagePanes[pane]
+	if open == nil || open.content == nil {
+		t.Fatal("the image tab has no media body")
+	}
+	deadline := time.Now().Add(15 * time.Second)
+	for !open.content.State().Loaded() {
+		if time.Now().After(deadline) {
+			t.Fatal("the picture never finished loading")
+		}
+		tt.Advance(16 * time.Millisecond)
+	}
+	tt.Frame()
+	tt.Frame()
+	if tt.HasText(i18n.ImageLoading()) {
+		t.Fatalf("the decoded picture still shows %q", i18n.ImageLoading())
+	}
+	if !tt.HasText(i18n.ImageOpenPreview()) {
+		t.Fatalf("the decoded picture did not replace the status: %q", tt.Texts())
 	}
 }
 
@@ -1399,7 +1449,7 @@ func TestHistoryReturnsToAnImageTab(t *testing.T) {
 //	link image hover           280 DIP  (app.go linkPreviewPorts)
 //	tab hover preview          285 DIP  (tabPreviewCardWidth)
 //	editor page                696 DIP  (theme.PageColumn)
-//	image document             696 DIP  (the page tier, imagepage.Open)
+//	image document             696 DIP  (the page tier, noteeditor.MediaState.Open)
 //	preview overlay            1432 DIP (window less preview.FitScale's 80)
 //
 // Before the ladder every surface handed its own device pixels to the loader:

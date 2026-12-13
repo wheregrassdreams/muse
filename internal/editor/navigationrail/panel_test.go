@@ -36,6 +36,11 @@ type panelHarness struct {
 	sidebarOpen bool
 	opened      int
 	jumped      []int
+	// refresh wakes the harness's view when a test changes the Frame it hands
+	// the rail. A build reads the frame as plain state, as the host's does, so
+	// a change outside the rail asks for a build the way the host's own signals
+	// do.
+	refresh *ui.Signal[uint64]
 }
 
 func newPanelHarness(t *testing.T, headings, active int, width, height float32) *panelHarness {
@@ -44,7 +49,7 @@ func newPanelHarness(t *testing.T, headings, active int, width, height float32) 
 
 func newPanelHarnessThemed(t *testing.T, headings, active int, width, height float32, dark bool, scale float32) *panelHarness {
 	t.Helper()
-	h := &panelHarness{t: t, dark: dark}
+	h := &panelHarness{t: t, dark: dark, refresh: ui.NewSignal(uint64(0))}
 	items := make([]Item, headings)
 	for i := range items {
 		items[i] = Item{Offset: 1000 + i*100, Level: i%3 + 1}
@@ -74,10 +79,15 @@ func newPanelHarnessThemed(t *testing.T, headings, active int, width, height flo
 		c := ui.Current()
 		c.SetTheme(base)
 		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(appearance.Paper(dark))).Children(func() {
-			h.handle.Draw(h.bounds, h.frame, Panel{
-				Titles: titles, SidebarOpen: h.sidebarOpen,
-				OpenSidebar: func() { h.opened++ },
-			}, preview, jump)
+			// The host builds the rail again as the frame it hands it changes:
+			// a Dynamic reading the harness's refresh signal is that build.
+			ui.Dynamic(func() {
+				h.refresh.Get()
+				h.handle.Draw(h.bounds, h.frame, Panel{
+					Titles: titles, SidebarOpen: h.sidebarOpen,
+					OpenSidebar: func() { h.opened++ },
+				}, preview, jump)
+			})
 		})
 	}, width, height, ui.TesterOptions{})
 	if scale != 1 {
@@ -89,6 +99,23 @@ func newPanelHarnessThemed(t *testing.T, headings, active int, width, height flo
 }
 
 func (h *panelHarness) snap() RailSnapshot { return h.handle.Snapshot() }
+
+// refreshNow hands the rail the frame as it is now, as a host rebuild would.
+func (h *panelHarness) refreshNow() { h.refresh.Set(h.refresh.Peek() + 1) }
+
+// setActive changes the frame's active heading and asks the rail to build with
+// it.
+func (h *panelHarness) setActive(i int) {
+	h.frame.Active = i
+	h.refreshNow()
+}
+
+// setSidebarOpen changes the host's action-row state and asks the rail to
+// build with it.
+func (h *panelHarness) setSidebarOpen(open bool) {
+	h.sidebarOpen = open
+	h.refreshNow()
+}
 
 func (h *panelHarness) toothX() float32 { return h.strip.X + h.strip.W - Width/2 }
 
@@ -111,10 +138,16 @@ func (h *panelHarness) settle() {
 	}
 }
 
-// openFirstFrame advances to the exact frame the panel opens on.
+// openFirstFrame advances frame by frame to the one the panel opens on, so
+// the surface is the seed box before any of its spring has run.
 func (h *panelHarness) openFirstFrame() {
-	h.tt.Advance(PanelDwell + time.Millisecond)
-	h.tt.Frame()
+	for i := 0; i < 40; i++ {
+		h.tt.Frame()
+		if h.handle.Snapshot().PanelOn {
+			return
+		}
+	}
+	h.t.Fatalf("the panel did not open within %v on the rail", 40*16*time.Millisecond)
 }
 
 // inner is the list's content width at the panel's one inset.
@@ -280,7 +313,7 @@ func TestUsingARowKeepsThePanelOpen(t *testing.T) {
 		t.Fatalf("the click moved the list's scroll %v -> %v", scrollBefore, got)
 	}
 	// The host answers a jump with a new active heading; the wash travels.
-	h.frame.Active = 5
+	h.setActive(5)
 	h.tt.Frame()
 	h.tt.Advance(400 * time.Millisecond)
 	h.tt.Frame()
@@ -333,7 +366,7 @@ func TestTheWashEasesToItsTarget(t *testing.T) {
 		t.Fatalf("the same-indent case needs equal levels, got %d and %d", h.frame.Items[1].Level, h.frame.Items[4].Level)
 	}
 	// Same indent: width and height hold, y travels.
-	h.frame.Active = 4
+	h.setActive(4)
 	h.tt.Frame()
 	h.tt.Advance(30 * time.Millisecond)
 	h.tt.Frame()
@@ -352,7 +385,7 @@ func TestTheWashEasesToItsTarget(t *testing.T) {
 	// Deeper row: the left edge and the width move, and they are between the
 	// two ends after the first frames rather than already at the target.
 	from = h.snap().Wash
-	h.frame.Active = 5 // level 3, one step deeper than row 4
+	h.setActive(5) // level 3, one step deeper than row 4
 	h.tt.Frame()
 	h.tt.Advance(30 * time.Millisecond)
 	h.tt.Frame()
@@ -435,7 +468,7 @@ func TestTheActionRowShowsTheOutlineOrSaysItIsThere(t *testing.T) {
 		t.Fatalf("the action row opened the outline %d times, want 1", h.opened)
 	}
 	h2 := newPanelHarness(t, 8, 2, panelWindowW, panelWindowH)
-	h2.sidebarOpen = true
+	h2.setSidebarOpen(true)
 	h2.hoverTooth(2)
 	h2.settle()
 	s2 := h2.snap()

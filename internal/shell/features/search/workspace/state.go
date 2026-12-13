@@ -3,9 +3,9 @@ package workspace
 import (
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
@@ -15,8 +15,6 @@ type state struct {
 	open            bool
 	visible         bool
 	closing         bool
-	openStart       time.Time
-	closeStart      time.Time
 	query           string
 	mode            Mode
 	scope           string
@@ -38,9 +36,10 @@ type state struct {
 	// revSig changes whenever the row order can: a query, scope, sort or
 	// mode change rebuilds the results.
 	revSig *ui.Signal[uint64]
-	// alphaSig and scaleSig carry the surface's open/close motion.
-	alphaSig *ui.Signal[float32]
-	scaleSig *ui.Signal[float32]
+	// p is the surface's visibility, 0 at its near endpoint and 1 at rest:
+	// the one value the scale, the opacity and the backdrop follow. It is
+	// made when the pane opens, at a point where a window is current.
+	p *ui.Animated
 }
 
 func newState() state {
@@ -54,8 +53,6 @@ func newState() state {
 		sortSig:    ui.NewSignal(SortNatural),
 		selSig:     ui.NewSignal(0),
 		revSig:     ui.NewSignal(uint64(0)),
-		alphaSig:   ui.NewSignal(float32(1)),
-		scaleSig:   ui.NewSignal(float32(1)),
 	}
 }
 
@@ -98,8 +95,6 @@ func (s *state) show() {
 	s.open = true
 	s.visible = true
 	s.closing = false
-	s.openStart = time.Time{}
-	s.closeStart = time.Time{}
 	s.query = ""
 	s.scope = ""
 	s.sort = SortNatural
@@ -109,11 +104,17 @@ func (s *state) show() {
 	s.indicator = scrollbar.Indicator{}
 	s.syncSignals()
 	s.bumpRows()
+	// The entrance is the animated value: 0 is the pane's near endpoint and
+	// 1 its resting place. The value is made here, in the open handler, so it
+	// belongs to the window rather than to one build of the overlay.
+	if p := s.ensureMotion(); p != nil {
+		p.Set(1)
+	}
 }
 
-// close starts the surface's exit. It stays visible until the motion reaches
-// its far endpoint; the renderer owns that clock so an action never needs a
-// Context.
+// close starts the surface's exit. It stays visible until the animated value
+// reaches its far endpoint; a Transition cannot report that a leave finished
+// (a known limit in v1), so the exit is the same animated value.
 func (s *state) close() {
 	if s == nil || (!s.open && !s.visible) {
 		return
@@ -121,7 +122,49 @@ func (s *state) close() {
 	s.open = false
 	s.closing = true
 	s.visible = true
-	s.closeStart = time.Time{}
+	if p := s.ensureMotion(); p != nil {
+		p.Animate(0, motion.Scroll)
+		// Under Reduce Motion the value settles in this call, and Settled was
+		// already true from the open: the watch has no change to see, so the
+		// pane finishes here.
+		if p.Settled() {
+			s.finishClose()
+		}
+	}
+}
+
+// finishClose hides the pane once the exit has landed, and is safe to call
+// more than once.
+func (s *state) finishClose() {
+	if !s.closing {
+		return
+	}
+	s.closing = false
+	s.visible = false
+	if s.visibleSig != nil {
+		s.visibleSig.Set(false)
+	}
+}
+
+// ensureMotion makes the surface's visibility value on first use and returns
+// it, or nil outside a window, where tests drive the pane without motion.
+// The value outlives the build that shows it; the watch clears the pane when
+// the exit lands, which is what Close's caller cannot know itself.
+func (s *state) ensureMotion() *ui.Animated {
+	if s.p != nil {
+		return s.p
+	}
+	if currentContext() == nil {
+		return nil
+	}
+	p := ui.NewAnimated(0, motion.Reveal)
+	s.p = p
+	ui.Watch(p.Settled, func(rest, _ bool) {
+		if rest {
+			s.finishClose()
+		}
+	})
+	return p
 }
 
 func (s state) isOpen() bool       { return s.open }
@@ -133,40 +176,15 @@ func (s state) sortValue() SortMode {
 	return s.sort
 }
 
-// motion returns the surface's visibility, 0 at its near endpoint and 1 at
-// rest, whether it is leaving, and whether the motion is over. ReduceMotion
-// keeps the same endpoints without the travel.
-func (s *state) motion(now time.Time, reduce bool) (p float32, closing, done bool) {
-	if s == nil {
-		return 0, false, true
-	}
-	if s.closing {
-		if reduce {
-			return 0, true, true
+// currentContext is ui.Current with a nil answer outside a window, where a
+// package test may open the pane before a window exists.
+func currentContext() (c *ui.Context) {
+	defer func() {
+		if recover() != nil {
+			c = nil
 		}
-		if s.closeStart.IsZero() {
-			s.closeStart = now
-		}
-		elapsed := now.Sub(s.closeStart)
-		if elapsed >= surfaceCloseDuration {
-			return 0, true, true
-		}
-		return 1 - float32(elapsed)/float32(surfaceCloseDuration), true, false
-	}
-	if !s.open {
-		return 0, false, true
-	}
-	if reduce {
-		return 1, false, false
-	}
-	if s.openStart.IsZero() {
-		s.openStart = now
-	}
-	elapsed := now.Sub(s.openStart)
-	if elapsed >= surfaceOpenDuration {
-		return 1, false, false
-	}
-	return float32(elapsed) / float32(surfaceOpenDuration), false, false
+	}()
+	return ui.Current()
 }
 
 func (s *state) setQuery(query string) {

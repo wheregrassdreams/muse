@@ -4,6 +4,9 @@
 > 范围：只读调查，不改代码；两个预览共用 `framework/preview`，因此合并成一个工作包。
 > 基线：`ui/redesign-20261128` 工作树，2026-12-07 16:37。`features/tablepreview`、`framework/preview` 尚未提交
 > （untracked），且表格目录当时正在并行做 inline 样式重构，行号可能漂移，函数名是稳定锚点。
+> **2026-12-13 superseded（位置）**：`features/tablepreview`/`mermaidpreview` 现为
+> `internal/shell/features/viewer` 的 `table.go`/`mermaid.go`（生命周期/缩放共享同包
+> `session.go`/`host.go`）；实施本提案时改动落在该包。见 `docs/reorg-plan.md` 决策 25。
 > 数字标记：**实测**＝本次在本机跑出的数；**推算**＝由代码/几何直接算出；**估计**＝外推或经验值。
 
 ## 1. 问题陈述

@@ -9,6 +9,38 @@ the page answers *what is this document* and the preview overlay answers *I
 want to look at this closely*. This document fixes the product model first and
 the code second. The implementation follows it in the commit order in §5.
 
+## 2026-12-13 addendum: the picture body moves into the note editor page
+
+**This supersedes the `imagedocument`/`imagepage` *page package* described
+below; it does not change the product model or the `Media` type.**
+
+The picture no longer gets its own page package. Its body — the fitted bitmap,
+click-to-open-preview, the decode-failure text, the context Copy action and the
+read-only media projection — is absorbed into the note editor's page surface as
+its **media body** (`internal/shell/editor/surface`, `media.go` and
+`media_view.go`). The page frame, the document header, the metadata line and the
+open/restore/close lifecycle come from the note editor page, which already owned
+them; `internal/shell/features/imagepage` is deleted. There is now one
+implementation of a document page instead of two that had to be kept in step.
+
+What still holds from this plan:
+
+- **One page framework, a registered `Media` type.** `Media` stays a registered
+  type and `Type.Surface` still decides which surface opens a document — that
+  decision lands on the note editor's media body instead of a second page
+  package. §2's frame primitives are what the note editor page already mounts.
+- **The lightbox stays separate.** Zoom, pan, fit and fullscreen still live in
+  the overlay (§3), now the image kind of the merged
+  `internal/shell/features/viewer` package; the page keeps one action on the
+  picture: click to open the viewer.
+- **The media projection, its read-only rows and the metadata line** (§4) move
+  with the body unchanged, as do the chrome-parity assertions against the note
+  page's frame.
+
+Read `imagedocument`/`imagepage` below as "the note editor's media body", and
+§5 step 4 ("the picture page is the media page") as "the picture body is the
+media body".
+
 ---
 
 ## 1. The type

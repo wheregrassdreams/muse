@@ -41,23 +41,31 @@ type Host interface {
 	// MenuHover reports the pointer moving over the chrome, in the
 	// button's own box.
 	MenuHover(lineStart int, button, viewport ui.Rect, x, y float32)
+	// HandleWake makes a handle's growth value while a handler runs: the
+	// pointer arrived on the mark, and the value it is about to move belongs
+	// to the window. A value made inside a ui.Dynamic belongs to that run and
+	// is thrown away when the run is made again, so it is not made there.
+	HandleWake(key string)
 	// HandleGrowth is how far a handle is grown right now, in [0,1], without
 	// changing where it is heading. The view reads the resting shape before it
 	// chooses a transition: a handle only shrinks into a bar that its resting
 	// position still shows.
 	HandleGrowth(key string, now time.Time) float32
-	// HandlePhase points a handle at target and reports when the phase began
-	// and the growth it began from. A zero since means the target is already
-	// reached and from is its value; HandleHidden forgets the handle. The
-	// component keeps no state between frames, so the host owns the clock.
-	HandlePhase(key string, target HandleTarget, now time.Time) (time.Time, float32)
-	// ToolbarPhase points the axis toolbar at shown/not. The view passes the
-	// bar it would draw; the host's clock answers with the place to draw at,
-	// the veil to draw it with, and whether the motion asks for another
-	// frame. A dismissed toolbar fades out as the bar it was last shown
+	// HandlePhase points a handle at target and reports its growth as the
+	// view draws it. The host owns the value and the window's frame clock
+	// moves it; HandleHidden forgets the handle. A handle with no value yet
+	// is drawn already where its target says.
+	HandlePhase(key string, target HandleTarget, now time.Time) HandleMotion
+	// ToolbarPrepare makes the toolbar clock's values while the view is made,
+	// before the frame's binding reads them. A value made inside a binding
+	// belongs to that run and is thrown away when the run is made again.
+	ToolbarPrepare()
+	// ToolbarPhase points the axis toolbar at shown/not and reports the place
+	// it is drawn at, the veil to draw it with, and whether it is still
+	// moving. A dismissed toolbar fades out as the bar it was last shown
 	// with — its selection is already gone by then — so the host keeps that
 	// bar and hands it back through ToolbarBar.
-	ToolbarPhase(key string, target ui.Rect, shown bool, bar floattoolbar.Model, now time.Time, still bool) (ui.Rect, float32, bool)
+	ToolbarPhase(key string, target ui.Rect, shown bool, bar floattoolbar.Model, still bool) (ui.Rect, float32, bool)
 	// ToolbarBar is the bar the toolbar was last shown with.
 	ToolbarBar() floattoolbar.Model
 	// InsertMark is the boundary insert pair a strip's click left standing
@@ -700,6 +708,7 @@ func (c Component) boundaryPair(viewport ui.Rect, frame Frame, item Table, axis 
 			// grown button, not the table's trigger cell, so the pointer
 			// keeps it from wherever on the button it stands.
 			bounds := ui.Rect{X: mark.center.X - buttonSize/2, Y: mark.center.Y - buttonSize/2, W: buttonSize, H: buttonSize}
+			key := boundaryButtonPhaseKey(frame.ScopeID, item.LineStart, axis, mark.boundary)
 			ui.Dynamic(func() {
 				over := hovered.Get()
 				el := ui.Box().Key(boundaryButtonKey{frame.ScopeID, item.LineStart, axis, mark.boundary}).Style(s.Position(s.Absolute), s.Left(bounds.X), s.Top(bounds.Y), s.Width(bounds.W), s.Height(bounds.H), s.Cursor(s.CursorPointer)).Label(label).Tooltip(label)
@@ -713,6 +722,12 @@ func (c Component) boundaryPair(viewport ui.Rect, frame Frame, item Table, axis 
 					c.host.Focus()
 				}).OnHover(func(in bool) {
 					if hovered.Peek() != in {
+						if in {
+							// The hand arrives: the value that follows it is
+							// made here, in the handler, so it outlives this
+							// frame's run.
+							c.host.HandleWake(key)
+						}
 						hovered.Set(in)
 					}
 				})
@@ -720,19 +735,11 @@ func (c Component) boundaryPair(viewport ui.Rect, frame Frame, item Table, axis 
 				if over {
 					target = HandleExpanded
 				}
-				now := ctx.Now()
-				key := boundaryButtonPhaseKey(frame.ScopeID, item.LineStart, axis, mark.boundary)
-				since, from := c.host.HandlePhase(key, target, now)
-				grow := handleGrow(since, from, target, now)
-				// The strip's own pacing: a mark on its way somewhere asks
-				// for the next frame; one at rest draws its one frame and
-				// stops.
-				motion.Frame(target == HandleExpanded && grow < 1 || target == HandleRest && grow > 0)
+				// Reading the growth here subscribes this binding to it, so
+				// the window's frames move the mark and it repaints as they
+				// do.
+				g := c.host.HandlePhase(key, target, ctx.Now()).Get()
 				el.Draw(func(p *ui.Painter, r ui.Rect) {
-					// The growth is read as it paints, so the frame loop the
-					// host clock asks for is what moves it.
-					g := handleGrow(since, from, target, ctx.Now())
-					motion.Frame(target == HandleExpanded && g < 1 || target == HandleRest && g > 0)
 					cx, cy := r.X+r.W/2, r.Y+r.H/2
 					// The dot and the button are the same mark at two sizes:
 					// a point at rest, and what it swells into under the
@@ -780,6 +787,7 @@ func (c Component) boundaryCornerButton(viewport ui.Rect, pointer ui.Point, fram
 		// insert. Their hover is the painter's cue to grow, and the half
 		// under the pointer is the cap that brightens.
 		hoverL, hoverR := ui.NewSignal(false), ui.NewSignal(false)
+		key := boundaryCornerPhaseKey(frame.ScopeID, item.LineStart)
 		half := func(left bool, label string, action Action) {
 			bounds := ui.Rect{X: pill.X, Y: pill.Y, W: buttonSize, H: buttonSize}
 			if !left {
@@ -800,6 +808,12 @@ func (c Component) boundaryCornerButton(viewport ui.Rect, pointer ui.Point, fram
 					hover = hoverR
 				}
 				if hover.Peek() != in {
+					if in {
+						// The hand arrives: the value that follows it is
+						// made here, in the handler, so it outlives this
+						// frame's run.
+						c.host.HandleWake(key)
+					}
 					hover.Set(in)
 				}
 			})
@@ -818,18 +832,14 @@ func (c Component) boundaryCornerButton(viewport ui.Rect, pointer ui.Point, fram
 			if hoverL.Get() || hoverR.Get() {
 				target = HandleExpanded
 			}
-			now := ctx.Now()
-			key := boundaryCornerPhaseKey(frame.ScopeID, item.LineStart)
-			since, from := c.host.HandlePhase(key, target, now)
-			grow := handleGrow(since, from, target, now)
-			motion.Frame(target == HandleExpanded && grow < 1 || target == HandleRest && grow > 0)
+			// Reading the growth here subscribes this binding to it, so the
+			// window's frames move the mark and it repaints as they do.
+			g := c.host.HandlePhase(key, target, ctx.Now()).Get()
 			// The painter sits under the halves' input: it draws, they take
 			// the presses.
 			ui.Box().Key(boundaryCornerPaintKey{frame.ScopeID, item.LineStart}).Style(s.Position(s.Absolute), s.Left(pill.X), s.Top(pill.Y), s.Width(pill.W), s.Height(pill.H)).
 				IgnoreInput(true).
 				Draw(func(p *ui.Painter, r ui.Rect) {
-					g := handleGrow(since, from, target, ctx.Now())
-					motion.Frame(target == HandleExpanded && g < 1 || target == HandleRest && g > 0)
 					cxp, cyp := r.X+r.W-buttonSize/2, r.Y+r.H/2
 					// The dot and the pill are the same mark at two shapes: a
 					// point on the corner at rest, and what it stretches into
@@ -964,18 +974,24 @@ func (c Component) AxisToolbar(viewport ui.Rect, frame Frame, dark bool) {
 	}
 	// still is the reader's own preference: a reduced-motion session lands
 	// the bar at once, exactly as the trail panel does.
-	rect, veil, moving := c.host.ToolbarPhase(key, target, shown, bar, ctx.Now(), ctx.Preferences().ReduceMotion)
-	if veil > 0.01 {
-		// A dismissed toolbar fades out as the bar it was: its selection is
-		// already gone by then, so the content comes from the host.
-		drawn := bar
-		if !shown {
-			drawn = c.host.ToolbarBar()
+	still := ctx.Preferences().ReduceMotion
+	// The clock's values are made while the view is made, before the binding
+	// below reads them: a value made inside a binding belongs to that run and
+	// is thrown away when the run is made again.
+	c.host.ToolbarPrepare()
+	ui.Dynamic(func() {
+		rect, veil, _ := c.host.ToolbarPhase(key, target, shown, bar, still)
+		if veil > 0.01 {
+			// A dismissed toolbar fades out as the bar it was: its selection
+			// is already gone by then, so the content comes from the host.
+			drawn := bar
+			if !shown {
+				drawn = c.host.ToolbarBar()
+			}
+			drawn.Rect, drawn.Veil, drawn.Open = rect, veil, shown
+			floattoolbar.Render(drawn)
 		}
-		drawn.Rect, drawn.Veil, drawn.Open = rect, veil, shown
-		floattoolbar.Render(drawn)
-	}
-	motion.Frame(moving)
+	})
 }
 
 // selAxis reports whether an axis is a row or column selection — the shapes
@@ -1201,11 +1217,9 @@ const (
 	// handleReach is how far a handle's hit area reaches across the table's
 	// edge: the strip is the target, and the pointer finds it from both sides.
 	handleReach float32 = 9
-	// handleOpen and handleClose time the strip growing into its plate and
-	// shrinking back. The plate is mostly there before the grip dots arrive,
-	// so the dots read as the mark's content, not as a second appearance.
-	handleOpen    = 120 * time.Millisecond
-	handleClose   = 180 * time.Millisecond
+	// The strip opens on motion.Fast and shrinks back on motion.Reveal (see
+	// HandleTarget.Animation): the plate is mostly there before the grip dots
+	// arrive, so the dots read as the mark's content, not a second appearance.
 	handlePlateAt = 0.2
 	handleGripAt  = 0.55
 )
@@ -1326,8 +1340,14 @@ func (c Component) selectionHandle(viewport ui.Rect, pointer ui.Point, frame Fra
 			}
 		})
 		hovered := ui.NewSignal(false)
+		key := handlePhaseKey(frame.ScopeID, item.LineStart, axis, index)
 		el.OnHover(func(in bool) {
 			if hovered.Peek() != in {
+				if in {
+					// The hand arrives: the value that follows it is made
+					// here, in the handler, so it outlives this frame's run.
+					c.host.HandleWake(key)
+				}
 				hovered.Set(in)
 				el.Repaint()
 			}
@@ -1341,7 +1361,6 @@ func (c Component) selectionHandle(viewport ui.Rect, pointer ui.Point, frame Fra
 		ui.Dynamic(func() {
 			active := hovered.Get()
 			now := ctx.Now()
-			key := handlePhaseKey(frame.ScopeID, item.LineStart, axis, index)
 			// The resting state is read before the animation is chosen: the
 			// pointer's position now says whether a bar will be left behind.
 			// Only a handle with a bar to return to makes the shrink pass; one
@@ -1356,22 +1375,18 @@ func (c Component) selectionHandle(viewport ui.Rect, pointer ui.Point, frame Fra
 					target = HandleHidden
 				}
 			}
-			since, from := c.host.HandlePhase(key, target, now)
 			if target == HandleHidden {
+				c.host.HandlePhase(key, target, now)
 				return
 			}
-			grow := handleGrow(since, from, target, now)
-			// Only a mark that is on its way somewhere asks for the next
-			// frame; a strip at rest and a settled plate draw their one frame
-			// and stop.
-			motion.Frame(target == HandleExpanded && grow < 1 || target == HandleRest && grow > 0)
+			// Reading the growth here subscribes this binding to it, so the
+			// window's frames move the mark and it repaints as they do.
+			g := c.host.HandlePhase(key, target, now).Get()
 			el.Draw(func(p *ui.Painter, r ui.Rect) {
 				// The mark is the strip's own colour: what grows is the accent
 				// line, so the plate it becomes stays accent and only the dots
 				// arrive on top of it.
 				ink := s.RGBA(255, 255, 255, 1)
-				g := handleGrow(since, from, target, ctx.Now())
-				motion.Frame(target == HandleExpanded && g < 1 || target == HandleRest && g > 0)
 				cx, cy := r.X+r.W/2, r.Y+r.H/2
 				// The strip and the plate are the same mark at two sizes: the
 				// strip lies along the table's edge, the plate is what it becomes.
@@ -1618,38 +1633,54 @@ const (
 	HandleHidden
 )
 
-// growth is where the target sits on the strip-to-plate scale.
-func (t HandleTarget) growth() float32 {
+// Growth is where the target sits on the strip-to-plate scale.
+func (t HandleTarget) Growth() float32 {
 	if t == HandleExpanded {
 		return 1
 	}
 	return 0
 }
 
-// HandleGrowthAt reports how far a handle has travelled from one growth value
-// towards another after elapsed, easing over the open or close time. The host
-// owns the clock and uses this when a pointer reverses in the middle of a
-// transition, so the opposite one starts from the growth the handle has
-// reached and the mark never snaps back to its start.
-func HandleGrowthAt(from, to float32, elapsed time.Duration) float32 {
-	if from == to {
-		return to
+// Animation is how the mark travels to the target: a bar opening on Fast,
+// and a plate easing back into its bar on Reveal. The two durations are the
+// old open and close spans, now named by the shared vocabulary.
+func (t HandleTarget) Animation() ui.Animation {
+	if t == HandleExpanded {
+		return motion.Fast
 	}
-	span := handleOpen
-	if to < from {
-		span = handleClose
-	}
-	progress := min(max(float32(elapsed)/float32(span), 0), 1)
-	return lerp(from, to, ui.EaseOut(progress))
+	return motion.Reveal
 }
 
-// handleGrow is how far a handle is grown this frame. A zero since means the
-// phase has already reached its target, and from is the growth it settled at.
-func handleGrow(since time.Time, from float32, target HandleTarget, now time.Time) float32 {
-	if since.IsZero() {
-		return from
+// HandleMotion is how far a handle is grown as the view draws it: the host's
+// animated value, which the window's frames move, or a fixed growth for a host
+// that keeps no clock. Reading Get in the view's own binding subscribes it to
+// the value; Peek reads it without subscribing.
+type HandleMotion struct {
+	anim  *ui.Animated
+	fixed float32
+}
+
+// AnimatedMotion is growth a host moves on the window's frame clock.
+func AnimatedMotion(anim *ui.Animated) HandleMotion { return HandleMotion{anim: anim} }
+
+// FixedMotion is growth at a fixed value, for a host that draws the mark
+// already where it is heading.
+func FixedMotion(v float32) HandleMotion { return HandleMotion{fixed: v} }
+
+// Get is the growth this frame, subscribing the binding that reads it.
+func (m HandleMotion) Get() float32 {
+	if m.anim != nil {
+		return m.anim.Get()
 	}
-	return HandleGrowthAt(from, target.growth(), now.Sub(since))
+	return m.fixed
+}
+
+// Peek is the growth this frame, subscribing nothing.
+func (m HandleMotion) Peek() float32 {
+	if m.anim != nil {
+		return m.anim.Peek()
+	}
+	return m.fixed
 }
 
 // handleExit is what a handle does when the pointer is not on its plate. It is
@@ -1689,79 +1720,3 @@ func handleExitFor(restingHit, expanded bool) handleExit {
 		return handleStay
 	}
 }
-
-// HandleClock is the phase bookkeeping behind a host's handle animation: the
-// target each handle is heading for, when that phase began, and the growth it
-// began from. The component keeps no state between frames, so a host embeds a
-// clock and passes its own time in: the editor's frame clock, or a test's.
-type HandleClock struct {
-	phases map[string]handlePhase
-}
-
-// handlePhase is one handle's transition: where it is going, when it started,
-// and the growth it started from.
-type handlePhase struct {
-	start  time.Time
-	from   float32
-	target HandleTarget
-}
-
-// Growth is how far a handle is grown right now, in [0,1], without changing
-// where it is heading. The view reads it before choosing a transition: a
-// handle that is already at the bar has nothing to shrink.
-func (k *HandleClock) Growth(key string, now time.Time) float32 {
-	p, ok := k.phases[key]
-	if !ok {
-		return 0
-	}
-	return HandleGrowthAt(p.from, p.target.growth(), now.Sub(p.start))
-}
-
-// Phase points a handle at target, keeping the growth it has at now as the
-// start of the new phase, and reports when that phase began along with the
-// growth it began from. A zero since means the target is already reached and
-// from is its value. HandleHidden forgets the handle: there is nothing left
-// to time.
-func (k *HandleClock) Phase(key string, target HandleTarget, now time.Time) (time.Time, float32) {
-	if target == HandleHidden {
-		delete(k.phases, key)
-		return time.Time{}, 0
-	}
-	if k.phases == nil {
-		k.phases = make(map[string]handlePhase)
-	}
-	p, ok := k.phases[key]
-	if !ok {
-		// A bar at rest has no phase: it is already where it is going.
-		if target == HandleRest {
-			return time.Time{}, 0
-		}
-		p = handlePhase{start: now, target: target}
-		k.phases[key] = p
-		return p.start, p.from
-	}
-	if p.target != target {
-		// The pointer turned around mid-transition. Start the other way from
-		// where the mark is, not from the end it left.
-		from := HandleGrowthAt(p.from, p.target.growth(), now.Sub(p.start))
-		p = handlePhase{start: now, from: from, target: target}
-		k.phases[key] = p
-		return p.start, p.from
-	}
-	if target == HandleRest {
-		// A bar that has finished returning has nothing left to time.
-		if HandleGrowthAt(p.from, 0, now.Sub(p.start)) <= 0 {
-			delete(k.phases, key)
-			return time.Time{}, 0
-		}
-		return p.start, p.from
-	}
-	if HandleGrowthAt(p.from, 1, now.Sub(p.start)) >= 1 {
-		return time.Time{}, 1
-	}
-	return p.start, p.from
-}
-
-// Clear forgets every handle's phase. A reorder moves the bands under the
-// handles, so a phase kept across the drop can belong to another band.
-func (k *HandleClock) Clear() { k.phases = nil }

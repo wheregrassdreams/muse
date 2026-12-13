@@ -339,7 +339,7 @@ func TestDroppingATabOnTheTrashTrashesItsNote(t *testing.T) {
 
 	// The drag framework ended the session: nothing is armed and no copy is
 	// still following the pointer.
-	if a.tabs.drag.Drag.Active() {
+	if strip := a.stripForSession(a.windowing.viewing); strip != nil && strip.Dragging() {
 		t.Fatal("the tab drag is still active after the drop")
 	}
 	quiet := trashTargetRect(t, tt)

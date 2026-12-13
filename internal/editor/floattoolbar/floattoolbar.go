@@ -11,10 +11,10 @@
 // the words keep the bar's text ink, because 12 DIP words need the 4.5:1
 // floor that a glyph does not.
 //
-// The family is drawing and motion math only. It keeps no state between
-// frames — the host owns a Clock (see clock.go) and passes the animated
-// place and veil back in — so a toolbar behaves the same in the editor's
-// frame loop and in a test's.
+// The family is drawing only. It keeps no state between frames — the host
+// owns a Clock (see clock.go), which holds the place and veil as mygo's
+// animated values, and passes what they show back in — so a toolbar behaves
+// the same in the editor's frame loop and in a test's.
 package floattoolbar
 
 import (

@@ -30,11 +30,16 @@ type Panel struct {
 	Jump func(offset int)
 }
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // panelState belongs to one rail. It holds the hover surface's clock: how long
-// the pointer has rested (dwell), how long it has been away (grace), the spring
-// that carries its box, the tween that carries its ink, and the one floating
-// rectangle that marks the active row.
+// the pointer has rested (dwell), how long it has been away (grace), and the
+// animated values that carry its box, its ink and the one floating rectangle
+// that marks the active row.
+//
+// The values are made once, from the rail's window-owned setup timer, and kept
+// here so every later build heads the same ones: mygo's Animated is made once
+// per value, not once per frame, and a value made inside a build would stop
+// with it. A target that is written moves the value on the window's frame
+// clock; the panel's styles read them, so the surface moves without a rebuild.
 // scrollState is the list's offset, made on first use: a ui.ScrollState
 // holds signals in v1, so its zero value has nowhere to keep one.
 func (p *panelState) scrollState() *ui.ScrollState {
@@ -45,10 +50,16 @@ func (p *panelState) scrollState() *ui.ScrollState {
 }
 
 type panelState struct {
-	On         bool
-	Open       motion.Spring
-	Fade       motion.Tween
-	Veil       float32
+	On bool
+	// Open is the box's travel in DIP, panelTravel when open and 0 closed, on
+	// the house spring. Veil is the surface's ink: it opens from the visible
+	// floor to 1 and closes on its own track, so the last thing seen is the
+	// surface dimming.
+	Open *ui.Animated
+	Veil *ui.Animated
+	// HoverSince is when the pointer started resting on the rail, and
+	// LeftSince when it left an open surface: the dwell and grace deadlines
+	// are still real time, armed with Context.After (see armPanelWait).
 	HoverSince time.Time
 	LeftSince  time.Time
 	// WasDown is the press edge, and LastPress is the guard behind it: the
@@ -63,40 +74,180 @@ type panelState struct {
 	Offsets    []int
 	Anchor     float32
 	Rect       ui.Rect
-	Box        ui.Rect
 	Scroll     *ui.ScrollState
 	Rows       int
 	Hover      bool
 	HoverRow   int
 	scrollOnce bool
-	// Wash is the active row's mark in the list's content space, so it scrolls
-	// with the rows; WashPlaced keeps the first open from sliding in from the
-	// top of the list.
-	Wash       motion.RectSpring
-	WashPlaced bool
+	// WashX, WashY, WashW and WashH are the active row's mark in the list's
+	// content space, on the house spring, so it scrolls with the rows.
+	// WashPlaced keeps the first open from sliding in from the top of the list.
+	WashX, WashY, WashW, WashH *ui.Animated
+	WashPlaced                 bool
+	// waitGen invalidates the dwell or grace timer a build armed: a later
+	// run (or a change of surface) arms a new one, and the old one wakes
+	// nothing.
+	waitGen uint64
+	// The signals the rail follows: onSig tells the surface is open (or
+	// leaving), hoverSig whether the pointer rests on the panel, visible what
+	// the Show draws, and rowSig the row under the pointer. They are made with
+	// the rail's signals, without a window.
+	onSig, hoverSig, visible *ui.Signal[bool]
+	rowSig                   *ui.Signal[int]
+}
+
+// ensureSignals makes the panel's signals, once.
+func (p *panelState) ensureSignals() {
+	if p.onSig == nil {
+		p.onSig = ui.NewSignal(false)
+	}
+	if p.hoverSig == nil {
+		p.hoverSig = ui.NewSignal(false)
+	}
+	if p.visible == nil {
+		p.visible = ui.NewSignal(false)
+	}
+	if p.rowSig == nil {
+		p.rowSig = ui.NewSignal(-1)
+	}
+}
+
+// hoverSigValue is whether the pointer rests on the panel, for the rail's
+// panel clock.
+func (p *panelState) hoverSigValue() bool {
+	if p.hoverSig == nil {
+		return false
+	}
+	return p.hoverSig.Get()
+}
+
+// setVisible tells the Show whether the surface is drawn this run.
+func (p *panelState) setVisible(draw bool) {
+	if p.visible != nil {
+		p.visible.Set(draw)
+	}
+}
+
+// reset forgets what the surface drew, so the next open seeds itself from the
+// active row again.
+func (p *panelState) reset() {
+	p.On, p.Hover, p.Rect, p.HoverRow = false, false, ui.Rect{}, -1
+	p.LeftSince, p.HoverSince = time.Time{}, time.Time{}
+	p.Scroll, p.scrollOnce, p.Rows, p.WashPlaced = nil, false, 0, false
+	if p.onSig != nil && p.onSig.Peek() {
+		p.onSig.Set(false)
+	}
+	if p.hoverSig != nil && p.hoverSig.Peek() {
+		p.hoverSig.Set(false)
+	}
+	if p.rowSig != nil && p.rowSig.Peek() != -1 {
+		p.rowSig.Set(-1)
+	}
+	if p.WashX != nil {
+		p.WashX.Jump(0)
+		p.WashY.Jump(0)
+		p.WashW.Jump(0)
+		p.WashH.Jump(0)
+	}
 }
 
 // panelTravel is the box spring's unit: the surface's own width in DIP. A
 // spring on a 0..1 axis would settle the moment it was within the house's
-// 0.05 DIP of its target, which is five percent of the whole animation;
-// travelling the real distance keeps "landed" a fifth of a pixel.
+// precision of its target, which is a fraction of a percent of the whole
+// animation; travelling the real distance keeps "landed" a fraction of a DIP.
 const panelTravel = PanelWidth
 
-func (p *panelState) ease() float32 { return max(0, min(1, p.Open.Value/panelTravel)) }
+// ensureMotion makes the panel's animated values. It runs from the rail's
+// setup timer, which has the window current and outlives the build that asked
+// for it.
+func (p *panelState) ensureMotion() {
+	if p.Open != nil {
+		return
+	}
+	p.Open = ui.NewAnimated(0, motion.HouseSpring)
+	p.Veil = ui.NewAnimated(0, motion.FadeIn)
+	p.WashX = ui.NewAnimated(0, motion.HouseSpring)
+	p.WashY = ui.NewAnimated(0, motion.HouseSpring)
+	p.WashW = ui.NewAnimated(0, motion.HouseSpring)
+	p.WashH = ui.NewAnimated(0, motion.HouseSpring)
+}
 
-// draws reports whether the panel owes a frame: it is open, or the box or the
-// ink is still carrying it out of or back into the rail.
-func (p *panelState) draws(now time.Time) bool {
-	return p.On || p.Open.Value > panelTravel*0.01 || !p.Fade.Done(now)
+// ease is how far open the box is, 0 at the rail and 1 at its full size.
+func (p *panelState) ease() float32 {
+	if p.Open == nil {
+		return 0
+	}
+	return max(0, min(1, p.Open.Peek()/panelTravel))
+}
+
+// openPeek is the box's travel with the zero state reading closed.
+func openPeek(p *panelState) float32 {
+	if p.Open == nil {
+		return 0
+	}
+	return p.Open.Peek()
+}
+
+// wash is the active row's mark as it is drawn now.
+func (p *panelState) wash() ui.Rect {
+	if p.WashX == nil {
+		return ui.Rect{}
+	}
+	return ui.Rect{X: p.WashX.Peek(), Y: p.WashY.Peek(), W: p.WashW.Peek(), H: p.WashH.Peek()}
+}
+
+// veil is the surface's ink as it is drawn now.
+func (p *panelState) veil() float32 {
+	if p.Veil == nil {
+		return 0
+	}
+	return p.Veil.Peek()
+}
+
+// drawable reports whether the panel owes a drawing: it is open, or the box or
+// the ink is still carrying it out of or back into the rail. It reads the open
+// signal and both rests, so whatever reads it follows the surface's clock: the
+// drawing that removes the panel comes when the last animated value lands, not
+// from a polled clock.
+func (p *panelState) drawable() bool {
+	if p.onSig == nil || p.onSig.Get() {
+		return p.Open != nil
+	}
+	if p.Open == nil {
+		return false
+	}
+	return !p.Open.Settled() || !p.Veil.Settled()
+}
+
+// growAt is how far the surface has arrived at open value open: 0 at the seed
+// box, 1 at the full box. A closing surface keeps its full box while its ink
+// goes.
+func (p *panelState) growAt(open float32) float32 {
+	if !p.On {
+		return 1
+	}
+	return max(0, min(1, open/panelTravel))
+}
+
+// boxAt is the surface's drawn box at open value open, with its right edge
+// fixed on the rail column: it grows leftwards and outwards from the seed.
+func (p *panelState) boxAt(open float32) ui.Rect {
+	if p.Rect.W <= 0 || p.Rect.H <= 0 {
+		return ui.Rect{}
+	}
+	scale := PanelOpenGrow + (1-PanelOpenGrow)*p.growAt(open)
+	w, h := p.Rect.W*scale, p.Rect.H*scale
+	return ui.Rect{X: p.Rect.X + p.Rect.W - w, Y: p.Rect.Y + (p.Rect.H-h)/2, W: w, H: h}
 }
 
 // advance runs the surface's clock. A rest on the rail is a dwell before it
 // opens, so crossing the trail on the way to the scrollbar never flashes the
 // list; leaving it is a grace before it closes, so a hand moving between the
-// rail and the panel does not dismiss it. Both are real time, not frame counts.
-func (s *state) advancePanel(frame Frame, panel Panel, now time.Time, still bool, railHover bool) {
+// rail and the panel does not dismiss it. Both are real time, not frame counts,
+// and a timer armed here builds the rail again when the deadline passes.
+func (s *state) advancePanel(frame Frame, panel Panel, now time.Time) {
 	p := &s.Panel
-	surface := railHover || p.Hover
+	surface := s.Hover >= 0 || p.hoverSigValue()
 	if surface {
 		p.LeftSince = time.Time{}
 		// The dwell only starts for a panel that can open; without a list
@@ -105,6 +256,12 @@ func (s *state) advancePanel(frame Frame, panel Panel, now time.Time, still bool
 			p.HoverSince = now
 		}
 		if !p.On && !p.HoverSince.IsZero() && now.Sub(p.HoverSince) >= PanelDwell && panel.Titles != nil {
+			if p.Open == nil {
+				// The window-owned values are not ready yet; the timer that
+				// makes them builds the rail again.
+				s.requestMotion()
+				return
+			}
 			p.On = true
 			p.Anchor = s.openAnchor(frame)
 			p.scrollOnce = true
@@ -113,10 +270,13 @@ func (s *state) advancePanel(frame Frame, panel Panel, now time.Time, still bool
 			p.HoverSince = time.Time{}
 			// The surface is already visible when it opens, at the seed box's
 			// floor; it never starts from nothing.
-			if p.Veil < PanelVeilFloor {
-				p.Veil = PanelVeilFloor
+			if p.Veil.Peek() < PanelVeilFloor {
+				p.Veil.Jump(PanelVeilFloor)
 			}
-			p.Fade = motion.Tween{From: p.Veil, To: 1, Start: now, Duration: PanelFadeIn, Curve: ui.EaseOut}
+			p.Veil.Animate(1, motion.FadeIn)
+			// Announced last: the Show builds with the floor and the open
+			// target already in hand.
+			p.onSig.Set(true)
 		}
 	} else {
 		p.HoverSince = time.Time{}
@@ -127,41 +287,50 @@ func (s *state) advancePanel(frame Frame, panel Panel, now time.Time, still bool
 				p.On = false
 				// The ink leaves on its own track, over the box's own travel,
 				// so the last thing seen is the surface dimming.
-				p.Fade = motion.Tween{From: p.Veil, To: 0, Start: now, Duration: PanelFadeOut, Curve: ui.EaseOut}
+				p.Veil.Animate(0, motion.Fast)
+				p.onSig.Set(false)
 			}
 		}
 	}
-	target := float32(0)
-	if p.On {
-		target = panelTravel
-	}
-	retarget := p.Open.Target != target
-	p.Open.Target = target
-	switch {
-	case still:
-		p.Open.Value, p.Open.Velocity, p.Open.At = target, 0, now
-		p.Veil = 0
+	if p.Open != nil {
+		target := float32(0)
 		if p.On {
-			p.Veil = 1
+			target = panelTravel
 		}
-	case retarget:
-		// A surface that has been resting asks for no frames, so its spring's
-		// clock is as old as the rest. Anchoring it on the retarget is what
-		// makes the close start on this frame instead of integrating the whole
-		// idle gap at once, which would cut the motion short.
-		p.Open.At = now
-	default:
-		p.Open.Advance(now)
+		p.Open.Set(target)
 	}
-	if !still {
-		p.Veil = max(0, min(1, p.Fade.At(now)))
+	s.armPanelWait(now)
+}
+
+// armPanelWait arms one timer for the next dwell or grace deadline. The rail
+// asks for no frames while it waits: the deadline is a clock, not a spring, and
+// the timer wakes the rail exactly once to act on it. Every build cancels the
+// timer it replaces, and a surface change arms a fresh deadline from the
+// timestamps.
+func (s *state) armPanelWait(now time.Time) {
+	p := &s.Panel
+	var wait time.Duration
+	switch {
+	case p.On && !p.LeftSince.IsZero():
+		wait = PanelGrace - now.Sub(p.LeftSince)
+	case !p.On && !p.HoverSince.IsZero():
+		wait = PanelDwell - now.Sub(p.HoverSince)
 	}
-	if !p.On && p.Open.Value < panelTravel*0.01 && p.Veil < 0.01 {
-		p.Open.Value, p.Open.Velocity = 0, 0
-		p.Hover, p.Rect, p.Box, p.Veil, p.HoverRow = false, ui.Rect{}, ui.Rect{}, 0, -1
-		// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-		p.Scroll, p.scrollOnce, p.Rows, p.Wash, p.WashPlaced = nil, false, 0, motion.RectSpring{}, false
+	p.waitGen++
+	gen := p.waitGen
+	if wait <= 0 {
+		return
 	}
+	ctx := ui.Current()
+	if ctx == nil {
+		return
+	}
+	ctx.After(wait+time.Millisecond, func() {
+		if gen != p.waitGen {
+			return
+		}
+		s.wake()
+	})
 }
 
 // openAnchor is the tooth the panel grows from: the one under the pointer,
@@ -177,31 +346,14 @@ func (s *state) openAnchor(frame Frame) float32 {
 	return s.Rect.Y + s.Ys[i]
 }
 
-// panelWait is how long until the surface's next frame for a reason other
-// than motion: the dwell or grace deadline. While the box spring or the ink
-// tween is moving, moving is true and the next frame comes from the display
-// instead of a clock.
-func (s *state) panelWait(now time.Time) (wait time.Duration, moving bool) {
-	p := &s.Panel
-	if s.Anim || !p.Open.Landed() || !p.Fade.Done(now) {
-		return 0, true
-	}
-	switch {
-	case p.On && !p.LeftSince.IsZero():
-		return max(PanelGrace-now.Sub(p.LeftSince), 0) + time.Millisecond, false
-	case !p.On && !p.HoverSince.IsZero():
-		return max(PanelDwell-now.Sub(p.HoverSince), 0) + time.Millisecond, false
-	}
-	return 0, false
-}
-
 // drawPanel paints the open list. Its right edge is the rail column's right
 // edge, the card's own anchor: the surface grows out of the trail, leftwards,
-// and vertically from the tooth that opened it.
-func (s *state) drawPanel(bounds ui.Rect, frame Frame, panel Panel, jump func(uint64, int), now time.Time) {
+// and vertically from the tooth that opened it. The box and the ink are
+// animated values read by the styles below, so the surface moves without the
+// rail building again.
+func (s *state) drawPanel(bounds ui.Rect, frame Frame, panel Panel, jump func(uint64, int)) {
 	ctx := ui.Current()
 	p := &s.Panel
-	ease := p.ease()
 	theme := ctx.Theme()
 	dark := theme.Dark
 	right := s.Rect.X + s.Rect.W
@@ -239,45 +391,32 @@ func (s *state) drawPanel(bounds ui.Rect, frame Frame, panel Panel, jump func(ui
 	// right edge fixed on the column: the rect grows leftwards and outwards
 	// while the content keeps its final size and stays pinned to that edge, so
 	// no row re-measures while it opens and nothing about the text scales.
-	grow := ease
-	if !p.On {
-		grow = 1
-	}
-	scale := PanelOpenGrow + (1-PanelOpenGrow)*grow
-	boxW, boxH := width*scale, height*scale
-	boxLeft := right - boxW
-	boxTop := top + (height-boxH)/2
-	p.Box = ui.Rect{X: boxLeft, Y: boxTop, W: boxW, H: boxH}
-	// One width for every measure inside the surface: the box's rect is the
-	// animated one, and reading a width from it is what made the wash narrower
-	// than its rows.
-	inner := max(width-2*PanelPad, 0)
-	p.advanceWash(frame, inner, now)
-
-	// Paper, hairline and shadow all carry the same veil: they are one surface,
-	// so they must leave together. A shadow that faded on its own curve left a
-	// soft ghost behind the frame for a beat.
-	// TODO(mygo 1.0): .Left(boxLeft) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Top(boxTop) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Width(boxW) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Height(boxH) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(withVeil(appearance.Paper(dark), p.Veil)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Border(withVeil(appearance.PaperBorder(dark), p.Veil)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	//
+	// Every one of these reads an animated value: the styles follow the box and
+	// the ink on each frame the window moves them, so the surface is not
+	// rebuilt to animate.
+	box := func() ui.Rect { return p.boxAt(p.Open.Get()) }
 	boxStyle := []style.Attr{
-		style.Position(style.Absolute), style.Left(boxLeft), style.Top(boxTop),
-		style.Width(boxW), style.Height(boxH), style.Radius(PanelRadius),
-		style.Background(withVeil(appearance.Paper(dark), p.Veil)),
+		style.Position(style.Absolute),
+		style.Left(func() style.Length { return style.Px(box().X) }),
+		style.Top(func() style.Length { return style.Px(box().Y) }),
+		style.Width(func() style.Length { return style.Px(box().W) }),
+		style.Height(func() style.Length { return style.Px(box().H) }),
+		style.Radius(PanelRadius),
+		style.Background(func() style.Color { return withVeil(appearance.Paper(dark), p.Veil.Get()) }),
 		style.BorderWidth(1),
-		style.BorderColor(withVeil(appearance.PaperBorder(dark), p.Veil)),
+		style.BorderColor(func() style.Color { return withVeil(appearance.PaperBorder(dark), p.Veil.Get()) }),
 		style.Overflow(style.Clip),
 	}
 	if p.On {
 		// The lift belongs to an open surface: a shadow is a wide, soft thing
 		// painted outside its box, so any alpha it keeps while the box is on its
 		// way out reads as a ghost that outlives the frame.
-		boxStyle = append(boxStyle, style.Shadow(style.BoxShadow{
-			X: 0, Y: 8, Blur: 24, Spread: -2,
-			Color: style.RGBA(shade.R, shade.G, shade.B, float32(shade.A)*p.Veil),
+		boxStyle = append(boxStyle, style.Shadow(func() style.BoxShadow {
+			return style.BoxShadow{
+				X: 0, Y: 8, Blur: 24, Spread: -2,
+				Color: style.RGBA(shade.R, shade.G, shade.B, float32(shade.A)*p.Veil.Get()),
+			}
 		}))
 	}
 	// The panel sits over the page, so it takes the press itself: a click meant
@@ -287,27 +426,42 @@ func (s *state) drawPanel(bounds ui.Rect, frame Frame, panel Panel, jump func(ui
 	// the box is measured while the rows are not: the press hit the box, the
 	// release hits a row, and neither ever completes a click. The press's own
 	// window position is what the row is read from.
-	box := ui.Box().Style(boxStyle...).OnPointer(func(ev ui.PointerEvent) {
-		if ev.Kind != ui.PointerPress || ev.Button != 0 || now.Sub(p.LastPress) <= PanelPressGap {
+	boxEl := ui.Box().Style(boxStyle...).OnPointer(func(ev ui.PointerEvent) {
+		// The press is timed when it arrives, not when the surface was built:
+		// the panel stays up across many frames now, so a captured build time
+		// would make every second press look like the first one's echo.
+		press := ui.Current().Now()
+		if ev.Kind != ui.PointerPress || ev.Button != 0 || press.Sub(p.LastPress) <= PanelPressGap {
 			return
 		}
-		p.LastPress = now
+		p.LastPress = press
 		s.pressPanel(frame, panel, jump, ev.Window.X, ev.Window.Y)
 	}).OnHover(func(in bool) {
+		if p.Hover == in {
+			return
+		}
 		p.Hover = in
+		p.hoverSig.Set(in)
 	})
-	box.Children(func() {
+	boxEl.Children(func() {
 		// The rows keep the height they will have when the surface is open and
 		// are centred in the box as it grows, so the row the panel opened on is
 		// the one visible first; the growing box clips the rest. The width, by
 		// contrast, is laid out for real: a row truncates while it arrives
 		// instead of sliding under a fixed edge.
-		// TODO(mygo 1.0): .Left(boxW - width) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Top((boxH - height) / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Width(width) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Height(height) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Opacity(p.Veil) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Column().Style(style.Position(style.Absolute), style.Left(boxW-width), style.Top((boxH-height)/2), style.Width(width), style.Height(height), style.Padding(PanelPad), style.GapY(0), style.Opacity(p.Veil)).Children(func() {
+		//
+		// One width for every measure inside the surface: the box's rect is the
+		// animated one, and reading a width from it is what made the wash
+		// narrower than its rows.
+		inner := max(width-2*PanelPad, 0)
+		p.advanceWash(frame, inner)
+		ui.Column().Style(
+			style.Position(style.Absolute),
+			style.Left(func() style.Length { return style.Px(box().W - width) }),
+			style.Top(func() style.Length { return style.Px((box().H - height) / 2) }),
+			style.Width(width), style.Height(height), style.Padding(PanelPad), style.GapY(0),
+			style.Opacity(func() float32 { return p.Veil.Get() }),
+		).Children(func() {
 			drawPanelList(frame, panel, inner, listH, p, func(i int) {
 				// Using the list must not dismiss it: the jump moves the
 				// active heading, the wash travels there, and the surface
@@ -366,11 +520,10 @@ func (s *state) pressPanel(frame Frame, panel Panel, jump func(uint64, int), gx,
 }
 
 // advanceWash moves the one floating selection rectangle to the active row.
-// Its target is the row's own rect in the list's content space: x and width
-// change with the heading's level, so a deep row ends at that row's left edge,
-// and y is the row's place in the list, so scrolling carries the rectangle
-// with the text. The spring's unit is DIP on all four edges.
-func (p *panelState) advanceWash(frame Frame, inner float32, now time.Time) {
+// Its target is the row's own rect in the list's content space, and y is the
+// row's place in the list, so scrolling carries the rectangle with the text.
+// The animated values' unit is DIP on all four edges.
+func (p *panelState) advanceWash(frame Frame, inner float32) {
 	active := max(frame.Active, 0)
 	if active >= len(frame.Items) {
 		return
@@ -382,18 +535,20 @@ func (p *panelState) advanceWash(frame Frame, inner float32, now time.Time) {
 		X: 0, Y: float32(active) * PanelRowHeight,
 		W: inner, H: PanelRowHeight,
 	}
-	switch {
-	case !p.WashPlaced:
+	if !p.WashPlaced {
 		// The first open starts on the active row: an entrance from the top of
 		// the list would read as a second animation nobody asked for.
-		p.Wash = motion.RectSpring{Value: target, Target: target, At: now}
+		p.WashX.Jump(target.X)
+		p.WashY.Jump(target.Y)
+		p.WashW.Jump(target.W)
+		p.WashH.Jump(target.H)
 		p.WashPlaced = true
-	case p.Wash.Target != target:
-		// An idle panel asks for no frames, so anchor the clock on the move.
-		p.Wash.Target, p.Wash.At = target, now
-	default:
-		p.Wash.Advance(now)
+		return
 	}
+	p.WashX.Set(target.X)
+	p.WashY.Set(target.Y)
+	p.WashW.Set(target.W)
+	p.WashH.Set(target.H)
 }
 
 // drawPanelList is the headings, top to bottom in document order, over the one
@@ -420,18 +575,27 @@ func drawPanelList(frame Frame, panel Panel, width, height float32, p *panelStat
 	scroller := ui.ScrollView().Style(style.Height(height), style.Width(width)).TrackScroll(p.scrollState()).Scrollbars(false)
 	scroller.Children(func() {
 		ui.Column().Style(style.Width(width)).Children(func() {
-			wash := p.Wash.Value
-			// TODO(mygo 1.0): .Left(wash.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Top(wash.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Width(wash.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Height(wash.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Style(style.Position(style.Absolute), style.Left(wash.X), style.Top(wash.Y), style.Width(wash.W), style.Height(wash.H), style.Radius(PanelRowRadius), style.Background(appearance.RowSelected(dark))).IgnoreInput(true)
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if row := p.HoverRow; row >= 0 && row < len(frame.Items) && row != frame.Active {
-				// TODO(mygo 1.0): .Top(float32(row) * PanelRowHeight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(float32(row)*PanelRowHeight), style.Width(width), style.Height(PanelRowHeight), style.Radius(PanelRowRadius), style.Background(appearance.RowHover(style.Palette.
+			// The wash is four animated edges read by its style, so the mark
+			// travels to the active row without the list building again.
+			ui.Box().Style(
+				style.Position(style.Absolute),
+				style.Left(func() style.Length { return style.Px(p.WashX.Get()) }),
+				style.Top(func() style.Length { return style.Px(p.WashY.Get()) }),
+				style.Width(func() style.Length { return style.Px(p.WashW.Get()) }),
+				style.Height(func() style.Length { return style.Px(p.WashH.Get()) }),
+				style.Radius(PanelRowRadius), style.Background(appearance.RowSelected(dark))).IgnoreInput(true)
+			// The pointer's row is a signal: the box is built while a row is
+			// under the pointer and follows it as the pointer crosses rows,
+			// without building the list again.
+			ui.Show(func() bool {
+				row := p.rowSig.Get()
+				return row >= 0 && row < len(frame.Items) && row != frame.Active
+			}, func() {
+				ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(func() style.Length {
+					return style.Px(float32(p.rowSig.Get()) * PanelRowHeight)
+				}), style.Width(width), style.Height(PanelRowHeight), style.Radius(PanelRowRadius), style.Background(appearance.RowHover(style.Palette.
 					SurfaceHover))).IgnoreInput(true)
-			}
+			})
 			for i := range frame.Items {
 				item := frame.Items[i]
 				depth := float32(max(item.Level-1, 0)) * PanelIndentStep
@@ -465,9 +629,11 @@ func drawPanelList(frame Frame, panel Panel, width, height float32, p *panelStat
 			return
 		}
 		p.HoverRow = row
+		p.rowSig.Set(row)
 	}).OnHover(func(in bool) {
 		if !in && p.HoverRow != -1 {
 			p.HoverRow = -1
+			p.rowSig.Set(-1)
 		}
 	})
 }

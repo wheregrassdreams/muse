@@ -4,42 +4,80 @@ import (
 	"fmt"
 	"testing"
 	"time"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // TestGridReflowSlides checks that a card whose place changes is on its way
 // for the duration, that a change mid-slide carries on from where it shows
-// rather than jumping, and that it settles.
+// rather than jumping, and that it settles. The slide is the card's animated
+// offset, so the test drives the window's frame clock.
 func TestGridReflowSlides(t *testing.T) {
-	var s GridState
-	t0 := time.Unix(0, 0)
-	if _, _, moving := s.place("a.md", 0, 0, t0); moving {
-		t.Fatal("a card at its first place is not on its way")
+	var card *gridCardMotion
+	tt := ui.NewTester(func() {
+		if card == nil {
+			card = newGridCardMotion(gridPoint{})
+		}
+	}, 400, 400)
+	tt.Frame()
+	if off := card.offset(); off != (gridPoint{}) {
+		t.Fatalf("a card at its first place shows at %v, want its slot", off)
 	}
-	dx, dy, moving := s.place("a.md", 200, 100, t0.Add(time.Millisecond))
-	if !moving || dx != -200 || dy != -100 {
-		t.Fatalf("start of the slide = %v,%v moving=%v, want -200,-100 true", dx, dy, moving)
+	// The layout moves the card one column and half a row down. Its slot is
+	// the new one now; the offset holds it where it was so it can slide.
+	card.retarget(gridPoint{x: 200, y: 100})
+	if got := card.offset(); got != (gridPoint{x: -200, y: -100}) {
+		t.Fatalf("start of the slide = %v, want -200,-100", got)
 	}
-	dx2, _, moving2 := s.place("a.md", 200, 100, t0.Add(120*time.Millisecond))
-	if !moving2 {
-		t.Fatal("the card settled in half the duration")
-	}
-	if dx2 <= -200 || dx2 >= 0 {
-		t.Fatalf("halfway distance = %v, want between -200 and 0", dx2)
+	tt.Advance(120 * time.Millisecond)
+	tt.Frame()
+	if mid := card.offset(); mid.x <= -200 || mid.x >= 0 || mid.y <= -100 || mid.y >= 0 {
+		t.Fatalf("halfway offset = %v, want each axis between its endpoints", mid)
 	}
 	// The column changes again mid-slide: the card must carry on from where
-	// it shows, so its place moves by what ten milliseconds take, not to the
-	// new target at once.
-	before := s.pos["a.md"]
-	if _, _, moving3 := s.place("a.md", 0, 0, t0.Add(130*time.Millisecond)); !moving3 {
-		t.Fatal("a retargeted card is not on its way")
+	// it shows, so the shown position barely moves while the slot jumps.
+	shown := gridPoint{x: 200 + card.offset().x, y: 100 + card.offset().y}
+	card.retarget(gridPoint{})
+	after := gridPoint{x: card.offset().x, y: card.offset().y}
+	if abs32(after.x-shown.x) > 0.5 || abs32(after.y-shown.y) > 0.5 {
+		t.Fatalf("retarget jumped from %v to %v", shown, after)
 	}
-	after := s.pos["a.md"]
-	if d := abs32(after.x - before.x); d > 40 {
-		t.Fatalf("retarget jumped %v DIPs, from %v to %v", d, before.x, after.x)
+	tt.Advance(400 * time.Millisecond)
+	tt.Frame()
+	if off := card.offset(); off != (gridPoint{}) {
+		t.Fatalf("settled = %v, want its slot", off)
 	}
-	dx4, dy4, moving4 := s.place("a.md", 0, 0, t0.Add(400*time.Millisecond))
-	if moving4 || dx4 != 0 || dy4 != 0 {
-		t.Fatalf("settled = %v,%v moving=%v, want 0,0 false", dx4, dy4, moving4)
+}
+
+// TestGridMotionsOutliveTheBinding: the grid's cards are made in a timer, not
+// while the grid's Dynamic builds. A value made in the build would be disposed
+// by the next rebuild and freeze the card mid-slide.
+func TestGridMotionsOutliveTheBinding(t *testing.T) {
+	var state GridState
+	tick := ui.NewSignal(uint64(0))
+	tt := ui.NewTester(func() {
+		ui.Dynamic(func() {
+			tick.Get()
+			state.motionFor(ui.Current(), "a.md", gridPoint{})
+		})
+	}, 400, 400)
+	tt.Frame()
+	tt.Frame()
+	card := state.motion["a.md"]
+	if card == nil {
+		t.Fatal("the grid never made the card's offset")
+	}
+	card.retarget(gridPoint{x: 200, y: 100})
+	// A rebuild while the card is on its way must keep the same value.
+	tick.Set(1)
+	tt.Frame()
+	if state.motion["a.md"] != card {
+		t.Fatal("the rebuild replaced the card's offset")
+	}
+	tt.Advance(400 * time.Millisecond)
+	tt.Frame()
+	if off := card.offset(); off != (gridPoint{}) {
+		t.Fatalf("the slide froze at %v after the rebuild", off)
 	}
 }
 

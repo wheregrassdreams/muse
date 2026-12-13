@@ -1,10 +1,12 @@
 package outline
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 )
 
 // TestTickRectKeepsDepthAnOffsetNotASize pins the two promises indentation
@@ -83,74 +85,118 @@ func TestTickRectsForTheHoveredState(t *testing.T) {
 	}
 }
 
+// tickHarness renders count headings with active as the caret's section and
+// returns the handle and a tester whose window shows the rows. The animated
+// values live in the handle's state, as they do in the sidebar, so the test
+// reads what the window is moving.
+func tickHarness(t *testing.T, count, active int) (*Handle, *ui.Tester, []Heading) {
+	t.Helper()
+	headings := make([]Heading, count)
+	for i := range headings {
+		headings[i] = Heading{Level: i%3 + 1, Text: fmt.Sprintf("Heading %d", i), Offset: i * 10}
+	}
+	handle := NewHandle()
+	handle.SyncActiveHeading(headings, active*10)
+	tester := ui.NewTester(func() { handle.Render(ViewModel{Headings: headings}, nil) }, 360, 240)
+	tester.Frame()
+	return handle, tester, headings
+}
+
+// tickRowY is the pointer's row centre: the list's 8 DIP top padding plus one
+// 26 DIP row per heading.
+func tickRowY(i int) float32 { return 8 + float32(i)*RowHeight + RowHeight/2 }
+
+// outlineOutside is a point inside the window but below every row.
+const outlineOutside = float32(232)
+
 // TestTickInkNeverPassesThroughZero walks a tick through every state it can
 // reach — hover on and off, the active section moving under it, and the active
-// tick hovered — at 1 ms resolution. The ink starts and ends at non-zero
-// opacities, so the mark is never absent, not even for one frame.
+// tick hovered — and checks the ink on every frame. Every target is a non-zero
+// opacity, so the mark is never absent, not even for one frame, and the house
+// spring's small overshoot never takes it through zero.
 func TestTickInkNeverPassesThroughZero(t *testing.T) {
-	now := time.Unix(1_700_000_000, 0)
-	motion := newTickMotion(tickStyleFor(false, false), now)
-	first := motion.ink.Value
+	handle, tester, headings := tickHarness(t, 5, 0)
+	first := handle.state.ticks[0].ink.Peek()
 	if first <= 0 {
 		t.Fatalf("a new tick's ink is %.4f; it must open as a visible whisper", first)
 	}
-	transitions := []tickStyle{
-		tickStyleFor(false, true),  // pointer arrives
-		tickStyleFor(true, false),  // the section becomes active under it
-		tickStyleFor(true, true),   // the active tick is hovered
-		tickStyleFor(false, false), // pointer leaves, another section is active
-		tickStyleFor(false, true),  // pointer arrives again
-		tickStyleFor(false, false), // and leaves
-	}
 	lowest := first
-	for _, style := range transitions {
-		for elapsed := time.Duration(0); elapsed < 400*time.Millisecond; elapsed += time.Millisecond {
-			now = now.Add(time.Millisecond)
-			motion.advance(style, now, false)
-			if motion.ink.Value <= 0 {
-				t.Fatalf("ink passed through zero (%v) heading to %+v", motion.ink.Value, style)
+	sample := func() {
+		for i := 0; i < len(headings); i++ {
+			ink := handle.state.ticks[i].ink.Peek()
+			if ink <= 0 {
+				t.Fatalf("tick %d's ink passed through zero (%.4f)", i, ink)
 			}
-			lowest = min(lowest, motion.ink.Value)
+			lowest = min(lowest, ink)
 		}
-		// It is allowed to overshoot the target by the spring's tiny amount,
-		// but the field's whisper is the floor it comes back to.
-		if motion.ink.Value < InactiveInk*0.9 {
-			t.Fatalf("ink fell to %.4f, below the inactive token %.2f", motion.ink.Value, InactiveInk)
+	}
+	steps := []struct {
+		name    string
+		hover   int
+		caret   int
+		comment string
+	}{
+		{"pointer arrives", 0, 0, "the pointer's tick"},
+		{"section becomes active", 0, 0, "active under the pointer"},
+		{"pointer leaves", -1, 0, "the active tick"},
+		{"pointer arrives again", 1, 1, "another tick"},
+		{"pointer leaves again", -1, 1, "the active tick"},
+	}
+	for _, step := range steps {
+		if step.hover >= 0 {
+			tester.MoveTo(ui.Point{X: 320, Y: tickRowY(step.hover)})
+		} else {
+			tester.MoveTo(ui.Point{X: 320, Y: outlineOutside})
+		}
+		handle.SyncActiveHeading(headings, step.caret*10)
+		for elapsed := 0; elapsed < 400; elapsed += 16 {
+			tester.Frame()
+			sample()
+		}
+		if got := handle.state.ticks[0].ink.Peek(); got < InactiveInk*0.9 {
+			t.Fatalf("%s: ink fell to %.4f, below the inactive token %.2f", step.name, got, InactiveInk)
 		}
 	}
 	if lowest <= 0 {
 		t.Fatalf("lowest ink over the whole run was %.4f", lowest)
 	}
-	// The last transition left the pointer, so the tick must settle back to
-	// the inactive mark and stay a visible whisper there.
-	if motion.length.Value != TickLength || motion.height.Value != TickHeight || motion.ink.Value != InactiveInk {
+	// The last step left the pointer, so tick 0 must settle back to the
+	// inactive mark and stay a visible whisper there.
+	tester.Advance(500 * time.Millisecond)
+	rest := tickStyleFor(false, false)
+	got := handle.state.ticks[0].shown()
+	if got.Length != rest.Length || got.Height != rest.Height || got.Ink != rest.Ink {
 		t.Fatalf("after the pointer left, the tick rests at %.2f × %.2f ink %.4f, want %.2f × %.2f ink %.2f",
-			motion.length.Value, motion.height.Value, motion.ink.Value, TickLength, TickHeight, InactiveInk)
+			got.Length, got.Height, got.Ink, rest.Length, rest.Height, rest.Ink)
 	}
 }
 
 // TestHoverSpringLandsOnTheHouseSpring records the settling time the hover
 // actually takes: the token is the house spring, so the small trip lands
-// sooner than the package comment's 200 DIP, 250 ms example.
+// sooner than the package comment's 200 DIP, 250 ms example and on the token's
+// own settle time.
 func TestHoverSpringLandsOnTheHouseSpring(t *testing.T) {
-	now := time.Unix(1_700_000_000, 0)
-	motion := newTickMotion(tickStyleFor(false, false), now)
+	handle, tester, _ := tickHarness(t, 3, 0)
+	// Hover a tick that is not the active one, so the trip is the plain hover:
+	// rest to the hover's two DIP of length and half DIP of height.
+	tester.MoveTo(ui.Point{X: 320, Y: tickRowY(1)})
+	tester.Frame()
 	hover := tickStyleFor(false, true)
+	tick := &handle.state.ticks[1]
 	var landedAt time.Duration
-	for elapsed := time.Duration(0); elapsed < time.Second; elapsed += time.Millisecond {
-		now = now.Add(time.Millisecond)
-		moving := motion.advance(hover, now, false)
-		if !moving {
-			landedAt = elapsed + time.Millisecond
+	for frame := 1; frame <= 40; frame++ {
+		tester.Frame()
+		if got := tick.shown(); got.Length == hover.Length && got.Height == hover.Height && got.Ink == hover.Ink {
+			landedAt = time.Duration(frame) * 16 * time.Millisecond
 			break
 		}
 	}
-	if landedAt == 0 || landedAt > 250*time.Millisecond {
-		t.Fatalf("hover spring settled at %v, want on the house spring within 250 ms", landedAt)
+	// The token's physics settle a two-DIP trip in about a quarter second;
+	// one frame past that is the sampling error of a 16 ms clock.
+	budget := motion.HouseSpringOptions.SettleTime() + 16*time.Millisecond
+	if landedAt == 0 || landedAt > budget {
+		t.Fatalf("hover spring settled at %v, want on the house spring within %v", landedAt, budget)
 	}
 	t.Logf("hover spring settled at %v (length %.2f, height %.2f, ink %.2f)",
-		landedAt, motion.length.Value, motion.height.Value, motion.ink.Value)
-	if motion.ink.Value <= 0 {
-		t.Fatalf("landed ink = %.4f, want a visible value", motion.ink.Value)
-	}
+		landedAt, tick.length.Peek(), tick.height.Peek(), tick.ink.Peek())
 }

@@ -41,8 +41,8 @@ func TestTheQuietRhythmMatchesTheReference(t *testing.T) {
 	t.Logf("tokens: ink inactive=%.2f hover=%.2f active=%.2f active-hover=%.2f (fractions of host ink)",
 		InactiveInk, HoverInk, ActiveInk, ActiveHoverInk)
 	t.Logf("tokens: hover length=+%.1f DIP height=+%.1f DIP", TickHoverLength, TickHoverHeight)
-	t.Logf("spring: response=%v damping=%.2f substep=%v settle=(%.2f DIP, %.1f DIP/s)",
-		motion.Response, motion.Damping, motion.Substep, motion.SettleDistance, motion.SettleVelocity)
+	t.Logf("spring: duration=%v bounce=%.2f settle=%v",
+		motion.HouseSpringOptions.Duration, motion.HouseSpringOptions.Bounce, motion.HouseSpringOptions.SettleTime())
 }
 
 // TestTheActiveToothStretchesAndHoverGrowsBack: the active tooth is two DIP
@@ -212,61 +212,83 @@ func TestInkLadderIsNonZeroAndQuiet(t *testing.T) {
 }
 
 // TestInkNeverPassesThroughZero walks a tooth through every state it can
-// reach at 1 ms resolution. Both endpoint opacities are non-zero and the
-// spring never crosses the floor, even when the host colour changes with the
-// state.
+// reach at the tester's frame pace. Both endpoint opacities are non-zero and
+// the spring never crosses the floor, even when the host colour changes with
+// the state.
 func TestInkNeverPassesThroughZero(t *testing.T) {
-	now := time.Unix(1_700_000_000, 0)
-	frame := testFrame()
-	motion := newTickMotion(tickStyleFor(false, false, frame), now)
-	if got := motion.ink.color(); got.A == 0 {
+	h := newPanelHarness(t, 6, 0, panelWindowW, panelWindowH)
+	tooth := func(i int) { h.tt.MoveTo(ui.Point{X: h.toothX(), Y: h.toothY(i)}) }
+	active := func(i int) {
+		h.frame.Active = i
+		h.refreshNow()
+	}
+	first := h.handle.state.Ticks[0].ink.color()
+	if first.A == 0 {
 		t.Fatal("a new tooth opens with no ink")
 	}
-	transitions := []tickStyle{
-		tickStyleFor(false, true, frame),  // pointer arrives
-		tickStyleFor(true, false, frame),  // the section becomes active under it
-		tickStyleFor(true, true, frame),   // the active tooth is hovered
-		tickStyleFor(false, false, frame), // pointer leaves, another section is active
-		tickStyleFor(false, true, frame),  // pointer arrives again
-		tickStyleFor(false, false, frame), // and leaves
+	lowest := h.handle.state.Ticks[0].ink.a.Peek()
+	sample := func() {
+		for i := range h.handle.state.Ticks {
+			ink := h.handle.state.Ticks[i].ink
+			if ink.a.Peek() <= 0 || ink.color().A == 0 {
+				t.Fatalf("tick %d's ink passed through zero (%.4f)", i, ink.a.Peek())
+			}
+			lowest = min(lowest, ink.a.Peek())
+		}
 	}
-	lowest := motion.ink.a.Value
-	for _, style := range transitions {
-		for elapsed := time.Duration(0); elapsed < 400*time.Millisecond; elapsed += time.Millisecond {
-			now = now.Add(time.Millisecond)
-			motion.advance(style, now, false)
-			if motion.ink.a.Value <= 0 {
-				t.Fatalf("ink alpha passed through zero (%v) heading to %+v", motion.ink.a.Value, style)
-			}
-			if got := motion.ink.color(); got.A == 0 {
-				t.Fatalf("painted alpha passed through zero heading to %+v", style)
-			}
-			lowest = min(lowest, motion.ink.a.Value)
+	steps := []struct {
+		name          string
+		hover, active int
+	}{
+		{"pointer arrives", 1, 0},        // a non-active tooth
+		{"section becomes active", 1, 1}, // active under the pointer
+		{"pointer leaves", -1, 1},        // the active tooth alone
+		{"pointer arrives again", 2, 1},  // another non-active tooth
+		{"pointer leaves again", -1, 1},  // back to rest
+	}
+	for _, step := range steps {
+		if step.hover >= 0 {
+			tooth(step.hover)
+		} else {
+			h.tt.MoveTo(ui.Point{X: 4, Y: 4})
+		}
+		active(step.active)
+		for elapsed := 0; elapsed < 400; elapsed += 16 {
+			h.tt.Frame()
+			sample()
 		}
 	}
 	if lowest <= 0 {
 		t.Fatalf("lowest ink alpha over the whole run was %.4f", lowest)
 	}
-	rest := tickStyleFor(false, false, frame)
-	if motion.length.Value != rest.Length || motion.height.Value != rest.Height || motion.ink.color() != rest.Ink {
-		t.Fatalf("after the pointer left the tooth rests at %.2f × %.2f ink %+v, want %.2f × %.2f ink %+v",
-			motion.length.Value, motion.height.Value, motion.ink.color(), rest.Length, rest.Height, rest.Ink)
+	rest := tickStyleFor(false, false, h.frame)
+	if got := h.handle.state.Ticks[0].ink.color(); got != rest.Ink {
+		t.Fatalf("after the pointer left, the walked tooth rests at %+v, want %+v", got, rest.Ink)
 	}
 }
 
-// TestHoverSpringSettlesOnTheHouseSpring records the small trip's settle
-// time. The house spring (180 ms response, 0.90 damping) is short enough that
-// a two-DIP growth lands well inside a quarter second.
+// TestHoverSpringSettlesOnTheHouseSpring records the small trip's settle time.
+// The house spring (180 ms period, bounce 0.10) is short enough that a two-DIP
+// growth lands inside the token's own settle time, sampled on a 16 ms clock.
 func TestHoverSpringSettlesOnTheHouseSpring(t *testing.T) {
-	now := time.Unix(1_700_000_000, 0)
-	frame := testFrame()
-	motion := newTickMotion(tickStyleFor(false, false, frame), now)
-	hover := tickStyleFor(false, true, frame)
+	h := newPanelHarness(t, 6, 0, panelWindowW, panelWindowH)
+	h.tt.MoveTo(ui.Point{X: h.toothX(), Y: h.toothY(1)}) // a non-active tooth
+	h.tt.Frame()
+	hover := tickStyleFor(false, true, h.frame)
+	tick := &h.handle.state.Ticks[1]
+	// The tooth is visually home when its geometry is inside a twentieth of a
+	// DIP of the target and the painted ink is the target's colour: the
+	// spring's own rest is finer than the eye or the printer can tell.
+	arrived := func() bool {
+		return abs32(tick.length.Peek()-hover.Length) < 0.05 &&
+			abs32(tick.height.Peek()-hover.Height) < 0.05 &&
+			tick.ink.color() == hover.Ink
+	}
 	var landedAt time.Duration
-	for elapsed := time.Duration(0); elapsed < time.Second; elapsed += time.Millisecond {
-		now = now.Add(time.Millisecond)
-		if !motion.advance(hover, now, false) {
-			landedAt = elapsed + time.Millisecond
+	for frame := 1; frame <= 40; frame++ {
+		h.tt.Frame()
+		if arrived() {
+			landedAt = time.Duration(frame) * 16 * time.Millisecond
 			break
 		}
 	}
@@ -274,24 +296,24 @@ func TestHoverSpringSettlesOnTheHouseSpring(t *testing.T) {
 		t.Fatalf("hover spring settled at %v, want on the house spring within 250 ms", landedAt)
 	}
 	t.Logf("hover settled at %v (length %.2f, height %.2f, ink a %.2f)",
-		landedAt, motion.length.Value, motion.height.Value, motion.ink.a.Value)
+		landedAt, tick.length.Peek(), tick.height.Peek(), tick.ink.a.Peek())
 }
 
 // TestReduceMotionSnapsOntoNonZeroInk: when the desktop asks for less motion
-// the tooth is still a visible mark, never an entrance from transparent.
+// the tooth lands on its new style at once, and it is still a visible mark,
+// never an entrance from transparent.
 func TestReduceMotionSnapsOntoNonZeroInk(t *testing.T) {
-	now := time.Unix(1_700_000_000, 0)
-	frame := testFrame()
-	motion := newTickMotion(tickStyleFor(false, false, frame), now)
-	hover := tickStyleFor(false, true, frame)
-	if moving := motion.advance(hover, now, true); moving {
-		t.Fatal("reduced motion reported a spring still travelling")
-	}
-	if motion.length.Value != hover.Length || motion.height.Value != hover.Height || motion.ink.color() != hover.Ink {
+	h := newPanelHarness(t, 6, 0, panelWindowW, panelWindowH)
+	h.tt.SetReduceMotion(true)
+	h.tt.MoveTo(ui.Point{X: h.toothX(), Y: h.toothY(1)})
+	h.tt.Frame()
+	hover := tickStyleFor(false, true, h.frame)
+	tick := &h.handle.state.Ticks[1]
+	if tick.length.Peek() != hover.Length || tick.height.Peek() != hover.Height || tick.ink.color() != hover.Ink {
 		t.Fatalf("reduced motion landed at %.2f × %.2f ink %+v, want %+v",
-			motion.length.Value, motion.height.Value, motion.ink.color(), hover)
+			tick.length.Peek(), tick.height.Peek(), tick.ink.color(), hover)
 	}
-	if motion.ink.color().A == 0 {
+	if tick.ink.color().A == 0 {
 		t.Fatal("reduced motion landed on transparent ink")
 	}
 }

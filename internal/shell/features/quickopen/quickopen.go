@@ -408,21 +408,25 @@ func NewNativeHost(ports NativePorts) *Controller {
 // highlight that washes matched characters.
 
 func Render(model ViewModel, dispatch func(Action)) {
-	ui.Shortcut(0, ui.KeyEscape, func() {
-		dispatch(Action{Kind: Dismiss})
-	})
-	// The selection is the surface's own signal: the keys move it here, and
-	// the rows and the Enter handler read it rather than the model's
-	// snapshot, which the view no longer rebuilds on every key.
-	selected := ui.NewSignal(model.State.Selected)
-	selectIndex := func(index int) {
-		selected.Set(index)
-		dispatch(Action{Kind: MoveSelection, Index: index})
-	}
 	count := 0
 	if model.Rows != nil {
 		count = model.Rows.Len()
 	}
+	list := palette.NewList(count, model.State.Selected)
+	selected := model.State.Selected
+	// Shift is not part of either binding: Ctrl-N/Ctrl-P match only with
+	// exactly Ctrl, as they did before the key map was shared.
+	keymap := palette.Keymap{
+		Up:      palette.Binding{Mods: ui.Ctrl, Key: ui.KeyP},
+		Down:    palette.Binding{Mods: ui.Ctrl, Key: ui.KeyN},
+		Confirm: palette.Binding{Key: ui.KeyEnter},
+		Dismiss: palette.Binding{Key: ui.KeyEscape},
+	}
+	keymap.Bind(func(verb palette.Verb) {
+		if verb == palette.VerbDismiss {
+			dispatch(Action{Kind: Dismiss})
+		}
+	}, palette.VerbDismiss)
 
 	palette.Render(palette.Shell{
 		Query:       model.State.Query,
@@ -432,27 +436,26 @@ func Render(model ViewModel, dispatch func(Action)) {
 		EmptyText:   i18n.QuickOpenNoMatch(),
 		RowCount:    count,
 		Limit:       12,
-		Selected:    selected.Get(),
+		Selected:    selected,
 		RowHeight:   42,
 		RowGap:      9,
 		OnQuery:     func(query string) { dispatch(Action{Kind: QueryChanged, Query: query}) },
 		OnSubmit: func() {
-			dispatch(Action{Kind: OpenSelection, Index: selected.Peek()})
+			dispatch(Action{Kind: OpenSelection, Index: selected})
 		},
 		OnTextKey: func(k ui.TextKey) bool {
-			if k.Mods != ui.Ctrl || (k.Key != ui.KeyN && k.Key != ui.KeyP) || count == 0 {
+			step := keymap.ResolveText(k).Step()
+			if step == 0 || count == 0 {
 				return false
 			}
-			step := 1
-			if k.Key == ui.KeyP {
-				step = -1
-			}
-			index := max(0, min(selected.Peek()+step, count-1))
-			selectIndex(index)
+			// A step past either end keeps the selection and still consumes
+			// the key, as it did before the list was shared.
+			selected, _ = list.Move(step)
+			dispatch(Action{Kind: MoveSelection, Index: selected})
 			return true
 		},
 		OnRowClick: func(index int) {
-			selected.Set(index)
+			selected = list.Select(index)
 			dispatch(Action{Kind: OpenSelection, Index: index})
 		},
 		Row: func(index int, _ bool) {

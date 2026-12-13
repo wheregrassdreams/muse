@@ -13,6 +13,7 @@ import (
 	"github.com/wheregrassdreams/muse-editor/text/input"
 	"github.com/wheregrassdreams/tarn/i18n"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
+	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
@@ -228,23 +229,56 @@ func TestEmptyQueryClosesInsteadOfOfferingCreate(t *testing.T) {
 	}
 }
 
-// TestFadeInEndpoints pins the only motion: 0 to 1 over 120 ms, with Reduce
-// Motion settling at 1 and no transform anywhere in the pose.
+// TestFadeInEndpoints pins the only motion: zero to one on the shared fast
+// token, with Reduce Motion settling at one and no transform anywhere in the
+// pose. The value is made once when the panel opens, not by a frame that
+// draws it.
 func TestFadeInEndpoints(t *testing.T) {
-	if pickerFadeIn != 120*time.Millisecond {
-		t.Fatalf("fade = %v, want 120ms", pickerFadeIn)
+	var runtime *pickerRuntime
+	var start float32
+	tt := ui.NewTester(func() {
+		if runtime == nil {
+			runtime = newPickerRuntime()
+			start = runtime.fade.Peek()
+		}
+	}, 400, 400)
+	tt.Frame()
+	if runtime == nil || runtime.fade == nil {
+		t.Fatal("a picker opened in a window has no entrance value")
 	}
-	if got := pickerOpacity(0, false); got != 0 {
-		t.Fatalf("fade at 0 = %v, want 0", got)
+	if start != 0 {
+		t.Fatalf("entrance starts at %v, want 0", start)
 	}
-	if got := pickerOpacity(pickerFadeIn/2, false); got <= 0 || got >= 1 {
-		t.Fatalf("fade at half = %v, want between 0 and 1", got)
+	if got := runtime.fade.Target(); got != 1 {
+		t.Fatalf("entrance target = %v, want 1", got)
 	}
-	if got := pickerOpacity(pickerFadeIn, false); got != 1 {
-		t.Fatalf("fade at 120ms = %v, want 1", got)
+	fade := runtime.fade
+	tt.Frame()
+	if mid := fade.Peek(); mid <= 0 || mid >= 1 {
+		t.Fatalf("entrance halfway = %v, want between 0 and 1", mid)
 	}
-	if got := pickerOpacity(time.Millisecond, true); got != 1 {
-		t.Fatalf("reduce-motion fade = %v, want 1", got)
+	tt.Advance(motion.Fast.Duration)
+	tt.Frame()
+	if got := fade.Peek(); got != 1 || !fade.Settled() {
+		t.Fatalf("entrance end = %v settled=%v, want 1 true", got, fade.Settled())
+	}
+	if runtime.fade != fade {
+		t.Fatal("a frame made a second entrance value")
+	}
+
+	// Reduce Motion settles it at once, as the picker always has.
+	var reduced *pickerRuntime
+	rt := ui.NewTesterWith(func() {
+		if reduced == nil {
+			reduced = newPickerRuntime()
+		}
+	}, 400, 400, ui.TesterOptions{ReduceMotion: true})
+	rt.Frame()
+	if reduced == nil || reduced.fade == nil {
+		t.Fatal("a reduced-motion picker has no entrance value")
+	}
+	if got := reduced.fade.Peek(); got != 1 || !reduced.fade.Settled() {
+		t.Fatalf("reduce-motion entrance = %v settled=%v, want 1 true", got, reduced.fade.Settled())
 	}
 }
 

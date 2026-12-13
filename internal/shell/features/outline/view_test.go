@@ -110,26 +110,26 @@ func TestHoverGrowsOnlyTheTickUnderThePointer(t *testing.T) {
 	handle.SyncActiveHeading(headings, 20)
 	tester := ui.NewTester(func() { handle.Render(ViewModel{Headings: headings}, nil) }, 360, 180)
 	tester.Frame()
-	if got := handle.state.ticks[1].length.Value; got != TickLength+TickActiveLengthDelta {
+	if got := handle.state.ticks[1].length.Peek(); got != TickLength+TickActiveLengthDelta {
 		t.Fatalf("the active tick rests at %.2f, want %.2f", got, TickLength+TickActiveLengthDelta)
 	}
 	tester.MoveTo(ui.Point{X: 320, Y: 13}) // row 0, away from the tick itself
 	tester.Frame()
 	tester.Advance(400 * time.Millisecond)
-	if got := handle.state.ticks[0].length.Value; got <= TickLength {
+	if got := handle.state.ticks[0].length.Peek(); got <= TickLength {
 		t.Fatalf("the hovered tick is %.2f long, want longer than the resting %.2f", got, TickLength)
 	}
-	if got := handle.state.ticks[1].length.Value; got != TickLength+TickActiveLengthDelta {
+	if got := handle.state.ticks[1].length.Peek(); got != TickLength+TickActiveLengthDelta {
 		t.Fatalf("hovering the first tick moved the active neighbour to %.2f, want it stayed at %.2f", got, TickLength+TickActiveLengthDelta)
 	}
-	if got := handle.state.ticks[2].length.Value; got != TickLength {
+	if got := handle.state.ticks[2].length.Peek(); got != TickLength {
 		t.Fatalf("hovering the first tick moved the third to %.2f, want it stayed at %.2f", got, TickLength)
 	}
 	tester.MoveTo(ui.Point{X: 320, Y: 170}) // out of the rows
 	tester.Frame()
 	tester.Advance(400 * time.Millisecond)
-	if got := handle.state.ticks[0]; got.length.Value != TickLength || got.height.Value != TickHeight || got.ink.Value != InactiveInk {
+	if got := handle.state.ticks[0]; got.length.Peek() != TickLength || got.height.Peek() != TickHeight || got.ink.Peek() != InactiveInk {
 		t.Fatalf("after the pointer left, tick 0 rests at %.2f × %.2f ink %.3f, want %.2f × %.2f ink %.3f",
-			got.length.Value, got.height.Value, got.ink.Value, TickLength, TickHeight, InactiveInk)
+			got.length.Peek(), got.height.Peek(), got.ink.Peek(), TickLength, TickHeight, InactiveInk)
 	}
 }

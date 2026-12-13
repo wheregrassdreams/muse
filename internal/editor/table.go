@@ -9,6 +9,7 @@ import (
 	"github.com/wheregrassdreams/tarn/i18n"
 	tableui "github.com/wheregrassdreams/tarn/internal/editor/blocks/table"
 	"github.com/wheregrassdreams/tarn/internal/editor/floattoolbar"
+	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 	"time"
 )
 
@@ -396,23 +397,31 @@ func (h editorTableUIHost) EdgeAction(action tableui.Action) (result tableui.Res
 // comes back, the page stays where it was (see focusWithoutScroll).
 func (h editorTableUIHost) Focus() { h.editor.focusWithoutScroll() }
 
+// HandleWake makes a table handle's growth value while the pointer's arrival
+// is handled, so the value belongs to the window rather than to the frame
+// that is about to read it.
+func (h editorTableUIHost) HandleWake(key string) { h.editor.tableHandleWake(key) }
+
 // HandleGrowth reports how far a table handle is grown right now, so the view
 // can tell an open handle from one that never left the bar.
 func (h editorTableUIHost) HandleGrowth(key string, now time.Time) float32 {
 	return h.editor.tableHandleGrowth(key, now)
 }
 
-// HandlePhase points a table handle at its target, keeping the growth it has
-// reached as the start of the new phase.
-func (h editorTableUIHost) HandlePhase(key string, target tableui.HandleTarget, now time.Time) (time.Time, float32) {
+// HandlePhase points a table handle at its target and reports its growth as
+// the view draws it.
+func (h editorTableUIHost) HandlePhase(key string, target tableui.HandleTarget, now time.Time) tableui.HandleMotion {
 	return h.editor.tableHandlePhase(key, target, now)
 }
 
-// ToolbarPhase points the axis toolbar at shown/not and runs the host's
+// ToolbarPrepare makes the toolbar clock's values while the view is made.
+func (h editorTableUIHost) ToolbarPrepare() { h.editor.tableToolbarClock.Prepare() }
+
+// ToolbarPhase points the axis toolbar at shown/not and moves the host's
 // clock. A shown phase also leaves the bar behind: a dismissed toolbar fades
 // out as what it was, and its selection is already gone by then.
-func (h editorTableUIHost) ToolbarPhase(key string, target ui.Rect, shown bool, bar floattoolbar.Model, now time.Time, still bool) (ui.Rect, float32, bool) {
-	return h.editor.tableToolbarPhase(key, target, shown, bar, now, still)
+func (h editorTableUIHost) ToolbarPhase(key string, target ui.Rect, shown bool, bar floattoolbar.Model, still bool) (ui.Rect, float32, bool) {
+	return h.editor.tableToolbarPhase(key, target, shown, bar, still)
 }
 
 // ToolbarBar is the bar the toolbar was last shown with.
@@ -420,8 +429,8 @@ func (h editorTableUIHost) ToolbarBar() floattoolbar.Model { return h.editor.tab
 
 // tableToolbarPhase moves the toolbar toward shown/not, timing the way with
 // the house spring and fade.
-func (e *Editor) tableToolbarPhase(key string, target ui.Rect, shown bool, bar floattoolbar.Model, now time.Time, still bool) (ui.Rect, float32, bool) {
-	rect, veil, moving := e.tableToolbarClock.Phase(key, target, shown, now, still)
+func (e *Editor) tableToolbarPhase(key string, target ui.Rect, shown bool, bar floattoolbar.Model, still bool) (ui.Rect, float32, bool) {
+	rect, veil, moving := e.tableToolbarClock.Phase(key, target, shown, still)
 	if shown {
 		e.tableToolbarBar = bar
 	}
@@ -460,11 +469,15 @@ func (h editorTableUIHost) InsertMark(lineStart int) (axis tablemodel.Axis, inde
 // ClearInsertMark spends the pair: an insert or a new drag takes it down.
 func (h editorTableUIHost) ClearInsertMark() { h.editor.tableInsertMark = nil }
 
-// clearTableHandlePhases drops every handle's timing. A reorder moves the
-// bands under the handles, so a phase kept from before the drop can belong to
-// a band that is now somewhere else.
+// clearTableHandlePhases puts every handle's growth back at the bar. A
+// reorder moves the bands under the handles, so a value kept from before the
+// drop can belong to a band that is now somewhere else; the values themselves
+// are kept, because the handle left under the pointer still has one to grow
+// from once the settle window passes.
 func (e *Editor) clearTableHandlePhases() {
-	e.tableHandleClock.Clear()
+	for _, anim := range e.tableHandles {
+		anim.Jump(0)
+	}
 }
 
 // tableHandleSettleWindow is how long a drop's handles appear already grown:
@@ -484,6 +497,22 @@ func (e *Editor) tableHandleSettled(now time.Time) bool {
 	return false
 }
 
+// tableHandleWake makes a handle's growth value while a handler runs. A value
+// made inside a binding belongs to that run and is thrown away when the run is
+// made again, so the hand's arrival is what makes it. The new value starts
+// where the old one showed, so re-entering a handle that is shrinking grows it
+// back from where it is instead of snapping it shut.
+func (e *Editor) tableHandleWake(key string) {
+	from := float32(0)
+	if old := e.tableHandles[key]; old != nil {
+		from = old.Peek()
+	}
+	if e.tableHandles == nil {
+		e.tableHandles = make(map[string]*ui.Animated)
+	}
+	e.tableHandles[key] = ui.NewAnimated(from, motion.Fast)
+}
+
 // tableHandleGrowth changes nothing: it reads the growth the handle has
 // reached, or zero while a drop's handles are still waiting to open.
 func (e *Editor) tableHandleGrowth(key string, now time.Time) float32 {
@@ -495,20 +524,38 @@ func (e *Editor) tableHandleGrowth(key string, now time.Time) float32 {
 	if e.tableHandleSettled(now) {
 		return 0
 	}
-	return e.tableHandleClock.Growth(key, now)
+	if anim := e.tableHandles[key]; anim != nil {
+		return anim.Peek()
+	}
+	return 0
 }
 
-// tableHandlePhase moves a handle to its target, timing the way there. The
-// clock keeps a reversed transition continuous, so re-entering a handle that
-// is shrinking grows it back from where it is instead of snapping it shut.
-func (e *Editor) tableHandlePhase(key string, target tableui.HandleTarget, now time.Time) (time.Time, float32) {
+// tableHandlePhase points a handle at its target and reports its growth as the
+// view draws it. The value the hand's arrival made keeps a reversed transition
+// continuous; a handle with no value yet is drawn already where its target
+// says.
+func (e *Editor) tableHandlePhase(key string, target tableui.HandleTarget, now time.Time) tableui.HandleMotion {
 	if target == tableui.HandleHidden {
-		return e.tableHandleClock.Phase(key, target, now)
+		delete(e.tableHandles, key)
+		return tableui.FixedMotion(0)
 	}
+	anim := e.tableHandles[key]
 	if e.tableHandleSettled(now) {
-		return time.Time{}, 0
+		// Just after a drop a handle shows as the bar and waits for the
+		// pointer to settle.
+		if anim != nil {
+			anim.Jump(0)
+		}
+		return tableui.FixedMotion(0)
 	}
-	return e.tableHandleClock.Phase(key, target, now)
+	if anim == nil {
+		// No hand made a value: draw the mark already where it is going.
+		return tableui.FixedMotion(target.Growth())
+	}
+	if anim.Target() != target.Growth() {
+		anim.Animate(target.Growth(), target.Animation())
+	}
+	return tableui.AnimatedMotion(anim)
 }
 
 func (e *Editor) tableUI() tableui.Component { return tableui.New(editorTableUIHost{editor: e}) }

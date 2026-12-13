@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
+	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
@@ -303,9 +304,10 @@ func TestKeycapRendering(t *testing.T) {
 
 // TestSurfaceMotionEndpoints pins both ends of the open and the close: the
 // pane never grows from zero, and the open's first frame is already visible.
+// The durations are the shared motion tokens, not numbers of this surface.
 func TestSurfaceMotionEndpoints(t *testing.T) {
-	if surfaceOpenDuration != 180_000_000 || surfaceCloseDuration != 170_000_000 {
-		t.Fatalf("durations = %v/%v, want 180/170ms", surfaceOpenDuration, surfaceCloseDuration)
+	if motion.Reveal.Duration != 180*time.Millisecond || motion.Scroll.Duration != 170*time.Millisecond {
+		t.Fatalf("tokens = %v/%v, want the 180/170ms open/close", motion.Reveal.Duration, motion.Scroll.Duration)
 	}
 	openStartScale, openStartAlpha := surfacePose(0, false)
 	openEndScale, openEndAlpha := surfacePose(1, false)
@@ -353,31 +355,50 @@ func TestHandleStaysVisibleThroughTheClose(t *testing.T) {
 }
 
 // TestSurfaceCloseStaysVisibleUntilTheEnd proves the close is a motion, not
-// a cut: the pane is still visible at its near endpoint, and only disappears
-// once the clock has crossed the whole duration.
+// a cut: the pane is still visible while the animated value travels, and only
+// disappears once the value has settled at its near endpoint.
 func TestSurfaceCloseStaysVisibleUntilTheEnd(t *testing.T) {
 	st := newState()
 	st.show()
-	base := time.Unix(1000, 0)
-	if p, _, _ := st.motion(base, false); p != 0 {
-		t.Fatalf("first open frame p = %v, want 0", p)
+	view := View{Availability: Ready, Recent: []RecentItem{{Path: "Home.md", Title: "Home", PathLabel: "Home.md"}}}
+	tt := ui.NewTester(func() {
+		render(&st, view, func(Action) {})
+	}, 1200, 800)
+	tt.Frame()
+	// Let the entrance land so the close starts from the full pane.
+	tt.Advance(300 * time.Millisecond)
+	tt.Frame()
+	if st.p == nil {
+		t.Fatal("the open made no animated value")
+	}
+	if st.p.Peek() != 1 || !st.p.Settled() {
+		t.Fatalf("the open did not land: p=%v settled=%v", st.p.Peek(), st.p.Settled())
 	}
 	st.close()
-	p, closing, done := st.motion(base, false)
-	if !closing || done || p != 1 || !st.visible {
-		t.Fatalf("close start = p %v closing %v done %v visible %v, want 1/true/false/true", p, closing, done, st.visible)
+	if !st.closing || !st.visible || st.p.Target() != 0 {
+		t.Fatalf("close start = closing %v visible %v target %v, want true/true/0", st.closing, st.visible, st.p.Target())
 	}
-	p, _, done = st.motion(base.Add(surfaceCloseDuration/2), false)
-	if done || p <= 0 || p >= 1 || !st.visible {
-		t.Fatalf("close middle = p %v done %v visible %v, want between 0 and 1 and visible", p, done, st.visible)
+	tt.Advance(40 * time.Millisecond)
+	tt.Frame()
+	if !st.visible {
+		t.Fatal("the close cut the surface before its end")
 	}
-	_, _, done = st.motion(base.Add(surfaceCloseDuration), false)
-	if !done {
-		t.Fatal("the close did not finish after its duration")
+	if p := st.p.Peek(); p <= 0 || p >= 1 {
+		t.Fatalf("close middle = p %v, want between 0 and 1 while visible", p)
 	}
+	tt.Advance(400 * time.Millisecond)
+	tt.Frame()
+	if st.visible || st.closing {
+		t.Fatalf("after the close: visible %v closing %v, want both false", st.visible, st.closing)
+	}
+	// Reduce motion keeps the same endpoints without the travel: the close
+	// settles at once and the pane goes with it.
+	tt.SetReduceMotion(true)
 	st.show()
+	tt.Frame()
 	st.close()
-	if _, _, done := st.motion(base, true); !done {
+	tt.Frame()
+	if st.visible {
 		t.Fatal("reduce motion did not settle the close at once")
 	}
 }
@@ -549,11 +570,11 @@ func TestReopeningThePaneKeepsTheField(t *testing.T) {
 	// And once more after the close has fully left the screen.
 	st.close()
 	for i := 0; i < 20 && st.visible; i++ {
-		tt.Advance(surfaceCloseDuration / 10)
+		tt.Advance(motion.Scroll.Duration / 10)
 		tt.Frame()
 	}
 	if st.visible {
-		t.Fatalf("the close never finished after %v", surfaceCloseDuration)
+		t.Fatalf("the close never finished after %v", motion.Scroll.Duration)
 	}
 	st.show()
 	tt.Frame()
