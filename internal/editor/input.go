@@ -59,6 +59,11 @@ func (e *Editor) pointerHover(x, y float32) bool {
 // scrollEvent is the v1 wheel and touchpad path: the editor's own scrolling
 // wins where it can take it, and the scroll view scrolls the page otherwise.
 func (e *Editor) scrollEvent(ev ui.ScrollEvent) bool {
+	// A wheel can arrive before the first draw callback measured the page.
+	// The scroll handle's committed bounds are the last frame's truth.
+	if e.viewH <= 0 && !!e.scrollHandle.Valid() {
+		e.viewH = e.scrollHandle.Bounds().H
+	}
 	before := e.scroll.Y()
 	handled := e.scrollBlock(ev)
 	if e.scroll.Y() != before {

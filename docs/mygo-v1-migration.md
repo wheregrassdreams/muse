@@ -146,3 +146,12 @@ retained 行为与 markdown 图片/滚动。
   被初始静态高度卡住的问题。
 - 仍失败：tabs 拖放 → gap/motion 22 项；sidebar 滚轮/拖动；editor wheel 首帧 `viewH=0`
   （draw 回调尚未测量）、virtual height index、inline code selection 像素。
+
+## 10. editor 滚动首帧（2026-12-13）
+
+- 轮询首帧 `e.viewH=0`，滚轮在 draw 测量前到达，`ScrollState.MaxY` 停在 90.3。
+- 修复：`scrollEvent` 先从 `scrollHandle.Bounds()` 补 `viewH`；内容高度改为 `contentH` signal，
+  在 `layoutDoc` 后通过 `c.After(0)` 发布，`ScrollView` 能拿到真实 `docH-viewH`。
+- 结果：wheel 测试已能滚到 Wiki embeds 区；剩余失败变为图片位图异步绘制（0 bitmaps），
+  以及 virtual height index、inline-code selection。`ui.Current` 在无窗口布局中用
+  `currentContext()` 安全包裹，避免 fold 测试 panic。

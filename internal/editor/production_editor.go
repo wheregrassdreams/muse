@@ -462,6 +462,7 @@ type Editor struct {
 	// The element's size and where the column of text is in it.
 	elemW, viewH float32
 	colX, colW   float32
+	contentH     *ui.Signal[float32]
 	padTop       float32
 	padBottom    float32
 	docH         float32
@@ -760,7 +761,7 @@ func NewFromSession(session *editormodel.Session, opts Options) *Editor {
 		session = editormodel.NewSession("")
 	}
 	e := &Editor{Session: session, opts: opts, uiScopeID: nextEditorScopeID.Add(1), views: map[viewKey]*leafView{}, current: -1, cursor: style.CursorText, keymapName: "default",
-		hoverBlock: -1, foldHover: -1, rail: navigationrail.NewHandle(), scroll: ui.NewScrollState()}
+		hoverBlock: -1, foldHover: -1, rail: navigationrail.NewHandle(), scroll: ui.NewScrollState(), contentH: ui.NewSignal(float32(0))}
 	e.paintMu.owner = e
 	e.imeClient = ime.NewClient(e, e)
 	e.p = source.New(exts, source.ParserText)

@@ -236,6 +236,32 @@ func (e *Editor) layoutIfNeeded() {
 		e.colW = min(e.columnMaxWidth(), 720)
 	}
 	e.layoutDoc(e.colX, e.colW, virtual)
+	e.syncContentHeight()
+}
+
+// currentContext is ui.Current without the outside-a-window panic: layout can
+// run in a test before a window exists.
+func currentContext() (c *ui.Context) {
+	defer func() { _ = recover() }()
+	return ui.Current()
+}
+
+// syncContentHeight publishes the measured document height to the
+// ScrollView's content. The signal is set after the build that measured it,
+// so a wheel or the layout that follows can use the real scroll range.
+func (e *Editor) syncContentHeight() {
+	if e.contentH == nil {
+		return
+	}
+	h := max(e.docH, e.viewH)
+	if e.contentH.Peek() == h {
+		return
+	}
+	if c := currentContext(); c != nil {
+		c.After(0, func() { e.contentH.Set(h) })
+		return
+	}
+	e.contentH.Set(h)
 }
 
 // setElementWidth derives the centered text column from the width MyGo has
@@ -728,7 +754,7 @@ func (e *Editor) View() ui.Element {
 		tablePointer := ui.Point{X: -1, Y: -1}
 		sc.Children(func() {
 			// TODO(mygo 1.0): .Height(h) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Column().Style(style.Width(style.Fill), style.Height(func() float32 { return max(e.docH, e.viewH) }), style.NoShrink(true)).Children(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Height(func() float32 { return e.contentH.Get() }), style.NoShrink(true)).Children(func() {
 				label := e.opts.Label
 				if label == "" {
 					label = i18n.DocumentLabel()
