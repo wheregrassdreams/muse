@@ -103,8 +103,17 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 		RenderEditorHeader: func() { a.renderEditorHeaderFor(true, session) },
 		RenderInspector:    func() { a.features.properties.RenderSidebar() },
 		InspectorOpen:      func() bool { return a.features.properties != nil && a.features.properties.IsOpen() },
-		RenderOverlays:     func(pane ui.Rect) { a.renderOverlays(pane, session) },
-		PanelWidth:         func(width float32) { a.panelState.panelW = width },
+		RenderOverlays: func(pane ui.Rect) {
+			if a.overlayRev == nil {
+				a.renderOverlays(pane, session)
+				return
+			}
+			ui.Dynamic(func() {
+				a.overlayRev.Get()
+				a.renderOverlays(pane, session)
+			})
+		},
+		PanelWidth: func(width float32) { a.panelState.panelW = width },
 		Actions: shellui.ActionPorts{
 			SelectSurface: func(surface shellui.Surface) { a.selectPanel(surface) },
 			TogglePanel: func(open bool, width float32, surface shellui.Surface) {
@@ -334,6 +343,7 @@ func (a *App) renderWorkspaceSearch() {
 				_ = a.features.workspaceSearch.CloseSearch(port, input)
 			} else {
 				a.features.workspaceSearch.ClosePanel()
+				a.refreshOverlays()
 			}
 		case searchui.OpenRecent:
 			if a.workspace.vault != nil {

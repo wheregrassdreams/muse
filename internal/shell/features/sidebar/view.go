@@ -1133,9 +1133,11 @@ func navRow(icon *ui.SVG, label string, selected bool, onClick func(), opts navR
 		labelWeight = 500
 	}
 	row.Children(func() {
-		ui.Icon(icon).Style(s.Width(14), s.Height(14), s.TextColor(iconInk))
+		iconEl := ui.Icon(icon).Style(s.Width(14), s.Height(14), s.TextColor(iconInk))
+		iconEl.OnClick(onClick)
 		ui.Column().Style(s.Width(s.Fill), s.MinWidth(0)).Children(func() {
-			ui.Text(label).Style(s.FontSize(12.5), s.FontWeight(s.Weight(labelWeight)), s.TextColor(labelInk), s.SingleLine(true), s.Ellipsis("…"))
+			labelEl := ui.Text(label).Style(s.FontSize(12.5), s.FontWeight(s.Weight(labelWeight)), s.TextColor(labelInk), s.SingleLine(true), s.Ellipsis("…"))
+			labelEl.OnClick(onClick)
 		})
 		if opts.Count > 0 {
 			drawRowCount(opts.Count, dark)

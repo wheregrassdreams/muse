@@ -95,6 +95,7 @@ type App struct {
 	editorVisible             *ui.Signal[bool]
 	pageOverride              *shellui.PageKind
 	tabsRev                   *ui.Signal[uint64]
+	overlayRev                *ui.Signal[uint64]
 	building                  bool
 	assistantSettingsLocation string
 	newWatcher                func(root string) (applicationvault.WatcherPort, error)
@@ -331,8 +332,9 @@ func NewWithDependencies(deps Dependencies) *App {
 	a := &App{
 		sidebarRev:    ui.NewSignal(uint64(0)),
 		workspaceRev:  ui.NewSignal(uint64(0)),
-		editorVisible: ui.NewSignal(false),
+		editorVisible: ui.NewSignal(true),
 		tabsRev:       ui.NewSignal(uint64(0)),
+		overlayRev:    ui.NewSignal(uint64(0)),
 		agentState:    agentState{events: events.New[applicationagent.WorkspaceMutation]()},
 		sidebar:       sidebarState{scroll: ui.NewScrollState()},
 		panelState: panelState{
@@ -1051,6 +1053,9 @@ func (a *App) setWorkspace(root string) {
 	if a == nil || a.workspace.lifecycle == nil {
 		return
 	}
+	if a.editorVisible != nil {
+		a.editorVisible.Set(false)
+	}
 	if a.workspace.vault != nil && a.workspace.vaultSnapshot.Ready &&
 		filepath.Clean(a.workspace.vaultSnapshot.Root) == filepath.Clean(root) {
 		a.root = root
@@ -1081,6 +1086,7 @@ func (a *App) openWorkspaceSearch() {
 	}
 	a.features.workspaceSearch.Reset()
 	a.features.workspaceSearch.Open()
+	a.refreshOverlays()
 	// The pane is drawn in this app's first window, but a shortcut can arrive
 	// while another Muse window is key (the style lab is one). The field's
 	// focus requests would then land in a background window: it would take
@@ -1559,6 +1565,14 @@ func (a *App) invalidate() {
 			windowInvalidate(session.win)
 		}
 	}
+}
+
+// refreshOverlays rebuilds the modal/overlay layer after it opens or closes.
+func (a *App) refreshOverlays() {
+	if a == nil || a.overlayRev == nil {
+		return
+	}
+	a.overlayRev.Update(func(v uint64) uint64 { return v + 1 })
 }
 
 // refreshTabs rebuilds only the tab strip after a tab transition.

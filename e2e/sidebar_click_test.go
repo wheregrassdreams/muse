@@ -33,6 +33,9 @@ func TestE2ESidebarModuleClickShowsOverview(t *testing.T) {
 	if !app.HomeVisible() {
 		t.Fatal("sidebar module click did not show the overview")
 	}
+	if got := app.PageKind(); got != "home" {
+		t.Fatalf("page kind = %q, want home", got)
+	}
 	if got := app.ActiveCollection(); got != "recent" {
 		t.Fatalf("active collection = %q, want recent", got)
 	}
