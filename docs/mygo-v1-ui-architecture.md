@@ -2628,3 +2628,192 @@ type TabsModel struct {
 - 它属于 App 的 projection/controller 层；
 - 组件只读投影、发 action；
 - 当前 close 的 0 是两份可写状态导致的，不是 tabs 视觉问题。
+
+## 28. 动画的系统性迁移
+
+### 28.1 不按组件修，按动画类别修
+
+组件动画看起来很多，其实只有几类：
+
+| 类别 | 例子 | 归属 |
+| --- | --- | --- |
+| 状态过渡 | hover/press/focus/disabled | `Interactive` + StyleHost |
+| 挂载/卸载 | 菜单、dialog、tab pill、panel | `TransitionScope` |
+| 尺寸/位置 | panel 宽度、sheet、tab 宽度、gap | `AnimatedValue` + style 绑定 |
+| 列表重排 | tabs、sidebar rows、tree | `LayoutAnimator`（FLIP/gap） |
+| 内容切换 | tab/page/router | `ContentTransition` |
+| 拖拽 | ghost、lift、drop settle | `DragLayer` + `DragMotion` |
+| 滚动 | 惯性、reveal、scrollbar | `ScrollState` / `MotionHost` |
+| 光标/闪烁 | caret、yank flash | `FeedbackMotion` |
+
+只要每类有一个 framework 实现，组件就不用各写 `time.Now`、`Tween`、`After`。
+
+### 28.2 MotionHost
+
+```go
+type MotionHost struct {
+    Now       func() time.Time
+    Reduced   bool
+    Scale     float32 // global time scale
+}
+
+type Motion struct {
+    Duration time.Duration
+    Delay    time.Duration
+    Ease     Ease
+    Reduced  ReducedPolicy // Keep | Instant | Shorter
+}
+```
+
+MotionHost 负责：
+
+- 时钟；
+- 插值；
+- 中断/重定向（从当前值继续，不跳回起点）；
+- reduced motion；
+- 动画结束清理；
+- 统一测试时钟。
+
+组件不持有 `time.Time`，只声明 `Motion`。
+
+### 28.3 四类基础能力
+
+#### A. AnimatedValue
+
+用于尺寸/位置/透明度：
+
+```go
+type AnimatedValue struct { /* signal-backed */ }
+func (m *MotionHost) Animate(v *AnimatedValue, to float32, motion Motion)
+```
+
+- 组件把 `v.Get()` 绑定到 `s.Width(func() float32 { return v.Get() })`；
+- 不重建 view；
+- panel/sheet/tab width 都用它。
+
+#### B. TransitionScope
+
+用于挂载/卸载：
+
+```go
+func (m *MotionHost) Show(cond ui.Reader[bool], content func(), motion Motion)
+```
+
+- 内部用 v1 的 `ui.Show`/`s.Enter`/`s.Exit` 或 `ui.Transition`；
+- 组件只给 content 和 motion；
+- 菜单/dialog/tab 的 enter/exit 都用它。
+
+#### C. LayoutAnimator
+
+用于列表重排/gap：
+
+```go
+type LayoutAnimator struct {
+    Motion Motion
+    Items  *ui.Signal[[]LayoutItem]
+}
+func (a *LayoutAnimator) Place(id string, rect ui.Rect) ui.Rect
+func (a *LayoutAnimator) Gap(id string) float32
+```
+
+- 输入目标 rect，输出当前动画 rect；
+- 支持插入/删除/移动；
+- tabs 的 gap/避让、sidebar tree 的 reorder 都用它；
+- 不需要重建 strip。
+
+#### D. DragLayer
+
+用于 ghost/lift/drop：
+
+```go
+type DragMotion struct {
+    Lift    Motion
+    Ghost   Motion
+    Settle  Motion
+}
+func (m *MotionHost) DragGhost(content func(), from, to ui.Rect, motion DragMotion)
+```
+
+- ghost 渲染在 OverlayStack 的 drag layer；
+- 源元素只变 opacity；
+- drop 后 ghost 动画到目标 rect，再移除；
+- tabs 的 ghost/避让属于这一类，不需要每个 tab 自己画。
+
+### 28.4 组件只声明意图
+
+```go
+type Slot struct {
+    ID     SlotID
+    Motion contract.Motion
+    View   func(ui.Rect)
+}
+```
+
+```go
+type TabView struct {
+    Motion Motion // enter/exit/reorder
+    // ...
+}
+```
+
+组件不写：
+
+- `time.Since`
+- `Tween`
+- `After`
+- `Translate` 当布局
+- 每帧重建
+
+### 28.5 迁移顺序：按类别，不按组件
+
+1. **盘点**：grep `ui.Animate`、`AnimateTo`、`Tween`、`After`、`Animated`、`Transition`、`Translate`、`time.Now`。
+2. **分类**：把每个调用点归到 28.1 的类别。
+3. **实现 MotionHost 基类**：AnimatedValue、TransitionScope、LayoutAnimator、DragLayer。
+4. **按类别迁移**：
+   - 所有 hover/press 一次改；
+   - 所有 enter/exit 一次改；
+   - 所有 size/position 一次改；
+   - 所有 list reorder 一次改；
+   - 所有 drag 一次改。
+5. **删除旧状态**：`layoutMotion`、`tabs.Motion`、`motion.Frame`、手写 tween。
+6. **测试**：MotionHost 单测 + 固定时间截图。
+
+### 28.6 为什么这样不会“一个个修”
+
+- 组件的动画意图只有几类；
+- 每类只有一个实现；
+- 组件只传 Motion 参数；
+- 新增组件默认复用 MotionHost，不需要新动画代码；
+- 旧动画调用点按类别批量删除，而不是逐个重写。
+
+### 28.7 当前项目具体映射
+
+| 现有 | 目标 |
+| --- | --- |
+| `workbench.layoutMotion.panel/sheet` | `MotionHost.AnimatedValue` |
+| `tabs.Motion.settle` | `LayoutAnimator` |
+| `tabs.Drag` lifted/gap | `DragLayer` + `LayoutAnimator` |
+| `motion.Frame` | 删除，改 `AnimatedValue`/`TransitionScope` |
+| `ui.AnimateTo` 调用点 | 统一 `MotionHost.Animate` |
+| hover/press 手写信号 | `Interactive` + StyleHost |
+| `c.After` 定时动画 | `MotionHost`/TransitionScope |
+
+### 28.8 测试
+
+- MotionHost：duration/ease/reduced/interruption；
+- AnimatedValue：t=0/50/100% 的值；
+- LayoutAnimator：插入/删除/移动/gap 不重叠；
+- DragLayer：ghost rect、settle、取消；
+- e2e：固定 Tester 时钟截图；
+- 性能：动画期间不重建 view（Tester `Remakes`/`Stats`）。
+
+### 28.9 结论
+
+动画迁移不是“每个组件修一次”，而是：
+
+1. 建 MotionHost 四类原语；
+2. 组件只声明 Motion；
+3. 按类别批量替换旧调用；
+4. 删除旧动画状态。
+
+tabs 的 ghost/gap 是 `DragLayer + LayoutAnimator` 的第一个用例，不是每个 tab 的私有逻辑。
