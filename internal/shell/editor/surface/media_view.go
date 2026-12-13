@@ -10,7 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/i18n"
-	"github.com/wheregrassdreams/tarn/internal/ui/pageshell"
+	"github.com/wheregrassdreams/tarn/internal/ui/mainarea"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
@@ -35,19 +35,19 @@ func renderMedia(view MediaView, options PageOptions, callbacks MediaCallbacks) 
 	if view.Path == "" {
 		return
 	}
-	frame := pageshell.PageFrame{
+	frame := mainarea.MainFrame{
 		TopInset:     floatOption(options.TopInset),
 		HeaderHeight: floatOption(options.HeaderHeight),
 		HeaderFloats: options.HeaderFloats != nil && options.HeaderFloats(),
 	}
-	slots := pageshell.PageSlots{
+	slots := mainarea.MainSlots{
 		Body: func() { renderMediaPicture(view, callbacks) },
 	}
 	if options.Metadata != nil {
 		frame.MetadataHeight = floatOption(options.MetadataHeight)
 		slots.Metadata = options.Metadata
 	}
-	pageshell.RenderPage(frame, slots)
+	mainarea.RenderMain(frame, slots)
 }
 
 func floatOption(read func() float32) float32 {

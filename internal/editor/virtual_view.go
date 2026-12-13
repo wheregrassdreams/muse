@@ -25,8 +25,8 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/transfer"
 	"github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
+	"github.com/wheregrassdreams/tarn/internal/ui/mainarea"
 	"github.com/wheregrassdreams/tarn/internal/ui/motion"
-	"github.com/wheregrassdreams/tarn/internal/ui/pageshell"
 	"github.com/wheregrassdreams/tarn/internal/ui/widgets/actionbutton"
 	"github.com/wheregrassdreams/tarn/internal/ui/widgets/blockactions"
 	"github.com/wheregrassdreams/tarn/internal/ui/zlayers"
@@ -648,7 +648,7 @@ const (
 	// four grid cells were taken out of it, which leaves the first line
 	// directly under that strip.
 	pageInset       = 0
-	metadataToTitle = pageshell.MetadataGap
+	metadataToTitle = mainarea.MetadataGap
 	titleToBody     = 16
 )
 
@@ -914,7 +914,7 @@ func (e *Editor) View() ui.Element {
 					// editor still owns the measured column and the header
 					// handle: the first frame's passes have no width, and a
 					// margin computed there would put the row beside its text.
-					row := pageshell.PageMetadata(e.columnMaxWidth(), e.columnPadX(), func(column ui.Element) {
+					row := mainarea.MainMetadata(e.columnMaxWidth(), e.columnPadX(), func(column ui.Element) {
 						column.Ref(&e.headerHandle).Children(func() { e.opts.Header() })
 					})
 					row.Key("document-header").Style(style.ZIndex(zlayers.Content.Stack()))

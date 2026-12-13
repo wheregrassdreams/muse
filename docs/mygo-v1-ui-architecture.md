@@ -1051,28 +1051,30 @@ Page
 - header 属于 Page，不属于 editor/image；图片页的 frame/header/metadata/lifecycle 因此全部由 note editor 页提供；
 - `features/imagepage` 已删除：`imagepage` 不能再有自己的 page/header 概念；lightbox/viewer 仍是独立 overlay，不并入页。
 
-### 15.2 现有 `internal/ui/pageshell` 就是 PageShell
+### 15.2 共享 frame：`internal/ui/mainarea`
 
-不新建 `internal/shell/page`，复用 `internal/ui/pageshell`：
+不新建 `internal/shell/page`，复用共享 frame 包 `internal/ui/mainarea`（包名 `mainarea`）：
 
 | 现在 | 建议 | 原因 |
 | --- | --- | --- |
-| `pageshell.Frame` | `pageshell.PageFrame` | 避免通用 `Frame` |
-| `pageshell.Slots` | `pageshell.PageSlots` | 明确 slot 属于 page |
-| `pageshell.Render` | `pageshell.RenderPage` | 动词 + 对象 |
-| `pageshell.MetadataRow` | `pageshell.PageMetadata` | 明确是 page 的 metadata |
-| `Slots.Chrome` | `PageSlots.Header` | header 不是“chrome” |
-| `Slots.Content` | `PageSlots.Body` | 内容就是 body |
-| `Slots.Metadata` | `PageSlots.Metadata` | 保持 |
+| `pageshell.Frame` | `mainarea.MainFrame` | 避免通用 `Frame` |
+| `pageshell.Slots` | `mainarea.MainSlots` | 明确 slot 属于主内容区 |
+| `pageshell.Render` | `mainarea.RenderMain` | 动词 + 对象 |
+| `pageshell.MetadataRow` | `mainarea.MainMetadata` | 明确是主内容区的 metadata |
+| `Slots.Chrome` | `MainSlots.Header` | header 不是“chrome” |
+| `Slots.Content` | `MainSlots.Body` | 内容就是 body |
+| `Slots.Metadata` | `MainSlots.Metadata` | 保持 |
 
-`PageFrame` 字段：
+**2026-12-14 supersession**：上表早先的 `PageFrame`/`PageSlots`/`RenderPage`/`PageMetadata` 重命名已被取代。包 `internal/ui/pageshell` 改为 `internal/ui/mainarea`，公开名只保留 `MainFrame`/`MainSlots`/`RenderMain`/`MainMetadata`，方法 `PageTop` 改为 `MainTop`；`ContentTop`、`MetadataGap` 和 `MainSlots` 的 `Header/Metadata/Body/Sheet` 字段不变。不再有 `Page*` 名字，也不保留别名。最终决策见 §17.4。
+
+`MainFrame` 字段：
 
 ```go
-type PageFrame struct {
+type MainFrame struct {
     BodyTop        float32 // body 第一行的 y
     HeaderHeight   float32
     MetadataHeight float32
-    Dress          PageDress // Card | Flat
+    Dress          MainDress // Card | Flat
     Radius         float32
 }
 ```
@@ -1288,21 +1290,22 @@ MainArea
 
 **2026-12-13 supersession**：上表 `imagepage → imagebody` 一行按“body 住在 note editor 页 surface”落——`features/imagepage` 删除，page frame/header/metadata/lifecycle 由 note editor 页提供，viewer 仍是独立 overlay；`MainArea`/`MainBody` 的命名结论不受影响（image 仍是 body，不是 page kind）。
 
-### 17.4 包命名
+### 17.4 包命名（已落定）
 
-现有 `internal/ui/pageshell` 建议改为 `internal/ui/mainarea`：
+共享 frame 包已由 `internal/ui/pageshell` 改为 `internal/ui/mainarea`，包名 `mainarea`：
 
 ```go
-mainarea.Frame
-mainarea.Slots
-mainarea.Render
-mainarea.MetadataRow
+mainarea.MainFrame
+mainarea.MainSlots
+mainarea.RenderMain
+mainarea.MainMetadata
 ```
 
 - 和 `MainArea` 概念一致；
 - editor/image 都能 import；
 - 不引入 Page 隐喻；
-- 如果不想改包名，至少类型名改成 `MainFrame/MainSlots`，但包名与概念会不一致，不推荐长期保留。
+- 公开名不再保留任何 `Page*`：`MainFrame.MainTop`（`ContentTop` 不变）、`MainSlots` 的 `Header/Metadata/Body/Sheet`、`MetadataGap` 均不变；
+- **2026-12-14 supersession**：此前“包名 `pageshell`、类型 `PageFrame`/`PageSlots`/`RenderPage`/`PageMetadata`”的命名决定作废。包名与类型名一起改为 `Main*`，不保留别名、不再讨论第二个包名；§15.2 的表与本条是同一个决定。
 
 ### 17.5 为什么不是 Buffer/Main/Canvas
 

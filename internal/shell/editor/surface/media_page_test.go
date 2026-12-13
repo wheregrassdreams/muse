@@ -97,7 +97,7 @@ func (f *mediaFrame) find(text string) ui.Rect {
 }
 
 // TestMediaMetadataLineSitsOnThePagesColumnAndLine: the app's metadata row is
-// mounted at the note page's first line: PageTop (the page inset) plus the
+// mounted at the note page's first line: MainTop (the inset) plus the
 // row's own centring, starting on the centred page column.
 func TestMediaMetadataLineSitsOnThePagesColumnAndLine(t *testing.T) {
 	for _, dark := range []bool{false, true} {
@@ -123,8 +123,8 @@ func TestMediaMetadataLineSitsOnThePagesColumnAndLine(t *testing.T) {
 	}
 }
 
-// TestMediaPageStartsWhereANoteStarts: the page's first line is PageTopInset
-// under the chrome whether the header draws in flow or floats.
+// TestMediaPageStartsWhereANoteStarts: the first line is MainTop under the
+// chrome whether the header draws in flow or floats.
 func TestMediaPageStartsWhereANoteStarts(t *testing.T) {
 	want := float32(44.34473) // 40 + (24 - 15.310547)/2, the note row's text top
 	for _, floats := range []bool{false, true} {
