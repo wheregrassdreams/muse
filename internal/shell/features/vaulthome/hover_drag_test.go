@@ -13,9 +13,8 @@ import (
 // drag is a move, not a hover: the card under a note being dragged keeps its
 // resting outline, and takes the hover again once the hand lets go.
 func TestANoteOverTheOverviewLightsNoCard(t *testing.T) {
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	var scroll ui.ScrollState
-	model := ViewModel{Title: "All", Mode: List, Scroll: &scroll,
+	scroll := ui.NewScrollState()
+	model := ViewModel{Title: "All", Mode: List, Scroll: scroll,
 		Cards: []Card{{Path: "a.md", Title: "Alpha"}, {Path: "b.md", Title: "Beta"}}}
 	tester := ui.NewTester(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
@@ -41,31 +40,34 @@ func TestANoteOverTheOverviewLightsNoCard(t *testing.T) {
 	}
 	rest := outline()
 
-	tester.Move(beta.X+80, beta.Y+beta.H/2)
+	tester.MoveTo(ui.Point{X: beta.X + 80, Y: beta.Y + beta.H/2})
 	tester.Frame()
 	hover := outline()
 	if hover == rest {
 		t.Fatalf("a hovered card keeps its resting outline %v", rest)
 	}
-	tester.Move(600, 460)
+	tester.MoveTo(ui.Point{X: 600, Y: 460})
 	tester.Frame()
 	if got := outline(); got != rest {
 		t.Fatalf("the card rests at %v, want %v", got, rest)
 	}
 
-	tester.Press(note.X+4, note.Y+4)
+	tester.Press(ui.Point{X: note.X + 4, Y: note.Y + 4}, 0)
 	for step := 1; step <= 4; step++ {
 		f := float32(step) / 4
-		tester.Move(note.X+4+(beta.X+80-(note.X+4))*f, note.Y+4+(beta.Y+beta.H/2-(note.Y+4))*f)
+		tester.MoveTo(ui.Point{
+			X: note.X + 4 + (beta.X+80-(note.X+4))*f,
+			Y: note.Y + 4 + (beta.Y+beta.H/2-(note.Y+4))*f,
+		})
 	}
 	tester.Frame()
 	if got := outline(); got != rest {
 		t.Fatalf("the card a drag crosses has outline %v, want its resting %v", got, rest)
 	}
 
-	tester.Release(beta.X+80, beta.Y+beta.H/2)
+	tester.Release(ui.Point{X: beta.X + 80, Y: beta.Y + beta.H/2})
 	tester.Frame()
-	tester.Move(beta.X+80, beta.Y+beta.H/2)
+	tester.MoveTo(ui.Point{X: beta.X + 80, Y: beta.Y + beta.H/2})
 	tester.Frame()
 	if got := outline(); got != hover {
 		t.Fatalf("the card hovers again at %v, want %v", got, hover)

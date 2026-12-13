@@ -8,6 +8,23 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/ui/popup"
 )
 
+// testClock is the controller's clock in tests. v1's view runs once, so the
+// dwell and the leave grace are read on every build and advanced by the test,
+// while the c.After timers that ask for those builds read the tester's clock:
+// both move together.
+type testClock struct{ now time.Time }
+
+func newTestClock() *testClock { return &testClock{now: time.Unix(3_000_000, 0)} }
+
+func (c *testClock) Now() time.Time { return c.now }
+
+// advance moves the controller's clock and the tester's frame clock by the
+// same amount.
+func (c *testClock) advance(tt *ui.Tester, d time.Duration) {
+	c.now = c.now.Add(d)
+	tt.Advance(d)
+}
+
 func TestControllerOwnsHoverLifecycle(t *testing.T) {
 	controller := NewController(ControllerOptions{})
 	if controller.IsOpen() {
@@ -32,7 +49,8 @@ func TestControllerOwnsHoverLifecycle(t *testing.T) {
 
 func TestControllerRenderUsesInjectedResolutionAndSuppression(t *testing.T) {
 	var suppressed bool
-	controller := NewController(ControllerOptions{Ports: Ports{
+	clock := newTestClock()
+	controller := NewController(ControllerOptions{Now: clock.Now, Ports: Ports{
 		Suppressed: func() bool { return suppressed },
 		ResolveNote: func(target string) (NoteTarget, bool) {
 			if target != "Notes/Target" {
@@ -53,13 +71,15 @@ func TestControllerRenderUsesInjectedResolutionAndSuppression(t *testing.T) {
 		t.Fatal("preview rendered before the dwell delay")
 	}
 
-	time.Sleep(DwellDelay + 10*time.Millisecond)
-	tester.Frame()
+	clock.advance(tester, DwellDelay+10*time.Millisecond)
 	if !tester.HasText("Preview body") {
 		t.Fatalf("injected note was not rendered after dwell delay: %q", tester.Texts())
 	}
 
+	// The host re-hovers the same link: the anchor changes, so the card builds
+	// again and sees the suppression.
 	suppressed = true
+	controller.Hover("Notes/Target", popup.Anchor{Note: "Source.md", From: 21, To: 33})
 	tester.Frame()
 	if tester.HasText("Preview body") {
 		t.Fatal("suppressed preview remained visible")
@@ -67,7 +87,8 @@ func TestControllerRenderUsesInjectedResolutionAndSuppression(t *testing.T) {
 }
 
 func TestControllerClosesAfterLeavingScrolledOverlay(t *testing.T) {
-	controller := NewController(ControllerOptions{Ports: Ports{
+	clock := newTestClock()
+	controller := NewController(ControllerOptions{Now: clock.Now, Ports: Ports{
 		ResolveNote: func(target string) (NoteTarget, bool) {
 			return NoteTarget{Title: "Target", Path: "Target.md", Source: "Preview body"}, target == "Target"
 		},
@@ -79,8 +100,7 @@ func TestControllerClosesAfterLeavingScrolledOverlay(t *testing.T) {
 		controller.Render()
 	}, 240, 160)
 	tester.Frame()
-	time.Sleep(DwellDelay + 10*time.Millisecond)
-	tester.Frame()
+	clock.advance(tester, DwellDelay+10*time.Millisecond)
 	if !tester.HasText("Preview body") {
 		t.Fatalf("preview did not render after dwell delay: %q", tester.Texts())
 	}
@@ -88,23 +108,20 @@ func TestControllerClosesAfterLeavingScrolledOverlay(t *testing.T) {
 	if !ok {
 		t.Fatalf("preview card missing: %q", tester.Texts())
 	}
-	tester.Move(card.X+card.W/2, card.Y+card.H/2)
-	tester.Frame()
+	center := ui.Point{X: card.X + card.W/2, Y: card.Y + card.H/2}
+	tester.MoveTo(center)
 	if !controller.Snapshot().OverlayHovered || !controller.Snapshot().LeaveAt.IsZero() {
 		t.Fatalf("entering preview started its dismissal: %+v", controller.Snapshot())
 	}
-	tester.Scroll(card.X+card.W/2, card.Y+card.H/2, 0, 90)
-	tester.Frame()
+	tester.Scroll(center, 0, 90)
 	if !controller.IsOpen() || !controller.Snapshot().OverlayHovered || !controller.Snapshot().LeaveAt.IsZero() {
 		t.Fatalf("scrolling inside preview lost its hover grace: %+v", controller.Snapshot())
 	}
-	tester.Move(1, 1)
-	tester.Frame()
+	tester.MoveTo(ui.Point{X: 1, Y: 1})
 	if !controller.IsOpen() || controller.Snapshot().OverlayHovered || controller.Snapshot().LeaveAt.IsZero() {
 		t.Fatalf("leaving preview did not start dismissal: %+v", controller.Snapshot())
 	}
-	time.Sleep(LeaveDelay + 10*time.Millisecond)
-	tester.Frame()
+	clock.advance(tester, LeaveDelay+10*time.Millisecond)
 	if controller.IsOpen() {
 		t.Fatalf("preview remained after pointer left: %+v", controller.Snapshot())
 	}

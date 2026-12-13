@@ -90,29 +90,28 @@ func perfCards(n int) []Card {
 	return cards
 }
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // perfPage is one frame of the stress: the collection home at a size, with
 // its scroll and grid state kept between frames.
 type perfPage struct {
 	tester *ui.Tester
 	model  ViewModel
-	scroll ui.ScrollState
+	scroll *ui.ScrollState
 	grid   GridState
 	width  int
 	height int
 }
 
 func newPerfPage(w, h, cards int) *perfPage {
-	p := &perfPage{width: w, height: h}
+	p := &perfPage{width: w, height: h, scroll: ui.NewScrollState()}
 	p.model = ViewModel{
 		Title: "All notes", CountLabel: fmt.Sprintf("%d notes", cards),
 		Mode: Grid, Cards: perfCards(cards),
-		Scroll: &p.scroll, Grid: &p.grid,
+		Scroll: p.scroll, Grid: &p.grid,
 		ScrollEdge: true,
 	}
 	p.tester = ui.NewTester(func() {
 		Render(p.model, nil)
-	}, w, h)
+	}, float32(w), float32(h))
 	return p
 }
 
@@ -142,7 +141,7 @@ func (p *perfPage) settle() {
 
 // scrollBy moves the overview as a wheel or a trackpad would, by dy DIPs.
 func (p *perfPage) scrollBy(dy float32) {
-	p.scroll.Y = min(max(p.scroll.Y+dy, 0), p.scroll.MaxY)
+	p.scroll.ScrollTo(0, min(max(p.scroll.Y()+dy, 0), p.scroll.MaxY()))
 }
 
 func percentile(samples []float64, q float64) float64 {
@@ -188,10 +187,10 @@ func (p *perfPage) scrollFrames(n int) []sample {
 	runs := make([]sample, 0, n)
 	step := float32(26)
 	for i := 0; i < n; i++ {
-		if p.scroll.Y >= p.scroll.MaxY-0.5 {
+		if p.scroll.Y() >= p.scroll.MaxY()-0.5 {
 			step = -26
 		}
-		if p.scroll.Y <= 0.5 {
+		if p.scroll.Y() <= 0.5 {
 			step = 26
 		}
 		p.scrollBy(step)
@@ -257,7 +256,7 @@ func BenchmarkHomeResize(b *testing.B) {
 			k = (1 - phase) * 2
 		}
 		w := int(float64(perfSmallW) + k*float64(1400-perfSmallW))
-		p.tester.SetSize(w, perfSmallH)
+		p.tester.Resize(float32(w), perfSmallH)
 		runs = append(runs, p.measure(func() { p.tester.Advance(16 * time.Millisecond) }))
 	}
 	b.StopTimer()
@@ -280,13 +279,12 @@ func BenchmarkCardPreviewShaping(b *testing.B) {
 		{"title only", nil},
 	} {
 		b.Run(tc.name, func(b *testing.B) {
-			// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-			var scroll ui.ScrollState
+			scroll := ui.NewScrollState()
 			var grid GridState
 			model := ViewModel{
 				Title: "All notes", Mode: Grid,
 				Cards:  []Card{{Path: "notes/one.md", Title: "Note 1", Doc: tc.doc, Meta: "Projects/Atlas"}},
-				Scroll: &scroll, Grid: &grid,
+				Scroll: scroll, Grid: &grid,
 			}
 			tt := ui.NewTester(func() { Render(model, nil) }, 400, 500)
 			for i := 0; i < 5; i++ {
@@ -296,7 +294,7 @@ func BenchmarkCardPreviewShaping(b *testing.B) {
 			b.ResetTimer()
 			runs := make([]sample, 0, b.N)
 			for i := 0; i < b.N; i++ {
-				tt.SetSize(380+i%40, 500)
+				tt.Resize(float32(380+i%40), 500)
 				runs = append(runs, sample{})
 				c0, w0 := cpuSeconds(), time.Now()
 				tt.Frame()

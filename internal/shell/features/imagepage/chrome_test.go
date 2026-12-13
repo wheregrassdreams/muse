@@ -52,29 +52,34 @@ func newImageFrame(t *testing.T, vm ViewModel, floats bool) *imageFrame {
 		vm.Bitmap = testBitmap(400, 300)
 	}
 	f.tester = ui.NewTester(func() {
-		Render(vm, Options{
-			Header: func() {
-				// An in-flow header spends its band; a floating one paints over
-				// the page and spends nothing here.
-				if !floats {
-					ui.Box().Style(s.Height(44), s.NoShrink(true))
-				}
-			},
-			HeaderHeight: 44,
-			HeaderFloats: floats,
-			PageTopInset: 40,
-			Metadata: func() {
-				propertypanel.RenderMetadataLine(propertypanel.ViewModel{
-					DocumentType: vm.DocumentType, BacklinkCount: vm.BacklinkCount,
-				}, func(action propertypanel.Action) {
-					if action.Kind == propertypanel.OpenBacklinks {
-						f.actions = append(f.actions, Action{Kind: OpenPreview})
+		ui.Dynamic(func() {
+			// The page's paper follows the window theme, as the host rebuilds
+			// the surface when the appearance changes.
+			ui.Current().Theme()
+			Render(vm, Options{
+				Header: func() {
+					// An in-flow header spends its band; a floating one paints over
+					// the page and spends nothing here.
+					if !floats {
+						ui.Box().Style(s.Height(44), s.NoShrink(true))
 					}
-				})
-			},
-			OnBacklinks:   func() { f.actions = append(f.actions, Action{Kind: OpenPreview}) },
-			OnOpenPreview: func() { f.actions = append(f.actions, Action{Kind: OpenPreview, Path: vm.Path}) },
-		}, func(action Action) { f.actions = append(f.actions, action) })
+				},
+				HeaderHeight: 44,
+				HeaderFloats: floats,
+				PageTopInset: 40,
+				Metadata: func() {
+					propertypanel.RenderMetadataLine(propertypanel.ViewModel{
+						DocumentType: vm.DocumentType, BacklinkCount: vm.BacklinkCount,
+					}, func(action propertypanel.Action) {
+						if action.Kind == propertypanel.OpenBacklinks {
+							f.actions = append(f.actions, Action{Kind: OpenPreview})
+						}
+					})
+				},
+				OnBacklinks:   func() { f.actions = append(f.actions, Action{Kind: OpenPreview}) },
+				OnOpenPreview: func() { f.actions = append(f.actions, Action{Kind: OpenPreview, Path: vm.Path}) },
+			}, func(action Action) { f.actions = append(f.actions, action) })
+		})
 	}, f.width, 700)
 	for range 3 {
 		f.tester.Frame()
@@ -97,13 +102,14 @@ func (f *imageFrame) find(text string) ui.Rect {
 func noteLineFrame(t *testing.T, model propertypanel.ViewModel) *ui.Tester {
 	t.Helper()
 	tester := ui.NewTester(func() {
-		c := ui.Current()
-		// TODO(mygo 1.0): .Background(theme.Paper(c.Theme().Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Paper(c.Theme().Dark))).Children(func() {
-			ui.Box().Style(s.Height(40), s.NoShrink(true))
-			ui.Row().Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(0, theme.PageGutter), s.Justify(s.Center)).Children(func() {
-				ui.Column().Style(s.Grow(1), s.MaxWidth(theme.PageColumn)).Children(func() {
-					propertypanel.RenderMetadataLine(model, func(propertypanel.Action) {})
+		ui.Dynamic(func() {
+			c := ui.Current()
+			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Paper(c.Theme().Dark))).Children(func() {
+				ui.Box().Style(s.Height(40), s.NoShrink(true))
+				ui.Row().Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(0, theme.PageGutter), s.Justify(s.Center)).Children(func() {
+					ui.Column().Style(s.Grow(1), s.MaxWidth(theme.PageColumn)).Children(func() {
+						propertypanel.RenderMetadataLine(model, func(propertypanel.Action) {})
+					})
 				})
 			})
 		})

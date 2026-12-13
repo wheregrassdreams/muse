@@ -168,7 +168,7 @@ func (a *App) documentTick() {
 	a.surfaceFocusedConflict(panes)
 	if working {
 		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(100 * time.Millisecond)
+		c.After(100*time.Millisecond, a.invalidate)
 	}
 }
 

@@ -74,7 +74,7 @@ func previewHeight(t *testing.T, card Card, width float32) float32 {
 	model.Measure = func(l peek.Layout) { got = l.Card.H }
 	tester := ui.NewTester(func() {
 		ui.Column().Style(s.Width(width)).Children(func() { peek.Render(model) })
-	}, int(width)+40, 1600)
+	}, width+40, 1600)
 	for i := 0; i < 3; i++ {
 		tester.Frame()
 	}

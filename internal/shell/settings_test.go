@@ -380,7 +380,7 @@ func TestSmoothPageJumpAppearanceSettingDefaultsOffAndPersists(t *testing.T) {
 	if !tt.HasText("页内跳转平滑滚动") {
 		t.Fatal("missing appearance option for smooth in-page navigation")
 	}
-	tt.Scroll(800, 500, 0, 1000)
+	tt.Scroll(ui.Point{X: 800, Y: 500}, 0, 1000)
 	tt.Frame()
 	if err := tt.Click("页内跳转平滑滚动开关"); err != nil {
 		t.Fatalf("enable smooth page jumps: %v", err)
@@ -426,7 +426,7 @@ func TestSettingsBarOnlyWhileScrolling(t *testing.T) {
 	// track lives in that gutter.
 	strip := image.Rect(w-14, 120, w-3, 400)
 	scrollcheck.Probe(t, tt, ui.Point{X: w / 2, Y: 300}, strip, func() bool {
-		return controller.state.scroll.Y > 0
+		return controller.state.scroll.Y() > 0
 	})
 }
 
@@ -561,10 +561,9 @@ func TestWheelOverTheSettingsDialogStaysInTheDialog(t *testing.T) {
 	const w, h = 900, 520
 	controller := newController()
 	controller.OpenAt(EditorPage)
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	var page ui.ScrollState
+	page := ui.NewScrollState()
 	tt := ui.NewTester(func() {
-		ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).TrackScroll(&page).Children(func() {
+		ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).TrackScroll(page).Children(func() {
 			ui.Box().Style(style.Width(style.Fill), style.Height(2400), style.NoShrink(true))
 		})
 		controller.renderDialog(ViewModel{}, nil)
@@ -572,32 +571,32 @@ func TestWheelOverTheSettingsDialogStaysInTheDialog(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		tt.Frame()
 	}
-	if page.MaxY <= 0 {
+	if page.MaxY() <= 0 {
 		t.Fatal("the fixture page must scroll behind the dialog")
 	}
 
 	// The page's own content: the wheel scrolls the dialog and the page stays.
 	x, y := float32(w/2), float32(h/2)
-	tt.Move(x, y)
+	tt.MoveTo(ui.Point{X: x, Y: y})
 	tt.Frame()
 	for i := 0; i < 4; i++ {
-		tt.Scroll(x, y, 0, 240)
+		tt.Scroll(ui.Point{X: x, Y: y}, 0, 240)
 	}
 	tt.Frame()
-	if controller.state.scroll.Y <= 0 {
-		t.Fatalf("the wheel over the dialog did not scroll it: %+v", controller.state.scroll)
+	if controller.state.scroll.Y() <= 0 {
+		t.Fatalf("the wheel over the dialog did not scroll it: %v", controller.state.scroll.Y())
 	}
-	if page.Y != 0 {
-		t.Fatalf("the wheel over the dialog moved the page to %v", page.Y)
+	if page.Y() != 0 {
+		t.Fatalf("the wheel over the dialog moved the page to %v", page.Y())
 	}
 
 	// Its dim, clear of the panel: the dialog's, not the page's.
-	tt.Move(4, 4)
+	tt.MoveTo(ui.Point{X: 4, Y: 4})
 	tt.Frame()
-	tt.Scroll(4, 4, 0, 240)
+	tt.Scroll(ui.Point{X: 4, Y: 4}, 0, 240)
 	tt.Frame()
-	if page.Y != 0 {
-		t.Fatalf("the wheel on the dialog's dim moved the page to %v", page.Y)
+	if page.Y() != 0 {
+		t.Fatalf("the wheel on the dialog's dim moved the page to %v", page.Y())
 	}
 }
 
@@ -709,7 +708,7 @@ func TestFileTreeImageClickOpensImageDocumentAndKeepsDirtyNote(t *testing.T) {
 	if !ok {
 		t.Fatal("image missing from tree")
 	}
-	tt.ClickAt(imageRow.X+4, imageRow.Y+imageRow.H/2)
+	tt.ClickAt(ui.Point{X: imageRow.X + 4, Y: imageRow.Y + imageRow.H/2})
 	if !a.imageDocumentOpen() || a.imageDocumentPath() != path {
 		t.Fatalf("image document open=%v path=%q, want %q", a.imageDocumentOpen(), a.imageDocumentPath(), path)
 	}
@@ -930,10 +929,10 @@ func TestScopeJudgmentSurvivesReflow(t *testing.T) {
 	// container's box lights across its whole body (the row and its
 	// children), and the ancestor Projects' body stays dark — deepest box
 	// on the deepest folder.
-	tt.Press(overview.X+40, overview.Y+overview.H/2)
+	tt.PressButton(ui.Point{X: overview.X + 40, Y: overview.Y + overview.H/2}, 0, 1)
 	for step := 1; step <= 6; step++ {
 		f := float32(step) / 6
-		tt.Move(overview.X+(atlas.X+40-overview.X)*f, overview.Y+(atlas.Y+atlas.H/2-overview.Y)*f)
+		tt.MoveTo(ui.Point{X: overview.X + (atlas.X+40-overview.X)*f, Y: overview.Y + (atlas.Y+atlas.H/2-overview.Y)*f})
 		tt.Frame()
 		tt.Frame()
 	}
@@ -953,7 +952,7 @@ func TestScopeJudgmentSurvivesReflow(t *testing.T) {
 	if !ok {
 		t.Fatalf("Projects missing")
 	}
-	tt.Move(projectsRow.X+60, projectsRow.Y+projectsRow.H/2)
+	tt.MoveTo(ui.Point{X: projectsRow.X + 60, Y: projectsRow.Y + projectsRow.H/2})
 	for f := 0; f < 4; f++ {
 		tt.Frame()
 	}

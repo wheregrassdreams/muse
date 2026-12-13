@@ -26,9 +26,13 @@ type handle struct {
 	// timer cancels the lifecycle timer of the current build, so a rebuild
 	// re-arms one wait instead of stacking another.
 	timer func()
+	// now is the clock the dwell and the leave grace read. Nil is the system
+	// clock, which is what a window's own clock tells in production; a test
+	// gives the same clock to the controller and advances both together.
+	now func() time.Time
 }
 
-func newHandle() *handle { return &handle{state: &state{}, tick: ui.NewSignal(0)} }
+func newHandle() *handle { return &handle{state: newState(), tick: ui.NewSignal(0)} }
 
 // bump asks the card to build again, as c.After(d) asked for a frame before
 // 1.0.
@@ -36,6 +40,14 @@ func (h *handle) bump() {
 	if h != nil && h.tick != nil {
 		h.tick.Update(func(n int) int { return n + 1 })
 	}
+}
+
+// clock tells the time the dwell and the leave grace follow.
+func (h *handle) clock() time.Time {
+	if h != nil && h.now != nil {
+		return h.now()
+	}
+	return time.Now()
 }
 
 // PreviewSnapshot is a detached read-only view for UI integration and diagnostics.
@@ -64,19 +76,18 @@ func (h *handle) Snapshot() PreviewSnapshot {
 	}
 }
 
-func (h *handle) Hover(target string, anchor popup.Anchor, now time.Time) {
+func (h *handle) Hover(target string, anchor popup.Anchor) {
 	if h.state == nil {
 		return
 	}
-	prev := *h.state
-	snapshot := PreviewSnapshot{Target: prev.Target, Anchor: prev.Anchor, Entered: prev.Entered, LeaveAt: prev.LeaveAt}
-	h.state.Hover(target, anchor, now, LeaveDelay)
+	prevTarget, prevAnchor := h.state.Target, h.state.Anchor
+	prevEntered, prevLeave := h.state.Entered, h.state.LeaveAt
+	h.state.Hover(target, anchor, h.clock(), LeaveDelay)
 	// A new link, a moved anchor or a leave that began changes what the card
 	// draws: ask for the build the next frame used to give it. The pointer
 	// moving within the same link changes nothing and asks for nothing.
-	next := *h.state
-	if h.tick != nil && (snapshot.Target != next.Target || snapshot.Anchor != next.Anchor ||
-		snapshot.Entered != next.Entered || snapshot.LeaveAt != next.LeaveAt) {
+	if h.state.Target != prevTarget || h.state.Anchor != prevAnchor ||
+		h.state.Entered != prevEntered || h.state.LeaveAt != prevLeave {
 		h.bump()
 	}
 }
@@ -186,7 +197,7 @@ func (h *handle) RenderActive(ports Ports) {
 }
 
 // drawActive is one build of the active preview: it reads the tick, advances
-// the lifecycle at the frame's clock, and draws the card it says to draw.
+// the lifecycle at the controller's clock, and draws the card it says to draw.
 func (h *handle) drawActive(c *ui.Context, ports Ports) {
 	if h.tick != nil {
 		h.tick.Get()
@@ -195,7 +206,7 @@ func (h *handle) drawActive(c *ui.Context, ports Ports) {
 	if s.Target == "" || ports.Suppressed != nil && ports.Suppressed() {
 		return
 	}
-	active, drawn, wait := h.Tick(c.Now())
+	active, drawn, wait := h.Tick(h.clock())
 	if !active {
 		return
 	}
@@ -244,8 +255,18 @@ func (h *handle) drawActive(c *ui.Context, ports Ports) {
 			// its clock would repaint the popover for a frame the reader never
 			// asked to see.
 			bitmap := s.StillImage()
+			if bitmap == nil && s.HasImageAsset() && h.timer == nil {
+				// The picture decodes off the frame's thread: keep asking for
+				// the build that shows its first frame, as a later frame used
+				// to. A still that never decodes keeps showing the card's
+				// unavailable label, as it did.
+				h.timer = c.After(16*time.Millisecond, func() {
+					h.timer = nil
+					h.bump()
+				})
+			}
 			linkpreviewRenderImage(imagePath, bitmap, anchor, viewport, s.OverlayHovered, func(hovered bool) {
-				h.setOverlayHoveredAt(hovered, c.Now())
+				h.setOverlayHovered(hovered)
 			})
 			return
 		}
@@ -269,10 +290,10 @@ func (h *handle) drawActive(c *ui.Context, ports Ports) {
 	previewDoc := markdown.Parse(PreviewSource(note.Source, note.Offset))
 	options.BaseDir = filepath.Join(note.Root, filepath.Dir(note.Path))
 	options.AssetRoot = note.Root
-	linkpreviewRenderMarkdown(note, title, previewDoc, options, anchor, viewport, s.OverlayHovered, &s.scroll, &s.indicator, &s.geometry, func(action Action) {
+	linkpreviewRenderMarkdown(note, title, previewDoc, options, anchor, viewport, s.OverlayHovered, s.scroll, &s.indicator, &s.geometry, func(action Action) {
 		switch action.Kind {
 		case HoverChanged:
-			h.setOverlayHoveredAt(action.Hovered, c.Now())
+			h.setOverlayHovered(action.Hovered)
 		case Dismiss:
 			h.clear()
 		case Expand:
@@ -282,6 +303,10 @@ func (h *handle) drawActive(c *ui.Context, ports Ports) {
 			h.clear()
 		}
 	})
+}
+
+func (h *handle) setOverlayHovered(hovered bool) {
+	h.setOverlayHoveredAt(hovered, h.clock())
 }
 
 func (h *handle) setOverlayHoveredAt(hovered bool, now time.Time) {
@@ -308,7 +333,6 @@ func linkpreviewRenderImage(imagePath string, bitmap *ui.Bitmap, anchor, viewpor
 	})
 }
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 func linkpreviewRenderMarkdown(note NoteTarget, title string, doc *markdown.Doc, options markdownui.Options, anchor, viewport ui.Rect, overlayHovered bool, scroll *ui.ScrollState, indicator *scrollbar.Indicator, geometry *peek.Geometry, dispatch func(Action)) {
 	Render(ViewModel{
 		Kind: Markdown, Title: title, Path: note.Path,

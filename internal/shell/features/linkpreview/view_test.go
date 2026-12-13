@@ -103,13 +103,13 @@ func TestImagePreviewDispatchesHoverTransitions(t *testing.T) {
 	if !ok {
 		t.Fatal("image preview card missing")
 	}
-	tester.Move(box.X+box.W/2, box.Y+box.H/2)
+	tester.MoveTo(ui.Point{X: box.X + box.W/2, Y: box.Y + box.H/2})
 	tester.Frame()
 	if len(actions) != 1 || actions[0].Kind != HoverChanged || !actions[0].Hovered {
 		t.Fatalf("hover enter actions = %+v", actions)
 	}
 	model.OverlayHovered = true
-	tester.Move(590, 390)
+	tester.MoveTo(ui.Point{X: 590, Y: 390})
 	tester.Frame()
 	if len(actions) != 2 || actions[1].Kind != HoverChanged || actions[1].Hovered {
 		t.Fatalf("hover leave actions = %+v", actions)
@@ -302,7 +302,7 @@ func TestMarkdownPreviewCardRectInANormalWindow(t *testing.T) {
 		MarkdownOptions: markdownui.Options{BodyFontSize: 16},
 		Document:        markdown.Parse("# Target note\n\nBody text.\n"),
 	}
-	tester := ui.NewTester(func() { Render(model, nil) }, int(viewport.W), int(viewport.H))
+	tester := ui.NewTester(func() { Render(model, nil) }, viewport.W, viewport.H)
 	tester.Frame()
 	card, ok := tester.Find(i18n.LinkPreviewTitle())
 	if !ok {
@@ -325,7 +325,8 @@ func TestMarkdownPreviewCardRectInANormalWindow(t *testing.T) {
 func TestPreviewStaysOpenAcrossTheGap(t *testing.T) {
 	anchor := ui.Rect{X: 560, Y: 220, W: 140, H: 20}
 	trigger := popup.Anchor{Note: "Target.md", From: 0, To: 6}
-	controller := NewController(ControllerOptions{Ports: Ports{
+	clock := newTestClock()
+	controller := NewController(ControllerOptions{Now: clock.Now, Ports: Ports{
 		ResolveNote: func(target string) (NoteTarget, bool) {
 			return NoteTarget{Title: "Target", Path: "Target.md", Source: "Preview body"}, target == "Target"
 		},
@@ -335,8 +336,7 @@ func TestPreviewStaysOpenAcrossTheGap(t *testing.T) {
 	controller.Hover("Target", trigger)
 	tester := ui.NewTester(func() { controller.Render() }, 1280, 860)
 	tester.Frame()
-	time.Sleep(DwellDelay + 10*time.Millisecond)
-	tester.Frame()
+	clock.advance(tester, DwellDelay+10*time.Millisecond)
 	card, ok := tester.Find(i18n.LinkPreviewTitle())
 	if !ok {
 		t.Fatalf("preview did not render: %q", tester.Texts())
@@ -359,14 +359,13 @@ func TestPreviewStaysOpenAcrossTheGap(t *testing.T) {
 	bx, by := nearestCorner(card, anchor)
 	for _, at := range []float64{0.15, 0.5, 0.85} {
 		x, y := float32(float64(ax)+at*float64(bx-ax)), float32(float64(ay)+at*float64(by-ay))
-		if anchor.Contains(x, y) {
+		if anchor.Contains(ui.Point{X: x, Y: y}) {
 			// A point still on the trigger is the host's own hover.
 			controller.Hover("Target", trigger)
 		}
-		tester.Move(x, y)
+		tester.MoveTo(ui.Point{X: x, Y: y})
 		tester.Frame()
-		time.Sleep(LeaveDelay + 20*time.Millisecond)
-		tester.Frame()
+		clock.advance(tester, LeaveDelay+20*time.Millisecond)
 		if !controller.IsOpen() {
 			t.Fatalf("preview closed at (%.1f, %.1f), on the way to the card", x, y)
 		}
@@ -374,10 +373,9 @@ func TestPreviewStaysOpenAcrossTheGap(t *testing.T) {
 
 	// Far to the side of that corridor it closes, after the grace.
 	mx, my := (ax+bx)/2, (ay+by)/2
-	tester.Move(mx+300, my-120)
+	tester.MoveTo(ui.Point{X: mx + 300, Y: my - 120})
 	tester.Frame()
-	time.Sleep(LeaveDelay + 20*time.Millisecond)
-	tester.Frame()
+	clock.advance(tester, LeaveDelay+20*time.Millisecond)
 	if controller.IsOpen() {
 		t.Fatalf("preview stayed open at a point far from the corridor (%.1f, %.1f)", mx+300, my-120)
 	}
@@ -429,8 +427,7 @@ func absInt(v int) int {
 func TestPopoverReadingPaddingAndScrollbar(t *testing.T) {
 	const viewW, viewH = 1280.0, 860.0
 	var indicator scrollbar.Indicator
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	scroll := &ui.ScrollState{}
+	scroll := ui.NewScrollState()
 	geometry := &peek.Geometry{}
 	model := ViewModel{
 		Kind: Markdown, Title: "Target note", Path: "folder/target.md",
@@ -438,7 +435,7 @@ func TestPopoverReadingPaddingAndScrollbar(t *testing.T) {
 		MarkdownOptions: markdownui.Options{BodyFontSize: 16},
 		Scroll:          scroll, Indicator: &indicator, Geometry: geometry, Document: popoverNote(),
 	}
-	tester := ui.NewTester(func() { Render(model, nil) }, int(viewW), int(viewH))
+	tester := ui.NewTester(func() { Render(model, nil) }, viewW, viewH)
 	tester.Frame()
 	box, ok := tester.Find(i18n.LinkPreviewTitle())
 	if !ok {
@@ -467,10 +464,10 @@ func TestPopoverReadingPaddingAndScrollbar(t *testing.T) {
 	// move and the indicator's decay.
 	strip := image.Rect(int(card.X+card.W)-12, int(card.Y)+40, int(card.X+card.W)-2, int(card.Y+card.H)-40)
 	scrollcheck.Probe(t, tester, ui.Point{X: card.X + card.W/2, Y: card.Y + card.H/2}, strip, func() bool {
-		return scroll.Y > 0
+		return scroll.Y() > 0
 	})
 	// One more move, while the bar is in its window, for the geometry.
-	tester.Scroll(card.X+card.W/2, card.Y+card.H/2, 0, 120)
+	tester.Scroll(ui.Point{X: card.X + card.W/2, Y: card.Y + card.H/2}, 0, 120)
 	tester.Frame()
 	bar := scrollbarRect(tester.Image(), card)
 	if bar.W != 6 || bar.H < 90 {
@@ -597,7 +594,8 @@ func TestPopoverNarrowsToASplitPane(t *testing.T) {
 // lands in the canvas.
 func TestControllerClampsToTheContentPane(t *testing.T) {
 	pane := ui.Rect{X: 268, W: 1012, H: 860}
-	controller := NewController(ControllerOptions{Ports: Ports{
+	clock := newTestClock()
+	controller := NewController(ControllerOptions{Now: clock.Now, Ports: Ports{
 		ResolveNote: func(target string) (NoteTarget, bool) {
 			return NoteTarget{Title: "Target", Path: "Target.md", Source: "Preview body"}, target == "Target"
 		},
@@ -607,8 +605,7 @@ func TestControllerClampsToTheContentPane(t *testing.T) {
 	controller.Hover("Target", popup.Anchor{Note: "Target.md", From: 0, To: 6})
 	tester := ui.NewTester(func() { controller.Render() }, 1280, 860)
 	tester.Frame()
-	time.Sleep(DwellDelay + 10*time.Millisecond)
-	tester.Frame()
+	clock.advance(tester, DwellDelay+10*time.Millisecond)
 	box, ok := tester.Find(i18n.LinkPreviewTitle())
 	if !ok {
 		t.Fatalf("preview did not render: %q", tester.Texts())
@@ -624,7 +621,8 @@ func TestControllerClampsToTheContentPane(t *testing.T) {
 // TestPreviewNeedsAContentPane: a host that supplies no pane gets no preview.
 // There is no window fallback: it would let the card cover the sidebar.
 func TestPreviewNeedsAContentPane(t *testing.T) {
-	controller := NewController(ControllerOptions{Ports: Ports{
+	clock := newTestClock()
+	controller := NewController(ControllerOptions{Now: clock.Now, Ports: Ports{
 		ResolveNote: func(target string) (NoteTarget, bool) {
 			return NoteTarget{Title: "Target", Path: "Target.md", Source: "Preview body"}, target == "Target"
 		},
@@ -633,8 +631,7 @@ func TestPreviewNeedsAContentPane(t *testing.T) {
 	controller.Hover("Target", popup.Anchor{Note: "Target.md", From: 0, To: 6})
 	tester := ui.NewTester(func() { controller.Render() }, 1280, 860)
 	tester.Frame()
-	time.Sleep(DwellDelay + 10*time.Millisecond)
-	tester.Frame()
+	clock.advance(tester, DwellDelay+10*time.Millisecond)
 	if tester.HasText("Preview body") {
 		t.Fatalf("preview rendered without a content pane: %q", tester.Texts())
 	}

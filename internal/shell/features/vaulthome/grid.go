@@ -7,12 +7,14 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/ui/preview/peek"
 )
 
-// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 // GridState keeps the collection grid between frames: the layout it last
 // computed and where each card last showed, so a scroll recomputes nothing and
 // a reflow slides the cards to their new places instead of jumping there.
 type GridState struct {
-	handle ui.Handle
+	// handle is the grid's own box, kept with Element.Ref: in 1.0 an element
+	// lasts as long as it is mounted, so this is the box itself rather than a
+	// frame-local handle.
+	handle ui.Element
 	width  float32
 	// cardW is the width the last frame gave a card: the column width, or zero
 	// while the grid had no width to lay out at. It is a diagnostic for the
@@ -34,6 +36,12 @@ type GridState struct {
 	// layout is the masonry of the collection, kept across frames and keyed
 	// by the view's revision and the settled width.
 	layout gridLayoutState
+	// tick asks the grid's binding to build again for a frame the layout
+	// still owes: a width that is being measured, a resize that is settling,
+	// a large layout's next slice, or a card on its way to a new place. 1.0
+	// views run once, so a c.After callback bumps this signal instead of
+	// asking the window to rebuild the view.
+	tick *ui.Signal[uint64]
 }
 
 // gridResizeSettle is how long a width has to stay put before the grid takes
@@ -50,6 +58,29 @@ func (s *GridState) CardWidth() float32 {
 		return 0
 	}
 	return s.cardW
+}
+
+// tickSignal returns the grid's rebuild signal, making it on first use. The view
+// reads it in the grid's binding so that the frames the layout still owes are
+// built; requestFrame schedules one.
+func (s *GridState) tickSignal() *ui.Signal[uint64] {
+	if s == nil {
+		return nil
+	}
+	if s.tick == nil {
+		s.tick = ui.NewSignal(uint64(0))
+	}
+	return s.tick
+}
+
+// requestFrame asks the grid's binding to build again after d, as c.After
+// alone no longer rebuilds a 1.0 view.
+func (s *GridState) requestFrame(c *ui.Context, d time.Duration) {
+	tick := s.tickSignal()
+	if tick == nil || c == nil {
+		return
+	}
+	c.After(d, func() { tick.Set(tick.Peek() + 1) })
 }
 
 // settleWidth returns the width to lay the grid out at. The first width is
@@ -80,7 +111,6 @@ func absDiff(a, b float32) float32 {
 // may lift under the pointer again.
 const gridScrollQuiet = 200 * time.Millisecond
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // Scrolling reports whether the page's scroll moved recently: within the
 // last frame or inside the quiet tail a wheel glide leaves. While it did,
 // the cards keep their rest pose — a card that lifts as it slides under a
@@ -98,7 +128,7 @@ func (s *GridState) Scrolling(scroll *ui.ScrollState, now time.Time) bool {
 	}
 	y := float32(0)
 	if scroll != nil {
-		y = scroll.Y
+		y = scroll.Y()
 	}
 	if !s.scrollSeen {
 		s.scrollY, s.scrollSeen = y, true

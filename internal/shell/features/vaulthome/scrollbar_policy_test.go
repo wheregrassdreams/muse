@@ -20,13 +20,12 @@ func TestHomeBarOnlyWhileScrolling(t *testing.T) {
 		n := strconv.Itoa(i)
 		cards = append(cards, Card{Path: "note-" + n + ".md", Title: "Note " + n})
 	}
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	var scroll ui.ScrollState
+	scroll := ui.NewScrollState()
 	var indicator scrollbar.Indicator
 	model := ViewModel{
 		Title: "All notes", CountLabel: "48 notes", Mode: List,
 		Width: 800, Cards: cards, Revision: 1,
-		Scroll: &scroll, ScrollIndicator: &indicator,
+		Scroll: scroll, ScrollIndicator: &indicator,
 	}
 	tt := ui.NewTester(func() {
 		Render(model, nil)
@@ -36,6 +35,6 @@ func TestHomeBarOnlyWhileScrolling(t *testing.T) {
 	// between W-14 and W-8, clear of the list rows.
 	strip := image.Rect(w-20, 120, w-6, 500)
 	scrollcheck.Probe(t, tt, ui.Point{X: w / 2, Y: 320}, strip, func() bool {
-		return scroll.Y > 0
+		return scroll.Y() > 0
 	})
 }

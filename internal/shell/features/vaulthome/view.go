@@ -59,7 +59,6 @@ type Card struct {
 	Variant int
 }
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // ViewModel is everything a collection home draws.
 type ViewModel struct {
 	// Title names the collection, as 收件箱 or a vault folder.
@@ -166,7 +165,8 @@ const (
 	homeEdgeReach = 30
 	homeEdgeBlur  = 10
 	// The cards blur as they slide under the bar and are sharp again this
-	// far below it.
+	// far below it. 1.0's Element.Blur is uniform, so its sigma no longer
+	// ramps to zero at the band's edge (see Render).
 
 	// gridCullOverscan is how far beyond the window a card is still built.
 	// A fling moves the page by a few hundred DIPs between frames, so this
@@ -183,11 +183,6 @@ const (
 	listAccessibleLabel = "List view"
 	searchAccessible    = "Search"
 
-	// dragFolderScale is how big a card's drag copy shows while the hand is
-	// over the folder the drop would land in: a quarter of the sheet, kept
-	// in its own proportions — small enough that the tree it would land in
-	// stays readable, large enough to still know what it carries.
-	dragFolderScale = 0.25
 	// cardDraggedFade is how much a card dims in its slot while it is the
 	// one being carried.
 	cardDraggedFade = 0.4
@@ -205,16 +200,13 @@ var cardPadding = peek.Inset(peek.GridSurface) + peek.DefaultContentPadding
 func Render(model ViewModel, dispatch func(Action)) {
 	c := ui.Current()
 	dark := c.Theme().Dark
-	// page is the surface the cards live on. A handle bound in this build has
-	// no committed bounds yet, so the width comes from the host's content
-	// pane, then from the grid box the previous frame committed — never from
-	// the window.
+	// pageW is the content pane the host measured; a zero falls through to
+	// the grid's own measured box (see gridView), never to the window.
 	pageW := model.Width
-	if pageW <= 0 && model.Grid != nil {
-		pageW = model.Grid.handle.Bounds().W
-		if pageW > 0 {
-			pageW -= 2 * 24 // the page's own side margins
-		}
+	// The grid's tick stays across builds; making it here, in the view body,
+	// keeps it out of a binding.
+	if model.Grid != nil {
+		model.Grid.tickSignal()
 	}
 	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Overflow(s.Clip)).Children(func() {
 		if len(model.Cards) == 0 {
@@ -230,29 +222,37 @@ func Render(model ViewModel, dispatch func(Action)) {
 		} else {
 			body = ui.ScrollView().TrackScroll(model.Scroll).Scrollbars(false)
 		}
-		// TODO(mygo 1.0): .MinHeight is an attribute now: put s.MinHeight(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Fill is an attribute now: put s.Width(s.Fill), s.Height(s.Fill) in the element's Style, given a signal or a function of the state
-		body = body.Key("vaulthome-scroll-"+model.Title).Fill().MinHeight(0).
-			ScrollbarInsets(0, 8, 0, 0)
-		if model.ScrollEdge && model.Scroll != nil && model.Scroll.Y > 0.5 {
-			// The band grows as the cards slide up: at rest it is only the
-			// bar's own height, so the first row never fades for nothing.
-			band := homeHeaderH + min(model.Scroll.Y, homeEdgeReach)
-			// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-			if _, height := c.Size(); height > 0 {
+		// The body fills the page and starts at the top; its scrollbar keeps
+		// its lane clear of the cards.
+		body = body.Key("vaulthome-scroll-"+model.Title).
+			Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0)).
+			ScrollbarInsets(s.Pad(0, 8, 0, 0))
+		if model.ScrollEdge && model.Scroll != nil {
+			// 1.0 runs a view once, so the edge follows the scroll in an
+			// effect instead of being decided as the body is made.
+			scroll, size := model.Scroll, c.Size()
+			ui.Effect(func() {
+				y, height := scroll.Y(), size.Get().Height
+				if y <= 0.5 || height <= 0 {
+					// At rest the bar's own height is not a fade: the first
+					// row never fades for nothing.
+					body.Blur(0).Mask()
+					return
+				}
+				band := homeHeaderH + min(y, homeEdgeReach)
 				frac := min(band/height, 0.5)
-				// TODO(mygo 1.0): masks are el.Mask(ui.Mask{Image: ui.LinearGradient{…}}) in 1.0
-				// TODO(mygo 1.0): .GradedBlur is not in 1.0: see docs/ui/migration.md
-				body = body.
-					GradedBlur(homeEdgeBlur, ui.LinearGradient{
-						Angle: 180, From: s.RGB(0, 0, 0), To: s.Transparent,
-						Start: 0, End: frac,
-					}).
-					MaskLinearGradient(ui.LinearGradient{
-						Angle: 180, From: s.Transparent, To: s.RGB(0, 0, 0),
-						Start: 0, End: frac,
-					})
-			}
+				// 1.0 has no band-limited graded blur: Element.Blur is one
+				// uniform Gaussian over the whole body, where GradedBlur
+				// ramped its sigma down to nothing at the band's end. The
+				// alpha mask still dissolves the top edge exactly as the old
+				// pair did; what differs is that content below the fade keeps
+				// the full homeEdgeBlur sigma instead of being sharp.
+				fade := ui.LinearGradient{
+					Angle: 180, From: s.Transparent, To: s.RGB(0, 0, 0),
+					Start: 0, End: frac,
+				}
+				body.Blur(homeEdgeBlur).Mask(ui.Mask{Image: fade})
+			})
 		}
 		body.Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Padding(homeBodyTop, 24, 24, 24)).Children(func() {
@@ -273,9 +273,17 @@ func Render(model ViewModel, dispatch func(Action)) {
 // it (see Render), so the window's own background shows through and no
 // surface can read as a block of its own colour.
 func headerOverlay(model ViewModel, dark bool, dispatch func(Action)) {
-	// The bar floats above the scroll. It takes no wheel of its own: the
-	// engine offers it to what lies under the bar when nothing here takes it.
+	// The bar floats above the scroll. A wheel over it must still turn the
+	// page below, as the engine's old fall-through did: v1 gives the overlay
+	// the wheel, so the bar forwards it to the body's state.
 	bar := ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(0), s.Height(homeHeaderH))
+	if model.Scroll != nil {
+		scroll := model.Scroll
+		bar = bar.OnScroll(func(ev ui.ScrollEvent) bool {
+			scroll.ScrollTo(0, min(max(scroll.Y()+ev.DY, 0), scroll.MaxY()))
+			return true
+		})
+	}
 	bar.Children(func() {
 		ui.Box().Style(s.Padding(18, 24, 0, 24)).Children(func() {
 			header(model, dark, dispatch)
@@ -316,26 +324,34 @@ func header(model ViewModel, dark bool, dispatch func(Action)) {
 // ControlInk rest ink and lifts to full on hover over the surface's hover
 // field, so hover never reads as selected.
 func modeButton(icon *ui.SVG, label string, active bool, kind ActionKind, dark bool, dispatch func(Action)) {
-	b := ui.ButtonBase().Style(s.Width(theme.ControlSize), s.Height(theme.ControlSize), s.Radius(theme.ControlRadius), s.Cursor(s.CursorPointer)).Role(ui.RoleButton).Label(label)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+	// The active mode keeps the selected tint; an inactive one takes the
+	// surface hover field and lights its ink, so hover never reads as
+	// selected. Both are style states now, so the view needs no hover poll.
+	attrs := []s.Attr{
+		s.Width(theme.ControlSize), s.Height(theme.ControlSize),
+		s.Radius(theme.ControlRadius), s.Cursor(s.CursorPointer),
+	}
 	if active {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(theme.SidebarSelected(dark))
-	} else if b.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(s.Palette.SurfaceHover)
+		attrs = append(attrs,
+			s.Background(theme.SidebarSelected(dark)),
+			s.TextColor(theme.ControlInk(dark, 1)),
+		)
+	} else {
+		attrs = append(attrs,
+			s.TextColor(theme.ControlInk(dark, 0)),
+			s.Hover(
+				s.Background(s.Palette.SurfaceHover),
+				s.TextColor(theme.ControlInk(dark, 1)),
+			),
+			// The ink eases between rest and hover as the old AnimateTo did.
+			ui.Animate(&ui.Transition{Animation: grip.InkMotion}),
+		)
 	}
-	lit := float32(0)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if active || b.Hovered() {
-		lit = 1
-	}
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	ink := b.AnimateTo("ink", lit, grip.InkMotion)
+	b := ui.ButtonBase().Style(attrs...).Role(ui.RoleButton).Label(label)
 	b.OnClick(func() { emit(dispatch, Action{Kind: kind}) })
 	b.Children(func() {
-		// TODO(mygo 1.0): .TextColor(theme.ControlInk(dark, ink)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Icon(icon).Style(s.Width(theme.ControlGlyph), s.Height(theme.ControlGlyph), s.TextColor(theme.ControlInk(dark, ink)))
+		// The icon inherits the button's ink, including the hover state's.
+		ui.Icon(icon).Style(s.Width(theme.ControlGlyph), s.Height(theme.ControlGlyph))
 	})
 }
 
@@ -346,21 +362,26 @@ func searchField(model ViewModel, dark bool, dispatch func(Action)) {
 	if label == "" {
 		label = searchAccessible
 	}
-	query := model.Search
+	// 1.0's inputs edit a signal: the host's filter text seeds it, and each
+	// user edit emits the new query.
+	query := ui.NewSignal(model.Search)
 	ui.Row().Style(s.Width(searchWidth), s.MinWidth(searchMinWidth), s.Shrink(1), s.Height(30), s.Align(s.Center), s.Gap(7), s.Padding(0, 0, 4, 0), s.BorderColor(theme.Divider(dark)), s.BorderWidth(0, 0, 1, 0)).
 		Children(func() {
 			ui.Icon(componenticons.Search()).Style(s.Width(15), s.Height(15), s.TextColor(theme.SidebarIcon(dark)))
-			// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep query in a *ui.Signal and pass it
-			field := ui.TextInputBase(&query).Style(s.Grow(1), s.FontSize(13), s.TextColor(theme.SidebarText(dark))).Label(label)
-			// TODO(mygo 1.0): .PlaceholderColor is an attribute now: put s.PlaceholderColor(…) in the element's Style, given a signal or a function of the state
-			field.Placeholder(model.SearchPlaceholder).PlaceholderColor(theme.SectionLabel(dark))
-			if query != model.Search {
-				emit(dispatch, Action{Kind: SearchChanged, Query: query})
-			}
+			ui.TextInputBase(query).
+				Placeholder(model.SearchPlaceholder).
+				OnChange(func() {
+					emit(dispatch, Action{Kind: SearchChanged, Query: query.Peek()})
+				}).
+				Style(
+					s.Grow(1), s.FontSize(13),
+					s.TextColor(theme.SidebarText(dark)),
+					s.PlaceholderColor(theme.SectionLabel(dark)),
+				).
+				Label(label)
 		})
 }
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // gridView lays the cards out as independent columns, so cards of different
 // heights nest like Craft's overview rather than forcing a rigid equal-height
 // row. The masonry is cached by revision and settled width, and only the band
@@ -375,142 +396,145 @@ func gridView(cards []Card, dark bool, state *GridState, pageW float32, scroll *
 		masonryGrid(cards, dark, scroll, moveFolders, shrinkDrag, true, dispatch)
 		return
 	}
-	// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-	box := ui.Box().Style(s.Width(s.Fill)).Bind(&state.handle)
-	width := pageW
-	if width <= 0 {
-		width = state.handle.Bounds().W
-	}
-	if width <= 0 {
-		width = state.width
-	}
-	if width <= 0 {
-		// No width from the host and none measured yet. A card laid out at its
-		// parent's width is what drew one card across the pane; keep the page
-		// empty for this frame and ask for the measured one.
-		state.cardW = 0
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(16 * time.Millisecond)
-		return
-	}
-	// A resize is not urgent: the grid keeps the width it has until the
-	// measured one has been quiet for a moment, then takes it in one step.
-	// Scrolling and a card's slide are untouched by this.
-	if w := state.settleWidth(width, c.Now()); w != width {
-		width = w
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(gridResizeSettle)
-	}
-	// The cards lift for the pointer only while the page stands still; the
-	// quiet tail is the wheel glide's (see GridState.Scrolling).
-	still := !state.Scrolling(scroll, c.Now())
-	layout := state.layoutFor(revision, width, cards)
-	state.cardW = layout.cardW
-	if !layout.advance(cards, gridLayoutChunk) {
-		// The first layout of a large collection, and the one after a settled
-		// resize, is placed a slice a frame: the rows already placed show,
-		// the rest keeps its estimated room, and no frame freezes.
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(time.Millisecond)
-	}
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	_, windowH := c.Size()
-	scrollY := float32(0)
-	if scroll != nil {
-		scrollY = scroll.Y
-	}
-	// The band the window can show, in the grid's own coordinates: the
-	// scrolling body starts homeBodyTop below its content's top. The extra
-	// overscan covers a card sliding into the band from its old column.
-	bandTop := scrollY - homeBodyTop - 2*gridCullOverscan
-	bandBottom := scrollY + windowH - homeBodyTop + 2*gridCullOverscan
-	slots := layout.window(cards, bandTop, bandBottom)
-	now := c.Now()
-	moving := false
+	box := ui.Box().Style(s.Width(s.Fill)).Ref(&state.handle)
 	box.Children(func() {
-		// A band whose cards sit at the stretch cap hands its spare width to
-		// the two sides, split evenly: the cards stop at the cap and the page
-		// breathes instead of carrying poster-wide sheets.
-		pad := gridSidePad(width, layout.cardW, layout.cols)
-		ui.Row().Style(s.Width(s.Fill), s.Align(s.Start), s.Gap(gridGap)).Children(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if pad > 0 {
-				// TODO(mygo 1.0): .Width(pad) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Box().Style(s.Width(pad), s.NoShrink(true))
+		// The grid's binding follows its own tick, the scroll and the window's
+		// size. The box around it is stable, so a width that the empty first
+		// frame did not have yet is read from the box the last frame measured.
+		ui.Dynamic(func() {
+			width := pageW
+			if width <= 0 {
+				// Size is the layout's own answer, a reader the binding
+				// follows as the empty first frame becomes a measured box.
+				width = state.handle.Size().Get().Width
 			}
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			for col := 0; col < layout.cols; col++ {
-				col := col
-				// TODO(mygo 1.0): .Width(layout.cardW) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Column().Style(s.Width(layout.cardW), s.NoShrink(true), s.Gap(gridGap)).Children(func() {
-					items := layout.rows[col]
-					first, last := -1, -1
-					for k, si := range items {
-						slot := slots[si]
-						if slot.y+slot.h < bandTop {
-							continue
+			if width <= 0 {
+				width = state.handle.Bounds().W
+			}
+			if width <= 0 {
+				width = state.width
+			}
+			if width <= 0 {
+				// No width from the host and none measured yet. A card laid out at its
+				// parent's width is what drew one card across the pane; keep the page
+				// empty for this frame and ask for the measured one.
+				state.cardW = 0
+				// 1.0's retained view has no rebuild to ask for; the grid's tick is
+				// the official next-frame request, and the binding follows it.
+				state.requestFrame(c, 16*time.Millisecond)
+				return
+			}
+			// A resize is not urgent: the grid keeps the width it has until the
+			// measured one has been quiet for a moment, then takes it in one step.
+			// Scrolling and a card's slide are untouched by this.
+			if w := state.settleWidth(width, c.Now()); w != width {
+				width = w
+				state.requestFrame(c, gridResizeSettle)
+			}
+			// The cards lift for the pointer only while the page stands still; the
+			// quiet tail is the wheel glide's (see GridState.Scrolling).
+			still := !state.Scrolling(scroll, c.Now())
+			layout := state.layoutFor(revision, width, cards)
+			state.cardW = layout.cardW
+			if !layout.advance(cards, gridLayoutChunk) {
+				// The first layout of a large collection, and the one after a settled
+				// resize, is placed a slice a frame: the rows already placed show,
+				// the rest keeps its estimated room, and no frame freezes.
+				state.requestFrame(c, time.Millisecond)
+			}
+			windowH := c.Size().Get().Height
+			scrollY := float32(0)
+			if scroll != nil {
+				scrollY = scroll.Y()
+			}
+			// The band the window can show, in the grid's own coordinates: the
+			// scrolling body starts homeBodyTop below its content's top. The extra
+			// overscan covers a card sliding into the band from its old column.
+			bandTop := scrollY - homeBodyTop - 2*gridCullOverscan
+			bandBottom := scrollY + windowH - homeBodyTop + 2*gridCullOverscan
+			slots := layout.window(cards, bandTop, bandBottom)
+			now := c.Now()
+			moving := false
+			// A band whose cards sit at the stretch cap hands its spare width to
+			// the two sides, split evenly: the cards stop at the cap and the page
+			// breathes instead of carrying poster-wide sheets.
+			pad := gridSidePad(width, layout.cardW, layout.cols)
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Start), s.Gap(gridGap)).Children(func() {
+				if pad > 0 {
+					ui.Box().Style(s.Width(pad), s.NoShrink(true))
+				}
+				for col := 0; col < layout.cols; col++ {
+					col := col
+					ui.Column().Style(s.Width(layout.cardW), s.NoShrink(true), s.Gap(gridGap)).Children(func() {
+						items := layout.rows[col]
+						first, last := -1, -1
+						for k, si := range items {
+							slot := slots[si]
+							if slot.y+slot.h < bandTop {
+								continue
+							}
+							if first < 0 {
+								first = k
+							}
+							if slot.y > bandBottom {
+								break
+							}
+							last = k
 						}
+						end := layout.columnEnd(col)
 						if first < 0 {
-							first = k
+							// No card of this column is near the window: one
+							// empty sheet keeps its whole height in the flow.
+							if end > 0 {
+								gridSheet(end)
+							}
+							return
 						}
-						if slot.y > bandBottom {
-							break
+						// The cards above the window keep their room as one
+						// sheet, exactly as tall as the gap between them and the
+						// column's next card.
+						if lead := slots[items[first]].y - gridGap; lead > 0 {
+							gridSheet(lead)
 						}
-						last = k
-					}
-					end := layout.columnEnd(col)
-					if first < 0 {
-						// No card of this column is near the window: one
-						// empty sheet keeps its whole height in the flow.
-						if end > 0 {
-							gridSheet(end)
+						for k := first; k <= last; k++ {
+							si := items[k]
+							slot := slots[si]
+							card := cards[layout.bandStart+si]
+							// A card whose column moved slides there: its slot is
+							// fixed by the layout, the pose carries it.
+							tx, ty, onWay := state.place(card.Path, slot.x, slot.y, now)
+							if onWay {
+								moving = true
+							}
+							// A card outside the window keeps its place in the
+							// flow as an empty sheet of the same height. It is
+							// not built, so its note, its preview and its layers
+							// cost nothing until it comes near.
+							if !cardInView(slot, ty, scroll, windowH) {
+								gridSheet(slot.h)
+								continue
+							}
+							ui.Box().Style(s.Translate(tx, ty)).Children(func() {
+								noteCard(card, dark, layout.cardW, slot.h, moveFolders, shrinkDrag, still, dispatch)
+							})
 						}
-						return
-					}
-					// The cards above the window keep their room as one
-					// sheet, exactly as tall as the gap between them and the
-					// column's next card.
-					if lead := slots[items[first]].y - gridGap; lead > 0 {
-						gridSheet(lead)
-					}
-					for k := first; k <= last; k++ {
-						si := items[k]
-						slot := slots[si]
-						card := cards[layout.bandStart+si]
-						// A card whose column moved slides there: its slot is
-						// fixed by the layout, the translate carries it.
-						tx, ty, onWay := state.place(card.Path, slot.x, slot.y, now)
-						if onWay {
-							moving = true
+						// And the cards below it keep theirs as one sheet, so the
+						// page's height is the whole collection's, not the band's.
+						if tail := end - (slots[items[last]].y + slots[items[last]].h) - gridGap; tail > 0 {
+							gridSheet(tail)
 						}
-						// A card outside the window keeps its place in the
-						// flow as an empty sheet of the same height. It is
-						// not built, so its note, its preview and its layers
-						// cost nothing until it comes near.
-						if !cardInView(slot, ty, scroll, windowH) {
-							gridSheet(slot.h)
-							continue
-						}
-						// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-						ui.Box().Translate(tx, ty).Children(func() {
-							noteCard(card, dark, layout.cardW, slot.h, moveFolders, shrinkDrag, still, dispatch)
-						})
-					}
-					// And the cards below it keep theirs as one sheet, so the
-					// page's height is the whole collection's, not the band's.
-					if tail := end - (slots[items[last]].y + slots[items[last]].h) - gridGap; tail > 0 {
-						gridSheet(tail)
-					}
-				})
-			}
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if pad > 0 {
-				// TODO(mygo 1.0): .Width(pad) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Box().Style(s.Width(pad), s.NoShrink(true))
+					})
+				}
+				if pad > 0 {
+					ui.Box().Style(s.Width(pad), s.NoShrink(true))
+				}
+			})
+			motion.Frame(moving)
+			if moving {
+				state.requestFrame(c, 16*time.Millisecond)
 			}
 		})
 	})
-	motion.Frame(moving)
 }
 
 // gridSheet keeps a card's room in the column flow without building it.
@@ -518,7 +542,6 @@ func gridSheet(height float32) {
 	ui.Box().Style(s.Width(s.Fill), s.Height(height)).IgnoreInput(true)
 }
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // masonryGrid lays the cards in one flexible column for the frame whose page
 // width is not measured yet — a bare embedding's first frame. One column
 // cannot draw a card small: the old two-column fallback split an unmeasured
@@ -532,8 +555,7 @@ func masonryGrid(cards []Card, dark bool, scroll *ui.ScrollState, moveFolders fu
 	if len(cards) > gridUnmeasuredCards {
 		cards = cards[:gridUnmeasuredCards]
 	}
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	_, windowH := c.Size()
+	windowH := c.Size().Get().Height
 	ui.Column().Style(s.Width(s.Fill), s.Gap(gridGap)).Children(func() {
 		y := float32(0)
 		for _, card := range cards {
@@ -548,7 +570,6 @@ func masonryGrid(cards []Card, dark bool, scroll *ui.ScrollState, moveFolders fu
 	})
 }
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // cardInView reports whether the card at slot, drawn where its slide puts it,
 // can show in the window while the body scrolls at scroll. The window's
 // height is an upper bound of the scroll's own, so the answer errs toward
@@ -556,7 +577,7 @@ func masonryGrid(cards []Card, dark bool, scroll *ui.ScrollState, moveFolders fu
 func cardInView(slot gridSlot, dy float32, scroll *ui.ScrollState, windowH float32) bool {
 	top, bottom := float32(0), windowH
 	if scroll != nil {
-		top, bottom = scroll.Y, scroll.Y+windowH
+		top, bottom = scroll.Y(), scroll.Y()+windowH
 	}
 	top -= gridCullOverscan
 	bottom += gridCullOverscan
@@ -652,20 +673,25 @@ func noteCard(card Card, dark bool, width, height float32, moveFolders func() []
 	// The card is the note: it can be dragged onto the tab strip, into a
 	// folder, or anywhere else a zone takes notes.
 	b = dnd.Carries(b, dnd.Item{Kind: dnd.Note, ID: card.Path, Label: card.Title}, "overview")
-	// Over a folder the drop would land in, the copy steps down to a quarter
-	// of the sheet, about the hand, so it stops covering the rows that judge
-	// it and grows back the moment the hand leaves the tree's answer.
-	scale := float32(1)
-	if shrinkDrag {
-		scale = dragFolderScale
-	}
-	b = b.DragScale(scale)
+	// 1.0 has no per-drag copy scale: DragScale was removed, so the copy that
+	// follows the pointer is always the source's own size. FolderDrop still
+	// decides where the drop would land, but the sheet no longer steps down
+	// to a quarter over a folder: it keeps hiding the rows that judge it.
+	// The drag copy's scale is the one behavior this migration could not
+	// preserve (see the DragScale delta in the migration report).
+	_ = shrinkDrag
 	// And the card left behind fades while its picture is out with the hand:
 	// what stays in the slot reads as held, not abandoned (the copy carries
-	// the toolkit's own drag fade; this one is the source's).
-	if b.Dragging() {
-		b = b.Style(ui.LiveOpacity(cardDraggedFade))
-	}
+	// the toolkit's own drag fade; this one is the source's). The drag's
+	// start and end are handlers, so the fade is set then rather than read
+	// from a per-card signal made inside the grid's binding.
+	b = b.OnDragging(func(on bool) {
+		if on {
+			b.Style(ui.LiveOpacity(cardDraggedFade))
+			return
+		}
+		b.Style(ui.LiveOpacity(float32(1)))
+	})
 	cardMenu(b, card, moveFolders, dispatch)
 }
 
@@ -741,30 +767,35 @@ func moveToMenu(m *ui.Menu, notePath string, moveFolders func() []string, dispat
 			if target == "" {
 				label = i18n.CommonVaultRoot()
 			}
-			item := sub.Item(label).Disabled(target == parent)
-			if item.Chosen() && target != parent {
-				emit(dispatch, Action{Kind: MoveInto, Path: notePath, TargetPath: target})
-			}
+			sub.Item(label).Disabled(target == parent).OnClick(func() {
+				if target != parent {
+					emit(dispatch, Action{Kind: MoveInto, Path: notePath, TargetPath: target})
+				}
+			})
 		}
 	})
 }
 
 // noteRow is the compact list form: a title and one clipped plain-text line.
 func noteRow(card Card, dark bool, moveFolders func() []string, dispatch func(Action)) {
-	b := theme.DressCard(ui.ButtonBase().Style(s.Width(s.Fill), s.MinWidth(0), s.MinHeight(64), s.Padding(12, 18), s.Radius(12), s.Align(s.Start)), dark).
-		Clip().Role(ui.RoleButton).Cursor(s.CursorPointer).Label(card.Title)
-	switch {
-	case b.Pressed():
-		b.Background(theme.SidebarSelected(dark).Over(theme.Paper(dark)))
-	case b.Hovered():
-		b.BorderColor(theme.Divider(dark))
-	}
+	base := ui.ButtonBase().Style(
+		s.Width(s.Fill), s.MinWidth(0), s.MinHeight(64), s.Padding(12, 18),
+		s.Radius(12), s.Align(s.Start), s.Overflow(s.Clip),
+		s.Cursor(s.CursorPointer),
+		s.Hover(s.BorderColor(theme.Divider(dark))),
+		// Pressed is merged over Hover, so it restores the card's resting
+		// border as the old switch did when the row was held.
+		s.Pressed(
+			s.Background(theme.SidebarSelected(dark).Over(theme.Paper(dark))),
+			s.BorderColor(theme.CardBorder(dark)),
+		),
+	)
+	b := theme.DressCard(base, dark).Role(ui.RoleButton).Label(card.Title)
 	b.OnClick(func() { emit(dispatch, Action{Kind: OpenNote, Path: card.Path}) })
 	cardMenu(b, card, moveFolders, dispatch)
 	b.Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.MinWidth(0), s.Gap(3)).Children(func() {
 			ui.Text(card.Title).Style(s.FontSize(15), s.FontWeight(600), s.LineHeight(1.35), s.TextColor(theme.SidebarText(dark)), s.SingleLine(true), s.Ellipsis("…"))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if text := excerpt(card.Doc); text != "" {
 				ui.Text(text).Style(s.FontSize(13), s.LineHeight(1.45), s.TextColor(s.Palette.
 					TextMuted), s.SingleLine(true), s.Ellipsis("…"))
@@ -811,8 +842,6 @@ func excerpt(doc *markdownui.Doc) string {
 func emptyState(model ViewModel, dark bool, dispatch func(Action)) {
 	ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Gap(14)).Children(func() {
 		if model.EmptyMessage != "" {
-			// TODO(mygo 1.0): .Background(theme.Paper(dark).Alpha(0.35)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Border(theme.PaperBorder(dark).Alpha(0.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(s.Width(s.Fill), s.Padding(9, 14), s.Radius(8), s.Background(theme.Paper(dark).Alpha(0.35)), s.BorderWidth(1), s.BorderColor(theme.PaperBorder(dark).Alpha(0.5))).Children(func() {
 				ui.Text(model.EmptyMessage).Style(s.FontSize(12.5), s.LineHeight(1.5), s.TextColor(s.Palette.
 					TextMuted), s.TextAlign(s.Center))
@@ -822,14 +851,13 @@ func emptyState(model ViewModel, dark bool, dispatch func(Action)) {
 			// The ghosts fade by their own alpha, not under a painted canvas:
 			// a translucent window would show that canvas as a rectangle with
 			// hard corners. The mask is the same fade, done to the content.
-			// TODO(mygo 1.0): masks are el.Mask(ui.Mask{Image: ui.LinearGradient{…}}) in 1.0
 			ui.Box().Style(s.Position(s.Absolute), s.Width(s.Fill), s.Height(s.Fill)).IgnoreInput(true).
-				MaskLinearGradient(ui.LinearGradient{Angle: 180, Stops: []ui.GradientStop{
+				Mask(ui.Mask{Image: ui.LinearGradient{Angle: 180, Stops: []ui.GradientStop{
 					{Color: s.Transparent, At: 0},
 					{Color: s.RGB(0, 0, 0), At: 0.18},
 					{Color: s.RGB(0, 0, 0), At: 0.68},
 					{Color: s.Transparent, At: 1},
-				}}).
+				}}}).
 				Children(func() { ghostGrid(dark) })
 			ui.Column().Style(s.Position(s.Absolute), s.Width(s.Fill), s.Height(s.Fill), s.Justify(s.Center), s.Align(s.Center), s.Gap(7)).Children(func() {
 				if model.EmptyTitle != "" {
@@ -848,8 +876,6 @@ func emptyState(model ViewModel, dark bool, dispatch func(Action)) {
 // decorative; the fade below dissolves it into the canvas.
 func ghostGrid(dark bool) {
 	ghost := func(height float32) {
-		// TODO(mygo 1.0): .Background(theme.Paper(dark).Alpha(0.38)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Border(theme.PaperBorder(dark).Alpha(0.45)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Style(s.Width(s.Fill), s.Height(height), s.Radius(theme.CardRadius), s.Background(theme.Paper(dark).Alpha(0.38)), s.BorderWidth(1), s.BorderColor(theme.PaperBorder(dark).Alpha(0.45))).
 			IgnoreInput(true)
 	}
@@ -870,12 +896,11 @@ func emptyLink(label string, icon *ui.SVG, kind ActionKind, dark bool, dispatch 
 	if label == "" {
 		return
 	}
-	b := ui.ButtonBase().Style(s.Height(30), s.NoShrink(true), s.Padding(0, 8), s.Radius(7), s.Cursor(s.CursorPointer)).Role(ui.RoleButton).Label(label)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(theme.SidebarSelected(dark).Over(theme.Paper(dark)))
-	}
+	b := ui.ButtonBase().Style(
+		s.Height(30), s.NoShrink(true), s.Padding(0, 8), s.Radius(7),
+		s.Cursor(s.CursorPointer),
+		s.Hover(s.Background(theme.SidebarSelected(dark).Over(theme.Paper(dark)))),
+	).Role(ui.RoleButton).Label(label)
 	b.OnClick(func() { emit(dispatch, Action{Kind: kind}) })
 	b.Children(func() {
 		ui.Row().Style(s.Align(s.Center), s.Gap(7)).Children(func() {

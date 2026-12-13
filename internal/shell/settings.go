@@ -122,30 +122,43 @@ func (h *Controller) Dispatch(action Action) {
 	if h == nil {
 		return
 	}
-	h.ensureController().Apply(action)
+	controller := h.ensureController()
+	controller.Apply(action)
 	if action.Kind == SelectPage || action.Kind == Close {
+		if action.Kind == SelectPage {
+			controller.bump()
+		}
 		return
 	}
 	if h.ports.Native != nil {
 		h.ports.Native.Dispatch(action)
-		return
-	}
-	if h.ports.Dispatch != nil {
+	} else if h.ports.Dispatch != nil {
 		h.ports.Dispatch(action)
 	}
+	// A preference the dialog's structure follows, as window blur revealing
+	// its opacity, makes the content again from the snapshot the action just
+	// changed; typing and dragging keep their element, its focus and its
+	// value.
+	if contentFollows(action.Kind) {
+		controller.refresh(h.snapshot())
+	}
+}
+
+func (h *Controller) snapshot() ViewModel {
+	if h.ports.Native != nil {
+		return h.ports.Native.ViewModel()
+	}
+	if h.ports.Snapshot != nil {
+		return h.ports.Snapshot()
+	}
+	return ViewModel{}
 }
 
 func (h *Controller) RenderDialog() {
 	if h == nil || h.controller == nil {
 		return
 	}
-	model := ViewModel{}
-	if h.ports.Native != nil {
-		model = h.ports.Native.ViewModel()
-	} else if h.ports.Snapshot != nil {
-		model = h.ports.Snapshot()
-	}
-	h.controller.renderDialog(model, h.Dispatch)
+	h.controller.renderDialog(h.snapshot(), h.Dispatch)
 }
 
 // Runtime returns the current settings values used by shell/editor adapters.
@@ -175,55 +188,156 @@ func (h *Controller) ensureController() *controller {
 
 // ---- Navigation and dialog state ----
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // state owns the settings panel's transient navigation and window state.
 // Persisted preferences are supplied as a ViewModel and remain application
 // data rather than panel state.
 type state struct {
 	open      bool
+	openSig   *ui.Signal[bool]
 	page      Page
-	drag      ui.Point
-	scroll    ui.ScrollState
+	drag      *ui.Signal[ui.Point]
+	scroll    *ui.ScrollState
+	offset    float32
 	indicator scrollbar.Indicator
+	// rev changes whenever the panel must be made again from the current
+	// snapshot: a page switch, or a preference the dialog's structure follows.
+	rev *ui.Signal[uint64]
 }
 
 // controller owns settings navigation and dialog-local presentation state.
 // Persisted preferences remain application data supplied as a ViewModel.
-type controller struct{ state *state }
+type controller struct {
+	state *state
+	model ViewModel
+}
 
-func newController() *controller { return &controller{state: &state{page: AppearancePage}} }
+func newController() *controller { return &controller{state: newState(AppearancePage)} }
+
+func newState(page Page) *state {
+	return &state{
+		page:    page,
+		openSig: ui.NewSignal(false),
+		drag:    ui.NewSignal(ui.Point{}),
+		scroll:  ui.NewScrollState(),
+		rev:     ui.NewSignal(uint64(0)),
+	}
+}
+
+// ensureSignals makes a state built as a literal usable: the retained view
+// reads these even when the host opened the panel before the window existed.
+func (s *state) ensureSignals() {
+	if s.openSig == nil {
+		s.openSig = ui.NewSignal(s.open)
+	}
+	if s.drag == nil {
+		s.drag = ui.NewSignal(ui.Point{})
+	}
+	if s.scroll == nil {
+		s.scroll = ui.NewScrollState()
+	}
+	if s.rev == nil {
+		s.rev = ui.NewSignal(uint64(0))
+	}
+}
 
 func (h *controller) ensureState() *state {
 	if h.state == nil {
-		h.state = &state{page: AppearancePage}
+		h.state = newState(AppearancePage)
 	}
+	h.state.ensureSignals()
 	return h.state
+}
+
+// bump makes the open dialog's content again.
+func (h *controller) bump() {
+	if h == nil {
+		return
+	}
+	s := h.ensureState()
+	s.rev.Set(s.rev.Peek() + 1)
+}
+
+// refresh replaces the snapshot the open dialog draws from, and makes its
+// content again so a preference that changed what shows appears.
+func (h *controller) refresh(model ViewModel) {
+	h.model = model
+	h.bump()
+}
+
+// contentFollows reports whether an action changes what the dialog shows
+// beyond the control the user touched: a preference that selects another
+// option or reveals rows. Those make the panel's content again from the
+// fresh snapshot. Typing in a field, dragging a slider and flipping a
+// switch keep their element, its focus and its value, so they do not.
+func contentFollows(kind ActionKind) bool {
+	switch kind {
+	case ThemeChanged, AccentChanged, LocaleChanged, WindowBlurChanged,
+		KeymapChanged, VimBlockWalkChanged, ProviderChanged, FetchModels:
+		return true
+	}
+	return false
 }
 
 func (h *controller) OpenAt(page Page) {
 	s := h.ensureState()
 	s.open = true
 	s.page = page
-	s.drag = ui.Point{}
+	s.drag.Set(ui.Point{})
+	s.openSig.Set(true)
+	s.rev.Set(s.rev.Peek() + 1)
 }
 
-func (h *controller) Close() { h.ensureState().open = false }
-func (h *controller) IsOpen() bool {
-	return h.state != nil && h.state.open
+func (h *controller) Close() {
+	s := h.ensureState()
+	s.open = false
+	s.openSig.Set(false)
 }
+
+func (h *controller) IsOpen() bool {
+	if h == nil || h.state == nil || !h.state.open {
+		return false
+	}
+	// A press outside the panel or Escape clears the signal the dialog
+	// follows; the host-facing flag follows it back.
+	if h.state.openSig != nil && !h.state.openSig.Peek() {
+		h.state.open = false
+		return false
+	}
+	return true
+}
+
 func (h *controller) Page() Page {
 	if h.state == nil {
 		return AppearancePage
 	}
 	return h.state.page
 }
-func (h *controller) SetPage(page Page)         { h.ensureState().page = page }
-func (h *controller) SetScrollOffset(y float32) { h.ensureState().scroll.Y = y }
+
+func (h *controller) SetPage(page Page) {
+	s := h.ensureState()
+	if s.page == page {
+		return
+	}
+	s.page = page
+	s.rev.Set(s.rev.Peek() + 1)
+}
+
+func (h *controller) SetScrollOffset(y float32) {
+	s := h.ensureState()
+	s.offset = y
+	s.scroll.ScrollTo(0, y)
+}
+
 func (h *controller) ScrollOffset() float32 {
-	if h.state == nil {
+	if h == nil || h.state == nil {
 		return 0
 	}
-	return h.state.scroll.Y
+	// The bound container reports where it scrolled once it is laid out;
+	// before that, the offset the host asked for is where it will open.
+	if h.state.scroll != nil && h.state.scroll.MaxY() > 0 {
+		return h.state.scroll.Y()
+	}
+	return h.state.offset
 }
 
 func (h *controller) Apply(action Action) {
@@ -233,44 +347,53 @@ func (h *controller) Apply(action Action) {
 		s.page = action.Page
 	case Close:
 		s.open = false
+		s.openSig.Set(false)
 	}
 }
 
 // RenderDialog owns the dialog's local drag and scroll behavior while the
 // caller supplies current persisted settings and handles preference actions.
+// The page content is made by a Dynamic bound to the panel's revision, so a
+// page switch or a preference that reveals rows rebuilds it from the newest
+// snapshot while the dialog stays open.
 func (h *controller) renderDialog(model ViewModel, dispatch func(Action)) {
 	c := ui.Current()
-	if h == nil || h.state == nil || !h.state.open {
+	if h == nil {
 		return
 	}
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, height := c.Size()
-	panelW := min(820, w-64)
-	panelH := min(620, height-64)
-	maxX := (w-panelW)/2 - 12
-	maxY := (height-panelH)/2 - 12
+	s := h.ensureState()
+	if !s.openSig.Peek() {
+		s.open = false
+		return
+	}
+	h.model = model
+	size := c.Size()
+	sz := size.Peek()
+	panelW := min(820, sz.Width-64)
+	panelH := min(620, sz.Height-64)
+	maxX := (sz.Width-panelW)/2 - 12
+	maxY := (sz.Height-panelH)/2 - 12
 	bounds := ui.Rect{X: -maxX, Y: -maxY, W: 2 * maxX, H: 2 * maxY}
-	var body ui.Element
-	// TODO(mygo 1.0): ui.DialogBase takes a signal in 1.0, not a pointer: keep h.state.open in a *ui.Signal and pass it
-	ui.DialogBase(&h.state.open, func(backdrop, panel ui.Element) {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		backdrop.Background(style.Transparent)
-		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Clip is an attribute now: put s.Overflow(s.Clip) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-		panel.Width(panelW).Height(panelH).Radius(14).Clip().
-			Background(style.Palette.Surface).Border(1, style.Palette.Border).
-			Shadow(0, 18, 50, 0, style.RGBA(0, 0, 0, 0.28)).
-			Draggable(&h.state.drag, ui.DraggableOptions{Bounds: &bounds, Rigid: true}).
-			Children(func() { body = render(h, model, dispatch) })
-		// The dialog is a surface of its own, dim included: its pages scroll,
-		// and a wheel it cannot take stops at its edge rather than moving the
-		// page behind it.
-		wheelscope.Claim(backdrop, body, &h.state.scroll)
+	ui.DialogBase(s.openSig, func(backdrop, panel ui.Element) {
+		backdrop.Style(style.Background(style.Transparent))
+		panel.Style(
+			style.Width(func() float32 { return min(820, size.Get().Width-64) }),
+			style.Height(func() float32 { return min(620, size.Get().Height-64) }),
+			style.Radius(14), style.Overflow(style.Clip),
+			style.Background(style.Palette.Surface), style.BorderWidth(1), style.BorderColor(style.Palette.Border),
+			style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 50, Spread: 0, Color: style.RGBA(0, 0, 0, 0.28)}),
+		)
+		panel.Draggable(s.drag, ui.DraggableOptions{Bounds: &bounds, Rigid: true})
+		panel.Children(func() {
+			ui.Dynamic(func() {
+				s.rev.Get()
+				body := render(h, h.model, dispatch)
+				// The dialog is a surface of its own, dim included: its
+				// pages scroll, and a wheel it cannot take stops at its
+				// edge rather than moving the page behind it.
+				wheelscope.Claim(backdrop, body, s.scroll)
+			})
+		})
 	})
 }
 
@@ -466,7 +589,7 @@ func render(controller *controller, model ViewModel, dispatch func(Action)) ui.E
 					}
 				})
 			}
-			body = scrollui.MutedScroll(&state.scroll, &state.indicator).Grow(1)
+			body = scrollui.MutedScroll(state.scroll, &state.indicator).Style(style.Grow(1))
 			body.Children(content)
 		})
 	})
@@ -487,22 +610,16 @@ func pageTitle(page Page) string {
 func pageButton(label string, page, selected Page, dispatch func(Action)) {
 	c := ui.Current()
 	t := c.Theme()
-	b := ui.ButtonBase().Style(style.Height(32), style.Padding(0, 10), style.Radius(7)).Label(label)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+	attrs := []style.Attr{style.Height(32), style.Padding(0, 10), style.Radius(7)}
 	switch {
+	case page == selected && t.Dark:
+		attrs = append(attrs, style.Background(style.RGBA(255, 255, 255, 0.08)))
 	case page == selected:
-		if t.Dark {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			b.Background(style.RGBA(255, 255, 255, 0.08))
-		} else {
-			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			b.Background(style.Palette.Background).Border(1, style.Palette.Border)
-		}
-	case b.Hovered():
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(style.Palette.SurfaceHover)
+		attrs = append(attrs, style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(style.Palette.Border))
+	default:
+		attrs = append(attrs, style.Hover(style.Background(style.Palette.SurfaceHover)))
 	}
+	b := ui.ButtonBase().Style(style.Of(attrs...)).Label(label)
 	b.OnClick(func() { emit(dispatch, Action{Kind: SelectPage, Page: page}) }).Children(func() {
 		ui.Text(label).Style(style.FontSize(12.5), style.TextColor(style.Palette.Text))
 	})
@@ -527,17 +644,14 @@ func renderAppearance(model Appearance, dispatch func(Action)) {
 			for _, option := range model.Accents {
 				option := option
 				selected := option.ID == model.AccentID
-				b := ui.ButtonBase().Style(style.Width(30), style.Height(30), style.Radius(15), style.Padding(3)).Label(i18n.AccentNamed(option.Label))
-				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+				attrs := []style.Attr{style.Width(30), style.Height(30), style.Radius(15), style.Padding(3)}
 				if selected {
-					// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-					b.Border(2, style.Palette.Accent)
-				} else if b.Hovered() {
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					b.Background(style.Palette.SurfaceHover)
+					attrs = append(attrs, style.BorderWidth(2), style.BorderColor(style.Palette.Accent))
+				} else {
+					attrs = append(attrs, style.Hover(style.Background(style.Palette.SurfaceHover)))
 				}
+				b := ui.ButtonBase().Style(style.Of(attrs...)).Label(i18n.AccentNamed(option.Label))
 				b.OnClick(func() { emit(dispatch, Action{Kind: AccentChanged, AccentID: option.ID}) }).Children(func() {
-					// TODO(mygo 1.0): .Background(option.Color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Box().Style(style.Width(24), style.Height(24), style.Radius(12), style.Background(option.Color))
 				})
 			}
@@ -720,26 +834,19 @@ func renderAssistant(model Assistant, dispatch func(Action)) {
 
 func textField(label, detail, value, placeholder string, password bool, kind ActionKind, dispatch func(Action)) {
 	row(label, detail, func() {
-		next := value
-		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep next in a *ui.Signal and pass it
-		field := ui.TextInput(&next).Placeholder(placeholder).Style(style.Width(250))
-		if password {
-			field.Password()
-		}
-		if next != value {
-			emit(dispatch, Action{Kind: kind, Text: next})
-		}
+		next := ui.NewSignal(value)
+		ui.TextInput(next).Placeholder(placeholder).Password(password).OnChange(func() {
+			emit(dispatch, Action{Kind: kind, Text: next.Get()})
+		}).Style(style.Width(250))
 	})
 }
 
 func textAreaField(label, detail, value string, kind ActionKind, dispatch func(Action)) {
 	row(label, detail, func() {
-		next := value
-		// TODO(mygo 1.0): ui.TextAreaBase takes a signal in 1.0, not a pointer: keep next in a *ui.Signal and pass it
-		ui.TextAreaBase(&next).Lines(2, 5).Placeholder(i18n.AiSystemPromptPlaceholder()).Style(style.Width(250))
-		if next != value {
-			emit(dispatch, Action{Kind: kind, Text: next})
-		}
+		next := ui.NewSignal(value)
+		ui.TextAreaBase(next).Lines(2, 5).Placeholder(i18n.AiSystemPromptPlaceholder()).OnChange(func() {
+			emit(dispatch, Action{Kind: kind, Text: next.Get()})
+		}).Style(style.Width(250))
 	})
 }
 
@@ -766,32 +873,29 @@ func row(label, detail string, control func()) {
 
 func toggle(label, detail string, checked bool, changed func(bool)) {
 	ui.Row().Style(style.Width(style.Fill), style.Padding(11, 0), style.Gap(16), style.Align(style.Center)).Children(func() {
+		on := ui.NewSignal(checked)
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(3)).Children(func() {
-			ui.Text(label).Style(style.FontSize(13.5), style.TextColor(style.Palette.Text), style.Cursor(style.CursorPointer)).OnClick(func() { changed(!checked) })
+			ui.Text(label).Style(style.FontSize(13.5), style.TextColor(style.Palette.Text), style.Cursor(style.CursorPointer)).OnClick(func() {
+				on.Set(!on.Peek())
+				changed(on.Get())
+			})
 			if detail != "" {
 				ui.Text(detail).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 			}
 		})
-		value := checked
-		// TODO(mygo 1.0): ui.Switch takes a signal in 1.0, not a pointer: keep value in a *ui.Signal and pass it
-		// TODO(mygo 1.0): ui.Switch takes a label in 1.0, as Checkbox does: ui.Switch(on, "Label")
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Switch(&value).Label(i18n.SettingsToggleStateLabel(label)).Changed() {
-			changed(value)
-		}
+		ui.Switch(on, "").Label(i18n.SettingsToggleStateLabel(label)).Style(style.NoShrink(true)).OnChange(func() {
+			changed(on.Get())
+		})
 	})
 }
 
 func sliderRow(label, detail string, value, minValue, maxValue float64, format string, changed func(float64)) {
 	row(label, detail, func() {
-		next := value
-		ui.Textf(format, value).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Width(38))
-		// TODO(mygo 1.0): ui.Slider takes a signal in 1.0, not a pointer: keep next in a *ui.Signal and pass it
-		ui.Slider(&next, minValue, maxValue).Style(style.Width(190)).Label(label)
-		if next != value {
-			changed(next)
-		}
+		next := ui.NewSignal(value)
+		ui.Textf(format, next).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Width(38))
+		ui.Slider(next, minValue, maxValue).Style(style.Width(190)).Label(label).OnChange(func() {
+			changed(next.Get())
+		})
 	})
 }
 
@@ -800,16 +904,13 @@ func optionButton(label string, selected bool, onClick func()) {
 }
 
 func optionButtonWithLabel(label, accessibleLabel string, selected bool, onClick func()) {
-	b := ui.ButtonBase().Style(style.Height(28), style.Padding(0, 9), style.Radius(6)).Label(accessibleLabel)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+	attrs := []style.Attr{style.Height(28), style.Padding(0, 9), style.Radius(6)}
 	if selected {
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(style.Palette.Background).Border(1, style.Palette.Border)
-	} else if b.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(style.Palette.SurfaceHover)
+		attrs = append(attrs, style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(style.Palette.Border))
+	} else {
+		attrs = append(attrs, style.Hover(style.Background(style.Palette.SurfaceHover)))
 	}
+	b := ui.ButtonBase().Style(style.Of(attrs...)).Label(accessibleLabel)
 	b.OnClick(onClick).Children(func() { ui.Text(label).Style(style.FontSize(11.5), style.TextColor(style.Palette.Text)) })
 }
 

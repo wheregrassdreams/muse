@@ -195,7 +195,6 @@ func renderPicture(vm ViewModel, opts Options, emit func(Action)) {
 				vw, vh = theme.PageColumn, 600
 			}
 			fit := imageInitialScale(bw, bh, vw-2*contentAir, vh-contentAir)
-			// TODO(mygo 1.0): .Size(bw * fit) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Image(vm.Bitmap).Key("image-document-image").
 				Style(style.Width(bw*fit), style.Height(bh*fit), style.Cursor(style.CursorPointer)).Label(i18n.ImageOpenPreview()).Tooltip(i18n.ImageOpenPreview()).
 				OnClick(func() { emit(Action{Kind: OpenPreview, Path: vm.Path}) }).

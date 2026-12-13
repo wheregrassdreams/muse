@@ -201,7 +201,13 @@ func Render(m ViewModel) ui.Element {
 		})
 
 		if m.Measure != nil {
-			m.report(geom, offset, maxOffset, progress)
+			// The geometry a host asks for is what the last layout gave the
+			// parts, so it is reported from the paint pass: a build runs
+			// before the elements have boxes, and in v1 a view no longer
+			// runs every frame.
+			cardEl = cardEl.Draw(func(*ui.Painter, ui.Rect) {
+				m.report(geom, offset, maxOffset, progress)
+			})
 		}
 		if m.Scroll.Enabled || m.Scroll.Floating {
 			// A card with content to scroll owns the wheel, and so does one
@@ -221,12 +227,8 @@ func (m ViewModel) surface() ui.Element {
 	card, _, _ := m.pads()
 	var el ui.Element
 	if m.OnClick != nil {
-		// TODO(mygo 1.0): .Padding(card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Radius(m.Surface.Radius) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		el = ui.ButtonBase().Style(s.MinWidth(0), s.Padding(card), s.Radius(m.Surface.Radius), s.Align(s.Start))
 	} else {
-		// TODO(mygo 1.0): .Padding(card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Radius(m.Surface.Radius) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		el = ui.Box().Style(s.MinWidth(0), s.Padding(card), s.Radius(m.Surface.Radius), s.Align(s.Start))
 	}
 	if m.Width > 0 {
@@ -327,8 +329,6 @@ func (m ViewModel) contentElement(geom *Geometry, metrics markdownui.PreviewMetr
 	// the foot, so a card can breathe without changing its vertical rhythm.
 	padX, padY := m.contentPads()
 	padBottom := padY
-	// TODO(mygo 1.0): .Padding(padY) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
 	content := ui.Column().Style(s.Width(s.Fill), s.MinHeight(0), s.Padding(padY, padX, padBottom, padX)).Ref(&geom.Content)
 	if m.Scroll.Enabled {
 		if floor := m.viewportMax() - padY - padBottom; floor > 0 {
@@ -341,15 +341,10 @@ func (m ViewModel) contentElement(geom *Geometry, metrics markdownui.PreviewMetr
 	}
 	content.Children(func() {
 		if m.SectionLabel != "" {
-			// TODO(mygo 1.0): .FontSize(ramp.Meta) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(theme.SectionLabel(m.Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(m.SectionLabel).Style(s.FontSize(ramp.Meta), s.FontWeight(600), s.LineHeight(1.2), s.TextColor(theme.SectionLabel(m.Dark)), s.SingleLine(true), s.Ellipsis("…"))
 			ui.Box().Style(s.Height(eyebrowGap))
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if !HasLeadingH1(m.Body) && m.Title != "" {
-			// TODO(mygo 1.0): .FontSize(ramp.Title) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(theme.SidebarText(m.Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(m.Title).Style(s.FontSize(ramp.Title), s.FontWeight(650), s.LineHeight(1.3), s.TextColor(theme.SidebarText(m.Dark)), s.MaxLines(2), s.Ellipsis("…"))
 			ui.Box().Style(s.Height(titleGap))
 		}
@@ -360,8 +355,6 @@ func (m ViewModel) contentElement(geom *Geometry, metrics markdownui.PreviewMetr
 			if m.State.Error != "" {
 				color = s.Palette.Danger
 			}
-			// TODO(mygo 1.0): .FontSize(metrics.BodySize()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .LineHeight(metrics.Leading()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LineHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(text).Style(s.FontSize(metrics.BodySize()), s.LineHeight(metrics.Leading()), s.TextColor(color))
 		} else if m.Body != nil {
 			body := markdownui.View(m.Body, m.bodyOptions(geom, metrics, ramp))
@@ -372,7 +365,6 @@ func (m ViewModel) contentElement(geom *Geometry, metrics markdownui.PreviewMetr
 		}
 		if m.Footer != "" {
 			ui.Box().Style(s.Height(footerGap))
-			// TODO(mygo 1.0): .FontSize(ramp.Footer) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(m.Footer).Style(s.FontSize(ramp.Footer), s.LineHeight(1.2), s.TextColor(s.Palette.
 				TextMuted), s.SingleLine(true), s.Ellipsis("…"))
 		}
@@ -393,12 +385,8 @@ func textSkeleton(metrics markdownui.PreviewMetrics) {
 	gap := max(body*metrics.Leading()-line, 2)
 	for i, share := range [...]float32{1, 0.94, 0.62} {
 		if i > 0 {
-			// TODO(mygo 1.0): .Height(gap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(s.Height(gap))
 		}
-		// TODO(mygo 1.0): .Height(line) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Radius(min(line/2, 4)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Background(s.Palette.Border.Alpha(0.35)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		bar := ui.Box().Style(s.Width(s.Fill), s.Height(line), s.Radius(min(line/2, 4)), s.Background(s.Palette.
 			Border.Alpha(0.35)))
 		if share < 1 {
@@ -430,7 +418,6 @@ func (m ViewModel) bodyOptions(geom *Geometry, metrics markdownui.PreviewMetrics
 	opts.CodeNoWrap = m.CodeNoWrap
 	opts.CodeScroll = nil
 	if m.CodeNoWrap && geom != nil {
-		// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 		opts.CodeScroll = func(start int) *ui.ScrollState {
 			if geom.CodeScrolls == nil {
 				geom.CodeScrolls = map[int]*ui.ScrollState{}

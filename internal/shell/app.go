@@ -1412,7 +1412,7 @@ func (a *App) pageTopInset() float32 {
 	c := ui.Current()
 	inset := float32(editorHeaderH)
 	if c != nil {
-		if height := c.TitleBar().Height; height > inset {
+		if height := c.TitleBar().Get().Height; height > inset {
 			inset = height
 		}
 	}
@@ -2381,7 +2381,7 @@ func (a *App) linkIndexTick() {
 	if remaining > 0 {
 		if c != nil {
 			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(remaining)
+			c.After(remaining, a.invalidate)
 		}
 		return
 	}

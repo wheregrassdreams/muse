@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -36,7 +37,7 @@ func BenchmarkHomeScrollHover(b *testing.B) {
 				if !ok {
 					b.Fatalf("card not found; texts=%v", p.tester.Texts()[:min(8, len(p.tester.Texts()))])
 				}
-				p.tester.Move(rect.X+rect.W/2, rect.Y+rect.H/2)
+				p.tester.MoveTo(ui.Point{X: rect.X + rect.W/2, Y: rect.Y + rect.H/2})
 				p.frame()
 				if scene == "hover-settled" {
 					// Let the raise finish on the clock, so the scene is the
@@ -66,7 +67,15 @@ func BenchmarkHomeScrollHover(b *testing.B) {
 // and stands still after it, and the first frame is not a scroll.
 func TestTheCardsKeepTheirRestPoseWhileThePageScrolls(t *testing.T) {
 	state := &GridState{}
-	scroll := &ui.ScrollState{}
+	scroll := ui.NewScrollState()
+	// 1.0's ScrollState only moves through a bound container, so drive one
+	// here: ScrollTo queues an offset that the next frame applies.
+	tt := ui.NewTester(func() {
+		ui.ScrollView().TrackScroll(scroll).Children(func() {
+			ui.Box().Style(s.Width(s.Fill), s.Height(2000))
+		})
+	}, 200, 200)
+	tt.Frame()
 	now := time.Now()
 
 	if state.Scrolling(scroll, now) {
@@ -76,7 +85,8 @@ func TestTheCardsKeepTheirRestPoseWhileThePageScrolls(t *testing.T) {
 		t.Fatal("a page that never moved counted as scrolling")
 	}
 	// One wheel step: scrolling now, and still inside the quiet tail later.
-	scroll.Y = 26
+	scroll.ScrollTo(0, 26)
+	tt.Frame()
 	if !state.Scrolling(scroll, now.Add(100*time.Millisecond)) {
 		t.Fatal("a wheel step did not count as scrolling")
 	}
@@ -87,7 +97,8 @@ func TestTheCardsKeepTheirRestPoseWhileThePageScrolls(t *testing.T) {
 		t.Fatal("the quiet tail never ended")
 	}
 	// And the tail restarts from a later step, not from the first one.
-	scroll.Y = 52
+	scroll.ScrollTo(0, 52)
+	tt.Frame()
 	at := now.Add(300 * time.Millisecond)
 	if !state.Scrolling(scroll, at) {
 		t.Fatal("a second wheel step did not count as scrolling")

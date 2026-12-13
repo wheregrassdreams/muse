@@ -167,7 +167,7 @@ func (a *App) startupFromEnvironment() {
 			for i := 0; i < 10; i++ {
 				time.Sleep(300 * time.Millisecond)
 				mygo.RunOnMain(func() {
-					a.home.scroll.Y = home
+					a.home.scroll.ScrollTo(a.home.scroll.X(), home)
 					a.invalidate()
 				})
 			}
@@ -177,7 +177,7 @@ func (a *App) startupFromEnvironment() {
 		sidebar := float32(offset)
 		time.AfterFunc(600*time.Millisecond, func() {
 			mygo.RunOnMain(func() {
-				a.sidebar.scroll.Y = sidebar
+				a.sidebar.scroll.ScrollTo(a.sidebar.scroll.X(), sidebar)
 				a.invalidate()
 			})
 		})

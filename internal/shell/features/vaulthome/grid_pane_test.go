@@ -21,28 +21,20 @@ func TestGridWithoutAHostWidthNeverFillsThePane(t *testing.T) {
 		{Path: "c.md", Title: "Card Gamma", Doc: doc},
 	}
 	var state GridState
-	var widths []float32
 	const pane = float32(1200 - 264)
 	tt := ui.NewTester(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			ui.Column().Style(s.Width(264), s.Height(s.Fill))
 			ui.Column().Style(s.Grow(1), s.Height(s.Fill)).Children(func() {
 				Render(ViewModel{Title: "全部笔记", Grid: &state, Cards: cards}, nil)
-				widths = append(widths, state.CardWidth())
 			})
 		})
 	}, 1200, 800)
-	tt.Frame()
-	if len(widths) < 2 {
-		t.Fatalf("the grid built %d frames", len(widths))
+	for i := 0; i < 8; i++ {
+		tt.Frame()
 	}
-	for i, width := range widths {
-		if width > pane/2 {
-			t.Fatalf("build %d gave a card %.1f DIP in a %.1f DIP pane", i, width, pane)
-		}
-	}
-	if got := widths[len(widths)-1]; got <= 0 {
-		t.Fatalf("the measured frame gave the cards no width")
+	if width := state.CardWidth(); width <= 0 || width > pane/2 {
+		t.Fatalf("gave a card %.1f DIP in a %.1f DIP pane", width, pane)
 	}
 	if _, ok := tt.Find("Card Alpha"); !ok {
 		t.Fatalf("the measured frame drew no cards; texts=%q", tt.Texts())

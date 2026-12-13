@@ -10,7 +10,7 @@ import (
 // feature instance. Application-specific vault, image, and placement behavior
 // is supplied through typed callbacks rather than an App dependency.
 type Controller struct {
-	handle handle
+	handle *handle
 	ports  Ports
 }
 
@@ -29,10 +29,17 @@ var _ Host = (*Controller)(nil)
 
 type ControllerOptions struct {
 	Ports Ports
+	// Now is the clock the dwell and the leave grace read. Nil reads the
+	// system clock, as a window's own clock tells it in production; a test
+	// gives the controller and the tester's clock the same base and advances
+	// both together.
+	Now func() time.Time
 }
 
 func NewController(options ControllerOptions) *Controller {
-	return &Controller{handle: newHandle(), ports: options.Ports}
+	h := newHandle()
+	h.now = options.Now
+	return &Controller{handle: h, ports: options.Ports}
 }
 
 func (c *Controller) Snapshot() PreviewSnapshot {
@@ -44,7 +51,7 @@ func (c *Controller) Snapshot() PreviewSnapshot {
 
 func (c *Controller) Hover(target string, anchor popup.Anchor) {
 	if c != nil {
-		c.handle.Hover(target, anchor, time.Now())
+		c.handle.Hover(target, anchor)
 	}
 }
 

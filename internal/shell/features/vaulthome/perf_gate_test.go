@@ -17,18 +17,17 @@ import (
 // that a change which rebuilds every card, or every line of one, fails here
 // rather than in a scroll.
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // gatePage is a page rendered by a tester, its scroll and grid kept between
 // frames.
 type gatePage struct {
 	tester *ui.Tester
-	scroll ui.ScrollState
+	scroll *ui.ScrollState
 	grid   GridState
 	model  ViewModel
 }
 
 func newGatePage(w, h, notes int, long bool) *gatePage {
-	p := &gatePage{}
+	p := &gatePage{scroll: ui.NewScrollState()}
 	cards := perfCards(notes)
 	if long {
 		src := longNoteSource()
@@ -38,9 +37,9 @@ func newGatePage(w, h, notes int, long bool) *gatePage {
 	}
 	p.model = ViewModel{
 		Title: "All notes", Mode: Grid, Cards: cards,
-		Scroll: &p.scroll, Grid: &p.grid, ScrollEdge: true,
+		Scroll: p.scroll, Grid: &p.grid, ScrollEdge: true,
 	}
-	p.tester = ui.NewTester(func() { Render(p.model, nil) }, w, h)
+	p.tester = ui.NewTester(func() { Render(p.model, nil) }, float32(w), float32(h))
 	return p
 }
 
@@ -88,10 +87,10 @@ func TestGridBuildsOnlyCardsNearTheWindow(t *testing.T) {
 	if built >= notes {
 		t.Fatalf("built %d of %d cards on a 900x680 window: nothing was culled", built, notes)
 	}
-	if p.scroll.MaxY <= 0 {
-		t.Fatalf("the page has nowhere to scroll: max y=%v", p.scroll.MaxY)
+	if p.scroll.MaxY() <= 0 {
+		t.Fatalf("the page has nowhere to scroll: max y=%v", p.scroll.MaxY())
 	}
-	p.scroll.Y = p.scroll.MaxY
+	p.scroll.ScrollTo(0, p.scroll.MaxY())
 	settleGate(p)
 	if foot := builtCards(p, notes); foot == 0 {
 		t.Fatal("no card at the foot of the page")
@@ -138,7 +137,9 @@ func firstTexts(texts []string, n int) []string {
 // note lays out the lines the card can show, not the whole note.
 func TestLongNotePreviewBuildsOnlyItsVisibleLines(t *testing.T) {
 	p := newGatePage(900, 680, 1, true)
-	p.tester.Frame()
+	// The measured grid draws its first cards once the page has a width and
+	// the first layout slice has run.
+	settleGate(p)
 	built := 0
 	for _, text := range p.tester.Texts() {
 		if strings.HasPrefix(text, "A paragraph long enough") {
@@ -168,7 +169,7 @@ func TestHomeScrollAllocations(t *testing.T) {
 	runtime.ReadMemStats(&before)
 	const frames = 12
 	for i := 0; i < frames; i++ {
-		p.scroll.Y = min(p.scroll.Y+24, p.scroll.MaxY)
+		p.scroll.ScrollTo(0, min(p.scroll.Y()+24, p.scroll.MaxY()))
 		p.tester.Frame()
 	}
 	var after runtime.MemStats
@@ -193,7 +194,7 @@ func TestResizeFramesStayBounded(t *testing.T) {
 	const frames = 10
 	for i := 0; i < frames; i++ {
 		w := 900 + (i%8)*40
-		p.tester.SetSize(w, 680)
+		p.tester.Resize(float32(w), 680)
 		p.tester.Advance(16 * time.Millisecond)
 	}
 	var after runtime.MemStats
@@ -222,7 +223,7 @@ func TestHomeScrollAllocationsAtScale(t *testing.T) {
 	runtime.ReadMemStats(&before)
 	const frames = 12
 	for i := 0; i < frames; i++ {
-		p.scroll.Y = min(p.scroll.Y+24, p.scroll.MaxY)
+		p.scroll.ScrollTo(0, min(p.scroll.Y()+24, p.scroll.MaxY()))
 		p.tester.Frame()
 	}
 	var after runtime.MemStats

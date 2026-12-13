@@ -139,8 +139,7 @@ func (a *App) fitPanelWidth() {
 	if a == nil || a.panelState.panelFitted || c == nil {
 		return
 	}
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	width, _ := c.Size()
+	width := c.Size().Get().Width
 	if width <= 0 {
 		return
 	}
@@ -165,10 +164,13 @@ func (a *App) renderPanelSurface(surface shellui.Surface, render func()) {
 	}
 	// TODO(mygo 1.0): .Width(a.panelState.panelWidth) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Style(s.Width(a.panelState.panelWidth), s.Height(s.Fill)).Children(func() {
-		// TODO(mygo 1.0): c.TitleBar() returns a ui.Reader[ui.TitleBar] in 1.0: read it with Get in a binding to follow it
+		// The title band keeps clear of the window controls, which move as
+		// the window enters and leaves full screen: the inset is read in the
+		// style's binding rather than once for the life of the panel.
 		bar := c.TitleBar()
-		// TODO(mygo 1.0): .Padding(max(float32(34), bar.Left+34)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Row().Style(s.Height(titleBand), s.NoShrink(true), s.Padding(0, 8, 0, max(float32(34), bar.Left+34))).DragWindow().Children(func() {
+		ui.Row().Style(s.Height(titleBand), s.NoShrink(true), s.Padding(0, 8), s.PaddingLeft(func() float32 {
+			return max(float32(34), bar.Get().Left+34)
+		})).DragWindow().Children(func() {
 			if a.features.settings != nil && a.features.settings.Runtime().AIEnabled {
 				a.panelIcon(componenticons.AI(), i18n.AiAssistant(), func() { a.selectPanel(shellui.SurfaceAgent) })
 			}
@@ -189,9 +191,10 @@ func (a *App) renderPanelSurface(surface shellui.Surface, render func()) {
 				menu.Item(i18n.MenuSearchWorkspace()).OnClick(func() {
 					a.openWorkspaceSearch()
 				})
-				// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-				if a.features.settings != nil && a.features.settings.Runtime().AIEnabled && menu.Item(i18n.AiAssistant()).Chosen() {
-					a.selectPanel(shellui.SurfaceAgent)
+				if a.features.settings != nil && a.features.settings.Runtime().AIEnabled {
+					menu.Item(i18n.AiAssistant()).OnClick(func() {
+						a.selectPanel(shellui.SurfaceAgent)
+					})
 				}
 			})
 			space.Children(func() {
@@ -248,13 +251,10 @@ func (a *App) panelIcon(icon *ui.SVG, label string, fn func()) {
 
 func (a *App) panelIconWithColor(icon *ui.SVG, label string, fn func(), color s.Color) {
 	button := ui.ButtonBase().Style(s.Width(26), s.Height(26), s.Radius(6), s.Padding(0), s.Justify(s.Center), s.Align(s.Center)).Label(label).Tooltip(label)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if button.Hovered() && fn != nil {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		button.Background(s.Palette.SurfaceHover)
-	}
 	if fn != nil {
-		button.OnClick(fn)
+		// The hover tint is a style state: it follows the pointer with no
+		// per-frame read of the element.
+		button.Style(s.Hover(s.Background(s.Palette.SurfaceHover))).OnClick(fn)
 	}
 	button.Children(func() { ui.Icon(icon).Style(s.Width(16), s.Height(16), s.TextColor(color)) })
 }
@@ -301,12 +301,13 @@ func (a *App) renderWorkspaceSearch() {
 	if a.workspace.vault != nil && a.features.workspaceSearch.IsOpen() {
 		wait, _ := a.features.workspaceSearch.ScheduleQuery(searchui.NewVaultSearchPort(a.workspace.vault), a.workspaceSearchInput(), c.Now())
 		if wait > 0 {
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(wait)
+			// The query debounce coming due asks for the frame that shows
+			// its results.
+			c.After(wait, a.invalidate)
 		}
 		if view.Busy {
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(50 * time.Millisecond)
+			// A busy search repaints until its results arrive.
+			c.After(50*time.Millisecond, a.invalidate)
 		}
 	}
 	a.features.workspaceSearch.Render(view, func(action searchui.Action) {
@@ -393,8 +394,8 @@ func (a *App) pollVault() {
 	select {
 	case result := <-a.workspace.vault.Results():
 		a.applyVaultResult(result)
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(time.Millisecond)
+		// The vault's next notification asks for the frame that shows it.
+		c.After(time.Millisecond, a.invalidate)
 	default:
 	}
 }
@@ -459,30 +460,35 @@ func (a *App) renderWindow(session *windowSession) {
 	if !a.windowHasContent(session) {
 		return
 	}
-	// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
-	if a.windowing.windows != nil && a.windowing.windows.HasModal() && c.Shortcut(0, ui.KeyEscape) {
-		if a.windowing.windows.HandleEscape() {
-			a.invalidate()
+	// Escape closes what is open, in the order the old frame checked its
+	// owners; 1.0 takes the key for as long as the view lasts, so the state
+	// that decides whether it acts is read when the key is pressed.
+	ui.Shortcut(0, ui.KeyEscape, func() {
+		if a.windowing.windows != nil && a.windowing.windows.HasModal() {
+			if a.windowing.windows.HandleEscape() {
+				a.invalidate()
+			}
 		}
-	}
-	if a.surfaces.navIconPicker != nil && a.surfaces.navIconPicker.IsOpen() && c.Shortcut(0, ui.KeyEscape) {
-		a.surfaces.navIconPicker.Close()
-	}
-	if a.features.properties != nil &&
-		(a.features.properties.EditingKey() != "" || a.features.properties.IsSourceMode()) &&
-		c.Shortcut(0, ui.KeyEscape) {
-		switch {
-		case a.features.properties.EditingKey() != "":
-			a.features.properties.CancelEdit()
-			a.invalidate()
-		case a.features.properties.IsSourceMode():
-			a.features.properties.ReturnToProperties()
-			a.invalidate()
+		if a.surfaces.navIconPicker != nil && a.surfaces.navIconPicker.IsOpen() {
+			a.surfaces.navIconPicker.Close()
 		}
-	}
-	if !a.hasModalKeyboardOwner() && c.Shortcut(ui.Cmd, ui.KeyO) {
-		a.openWorkspaceSearch()
-	}
+		if a.features.properties != nil &&
+			(a.features.properties.EditingKey() != "" || a.features.properties.IsSourceMode()) {
+			switch {
+			case a.features.properties.EditingKey() != "":
+				a.features.properties.CancelEdit()
+				a.invalidate()
+			case a.features.properties.IsSourceMode():
+				a.features.properties.ReturnToProperties()
+				a.invalidate()
+			}
+		}
+	})
+	ui.Shortcut(ui.Cmd, ui.KeyO, func() {
+		if !a.hasModalKeyboardOwner() {
+			a.openWorkspaceSearch()
+		}
+	})
 	if a.tickWindow(session) {
 		a.tickSharedState()
 	}
@@ -507,7 +513,9 @@ func (a *App) renderWindow(session *windowSession) {
 		}
 		if (keymap == "vim" || keymap == "helix") && ev.Kind == ui.InputKeyDown || ev.Kind == ui.InputText || ev.Kind == ui.InputCompose {
 			a.cursor.hidden = true
-			a.cursor.until = ev.Time.Add(1500 * time.Millisecond)
+			// The event carries no timestamp in 1.0: the window's clock is
+			// the one the frame's deadline is compared against.
+			a.cursor.until = c.Now().Add(1500 * time.Millisecond)
 		}
 	})
 	if a.cursor.hidden && !c.Now().Before(a.cursor.until) {
@@ -560,8 +568,8 @@ func (a *App) tickSharedState() {
 	if a.workspace.vault != nil {
 		a.workspace.vaultSnapshot = a.workspace.vault.Snapshot()
 		if !a.workspace.vaultSnapshot.Ready {
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(50 * time.Millisecond)
+			// An index still building asks for the frame that shows it ready.
+			c.After(50*time.Millisecond, a.invalidate)
 		}
 	}
 	// A rename interrupted by a crash leaves a journal in the vault. It is
@@ -1126,8 +1134,7 @@ func (a *App) renderNavIconPicker() {
 		return
 	}
 	bounds := a.surfaces.navIconAnchor.Bounds()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	_, height := c.Size()
+	height := c.Size().Get().Height
 	const pickerHeight = float32(444)
 	top := bounds.Y + bounds.H + 4
 	if top+pickerHeight > height-4 {
@@ -1314,7 +1321,7 @@ func (a *App) canvasLeft() float32 {
 	if openness < 0 {
 		openness = 0
 	}
-	if extra := c.TitleBar().Left - 56; extra > 0 {
+	if extra := c.TitleBar().Get().Left - 56; extra > 0 {
 		left += extra * (1 - openness)
 	}
 	return left

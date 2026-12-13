@@ -81,7 +81,7 @@ func (a *App) renderTabsBarFor(session *windowSession) {
 		HideTooltip: a.tabPreviewCardEnabled(),
 		// Window controls drawn by the platform sit outside the strip; the bar
 		// must not pad a second time next to them.
-		RightInset: c.TitleBar().Right,
+		RightInset: c.TitleBar().Get().Right,
 	}
 	switch style {
 	case tabs.Chrome:

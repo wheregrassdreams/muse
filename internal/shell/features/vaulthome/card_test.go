@@ -43,7 +43,7 @@ func TestTypedCardStartsWithItsTitle(t *testing.T) {
 			ui.Column().Style(s.Padding(40)).Children(func() {
 				noteCard(card, false, width, height, nil, false, true, nil)
 			})
-		}, int(width)+80, int(height)+80)
+		}, width+80, height+80)
 		for i := 0; i < 2; i++ {
 			tester.Frame()
 		}
@@ -104,7 +104,7 @@ func TestCardHeightMatchesTheDrawnPreview(t *testing.T) {
 		ui.Column().Style(s.Padding(40)).Children(func() {
 			noteCard(typed, false, width, height, nil, false, true, nil)
 		})
-	}, int(width)+80, int(height)+200)
+	}, width+80, height+200)
 	for i := 0; i < 2; i++ {
 		tester.Frame()
 	}
@@ -138,7 +138,7 @@ func drawnPreviewHeight(t *testing.T, card Card, width float32) float32 {
 	model.Measure = func(l peek.Layout) { got = l.Card.H }
 	tester := ui.NewTester(func() {
 		ui.Column().Style(s.Width(width)).Children(func() { peek.Render(model) })
-	}, int(width)+40, 1200)
+	}, width+40, 1200)
 	for i := 0; i < 3; i++ {
 		tester.Frame()
 	}
@@ -153,7 +153,7 @@ func drawnCardHeight(t *testing.T, card Card, width, height float32) float32 {
 		ui.Column().Style(s.Padding(40)).Children(func() {
 			noteCard(card, false, width, height, nil, false, true, nil)
 		})
-	}, int(width)+80, int(height)+200)
+	}, width+80, height+200)
 	for i := 0; i < 2; i++ {
 		tester.Frame()
 	}

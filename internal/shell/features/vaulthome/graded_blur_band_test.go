@@ -8,30 +8,38 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+// The pre-1.0 graded blur painted a band whose sigma ramped to zero at the
+// band's edge; 1.0 has no band-limited variant. The home now asks for
+// Element.Blur + Element.Mask, which keeps the dissolved top edge but blurs
+// the whole body at one sigma (see Render). These tests pin what survives:
+// the edge paints only while the page is scrolled, and it visibly changes
+// the page then.
+
 // homeFrame renders the collection home at a size and a scroll position,
-// with the graded blur of its scroll edge limited to its band or flattening
-// the whole body, and with a number of blur levels. It renders from a page
-// of its own, settled first, so that both paints start from the same layout
-// and the same scroll.
-func homeFrame(t *testing.T, w, h int, scrollY float32, band bool, levels int) *image.RGBA {
+// with the scroll edge on or off. It renders from a page of its own, settled
+// first, so both paints start from the same layout and the same scroll.
+func homeFrame(t *testing.T, w, h int, scrollY float32, edge bool) *image.RGBA {
 	t.Helper()
-	// TODO(mygo 1.0): ui.GradedBlurLevels is not in 1.0: see docs/ui/migration.md
-	// TODO(mygo 1.0): ui.GradedBlurBand is not in 1.0: see docs/ui/migration.md
-	prevLevels, prevBand := ui.GradedBlurLevels(), ui.GradedBlurBand()
-	t.Cleanup(func() {
-		// TODO(mygo 1.0): ui.SetGradedBlurLevels is not in 1.0: see docs/ui/migration.md
-		ui.SetGradedBlurLevels(prevLevels)
-		// TODO(mygo 1.0): ui.SetGradedBlurBand is not in 1.0: see docs/ui/migration.md
-		ui.SetGradedBlurBand(prevBand)
-	})
-	ui.SetGradedBlurLevels(levels)
-	ui.SetGradedBlurBand(band)
-	p := newPerfPage(w, h, perfCardCount)
+	p := newEdgePage(w, h, edge)
 	p.settle()
-	p.scroll.Y = min(scrollY, p.scroll.MaxY)
-	p.tester.Frame()
-	p.tester.Frame()
+	if scrollY > 0 {
+		p.scroll.ScrollTo(0, min(scrollY, p.scroll.MaxY()))
+		p.settle()
+	}
 	return p.tester.Image()
+}
+
+// newEdgePage is newPerfPage with the scroll edge's state chosen before the
+// tester binds the view.
+func newEdgePage(w, h int, edge bool) *perfPage {
+	p := &perfPage{width: w, height: h, scroll: ui.NewScrollState()}
+	p.model = ViewModel{
+		Title: "All notes", CountLabel: fmt.Sprintf("%d notes", perfCardCount),
+		Mode: Grid, Cards: perfCards(perfCardCount),
+		Scroll: p.scroll, Grid: &p.grid, ScrollEdge: edge,
+	}
+	p.tester = ui.NewTester(func() { Render(p.model, nil) }, float32(w), float32(h))
+	return p
 }
 
 // homePixelDiff returns the largest channel difference between a and b,
@@ -60,53 +68,40 @@ func homePixelDiff(a, b *image.RGBA) (maxDiff, differing, coarse int) {
 	return maxDiff, differing, coarse
 }
 
-// TestGradedBlurBandKeepsTheHomePixels is the band's promise on the page it
-// was made for: the collection home at rest, just scrolled and scrolled
-// under the bar, at the two sizes the window takes, shows the same page
-// whether its scroll edge paints only its band or the whole body through
-// its layer.
-func TestGradedBlurBandKeepsTheHomePixels(t *testing.T) {
+// TestScrollEdgeIsIgnoredAtRest: the first row never fades for nothing, so a
+// page at its top paints the same with the edge on and off.
+func TestScrollEdgeIsIgnoredAtRest(t *testing.T) {
 	for _, size := range []struct {
 		name string
 		w, h int
 	}{{"900x680", perfSmallW, perfSmallH}, {"1600x1000", perfLargeW, perfLargeH}} {
 		t.Run(size.name, func(t *testing.T) {
-			for _, scrollY := range []float32{1, 60, 200} {
-				t.Run(fmt.Sprintf("scroll-%g", scrollY), func(t *testing.T) {
-					// TODO(mygo 1.0): ui.GradedBlurLevels is not in 1.0: see docs/ui/migration.md
-					on := homeFrame(t, size.w, size.h, scrollY, true, ui.GradedBlurLevels())
-					off := homeFrame(t, size.w, size.h, scrollY, false, ui.GradedBlurLevels())
-					maxDiff, differing, coarse := homePixelDiff(on, off)
-					t.Logf("band on/off at scroll %g: %d of %d pixels differ (%.3f%%), %d by more than 1/255, max %d/255",
-						scrollY, differing, size.w*size.h, 100*float64(differing)/float64(size.w*size.h), coarse, maxDiff)
-					// Painting a band through its layer and the rest directly
-					// differs from flattening the whole element only by the
-					// 8-bit canvas the old path drew that rest into: an
-					// antialiased card edge rounds once more there, by at
-					// most 2/255, on a handful of pixels. The direct paint is
-					// the sharper of the two, not the lossy one.
-					if maxDiff > 2 || differing > size.w*size.h/100 {
-						t.Fatalf("the band changed %d pixels (max %d/255, %d over 1/255) at scroll %g",
-							differing, maxDiff, coarse, scrollY)
-					}
-				})
+			on := homeFrame(t, size.w, size.h, 0, true)
+			off := homeFrame(t, size.w, size.h, 0, false)
+			maxDiff, differing, coarse := homePixelDiff(on, off)
+			if maxDiff != 0 || differing != 0 {
+				t.Fatalf("the resting edge changed %d pixels (max %d/255, %d over 1/255)",
+					differing, maxDiff, coarse)
 			}
 		})
 	}
 }
 
-// TestGradedBlurLevelsPaintsTheHome renders the home with 2, 3 and 4 blur
-// levels: each paints, and the levels' pixels are counted against the four
-// so that a change in how a level shows is visible in the log.
-func TestGradedBlurLevelsPaintsTheHome(t *testing.T) {
+// TestScrollEdgeBlursAndFadesTheHome: once the page is scrolled, the edge
+// blurs the top of the body and masks it away, so the same scroll paints
+// differently with the edge on and off.
+func TestScrollEdgeBlursAndFadesTheHome(t *testing.T) {
 	const w, h = perfSmallW, perfSmallH
-	base := homeFrame(t, w, h, 60, true, 4)
-	for _, levels := range []int{2, 3} {
-		got := homeFrame(t, w, h, 60, true, levels)
-		maxDiff, differing, _ := homePixelDiff(base, got)
-		t.Logf("levels %d against 4: %d of %d pixels differ, max %d/255", levels, differing, w*h, maxDiff)
-		if maxDiff == 0 {
-			t.Logf("levels %d painted the same page as 4", levels)
-		}
+	for _, scrollY := range []float32{1, 60, 200} {
+		t.Run(fmt.Sprintf("scroll-%g", scrollY), func(t *testing.T) {
+			on := homeFrame(t, w, h, scrollY, true)
+			off := homeFrame(t, w, h, scrollY, false)
+			maxDiff, differing, _ := homePixelDiff(on, off)
+			t.Logf("edge on/off at scroll %g: %d of %d pixels differ (%.3f%%), max %d/255",
+				scrollY, differing, w*h, 100*float64(differing)/float64(w*h), maxDiff)
+			if maxDiff == 0 || differing == 0 {
+				t.Fatalf("the scrolled edge painted the page unchanged at scroll %g", scrollY)
+			}
+		})
 	}
 }

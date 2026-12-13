@@ -28,7 +28,6 @@ const (
 	Image
 )
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // state owns transient hover and dismissal behavior for one preview.
 type state struct {
 	Target string
@@ -44,7 +43,7 @@ type state struct {
 	imageBitmap    *ui.Bitmap
 	// scroll and geometry belong to the markdown card the popover shows,
 	// so its reading position and measured blocks survive between frames.
-	scroll    ui.ScrollState
+	scroll    *ui.ScrollState
 	indicator scrollbar.Indicator
 	geometry  peek.Geometry
 }
@@ -61,7 +60,8 @@ func (s *state) Hover(target string, anchor popup.Anchor, now time.Time, leaveDe
 		return
 	}
 	if s.Target != target {
-		*s = state{Target: target, Entered: now}
+		*s = *newState()
+		s.Target, s.Entered = target, now
 	}
 	s.Anchor = anchor
 	s.LeaveAt = time.Time{}
@@ -121,8 +121,11 @@ func (s *state) ImageBitmap() *ui.Bitmap { return s.imageBitmap }
 // HasImageAsset reports whether an image resource is attached to this state.
 func (s *state) HasImageAsset() bool { return s.imageAsset != nil }
 
+// newState makes a session with the scroll state its card binds.
+func newState() *state { return &state{scroll: ui.NewScrollState()} }
+
 // Clear ends the transient hover session and releases its image resources.
-func (s *state) Clear() { *s = state{} }
+func (s *state) Clear() { *s = *newState() }
 
 // The popover's own type rule. A preview reads slightly smaller than the page
 // it previews, never larger, and its chrome follows from the body rather than
@@ -147,7 +150,6 @@ const (
 	corridorPad = 6
 )
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 type ViewModel struct {
 	Kind   Kind
 	Title  string
@@ -204,16 +206,27 @@ func Render(model ViewModel, dispatch func(Action)) {
 	// them is neither: the corridor owns it, so the pointer can cross from
 	// one to the other without the preview closing under it.
 	span := hoverCorridor(model.Anchor, boxRect)
-	// TODO(mygo 1.0): .Left(boxRect.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Top(boxRect.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Width(boxRect.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Height(boxRect.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// The rect is placed from the model this build was given; a moved anchor
+	// arrives as a new build from the host, so the style is made once.
 	box := ui.Box().Key(key).Label(label).Style(style.Position(style.Absolute), style.Left(boxRect.X), style.Top(boxRect.Y), style.Width(boxRect.W), style.Height(boxRect.H), style.Radius(14), style.Background(theme.Paper(t.Dark)), style.BorderWidth(1), style.BorderColor(theme.PaperBorder(t.Dark)), style.Shadow(style.BoxShadow{X: 0, Y: 12, Blur: 30, Spread: -6, Color: style.RGBA(0, 0, 0, 0.22)}), style.Overflow(style.Clip))
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	hovered := box.Hovered() || span.Hovered()
-	if hovered != model.OverlayHovered && dispatch != nil {
-		dispatch(Action{Kind: HoverChanged, Hovered: hovered})
+	// The card and the corridor say when the pointer enters and leaves them;
+	// what is hovered right now is no longer a question a build can ask. The
+	// two are one target, so a pointer crossing between them never reads as
+	// leaving.
+	boxHovered, spanHovered := false, false
+	hovered := model.OverlayHovered
+	notify := func() {
+		now := boxHovered || spanHovered
+		if now == hovered {
+			return
+		}
+		hovered = now
+		if dispatch != nil {
+			dispatch(Action{Kind: HoverChanged, Hovered: now})
+		}
 	}
+	box.OnHover(func(in bool) { boxHovered = in; notify() })
+	span.OnHover(func(in bool) { spanHovered = in; notify() })
 	box.Children(func() {
 		if model.Kind == Image {
 			renderImage(model, t)
@@ -229,19 +242,14 @@ func renderImage(model ViewModel, t *ui.Theme) {
 		if title == "" {
 			title = filepath.Base(model.Path)
 		}
-		// TODO(mygo 1.0): .TextColor(t.TextMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(title).Style(style.FontSize(11), style.TextColor(t.TextMuted), style.SingleLine(true), style.Ellipsis("…"))
-		// TODO(mygo 1.0): .Background(t.Border) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Style(style.Width(style.Fill), style.Height(1), style.Background(t.Border))
 		if model.Bitmap == nil {
-			// TODO(mygo 1.0): .TextColor(t.TextMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.ImagePreviewUnavailable()).Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Justify(style.Center), style.TextColor(t.TextMuted))
 			return
 		}
 		bw, bh := ui.ImageSize(model.Bitmap)
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if bw <= 0 || bh <= 0 {
-			// TODO(mygo 1.0): .TextColor(t.TextMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.ImagePreviewUnavailable()).Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Justify(style.Center), style.TextColor(t.TextMuted))
 			return
 		}
@@ -250,7 +258,6 @@ func renderImage(model ViewModel, t *ui.Theme) {
 			fit = 1
 		}
 		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-			// TODO(mygo 1.0): .Size(bw * fit) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Image(model.Bitmap).Key("wiki-image-hover-thumbnail").Style(style.Width(bw*fit), style.Height(bh*fit))
 		})
 	})
@@ -341,15 +348,12 @@ func hoverCorridor(anchor, card ui.Rect) ui.Element {
 		return ui.Element{}
 	}
 	bounds := corridorBounds(anchor, card)
-	// TODO(mygo 1.0): .Left(bounds.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Top(bounds.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Width(bounds.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Height(bounds.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	return ui.Box().Style(style.Position(style.Absolute), style.Left(bounds.X), style.Top(bounds.Y), style.Width(bounds.W), style.Height(bounds.H)).
 		HitTest(func(x, y float32, _ ui.Rect) bool {
 			// The overlay is root-level, so the pointer reaches it in the
 			// window's coordinates, as its own rect is.
-			if anchor.Contains(x, y) || card.Contains(x, y) {
+			at := ui.Point{X: x, Y: y}
+			if anchor.Contains(at) || card.Contains(at) {
 				return false
 			}
 			return inCorridor(x, y, anchor, card, corridorPad)
@@ -366,7 +370,8 @@ func corridorBounds(anchor, card ui.Rect) ui.Rect {
 // trigger to the card: inside either rect's inflated box, or within pad of
 // the straight line between their nearest corners.
 func inCorridor(x, y float32, anchor, card ui.Rect, pad float32) bool {
-	if inflate(anchor, pad).Contains(x, y) || inflate(card, pad).Contains(x, y) {
+	at := ui.Point{X: x, Y: y}
+	if inflate(anchor, pad).Contains(at) || inflate(card, pad).Contains(at) {
 		return true
 	}
 	ax, ay := nearestCorner(anchor, card)
