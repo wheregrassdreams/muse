@@ -72,12 +72,7 @@ func Render(m Model) {
 				ui.Box().Style(rectStyle(r)...).DragWindow()
 			}
 
-			renderSlots(m.Leading, m.Geometry.LeadingApp, false)
-			renderSlots(m.Trailing, m.Geometry.TrailingApp, true)
-
-			if m.Geometry.TabsVisible && m.Geometry.Tabs.W > 0 && m.Tabs != nil {
-				m.Tabs(m.Geometry.Tabs)
-			}
+			RenderSlots(m.Geometry, m.Leading, m.Trailing, m.Tabs)
 		})
 }
 
@@ -256,5 +251,17 @@ func rectStyle(r ui.Rect) []style.Attr {
 		style.Top(r.Y),
 		style.Width(r.W),
 		style.Height(r.H),
+	}
+}
+
+// RenderSlots paints only the app slots and the tab strip, without the band
+// background or the window-drag boxes. A host that already draws its own band
+// uses this to hand placement to the framework without painting a second
+// band.
+func RenderSlots(g layout.Output, leading, trailing []contract.Slot, tabs func(ui.Rect)) {
+	renderSlots(leading, g.LeadingApp, false)
+	renderSlots(trailing, g.TrailingApp, true)
+	if g.TabsVisible && g.Tabs.W > 0 && tabs != nil {
+		tabs(g.Tabs)
 	}
 }

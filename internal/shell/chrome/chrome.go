@@ -66,3 +66,11 @@ func Render(in Inputs, leading, trailing []contract.Slot, tabs func(ui.Rect)) {
 		})
 	})
 }
+
+// RenderSlots is Render without the band: it follows the same inputs and
+// allocates the same slots, for a workbench that still paints its own band.
+func RenderSlots(in Inputs, leading, trailing []contract.Slot, tabs func(ui.Rect)) {
+	ui.Dynamic(func() {
+		titlebar.RenderSlots(in.Compute(), leading, trailing, tabs)
+	})
+}
