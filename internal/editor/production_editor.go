@@ -1769,6 +1769,15 @@ func (e *Editor) Focused() bool { return e.focused }
 func (e *Editor) ViewportBounds() media.Viewport { return e.viewport }
 
 func (e *Editor) invalidate() {
+	// The document is drawn, not laid out as child elements: an edit, a caret
+	// move or an animation changes only what its Draw paints. MyGo 1.0's
+	// window invalidation runs no view again, so asking the window for a frame
+	// is not enough here -- the drawn surface itself has to be marked for the
+	// frame that follows. Mark it first, so the repaint exists even for a
+	// window that is not attached yet.
+	if e.handle.Valid() {
+		e.handle.Repaint()
+	}
 	if e.opts.Invalidate != nil {
 		e.opts.Invalidate()
 	}

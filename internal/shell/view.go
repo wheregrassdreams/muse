@@ -821,7 +821,15 @@ func (a *App) renderWorkspace(session *windowSession) {
 		if a.workspace.host == nil || a.workspace.session == nil {
 			return
 		}
-		a.renderWorkspaceNow(session)
+		// The revision is the only thing this scope follows. What the panes
+		// read while they build -- the editor's scroll offset, a block's
+		// animated value, a pane's measured size -- must not remake the
+		// workspace: the retained pane paints and lays itself out again, and
+		// a scroll that remade every pane would drop frames under the hand.
+		ui.Untrack(func() struct{} {
+			a.renderWorkspaceNow(session)
+			return struct{}{}
+		})
 	})
 }
 
@@ -1244,7 +1252,7 @@ func (a *App) renderCollectionHome(pane ui.Rect) {
 	// since swapped would shrink copies over a sidebar that is not there.
 	folderDrop := ""
 	if a.panelState.panelOpen && a.panelState.panel == shellui.SurfaceFiles {
-		folderDrop = a.sidebar.drop.OverPath
+		folderDrop = a.sidebar.drop.OverPath()
 	}
 	model := vaulthome.ViewModel{
 		Title: title, CountLabel: i18n.WorkspaceNoteCount(count),

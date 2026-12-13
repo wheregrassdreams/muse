@@ -1059,3 +1059,44 @@ func TestHorizontalCodeDocumentRetainsViewportWhileEditing(t *testing.T) {
 		t.Fatalf("opening a code document retained the previous document's viewport: %v", got)
 	}
 }
+
+// TestWheelNotchScrollsThePageInTheEvent pins the wheel's ownership: a mouse
+// wheel's notch is applied to the page by the editor's own scroll handler, in
+// the event, rather than left to the scroll container, whose notches glide
+// for 150 ms. A touchpad's precise move and a Shift-turn stay the container's.
+func TestWheelNotchScrollsThePageInTheEvent(t *testing.T) {
+	var src strings.Builder
+	for i := 0; i < 200; i++ {
+		fmt.Fprintf(&src, "Wheel line %03d: the quick brown fox jumps over the lazy dog.\n", i)
+	}
+	h := newHarness(t, src.String())
+	h.focus()
+	h.scrollTo(120)
+
+	before := h.e.scroll.Y()
+	if !h.e.scrollEvent(ui.ScrollEvent{DY: 40}) {
+		t.Fatal("the editor left a mouse wheel notch to the container's glide")
+	}
+	h.frame()
+	if got, want := h.e.scroll.Y(), before+40; got != want {
+		t.Fatalf("after one wheel notch scroll = %v, want %v in the same frame", got, want)
+	}
+
+	// Up is the same distance, at once.
+	if !h.e.scrollEvent(ui.ScrollEvent{DY: -40}) {
+		t.Fatal("the editor left the upward notch to the container's glide")
+	}
+	h.frame()
+	if got, want := h.e.scroll.Y(), before; got != want {
+		t.Fatalf("after the upward notch scroll = %v, want %v", got, want)
+	}
+
+	// A touchpad's move follows the fingers already: the container applies it.
+	if h.e.scrollEvent(ui.ScrollEvent{DY: 40, Precise: true}) {
+		t.Fatal("a precise touchpad move was taken from the scroll container")
+	}
+	// Shift turns the wheel sideways, which the container owns.
+	if h.e.scrollEvent(ui.ScrollEvent{DY: 40, Mods: ui.Shift}) {
+		t.Fatal("a Shift-wheel was taken from the scroll container")
+	}
+}

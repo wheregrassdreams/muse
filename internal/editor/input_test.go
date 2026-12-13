@@ -1,6 +1,8 @@
 package editor
 
 import (
+	"fmt"
+
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	helix "github.com/wheregrassdreams/muse-editor/text/helix"
@@ -713,4 +715,83 @@ func TestComposeOnNewLineStaysOnNewLine(t *testing.T) {
 	h.frame()
 	h.want("# 123qweq we\nq.we")
 	h.shot("compose-new-line-committed")
+}
+
+// TestPageKeysScrollExactlyOnePageAndKeepTheCaretVisible pins the page key's
+// contract: PageDown and PageUp move the viewport by the page height the
+// editor computes, in one step, and leave the caret inside the new viewport.
+// A caret reveal used to run after the page scroll and pull the view back to
+// the caret's top margin, landing the first PageDown a page short.
+func TestPageKeysScrollExactlyOnePageAndKeepTheCaretVisible(t *testing.T) {
+	var src strings.Builder
+	for i := 0; i < 400; i++ {
+		fmt.Fprintf(&src, "Page line %03d: the quick brown fox jumps over the lazy dog.\n", i)
+	}
+	h := newHarness(t, src.String())
+	if err := h.tt.Focus("文档"); err != nil {
+		t.Fatalf("the editor did not take the focus: %v", err)
+	}
+	h.frame()
+	h.e.scroll.ScrollTo(h.e.scroll.X(), 0)
+	h.e.wantReveal = false
+	h.frame()
+	h.e.layoutIfNeeded()
+	page := max(h.e.viewH-h.e.lk.size*3, h.e.lk.size*3)
+	if page <= 0 || h.e.docH <= h.e.viewH+2*page {
+		t.Fatalf("the fixture does not scroll far enough: viewH=%v docH=%v page=%v", h.e.viewH, h.e.docH, page)
+	}
+	visible := func(what string) {
+		t.Helper()
+		r, ok := h.e.caretRect(h.e.Caret())
+		if !ok {
+			t.Fatalf("%s: the caret has no rect", what)
+		}
+		if r.Y < h.e.scroll.Y() || r.Y+r.H > h.e.scroll.Y()+h.e.viewH {
+			t.Fatalf("%s: caret y=%v h=%v is outside the viewport [%v, %v]",
+				what, r.Y, r.H, h.e.scroll.Y(), h.e.scroll.Y()+h.e.viewH)
+		}
+	}
+	for i := 1; i <= 4; i++ {
+		h.key(0, ui.KeyPageDown)
+		if got, want := h.e.scroll.Y(), page*float32(i); got != want {
+			t.Fatalf("PageDown %d landed at %v, want %v", i, got, want)
+		}
+		visible(fmt.Sprintf("PageDown %d", i))
+	}
+	for i := 4; i >= 1; i-- {
+		h.key(0, ui.KeyPageUp)
+		if got, want := h.e.scroll.Y(), page*float32(i-1); got != want {
+			t.Fatalf("PageUp from page %d landed at %v, want %v", i, got, want)
+		}
+		visible(fmt.Sprintf("PageUp from page %d", i))
+	}
+}
+
+// TestShiftPageDownExtendsByOnePage: the same page move with Shift keeps the
+// anchor and moves the head, so the selection spans the page it scrolled.
+func TestShiftPageDownExtendsByOnePage(t *testing.T) {
+	var src strings.Builder
+	for i := 0; i < 400; i++ {
+		fmt.Fprintf(&src, "Page line %03d: the quick brown fox jumps over the lazy dog.\n", i)
+	}
+	h := newHarness(t, src.String())
+	if err := h.tt.Focus("文档"); err != nil {
+		t.Fatalf("the editor did not take the focus: %v", err)
+	}
+	h.frame()
+	h.e.scroll.ScrollTo(h.e.scroll.X(), 0)
+	h.e.wantReveal = false
+	h.frame()
+	anchor, head := h.e.Selection().Anchor, h.e.Selection().Head
+	h.key(ui.Shift, ui.KeyPageDown)
+	sel := h.e.Selection()
+	if sel.Anchor != anchor {
+		t.Fatalf("Shift+PageDown moved the anchor %d -> %d", anchor, sel.Anchor)
+	}
+	if sel.Head == head {
+		t.Fatal("Shift+PageDown did not move the head")
+	}
+	if got := h.e.scroll.Y(); got <= 0 {
+		t.Fatalf("Shift+PageDown did not page the view: scroll=%v", got)
+	}
 }

@@ -66,10 +66,30 @@ func (e *Editor) scrollEvent(ev ui.ScrollEvent) bool {
 	}
 	before := e.scroll.Y()
 	handled := e.scrollBlock(ev)
-	if e.scroll.Y() != before {
+	notch := !handled && takeWheelNotch(ev)
+	if notch {
+		// A mouse wheel's notch is the hand: scroll the page in this event
+		// instead of handing it to the scroll container, which glides a notch
+		// for 150 ms and would leave the content behind the wheel. A
+		// touchpad's precise moves already follow the fingers and are left to
+		// the container, as is Shift, which turns the wheel sideways.
+		e.scrollDocumentBy(ev.DY)
+		handled = true
+	}
+	// A notch belongs to the reader even where the page has nowhere to go:
+	// the coming frame is the hand's, not a reveal's.
+	if e.scroll.Y() != before || notch || !handled {
 		e.claimReaderScroll()
 	}
 	return handled
+}
+
+// takeWheelNotch reports whether ev is a mouse wheel notch the page should
+// apply itself. Touchpads send Precise moves, which the scroll container
+// already applies without a glide; Shift turns the wheel sideways, which the
+// block and page scroll paths handle.
+func takeWheelNotch(ev ui.ScrollEvent) bool {
+	return !ev.Precise && ev.DY != 0 && ev.Mods&ui.Shift == 0
 }
 
 // input takes the editor's input as it comes: keys, text typed, the edit
@@ -244,19 +264,34 @@ func (e *Editor) page(down, extend bool) {
 		e.goalX, e.hasGoal = r.X, true
 	}
 	h := max(e.viewH-e.lk.size*3, e.lk.size*3)
-	y := r.Y + r.H/2 - h
-	if down {
-		y = r.Y + r.H/2 + h
+	target := e.scroll.Y() + h
+	if !down {
+		target = e.scroll.Y() - h
 	}
+	target = min(max(target, 0), max(e.docH-e.viewH, e.scroll.MaxY()))
+	// The page is the keyboard's own move: it owns the coming frame, so the
+	// anchor and a stale reveal cannot pull it back to where the reader was.
+	e.claimReaderScroll()
+	// Put the caret where the same screen line lands after the page: one page
+	// on, at the same place in the viewport. The page then carries it; a
+	// follow-up reveal would scroll back to the caret's margin and undo the
+	// jump, which used to land a page short.
+	screen := max(r.Y-e.scroll.Y(), 0)
+	y := target + screen + r.H/2
 	off := e.hitTest(e.goalX, y)
 	g := e.goalX
 	e.setCaretAtPoint(off, y, extend)
-	e.goalX, e.hasGoal = g, true
-	if down {
-		e.scroll.ScrollTo(e.scroll.X(), min(e.scroll.Y()+h, e.scroll.MaxY()))
-	} else {
-		e.scroll.ScrollTo(e.scroll.X(), max(e.scroll.Y()-h, 0))
+	e.wantReveal = false
+	// Line rounding can leave the caret's line a fraction above the new
+	// viewport top. Put it on the first line that the page really shows.
+	if rr, ok := e.caretRect(e.Caret()); ok && rr.Y < target && target > 0 {
+		if visible := e.hitTest(e.goalX, target+rr.H*1.5); visible != e.Caret() {
+			e.setCaretAtPoint(visible, target+rr.H*1.5, extend)
+			e.wantReveal = false
+		}
 	}
+	e.goalX, e.hasGoal = g, true
+	e.scroll.ScrollTo(e.scroll.X(), target)
 	e.invalidate()
 }
 

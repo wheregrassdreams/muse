@@ -339,10 +339,19 @@ func (e *Editor) takeScrollCompensation() float32 {
 func (e *Editor) scrollInput(ev ui.ScrollEvent) bool {
 	before := e.scroll.Y()
 	handled := e.scrollBlock(ev)
-	// A wheel can be left to the scroll container (this hook returns false and
-	// the container moves the view), so a scroll is a reader scroll even when
-	// this event did not move scroll.Y itself.
-	if e.scroll.Y() != before {
+	if !handled && takeWheelNotch(ev) {
+		// The same immediate notch the production OnScroll path takes: the
+		// page follows a mouse wheel in the event, not through the container's
+		// 150 ms glide.
+		e.scrollDocumentBy(ev.DY)
+		handled = true
+	}
+	// A precise move can still be left to the scroll container (this hook
+	// returns false and the container moves the view), so a scroll is a reader
+	// scroll even when this event did not move scroll.Y itself. A wheel notch
+	// is the reader's even where the page has nowhere to go: the frame belongs
+	// to the hand, not to a reveal.
+	if e.scroll.Y() != before || !handled || takeWheelNotch(ev) {
 		e.claimReaderScroll()
 	}
 	return handled
@@ -688,7 +697,13 @@ func (e *Editor) scrollDiagram(ev ui.ScrollEvent) bool {
 }
 
 func (e *Editor) scrollDocumentBy(dy float32) {
-	e.scroll.ScrollTo(e.scroll.X(), min(max(e.scroll.Y()+dy, 0), e.scroll.MaxY()))
+	// The bound state's range is the last presented frame's; the document's
+	// own measured range is the truth for the first event before that frame.
+	limit := e.scroll.MaxY()
+	if e.docH > 0 && e.viewH > 0 {
+		limit = max(limit, e.docH-e.viewH)
+	}
+	e.scroll.ScrollTo(e.scroll.X(), min(max(e.scroll.Y()+dy, 0), limit))
 	e.invalidate()
 }
 
