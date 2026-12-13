@@ -707,9 +707,9 @@ panel closed 时：
 ### 12.1 包边界
 
 ```
-internal/shell/layout         纯几何：LayoutModel、ComputeChrome、TitleZones
+internal/shell/geometry       纯几何：LayoutModel、ComputeChrome、TitleZones
 internal/ui/pageshell         已有的 page frame/slots，复用，不重写
-internal/shell/chrome/titlebar 渲染 title band 和 slots，不知道 slot 内容
+internal/shell/titlebar       渲染 title band 和 slots，不知道 slot 内容
 internal/shell/page            PageShell 组合：page card + header + body
 internal/shell/features/tabs   只接收 TabStripModel + ui.Rect
 internal/shell/features/sidebar 只接收 PanelFrame + ui.Reader[float32]
@@ -861,3 +861,94 @@ const (
 - tabs 自己算 title band 的 y；
 - 用 `ui.Box + Translate` 承担布局高度；
 - 在 View 构建中写 signal。
+
+## 13. 为什么是这个包布局
+
+### 13.1 先看 Go 的依赖方向
+
+现有依赖：
+
+```
+internal/editor  -> internal/ui/*
+internal/shell   -> internal/editor, internal/ui/*
+```
+
+因此：
+
+- editor 不能 import `internal/shell`，否则循环；
+- 共享的 page frame 必须放在 `internal/ui` 或更中立的包；
+- shell 专属布局不能塞进 editor。
+
+这决定了 `pageshell` 留在 `internal/ui/pageshell`，而不是 `internal/shell/page`。
+
+### 13.2 三层职责
+
+| 层 | 例子 | 能 import | 不能 import |
+| --- | --- | --- | --- |
+| UI 原语 | `ui/pageshell`, `ui/theme`, `ui/zlayers` | 标准库、mygo、自身常量 | shell、feature、editor |
+| Shell 策略 | `shell/geometry`, `shell/workbench` | UI 原语、feature 的 model | editor 内部？可 |
+| Feature | `features/sidebar`, `features/tabs` | UI 原语、自己的 model | geometry、App 全局状态 |
+
+- **UI 原语**没有 App/domain 知识，可被 editor 和 shell 共用；
+- **Shell 策略**知道 panel/page/tabs 的关系，但不画具体 feature；
+- **Feature** 只知道自己那块内容，不知道 window/panel/page 拓扑。
+
+### 13.3 为什么 geometry 单独成包
+
+候选方案：
+
+1. 放进 `workbench`：
+   - 路径短；
+   - 但 workbench 已经同时管 `Layout`、渲染、动作、平台，几何无法独立测试；
+   - 测试得开 `ui.Tester`，正是当前反复出问题的原因。
+2. 放进 `internal/ui`：
+   - 方便 editor 用；
+   - 但 panel/tabs/page 是 shell 策略，不是通用 UI 原语；会污染 toolkit。
+3. 每个 feature 自己算：
+   - 重复公式，macOS/Windows 分支散落，必然再次不一致。
+4. 单独 `internal/shell/geometry`：
+   - 纯函数、无 `ui.Current`、无 feature import；
+   - 可用表驱动测试所有平台/panel 状态；
+   - workbench 是唯一调用方，feature 不 import。
+
+选 4。
+
+> 命名用 `geometry` 而不是 `layout`，因为 `workbench` 已有 `Layout` 类型，避免同名概念混淆。
+
+### 13.4 为什么 titlebar 渲染独立
+
+`internal/shell/titlebar`（不是 `chrome/titlebar`，减少一层）：
+
+- 只做 band、slot、drag 区、原生控件避让；
+- 不决定 slot 里是 brand 还是 toggle；
+- slot 内容由 App 注入；
+- 可以脱离 App 用固定 `TitleZones` 做渲染测试。
+
+如果放进 workbench：
+
+- workbench 会重新变成“几何 + 渲染 + 动作”大包；
+- titlebar 的 slot/drag 测试又得走整窗。
+
+### 13.5 为什么 App 仍是装配层
+
+App 知道 domain、document、settings、platform，但它不应该知道“tab 从 x=268 开始”。
+
+- App 提供 feature 内容、动作、状态；
+- geometry 输出矩形；
+- titlebar/page/panel/tabs 按矩形渲染；
+- workbench 把三者接起来。
+
+这样改 `LayoutModel` 只影响 geometry 和 workbench，不影响 feature。
+
+### 13.6 最终包名修正
+
+- `internal/shell/layout` → **`internal/shell/geometry`**（纯函数，避免和 workbench.Layout 混淆）
+- `internal/shell/chrome/titlebar` → **`internal/shell/titlebar`**
+- `internal/ui/pageshell` 保持不动，继续作为 note/image 共享 page frame。
+
+### 13.7 依赖规则（可 CI 检查）
+
+- `internal/shell/geometry` 不得 import `internal/shell/features/*`、`internal/editor`、`internal/shell/app`；
+- `internal/shell/features/*` 不得 import `internal/shell/geometry`、`internal/shell/workbench`；
+- `internal/ui/*` 不得 import `internal/shell/*`；
+- 只有 `internal/shell/workbench` 和 `internal/shell/app` 可以同时依赖 geometry 与 features。
