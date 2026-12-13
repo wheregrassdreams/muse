@@ -34,6 +34,24 @@ retained `ui.Overlay` layer. Put it after the content so the layer paints
 above the page and above the `zlayers` document-chrome layer, and before the
 workbench's next frame opens further ad-hoc overlays.
 
+## Drag layer
+
+The drag ghost is no longer a feature's own overlay. A window creates one
+`draglayer.Layer` on top of this host with `NewDragSurface`:
+
+```go
+overlays := overlayhost.New()
+drag := draglayer.New(overlayhost.NewDragSurface(overlays))
+// window view: overlays.Bind(); drag.Render()
+```
+
+`DragSurface.ShowGhost` opens one `LayerDrag` entry spanning the window, so a
+clipped strip cannot cut the ghost; `HideGhost` closes it. The layer poses the
+ghost at paint time, hides the source, and animates the drop to a target rect.
+See `internal/ui/drag/layer/INTEGRATION.md`. The tab-drag-image proposal below
+is the predecessor of that layer and should be replaced by it in the tabstrip
+pass.
+
 ## Tab drag image (highest-value fix)
 
 Current call site: `internal/shell/features/tabstrip/view.go` `showDragGhost`
