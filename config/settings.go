@@ -28,6 +28,13 @@ type Preferences struct {
 	// off gives the classic chrome strip above the editor.
 	FlatEditor bool `json:"flatEditor"`
 	TabsInside bool `json:"tabsInside"`
+	// SidebarWidth and SidebarOpen are the leading sidebar's live state: the
+	// width it keeps when open, and whether it is open. They are the default a
+	// new window opens with, and they are written once per completed gesture.
+	// A width of zero means "never chosen": the window fits the sidebar to
+	// itself. The decoded value is clamped by the sidebar host, not trusted.
+	SidebarWidth float64 `json:"sidebarWidth,omitempty"`
+	SidebarOpen  bool    `json:"sidebarOpen"`
 	// TabPreviewCard shows a tab's note as a page miniature on hover. Nil
 	// keeps it on; an explicit false leaves the pill's tooltip as the only
 	// hover affordance, so the two channels never show together.
@@ -153,7 +160,7 @@ func DefaultAssistantTools() AssistantTools {
 func (s AssistantSettings) UsesMagpie() bool { return s.Provider == AssistantProviderMagpie }
 
 func DefaultPreferences() Preferences {
-	return Preferences{Theme: ThemeSystem, WindowBlur: true, WindowOpacity: 0.7, TabsInside: true}
+	return Preferences{Theme: ThemeSystem, WindowBlur: true, WindowOpacity: 0.7, TabsInside: true, SidebarOpen: true}
 }
 
 func DefaultEditorSettings() EditorSettings {
@@ -173,6 +180,11 @@ func NormalizePreferences(p Preferences) Preferences {
 	}
 	if p.WindowOpacity < 0.2 || p.WindowOpacity > 1 {
 		p.WindowOpacity = 0.7
+	}
+	// A corrupt or oversized sidebar width is repaired here as well as in the
+	// host: the file is written by hand and by older builds.
+	if p.SidebarWidth < 0 || p.SidebarWidth != p.SidebarWidth {
+		p.SidebarWidth = 0
 	}
 	p.Font = NormalizeFont(p.Font)
 	return p

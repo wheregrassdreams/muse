@@ -7,19 +7,37 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
+
+// testSidebar is one window's sidebar configuration for these tests: open at
+// width with the shipped limits. The host owns the state after this; a test
+// reads it through layout.SidebarHost() instead of a frame field.
+func testSidebar(open bool, width float32) sidebarhost.Config {
+	return sidebarhost.Config{
+		Leading: sidebarhost.Limits{Min: 216, Max: 440, FoldAt: 120, OpenAt: 36, Default: 268},
+		Default: sidebarhost.Persisted{Open: open, Width: width},
+	}
+}
+
+func testSidebarLimits(open bool, width float32, lim sidebarhost.Limits) sidebarhost.Config {
+	return sidebarhost.Config{Leading: lim, Default: sidebarhost.Persisted{Open: open, Width: width}}
+}
+
+// sidebarState is the leading sidebar's state in a test layout.
+func sidebarState(l *Layout) sidebarhost.State {
+	return l.SidebarHost().State(sidebarhost.Leading)
+}
 
 func TestLayoutComposesSurfacesThroughPorts(t *testing.T) {
 	var order []string
 	open := true
 	layout := NewLayout(LayoutPorts{
+		Sidebar: testSidebar(true, 248),
 		Frame: func() Frame {
 			order = nil
-			return Frame{
-				PanelOpen: true, PanelWidth: 248, Surface: SurfaceAgent, Background: s.Hex("#fff"),
-				InspectorWidth: 340,
-			}
+			return Frame{Surface: SurfaceAgent, Background: s.Hex("#fff"), InspectorWidth: 340}
 		},
 		InspectorOpen: func() bool { return open },
 		RenderPanel: func(surface Surface) {
@@ -51,7 +69,8 @@ func TestLayoutComposesSurfacesThroughPorts(t *testing.T) {
 
 func TestPanelResizeHandleDoesNotAddCanvasGap(t *testing.T) {
 	layout := NewLayout(LayoutPorts{
-		Frame: func() Frame { return Frame{PanelOpen: true, PanelWidth: 248} },
+		Sidebar: testSidebar(true, 248),
+		Frame:   func() Frame { return Frame{} },
 		RenderCanvas: func(_ ui.Rect, _ PageSurface) {
 			ui.Box().Key("canvas-marker").Label("canvas-marker").Style(s.Width(1), s.Height(1))
 		},
@@ -65,9 +84,9 @@ func TestPanelResizeHandleDoesNotAddCanvasGap(t *testing.T) {
 }
 
 func TestCollapsedHeaderInsetsTabsNotTheCard(t *testing.T) {
-	open, width := true, float32(248)
 	layout := NewLayout(LayoutPorts{
-		Frame: func() Frame { return Frame{PanelOpen: open, PanelWidth: width} },
+		Sidebar: testSidebar(true, 248),
+		Frame:   func() Frame { return Frame{} },
 		RenderTabs: func() {
 			ui.Box().Key("tabs-marker").Label("tabs-marker").Style(s.Width(1), s.Height(1))
 		},
@@ -82,9 +101,9 @@ func TestCollapsedHeaderInsetsTabsNotTheCard(t *testing.T) {
 	if !ok || openedCard.X != 257 {
 		t.Fatalf("open card x = %+v, want 257px", openedCard)
 	}
-	open = false
+	layout.SidebarHost().SetOpen(sidebarhost.Leading, false)
+	tester.Advance(250 * time.Millisecond)
 	tester.Frame()
-	tester.Advance(220 * time.Millisecond)
 	closedCard, cardOK := tester.Find("canvas-marker")
 	closedTabs, tabsOK := tester.Find("tabs-marker")
 	if !cardOK || closedCard.X != 9 {
@@ -96,23 +115,34 @@ func TestCollapsedHeaderInsetsTabsNotTheCard(t *testing.T) {
 	}
 }
 
-func TestCollapsedCardPanelDoesNotLeaveAResizeHandleOnCanvas(t *testing.T) {
+// TestClosedCardPanelKeepsOnePullTarget: a folded panel still has exactly one
+// divider, at the window's leading edge, so it can be pulled open again. It
+// is a hit target only until a hover or a hold shows its capsule; a second
+// handle on the canvas is what let the two disagree.
+func TestClosedCardPanelKeepsOnePullTarget(t *testing.T) {
 	layout := NewLayout(LayoutPorts{
-		Frame:        func() Frame { return Frame{PanelOpen: false, PanelWidth: 248} },
+		Sidebar:      testSidebar(false, 248),
+		Frame:        func() Frame { return Frame{} },
 		RenderCanvas: func(ui.Rect, PageSurface) {},
 	})
 	tester := ui.NewTester(layout.Render, 1000, 700)
 	tester.Frame()
-	if edge, ok := tester.Find("调整面板宽度"); ok {
-		t.Fatalf("collapsed card panel left a canvas resize target at %+v; main renders this handle only while the panel is present", edge)
+	edge, ok := tester.Find("调整面板宽度")
+	if !ok {
+		t.Fatal("a closed card panel left no divider to pull open")
+	}
+	if edge.W < 12 || edge.X != 0 {
+		t.Fatalf("closed divider = %+v, want the leading edge with a 12 DIP hit target", edge)
+	}
+	if edge.Y < 44 {
+		t.Fatalf("closed divider top %v is inside the title band", edge.Y)
 	}
 }
 
 func TestLayoutOmitsVerticalSurfaceRail(t *testing.T) {
 	layout := NewLayout(LayoutPorts{
-		Frame: func() Frame {
-			return Frame{PanelOpen: true, PanelWidth: 248, Surface: SurfaceFiles}
-		},
+		Sidebar:      testSidebar(true, 248),
+		Frame:        func() Frame { return Frame{Surface: SurfaceFiles} },
 		RenderPanel:  func(Surface) {},
 		RenderCanvas: func(ui.Rect, PageSurface) {},
 	})
@@ -124,16 +154,11 @@ func TestLayoutOmitsVerticalSurfaceRail(t *testing.T) {
 }
 
 func TestPanelResizeDispatchesGeometryChanges(t *testing.T) {
-	open, width := true, float32(248)
 	layout := NewLayout(LayoutPorts{
-		Frame: func() Frame {
-			return Frame{PanelOpen: open, PanelWidth: width, PanelMinWidth: 220, PanelMaxWidth: 560}
-		},
-		Dispatch: func(action Action) {
-			if action.Kind == PanelGeometryChanged {
-				open, width = action.PanelOpen, action.PanelWidth
-			}
-		},
+		Sidebar: testSidebarLimits(true, 248, sidebarhost.Limits{
+			Min: 220, Max: 560, FoldAt: 120, OpenAt: 36, Default: 268,
+		}),
+		Frame: func() Frame { return Frame{} },
 	})
 	tester := ui.NewTester(layout.Render, 1000, 700)
 	tester.Frame()
@@ -148,20 +173,16 @@ func TestPanelResizeDispatchesGeometryChanges(t *testing.T) {
 	tester.Frame()
 	tester.Release(ui.Point{X: x + 24, Y: y})
 	tester.Frame()
-	if !open || width < 260 || width > 280 {
-		t.Fatalf("resize result open=%v width=%.1f, want open and about 272px", open, width)
+	st := sidebarState(layout)
+	if !st.Open || st.Width < 260 || st.Width > 280 {
+		t.Fatalf("resize result open=%v width=%.1f, want open and about 272px", st.Open, st.Width)
 	}
 }
 
 func TestDraggingPastFoldThresholdCollapsesPanel(t *testing.T) {
-	open, width := true, float32(248)
 	layout := NewLayout(LayoutPorts{
-		Frame: func() Frame { return Frame{PanelOpen: open, PanelWidth: width} },
-		Dispatch: func(action Action) {
-			if action.Kind == PanelGeometryChanged {
-				open, width = action.PanelOpen, action.PanelWidth
-			}
-		},
+		Sidebar: testSidebar(true, 248),
+		Frame:   func() Frame { return Frame{} },
 	})
 	tester := ui.NewTester(layout.Render, 1000, 700)
 	tester.Frame()
@@ -173,28 +194,21 @@ func TestDraggingPastFoldThresholdCollapsesPanel(t *testing.T) {
 	tester.Frame()
 	tester.Release(ui.Point{X: x - 220, Y: y})
 	tester.Frame()
-	if open {
-		t.Fatalf("panel stayed open after crossing fold threshold; width=%.1f", width)
+	if st := sidebarState(layout); st.Open {
+		t.Fatalf("panel stayed open after crossing fold threshold; width=%.1f", st.Width)
 	}
 }
 
 func TestVisibleResizeGripCanDragPanelClosed(t *testing.T) {
-	open, width := true, float32(248)
 	layout := NewLayout(LayoutPorts{
-		Frame: func() Frame {
-			return Frame{PanelOpen: open, PanelWidth: width, PanelResizeTop: 53}
-		},
-		Dispatch: func(action Action) {
-			if action.Kind == PanelGeometryChanged {
-				open, width = action.PanelOpen, action.PanelWidth
-			}
-		},
+		Sidebar: testSidebar(true, 248),
+		Frame:   func() Frame { return Frame{} },
 	})
 	tester := ui.NewTester(layout.Render, 1000, 700)
 	tester.Frame()
 	edge, ok := tester.Find("调整面板宽度")
-	if !ok || edge.Y != 53 {
-		t.Fatalf("resize edge = %+v, want top inset 53px", edge)
+	if !ok || edge.Y != 88 {
+		t.Fatalf("resize edge = %+v, want top inset 88px (below the identity row)", edge)
 	}
 	tester.MoveTo(ui.Point{X: edge.X + edge.W/2, Y: edge.Y + edge.H/2})
 	tester.Frame()
@@ -209,20 +223,16 @@ func TestVisibleResizeGripCanDragPanelClosed(t *testing.T) {
 	tester.Frame()
 	tester.Release(ui.Point{X: x - 220, Y: y})
 	tester.Frame()
-	if open || width != 248 {
-		t.Fatalf("dragging visible grip left kept panel open=%v width=%.1f, want folded while retaining width", open, width)
+	st := sidebarState(layout)
+	if st.Open || st.Width != 248 {
+		t.Fatalf("dragging visible grip left kept panel open=%v width=%.1f, want folded while retaining width", st.Open, st.Width)
 	}
 }
 
 func TestPanelResizeCanStartBesideVisibleGrip(t *testing.T) {
-	open, width := true, float32(248)
 	layout := NewLayout(LayoutPorts{
-		Frame: func() Frame { return Frame{PanelOpen: open, PanelWidth: width} },
-		Dispatch: func(action Action) {
-			if action.Kind == PanelGeometryChanged {
-				open, width = action.PanelOpen, action.PanelWidth
-			}
-		},
+		Sidebar: testSidebar(true, 248),
+		Frame:   func() Frame { return Frame{} },
 	})
 	tester := ui.NewTester(layout.Render, 1000, 700)
 	tester.Frame()
@@ -238,27 +248,24 @@ func TestPanelResizeCanStartBesideVisibleGrip(t *testing.T) {
 	tester.Frame()
 	tester.Release(ui.Point{X: x - 140, Y: y})
 	tester.Frame()
-	if open {
-		t.Fatalf("drag beside the visible grip did not collapse panel; width=%.1f", width)
+	if sidebarState(layout).Open {
+		t.Fatalf("drag beside the visible grip did not collapse panel")
 	}
 }
 
 func TestFlatResizeHandleAnchorsToEditorEdge(t *testing.T) {
-	open, width := true, float32(248)
 	layout := NewLayout(LayoutPorts{
-		Frame:        func() Frame { return Frame{PanelOpen: open, PanelWidth: width, Page: PageSurface{Flat: true}} },
+		Sidebar:      testSidebar(true, 248),
+		Frame:        func() Frame { return Frame{Page: PageSurface{Flat: true}} },
 		RenderCanvas: func(ui.Rect, PageSurface) {},
-		Dispatch: func(action Action) {
-			if action.Kind == PanelGeometryChanged {
-				open, width = action.PanelOpen, action.PanelWidth
-			}
-		},
 	})
 	tester := ui.NewTester(layout.Render, 1000, 700)
 	tester.Frame()
 	edge, ok := tester.Find("调整面板宽度")
-	if !ok || edge.X != 248 {
-		t.Fatalf("flat resize hit target = %+v, want editor edge at x=248", edge)
+	// The strip stays inside the sidebar's edge, where the shipped grip's
+	// centre is; the flat canvas no longer carries a second one.
+	if !ok || edge.X != 236 {
+		t.Fatalf("flat resize hit target = %+v, want the sidebar's inner edge at x=236", edge)
 	}
 	x, y := edge.X+edge.W/2, edge.Y+edge.H/2
 	tester.Press(ui.Point{X: x, Y: y}, 0)
@@ -267,54 +274,54 @@ func TestFlatResizeHandleAnchorsToEditorEdge(t *testing.T) {
 	tester.Frame()
 	tester.Release(ui.Point{X: x - 140, Y: y})
 	tester.Frame()
-	if open {
-		t.Fatalf("drag from editor-edge hit target did not collapse panel; width=%.1f", width)
+	if sidebarState(layout).Open {
+		t.Fatalf("drag from the sidebar edge did not collapse panel")
 	}
 }
 
 func TestFlatPanelContinuousDragTracksEachMove(t *testing.T) {
-	open, width := true, float32(248)
+	var changes []Action
 	layout := NewLayout(LayoutPorts{
-		Frame: func() Frame {
-			return Frame{PanelOpen: open, PanelWidth: width, Page: PageSurface{Flat: true}, PanelMinWidth: 220, PanelMaxWidth: 560}
-		},
+		Sidebar: testSidebarLimits(true, 248, sidebarhost.Limits{
+			Min: 220, Max: 560, FoldAt: 120, OpenAt: 36, Default: 268,
+		}),
+		Frame:        func() Frame { return Frame{Page: PageSurface{Flat: true}} },
 		RenderCanvas: func(ui.Rect, PageSurface) {},
-		Dispatch: func(action Action) {
-			if action.Kind == PanelGeometryChanged {
-				open, width = action.PanelOpen, action.PanelWidth
-			}
-		},
+		// The layout dispatches one geometry action per completed gesture.
+		Dispatch: func(action Action) { changes = append(changes, action) },
 	})
 	tester := ui.NewTester(layout.Render, 1200, 800)
 	tester.Frame()
 	edge, _ := tester.Find("调整面板宽度")
-	x, y, start := edge.X+edge.W/2, edge.Y+40, width
+	x, y := edge.X+edge.W/2, edge.Y+40
 	tester.Press(ui.Point{X: x, Y: y}, 0)
 	tester.Frame()
+	const start = float32(248)
 	for _, delta := range []float32{10, 30, 50, 25} {
 		tester.MoveTo(ui.Point{X: x + delta, Y: y})
 		tester.Frame()
 		tester.Frame()
-		if width != start+delta {
-			t.Fatalf("delta=%v width=%v, want %v", delta, width, start+delta)
+		if got := sidebarState(layout).Width; got != start+delta {
+			t.Fatalf("delta=%v width=%v, want %v", delta, got, start+delta)
+		}
+		if len(changes) != 0 {
+			t.Fatalf("a drag move reported a change before the release: %+v", changes)
 		}
 	}
 	tester.Release(ui.Point{X: x + 25, Y: y})
 	tester.Frame()
+	if len(changes) != 1 || changes[0].PanelWidth != 273 {
+		t.Fatalf("release changes = %+v, want one change at 273", changes)
+	}
 }
 
 func TestFlatPanelSlowLeftDragTracksBeforeFoldThreshold(t *testing.T) {
-	open, width := true, float32(248)
 	layout := NewLayout(LayoutPorts{
-		Frame: func() Frame {
-			return Frame{PanelOpen: open, PanelWidth: width, Page: PageSurface{Flat: true}, PanelMinWidth: 224, PanelFoldAt: 200}
-		},
+		Sidebar: testSidebarLimits(true, 248, sidebarhost.Limits{
+			Min: 224, Max: 440, FoldAt: 200, OpenAt: 36, Default: 268,
+		}),
+		Frame:        func() Frame { return Frame{Page: PageSurface{Flat: true}} },
 		RenderCanvas: func(ui.Rect, PageSurface) {},
-		Dispatch: func(action Action) {
-			if action.Kind == PanelGeometryChanged {
-				open, width = action.PanelOpen, action.PanelWidth
-			}
-		},
 	})
 	tester := ui.NewTester(layout.Render, 1200, 800)
 	tester.Frame()
@@ -322,36 +329,34 @@ func TestFlatPanelSlowLeftDragTracksBeforeFoldThreshold(t *testing.T) {
 	if !ok {
 		t.Fatal("panel resize edge is missing")
 	}
-	x, y, start := edge.X+edge.W/2, edge.Y+40, width
+	x, y, start := edge.X+edge.W/2, edge.Y+40, float32(248)
 	tester.Press(ui.Point{X: x, Y: y}, 0)
 	tester.Frame()
 	for _, delta := range []float32{-8, -16, -24, -32, -40, -48, -56} {
 		tester.MoveTo(ui.Point{X: x + delta, Y: y})
 		tester.Frame()
 		tester.Frame()
-		if delta > -56 && (!open || width != max(start+delta, 224)) {
-			t.Fatalf("slow delta=%v open=%v width=%v, want open width=%v", delta, open, width, max(start+delta, 224))
+		st := sidebarState(layout)
+		if delta > -56 {
+			if !st.Open || st.Width != max(start+delta, 224) {
+				t.Fatalf("slow delta=%v open=%v width=%v, want open width=%v", delta, st.Open, st.Width, max(start+delta, 224))
+			}
 		}
-		if delta == -56 && (open || width != 224) {
-			t.Fatalf("slow delta=%v open=%v width=%v, want folded after crossing threshold", delta, open, width)
+		if delta == -56 && (st.Open || st.Width != 224) {
+			t.Fatalf("slow delta=%v open=%v width=%v, want folded after crossing threshold", delta, st.Open, st.Width)
 		}
 	}
 	tester.Release(ui.Point{X: x - 56, Y: y})
 	tester.Frame()
 }
 
-func TestFlatPanelSlowDragAndReverseWaitsForHandle(t *testing.T) {
-	open, width := true, float32(248)
+func TestFlatPanelSlowDragReopensAtMinAndResumesOneForOne(t *testing.T) {
 	layout := NewLayout(LayoutPorts{
-		Frame: func() Frame {
-			return Frame{PanelOpen: open, PanelWidth: width, Page: PageSurface{Flat: true}, PanelMinWidth: 224, PanelFoldAt: 200, PanelOpenAt: 36}
-		},
+		Sidebar: testSidebarLimits(true, 248, sidebarhost.Limits{
+			Min: 224, Max: 440, FoldAt: 200, OpenAt: 36, Default: 268,
+		}),
+		Frame:        func() Frame { return Frame{Page: PageSurface{Flat: true}} },
 		RenderCanvas: func(ui.Rect, PageSurface) {},
-		Dispatch: func(action Action) {
-			if action.Kind == PanelGeometryChanged {
-				open, width = action.PanelOpen, action.PanelWidth
-			}
-		},
 	})
 	tester := ui.NewTester(layout.Render, 1200, 800)
 	tester.Frame()
@@ -363,48 +368,32 @@ func TestFlatPanelSlowDragAndReverseWaitsForHandle(t *testing.T) {
 		tester.MoveTo(ui.Point{X: x + delta, Y: y})
 		tester.Frame()
 	}
-	if open {
+	if st := sidebarState(layout); st.Open {
 		t.Fatal("slow left drag did not fold at the configured threshold")
 	}
-	tester.MoveTo(ui.Point{X: x - 64, Y: y})
+	// Reverse past OpenAt: the panel reopens at Min, not at the pointer's x.
+	tester.MoveTo(ui.Point{X: x - 210, Y: y})
 	tester.Frame()
-	if !open {
-		t.Fatal("reverse drag did not open the panel at the configured threshold")
+	st := sidebarState(layout)
+	if !st.Open || st.Width != 224 {
+		t.Fatalf("reverse open = %+v, want open at Min 224", st)
 	}
-	widthAfterOpen := width
-	if widthAfterOpen != 224 {
-		t.Fatalf("reverse open changed the clamped panel width: %v", widthAfterOpen)
-	}
-	tester.MoveTo(ui.Point{X: widthAfterOpen - 4, Y: y})
+	// The reopen reset the drag width to Min; the next DIP moves 1:1.
+	tester.MoveTo(ui.Point{X: x - 209, Y: y})
 	tester.Frame()
-	if width != widthAfterOpen {
-		t.Fatalf("panel resized before the handle caught the pointer: got %v want %v", width, widthAfterOpen)
+	if got := sidebarState(layout).Width; got != 225 {
+		t.Fatalf("after the reopen the edge did not track 1:1: width=%v", got)
 	}
-	tester.MoveTo(ui.Point{X: widthAfterOpen + 6, Y: y})
-	tester.Frame()
-	if width != widthAfterOpen {
-		t.Fatalf("catching the handle changed panel width: got %v want %v", width, widthAfterOpen)
-	}
-	tester.MoveTo(ui.Point{X: widthAfterOpen + 26, Y: y})
-	tester.Frame()
-	if width <= widthAfterOpen {
-		t.Fatalf("panel did not resume resizing after handle catch-up: got %v start %v", width, widthAfterOpen)
-	}
-	tester.Release(ui.Point{X: widthAfterOpen + 26, Y: y})
+	tester.Release(ui.Point{X: x - 209, Y: y})
 	tester.Frame()
 }
 
-func TestCardPanelSlowDragAndReverseWaitsForHandle(t *testing.T) {
-	open, width := true, float32(248)
+func TestCardPanelSlowDragReopensAtMinAndResumesOneForOne(t *testing.T) {
 	layout := NewLayout(LayoutPorts{
-		Frame: func() Frame {
-			return Frame{PanelOpen: open, PanelWidth: width, PanelMinWidth: 224, PanelFoldAt: 200, PanelOpenAt: 36}
-		},
-		Dispatch: func(action Action) {
-			if action.Kind == PanelGeometryChanged {
-				open, width = action.PanelOpen, action.PanelWidth
-			}
-		},
+		Sidebar: testSidebarLimits(true, 248, sidebarhost.Limits{
+			Min: 224, Max: 440, FoldAt: 200, OpenAt: 36, Default: 268,
+		}),
+		Frame: func() Frame { return Frame{} },
 	})
 	tester := ui.NewTester(layout.Render, 1200, 800)
 	tester.Frame()
@@ -418,40 +407,35 @@ func TestCardPanelSlowDragAndReverseWaitsForHandle(t *testing.T) {
 	for _, delta := range []float32{-8, -16, -24, -32, -40, -48, -56} {
 		tester.MoveTo(ui.Point{X: x + delta, Y: y})
 		tester.Frame()
-		if delta > -56 && !open {
+		if delta > -56 && !sidebarState(layout).Open {
 			t.Fatalf("slow drag folded before crossing threshold at delta=%v", delta)
 		}
 	}
-	if open {
+	if sidebarState(layout).Open {
 		t.Fatal("slow left drag did not fold at the configured threshold")
 	}
 	tester.MoveTo(ui.Point{X: x - 12, Y: y})
 	tester.Frame()
-	if !open {
-		t.Fatal("reverse drag did not open the panel after crossing its threshold")
+	opened := sidebarState(layout)
+	if !opened.Open || opened.Width != 224 {
+		t.Fatalf("reverse drag open = %+v, want open at Min 224", opened)
 	}
-	openedWidth := width
-	if openedWidth != 224 {
-		t.Fatalf("reverse open width = %v, want clamped width 224", openedWidth)
-	}
-	for _, delta := range []float32{openedWidth - 4, openedWidth + 6} {
-		tester.MoveTo(ui.Point{X: delta, Y: y})
-		tester.Frame()
-		if width != openedWidth {
-			t.Fatalf("panel resized before its animated edge caught the pointer at x=%v: %v -> %v", delta, openedWidth, width)
-		}
-	}
-	tester.MoveTo(ui.Point{X: openedWidth + 26, Y: y})
+	// The pointer is far to the right of the reopened edge, but the machine is
+	// reset to Min: the next DIP widens it by one, not by the pointer's jump.
+	tester.MoveTo(ui.Point{X: x - 11, Y: y})
 	tester.Frame()
-	if width <= openedWidth {
-		t.Fatalf("resize did not resume after the edge caught the pointer: width=%v start=%v", width, openedWidth)
+	if got := sidebarState(layout).Width; got != 225 {
+		t.Fatalf("after the reopen the edge did not track 1:1: width=%v", got)
 	}
-	tester.Release(ui.Point{X: openedWidth + 26, Y: y})
+	tester.Release(ui.Point{X: x - 11, Y: y})
 	tester.Frame()
 }
 
 func TestResizeGripExpandsOnHoverAndHold(t *testing.T) {
-	layout := NewLayout(LayoutPorts{Frame: func() Frame { return Frame{PanelOpen: true, PanelWidth: 248} }})
+	layout := NewLayout(LayoutPorts{
+		Sidebar: testSidebar(true, 248),
+		Frame:   func() Frame { return Frame{} },
+	})
 	tester := ui.NewTester(layout.Render, 1000, 700)
 	tester.Frame()
 	edge, ok := tester.Find("调整面板宽度")
@@ -486,11 +470,12 @@ func TestPanelToggleTravelsBothWays(t *testing.T) {
 	open := true
 	icon := ui.MustParseSVG([]byte(`<svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 8h12"/></svg>`))
 	layout := NewLayout(LayoutPorts{
+		Sidebar: testSidebar(true, 248),
 		Frame: func() Frame {
-			return Frame{PanelOpen: open, PanelWidth: 248, PanelToggleLabel: "sidebar", PanelToggleIcon: icon}
+			return Frame{PanelToggleLabel: "sidebar", PanelToggleIcon: icon}
 		},
 		Dispatch: func(action Action) {
-			if action.Kind == TogglePanel {
+			if action.Kind == PanelGeometryChanged {
 				open = action.PanelOpen
 			}
 		},
@@ -649,17 +634,12 @@ func TestPanelToggleHoverInkStepsUp(t *testing.T) {
 	}
 }
 
-func TestPanelResizeClampsWidthToFrameLimits(t *testing.T) {
-	open, width := true, float32(248)
+func TestPanelResizeClampsWidthToLimits(t *testing.T) {
 	layout := NewLayout(LayoutPorts{
-		Frame: func() Frame {
-			return Frame{PanelOpen: open, PanelWidth: width, PanelMinWidth: 220, PanelMaxWidth: 320}
-		},
-		Dispatch: func(action Action) {
-			if action.Kind == PanelGeometryChanged {
-				open, width = action.PanelOpen, action.PanelWidth
-			}
-		},
+		Sidebar: testSidebarLimits(true, 248, sidebarhost.Limits{
+			Min: 220, Max: 320, FoldAt: 120, OpenAt: 36, Default: 268,
+		}),
+		Frame: func() Frame { return Frame{} },
 	})
 	tester := ui.NewTester(layout.Render, 1000, 700)
 	tester.Frame()
@@ -671,21 +651,17 @@ func TestPanelResizeClampsWidthToFrameLimits(t *testing.T) {
 	tester.Frame()
 	tester.Release(ui.Point{X: x + 800, Y: y})
 	tester.Frame()
-	if !open || width != 320 {
-		t.Fatalf("clamped resize open=%v width=%.1f, want true/320", open, width)
+	st := sidebarState(layout)
+	if !st.Open || st.Width != 320 {
+		t.Fatalf("clamped resize open=%v width=%.1f, want true/320", st.Open, st.Width)
 	}
 }
 
 func TestCollapsedPanelReopensAfterPullingPastThreshold(t *testing.T) {
-	open, width := false, float32(248)
 	layout := NewLayout(LayoutPorts{
-		Frame:        func() Frame { return Frame{PanelOpen: open, PanelWidth: width, Page: PageSurface{Flat: true}} },
+		Sidebar:      testSidebar(false, 248),
+		Frame:        func() Frame { return Frame{Page: PageSurface{Flat: true}} },
 		RenderCanvas: func(ui.Rect, PageSurface) {},
-		Dispatch: func(action Action) {
-			if action.Kind == PanelGeometryChanged {
-				open, width = action.PanelOpen, action.PanelWidth
-			}
-		},
 	})
 	tester := ui.NewTester(layout.Render, 1000, 700)
 	tester.Frame()
@@ -696,27 +672,24 @@ func TestCollapsedPanelReopensAfterPullingPastThreshold(t *testing.T) {
 	for _, delta := range []float32{20, 40, 80, 60} {
 		tester.MoveTo(ui.Point{X: x + delta, Y: y})
 		tester.Frame()
-		tester.Advance(200 * time.Millisecond)
 	}
 	tester.Release(ui.Point{X: x + 60, Y: y})
 	tester.Frame()
-	if !open || width < 220 || width > 560 {
-		t.Fatalf("reopened panel open=%v width=%.1f, want an open panel within resize bounds", open, width)
+	st := sidebarState(layout)
+	if !st.Open || st.Width < 216 || st.Width > 440 {
+		t.Fatalf("reopened panel open=%v width=%.1f, want an open panel within the limits", st.Open, st.Width)
 	}
 }
 
-func TestCollapsedPanelWaitsForPointerAtFinalEdgeBeforeResize(t *testing.T) {
-	open, width := false, float32(248)
+// TestCollapsedDragOpensAtMinWithoutWaitingForTheEdge is the behaviour that
+// replaced awaitingFinalEdge: crossing OpenAt reopens at Min, and the next DIP
+// of the pointer moves the width by one, because the drag's own width was
+// reset to Min when it opened.
+func TestCollapsedDragOpensAtMinWithoutWaitingForTheEdge(t *testing.T) {
 	layout := NewLayout(LayoutPorts{
-		Frame: func() Frame {
-			return Frame{PanelOpen: open, PanelWidth: width, Page: PageSurface{Flat: true}, PanelOpenAt: 36}
-		},
+		Sidebar:      testSidebar(false, 248),
+		Frame:        func() Frame { return Frame{Page: PageSurface{Flat: true}} },
 		RenderCanvas: func(ui.Rect, PageSurface) {},
-		Dispatch: func(action Action) {
-			if action.Kind == PanelGeometryChanged {
-				open, width = action.PanelOpen, action.PanelWidth
-			}
-		},
 	})
 	tester := ui.NewTester(layout.Render, 1000, 700)
 	tester.Frame()
@@ -724,27 +697,31 @@ func TestCollapsedPanelWaitsForPointerAtFinalEdgeBeforeResize(t *testing.T) {
 	x, y := edge.X+edge.W/2, edge.Y+40
 	tester.Press(ui.Point{X: x, Y: y}, 0)
 	tester.Frame()
-	tester.MoveTo(ui.Point{X: x + 40, Y: y})
+	tester.MoveTo(ui.Point{X: x + 20, Y: y})
 	tester.Frame()
-	if !open || !layout.awaitingFinalEdge {
-		t.Fatalf("after pull threshold open=%v awaiting final edge=%v", open, layout.awaitingFinalEdge)
+	if sidebarState(layout).Open {
+		t.Fatal("the panel opened before OpenAt")
 	}
-	if width != 248 {
-		t.Fatalf("before pointer reaches target edge width=%v, want 248", width)
-	}
-	tester.MoveTo(ui.Point{X: 248, Y: y})
+	tester.MoveTo(ui.Point{X: x + 37, Y: y})
 	tester.Frame()
-	if layout.awaitingFinalEdge || !open || width != 248 {
-		t.Fatalf("at final edge open=%v awaiting=%v width=%v", open, layout.awaitingFinalEdge, width)
+	st := sidebarState(layout)
+	if !st.Open || st.Width != 216 {
+		t.Fatalf("at OpenAt = %+v, want open at Min 216", st)
 	}
-	tester.Release(ui.Point{X: 248, Y: y})
+	tester.MoveTo(ui.Point{X: x + 38, Y: y})
+	tester.Frame()
+	if got := sidebarState(layout).Width; got != 217 {
+		t.Fatalf("one DIP after the reopen = %v, want 217", got)
+	}
+	tester.Release(ui.Point{X: x + 38, Y: y})
 	tester.Frame()
 }
 
 func TestLayoutOmitsPanelRendererWhenCollapsed(t *testing.T) {
 	panelCalls := 0
 	layout := NewLayout(LayoutPorts{
-		Frame:       func() Frame { return Frame{PanelOpen: false, PanelWidth: 248} },
+		Sidebar:     testSidebar(false, 248),
+		Frame:       func() Frame { return Frame{} },
 		RenderPanel: func(Surface) { panelCalls++ },
 	})
 	tester := ui.NewTester(layout.Render, 800, 600)
@@ -757,12 +734,13 @@ func TestLayoutOmitsPanelRendererWhenCollapsed(t *testing.T) {
 func TestTabStripKeepsItsLineAcrossHomeAndCard(t *testing.T) {
 	home := false
 	layout := NewLayout(LayoutPorts{
+		Sidebar: testSidebar(true, 248),
 		Frame: func() Frame {
 			page := PageSurface{}
 			if home {
 				page.Kind = PageHome
 			}
-			return Frame{PanelOpen: true, PanelWidth: 248, Page: page, TabsOutside: true}
+			return Frame{Page: page, TabsOutside: true}
 		},
 		RenderTabs: func() {
 			ui.Box().Key("tabs-marker").Label("tabs-marker").Style(s.Width(1), s.Height(1))
@@ -805,15 +783,13 @@ func TestTabStripKeepsItsBoxAcrossEveryCanvasStyle(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			home := false
 			layout := NewLayout(LayoutPorts{
+				Sidebar: testSidebar(true, 248),
 				Frame: func() Frame {
 					page := PageSurface{Flat: tc.flat}
 					if home {
 						page.Kind = PageHome
 					}
-					return Frame{
-						PanelOpen: true, PanelWidth: 248, Page: page,
-						TabsOutside: tc.outside,
-					}
+					return Frame{Page: page, TabsOutside: tc.outside}
 				},
 				RenderTabs: func() {
 					ui.Box().Key("tabs-marker").Label("tabs-marker").Style(s.Width(2), s.Height(2))
@@ -847,9 +823,8 @@ func TestTabStripKeepsItsBoxAcrossEveryCanvasStyle(t *testing.T) {
 func TestInspectorKeepsThePaneSeam(t *testing.T) {
 	open := true
 	layout := NewLayout(LayoutPorts{
-		Frame: func() Frame {
-			return Frame{PanelOpen: true, PanelWidth: 248, TabsOutside: true}
-		},
+		Sidebar:       testSidebar(true, 248),
+		Frame:         func() Frame { return Frame{TabsOutside: true} },
 		InspectorOpen: func() bool { return open },
 		RenderCanvas: func(_ ui.Rect, _ PageSurface) {
 			// The card's content ends here; an absolute edge marker is the

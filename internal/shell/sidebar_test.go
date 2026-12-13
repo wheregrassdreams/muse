@@ -41,7 +41,7 @@ func TestSidebarMoveToMovesTheOpenNote(t *testing.T) {
 	a := newFileTreeTestApp(t, root)
 	a.applyOpen(source, "# note\n")
 
-	tt := ui.NewTester(a.renderSidebar, 320, 640)
+	tt := ui.NewTester(func() { a.renderSidebar(nil) }, 320, 640)
 	tt.Frame()
 	if err := tt.RightClick("note"); err != nil {
 		t.Fatalf("right click the note row: %v; texts=%v", err, tt.Texts())
@@ -106,7 +106,7 @@ func TestSidebarMoveToMovesAFolderAndKeepsItsExpansion(t *testing.T) {
 	a := newFileTreeTestApp(t, root)
 	a.features.fileTree.SetExpanded(source, true)
 
-	tt := ui.NewTester(a.renderSidebar, 320, 640)
+	tt := ui.NewTester(func() { a.renderSidebar(nil) }, 320, 640)
 	tt.Frame()
 	if err := tt.RightClick("MoveMe"); err != nil {
 		t.Fatalf("right click the folder row: %v; texts=%v", err, tt.Texts())
@@ -193,8 +193,8 @@ func TestLongChineseTypeLabelTruncatesWithoutReplacementCharacters(t *testing.T)
 	if natural := float32(utf8.RuneCountInString(typ)) * 13; rect.W >= natural {
 		t.Fatalf("label box is %.1f wide, want it clipped below its natural %.1f", rect.W, natural)
 	}
-	if rect.X+rect.W > a.panelState.panelWidth {
-		t.Fatalf("label ends at %.1f, past the sidebar's width %.0f", rect.X+rect.W, a.panelState.panelWidth)
+	if rect.X+rect.W > a.sidebarState(nil).Width {
+		t.Fatalf("label ends at %.1f, past the sidebar's width %.0f", rect.X+rect.W, a.sidebarState(nil).Width)
 	}
 }
 

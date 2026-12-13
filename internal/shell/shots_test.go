@@ -629,7 +629,7 @@ func shotSidebarDiscipline(t *testing.T, dir, appearanceName string, dark bool) 
 	t.Helper()
 	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	fit := sidebar.ViewModel{
-		AppName: "Muse", VaultName: "Atlas", Width: 280,
+		AppName: "Muse", VaultName: "Atlas", Width: sidebar.FixedWidth(280),
 		Labels: sidebar.DefaultLabels(),
 		Collections: []sidebar.Collection{
 			{ID: "inbox", Label: "Inbox", Count: 12},
@@ -757,7 +757,7 @@ func shotSearchDiscipline(t *testing.T, dir, appearanceName string, dark bool) {
 func disciplineSidebarModel(scroll *ui.ScrollState, indicator *scrollbar.Indicator) sidebar.ViewModel {
 	model := sidebar.ViewModel{
 		AppName: "Muse", VaultName: "Atlas",
-		Width: 280, Labels: sidebar.DefaultLabels(),
+		Width: sidebar.FixedWidth(280), Labels: sidebar.DefaultLabels(),
 		Collections: []sidebar.Collection{
 			{ID: "inbox", Label: "Inbox", Count: 12},
 			{ID: "all", Label: "All notes", Count: 34},

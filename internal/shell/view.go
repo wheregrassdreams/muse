@@ -19,6 +19,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/shell/features/vaulthome"
 	"github.com/wheregrassdreams/tarn/internal/shell/layout"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
 	"github.com/wheregrassdreams/tarn/internal/shell/titlebar"
 	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
@@ -63,10 +64,11 @@ func (a *App) workbenchFor(session *windowSession) *shellui.WorkbenchHost {
 }
 
 func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
-	return shellui.NewWorkbenchHost(shellui.Composition{
-		Frame: func() shellui.Frame { return a.workbenchFrame(session) },
+	host := shellui.NewWorkbenchHost(shellui.Composition{
+		Frame:   func() shellui.Frame { return a.workbenchFrame(session) },
+		Sidebar: a.sidebarHostConfig(),
 		Surfaces: map[shellui.Surface]shellui.SurfaceRenderer{
-			shellui.SurfaceFiles:   func() { a.renderSidebar() },
+			shellui.SurfaceFiles:   func() { a.renderSidebar(session) },
 			shellui.SurfaceOutline: func() { a.renderPanelSurface(shellui.SurfaceOutline, a.outlineView) },
 			shellui.SurfaceSearch:  func() { a.renderPanelSurface(shellui.SurfaceSearch, a.features.findReplace.Render) },
 			shellui.SurfaceAgent: func() {
@@ -89,7 +91,7 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 				a.renderEditorCanvas(pane, page, session)
 			})
 		},
-		RenderChromeSlots: a.renderChromeSlots,
+		RenderChromeSlots: func(out layout.Output) { a.renderChromeSlots(out, session) },
 		RenderTabs: func() {
 			a.renderTabsBarFor(session)
 		},
@@ -106,63 +108,47 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 				a.renderOverlays(pane, session)
 			})
 		},
-		PanelWidth: func(width float32) { a.panelState.panelW = width },
 		Actions: shellui.ActionPorts{
 			SelectSurface: func(surface shellui.Surface) { a.selectPanel(surface) },
-			TogglePanel: func(open bool, width float32, surface shellui.Surface) {
-				a.panelState.panel, a.panelState.panelOpen, a.panelState.panelWidth = surface, open, width
-				if open {
-					a.panelState.panelW = width
-				} else {
-					a.panelState.panelW = 0
-				}
-				a.invalidate()
-			},
 			Geometry: func(open bool, width float32, surface shellui.Surface) {
-				a.panelState.panel, a.panelState.panelOpen, a.panelState.panelWidth, a.panelState.panelW = surface, open, width, width
-				if !open {
-					a.panelState.panelW = 0
-				}
-				a.invalidate()
+				// One call per completed gesture, never per move: persist the
+				// sidebar's live state, which this window's host owns.
+				a.persistSidebar(open, width)
 			},
 			OpenSettings:    a.openSettings,
 			ToggleInspector: a.toggleInspector,
 		},
 	})
+	// The surface is the app's decision; the host carries it for the surface
+	// host of the next phase, and the app sets it at construction and on every
+	// selection, never from inside the build.
+	if sidebar := host.SidebarHost(); sidebar != nil {
+		sidebar.SetSurface(sidebarhost.Leading, a.shellSurface())
+	}
+	return host
 }
 
-// The sidebar opens at a share of the window instead of a fixed width: a
-// restored 900-wide window made the old 268 a third of the canvas, where the
-// reference sidebar sits near a fifth. The floor is the narrowest panel that
-// still holds the brand row's name; the ceiling is where the rows stop gaining
-// room.
-const (
-	panelWidthShare   float32 = 0.22
-	panelWidthFloor   float32 = 216
-	panelWidthCeiling float32 = 268
-)
-
-// initialPanelWidth fits the sidebar to the window it opens in.
-func initialPanelWidth(window float32) float32 {
-	if window <= 0 {
-		return panelWidthCeiling
+// sidebarHostConfig is the window's opening sidebar state: the persisted
+// preference, or (with no preference yet) open at the host's fitted width.
+func (a *App) sidebarHostConfig() sidebarhost.Config {
+	open, width := true, float64(0)
+	if a != nil && a.features.settings != nil {
+		open, width = a.features.settings.SidebarPreference()
 	}
-	return min(max(window*panelWidthShare, panelWidthFloor), panelWidthCeiling)
+	return sidebarhost.Config{
+		Leading:  sidebarhost.DefaultLimits(sidebarhost.Leading),
+		Trailing: sidebarhost.DefaultLimits(sidebarhost.Trailing),
+		Default:  sidebarhost.Persisted{Open: open, Width: float32(width)},
+	}
 }
 
-// fitPanelWidth gives the panel its opening width from the first frame's
-// window, so a narrow restored window does not open with a wide sidebar.
-func (a *App) fitPanelWidth() {
-	c := ui.Current()
-	if a == nil || a.panelState.panelFitted || c == nil {
+// persistSidebar writes the window's settled sidebar state. It is the one
+// persistence point; drags report once, at release.
+func (a *App) persistSidebar(open bool, width float32) {
+	if a == nil || a.features.settings == nil {
 		return
 	}
-	width := c.Size().Get().Width
-	if width <= 0 {
-		return
-	}
-	a.panelState.panelWidth = initialPanelWidth(width)
-	a.panelState.panelFitted = true
+	a.features.settings.SaveSidebar(open, float64(width))
 }
 
 // renderPanelSurface restores the shared workspace header and footer that
@@ -180,8 +166,8 @@ func (a *App) renderPanelSurface(surface shellui.Surface, render func()) {
 	} else if path := a.activeDocumentPath(); path != "" {
 		name = filepath.Base(filepath.Dir(path))
 	}
-	// TODO(mygo 1.0): .Width(a.panelState.panelWidth) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Column().Style(s.Width(a.panelState.panelWidth), s.Height(s.Fill)).Children(func() {
+	// The host owns the column's width; this body fills what it is given.
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 		// The title band keeps clear of the window controls, which move as
 		// the window enters and leaves full screen: the inset is read in the
 		// style's binding rather than once for the life of the panel.
@@ -549,9 +535,6 @@ func (a *App) renderWindow(session *windowSession) {
 			a.configureActiveNote(0)
 		}
 	}
-	if session == nil {
-		a.fitPanelWidth()
-	}
 	// The document's chrome layer opens before anything in the window builds,
 	// so every menu, popover and tooltip opened later paints above the whole
 	// zlayers ladder; its own children are ordered by that ladder.
@@ -730,6 +713,32 @@ func (a *App) toggleInspector() {
 	a.invalidate()
 }
 
+// sidebarHost is the window's sidebar host: the one owner of open, width,
+// reveal and surface for that window.
+func (a *App) sidebarHost(session *windowSession) *sidebarhost.Host {
+	w := a.workbenchFor(session)
+	if w == nil {
+		return nil
+	}
+	return w.SidebarHost()
+}
+
+// sidebarState reads one window's leading sidebar as this frame sees it.
+func (a *App) sidebarState(session *windowSession) sidebarhost.State {
+	if h := a.sidebarHost(session); h != nil {
+		return h.State(sidebarhost.Leading)
+	}
+	return sidebarhost.State{Open: true, Width: 268, Reveal: 268}
+}
+
+// panelOpen reports the primary window's sidebar state, for the app's own
+// queries (menu checks, the outline row) that run outside a frame.
+func (a *App) panelOpen() bool { return a.sidebarState(nil).Open }
+
+// sidebarReveal is the animated width the primary window's header and canvas
+// left inset follow.
+func (a *App) sidebarReveal() float32 { return a.sidebarState(nil).Reveal }
+
 // workbenchFrame describes the chrome of the window being drawn. Most of it is
 // the app's (the panel, the theme, the tab style); the window and the page
 // surface are the session's, because a second window shows a note rather than
@@ -742,10 +751,6 @@ func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 	if a.pageOverride != nil {
 		page.Kind = *a.pageOverride
 	}
-	panelWidth := a.panelState.panelWidth
-	if panelWidth <= 0 {
-		panelWidth = panelWidthCeiling
-	}
 	mode, accent := uint8(0), "red"
 	windowBlur, windowOpacity := false, float32(0.7)
 	if a.features.settings != nil {
@@ -754,13 +759,10 @@ func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 		windowBlur, windowOpacity = appearance.WindowBlur, float32(appearance.WindowOpacity)
 	}
 	toggleIcon, toggleTooltip := componenticons.PanelLeftOpen(), i18n.AiSidebarShow()
-	if a.panelState.panelOpen {
+	if a.sidebarState(session).Open {
 		toggleIcon, toggleTooltip = componenticons.PanelLeftClose(), i18n.AiSidebarHide()
 	}
 	return shellui.Frame{
-		PanelOpen: a.panelState.panelOpen, PanelWidth: panelWidth, PanelMinWidth: 152,
-		PanelMaxWidth: 440, PanelFoldAt: 120, PanelOpenAt: 36,
-		PanelResizeTop: 88,
 		// One value, dressed by the shell and switched on by the canvas: the
 		// overview is the only cardless kind, and it still draws the strip on
 		// the editor's line because the flat dressing travels with it.
@@ -1041,7 +1043,7 @@ func (a *App) editorHeaderModel(flat bool) noteeditor.HeaderModel {
 	}
 	model := noteeditor.HeaderModel{
 		Flat:       flat,
-		PanelWidth: a.panelState.panelW, HeaderHeight: titleBand,
+		PanelWidth: a.sidebarReveal(), HeaderHeight: titleBand,
 		Path: label, HasPrevious: a.activeHistory() != nil && a.activeHistory().CanMove(-1),
 		HasNext:       a.activeHistory() != nil && a.activeHistory().CanMove(1),
 		ImageDocument: a.imageDocumentOpen(), Mode: mode, Status: a.statusLine.text,
@@ -1251,7 +1253,7 @@ func (a *App) renderCollectionHome(pane ui.Rect) {
 	// while the tree is the panel showing: a stale answer from a panel
 	// since swapped would shrink copies over a sidebar that is not there.
 	folderDrop := ""
-	if a.panelState.panelOpen && a.panelState.panel == shellui.SurfaceFiles {
+	if a.panelOpen() && a.panelState.panel == shellui.SurfaceFiles {
 		folderDrop = a.sidebar.drop.OverPath()
 	}
 	model := vaulthome.ViewModel{
@@ -1393,10 +1395,11 @@ func (a *App) canvasLeft() float32 {
 		return 0
 	}
 	left := float32(canvasPadding)
-	if a.panelState.panelWidth <= 0 || c == nil {
+	if c == nil {
 		return left
 	}
-	openness := a.panelState.panelW / a.panelState.panelWidth
+	state := a.sidebarState(nil)
+	openness := state.Reveal / max(state.Width, 1)
 	if openness > 1 {
 		openness = 1
 	}
@@ -1412,9 +1415,9 @@ func (a *App) canvasLeft() float32 {
 // renderChromeSlots hands the title band's app slots to the framework. The
 // left toggle is a leading slot; it right-aligns inside the zone so the
 // control keeps its place at the sidebar's edge.
-func (a *App) renderChromeSlots(g layout.Output) {
+func (a *App) renderChromeSlots(g layout.Output, session *windowSession) {
 	icon, tooltip := componenticons.PanelLeftOpen(), i18n.AiSidebarShow()
-	if a.panelState.panelOpen {
+	if a.sidebarState(session).Open {
 		icon, tooltip = componenticons.PanelLeftClose(), i18n.AiSidebarHide()
 	}
 	slot := contract.Slot{
@@ -1427,7 +1430,7 @@ func (a *App) renderChromeSlots(g layout.Output) {
 			button := shellui.RenderPanelToggleContent(shellui.PanelToggleContent{
 				Label: i18n.SidebarLabel(), Tooltip: tooltip, Icon: icon,
 				OnClick: func() {
-					if w := a.workbenchFor(nil); w != nil {
+					if w := a.workbenchFor(session); w != nil {
 						w.TogglePanel()
 					}
 				},

@@ -120,3 +120,28 @@ func TestEditorTypeDefaultsAndRoundTrip(t *testing.T) {
 		t.Fatalf("shipped defaults round trip = %.2f / %.2f", read.FontSize, read.LineHeight)
 	}
 }
+
+func TestSidebarPreferencesDefaultLegacyAndCorruptWidth(t *testing.T) {
+	defaults := DefaultPreferences()
+	if !defaults.SidebarOpen || defaults.SidebarWidth != 0 {
+		t.Fatalf("sidebar defaults = open %v width %v, want open with no chosen width", defaults.SidebarOpen, defaults.SidebarWidth)
+	}
+	// An older profile has neither field: the decoded value keeps the shipped
+	// open panel, because DecodePreferences starts from the defaults.
+	legacy, err := DecodePreferences([]byte(`{"theme":"dark"}`))
+	if err != nil || !legacy.SidebarOpen || legacy.SidebarWidth != 0 {
+		t.Fatalf("legacy sidebar preferences = %+v, %v", legacy, err)
+	}
+	corrupt, err := DecodePreferences([]byte(`{"sidebarOpen":false,"sidebarWidth":-4}`))
+	if err != nil || corrupt.SidebarOpen || corrupt.SidebarWidth != 0 {
+		t.Fatalf("corrupt sidebar width = %+v, %v", corrupt, err)
+	}
+	encoded, err := EncodePreferences(Preferences{Theme: ThemeDark, SidebarOpen: false, SidebarWidth: 312})
+	if err != nil {
+		t.Fatal(err)
+	}
+	round, err := DecodePreferences(encoded)
+	if err != nil || round.SidebarOpen || round.SidebarWidth != 312 {
+		t.Fatalf("sidebar preference round trip = %+v, %v", round, err)
+	}
+}

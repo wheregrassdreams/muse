@@ -6,13 +6,13 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/internal/shell/layout"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
 )
 
 type SurfaceRenderer func()
 
 type ActionPorts struct {
 	SelectSurface   func(Surface)
-	TogglePanel     func(open bool, width float32, surface Surface)
 	Geometry        func(open bool, width float32, surface Surface)
 	OpenSettings    func()
 	ToggleInspector func()
@@ -33,9 +33,11 @@ type Composition struct {
 	InspectorOpen      func() bool
 	RenderOverlays     func(ui.Rect)
 	RenderChromeSlots  func(layout.Output)
-	PanelWidth         func(float32)
-	ObserveInput       func(ui.InputEvent)
-	Actions            ActionPorts
+	// Sidebar configures the window's one sidebar host: the persisted default
+	// and the limits. The workbench sets its change callback.
+	Sidebar      sidebarhost.Config
+	ObserveInput func(ui.InputEvent)
+	Actions      ActionPorts
 }
 
 type WorkbenchHost struct {
@@ -61,24 +63,63 @@ func NewWorkbenchHost(composition Composition) *WorkbenchHost {
 		ToggleInspector:    composition.Actions.ToggleInspector,
 		RenderOverlays:     composition.RenderOverlays,
 		RenderChromeSlots:  composition.RenderChromeSlots,
-		PanelWidth:         composition.PanelWidth,
+		Sidebar:            composition.Sidebar,
 		ObserveInput:       composition.ObserveInput,
 		Dispatch:           host.dispatch,
 	})
 	return host
 }
 
-// TogglePanel flips the leading sidebar and starts its reveal motion before
-// dispatching, as the built-in toggle does. A framework slot that calls the
-// app directly must come through here, or the panel state changes without the
-// animated width following.
+// TogglePanel flips the leading sidebar. The host owns the state and starts
+// the reveal in the handler; the application only hears the completed change.
 func (h *WorkbenchHost) TogglePanel() {
 	if h == nil || h.layout == nil {
 		return
 	}
-	live := h.layout.currentFrame()
-	h.layout.revealPanel(panelTargetFor(!live.PanelOpen, live.PanelWidth))
-	h.dispatch(Action{Kind: TogglePanel, PanelOpen: !live.PanelOpen, PanelWidth: live.PanelWidth, Surface: live.Surface})
+	h.layout.TogglePanel()
+}
+
+// PanelOpen reports the leading sidebar's state for the chrome slots.
+func (h *WorkbenchHost) PanelOpen() bool {
+	return h != nil && h.layout != nil && h.layout.sidebar.State(sidebarhost.Leading).Open
+}
+
+// PanelState reports the leading sidebar's state for the application and for
+// tests: open, target width and the animated reveal.
+func (h *WorkbenchHost) PanelState() sidebarhost.State {
+	if h == nil || h.layout == nil {
+		return sidebarhost.State{}
+	}
+	return h.layout.sidebar.State(sidebarhost.Leading)
+}
+
+// SidebarHost is this window's sidebar host.
+func (h *WorkbenchHost) SidebarHost() *sidebarhost.Host {
+	if h == nil || h.layout == nil {
+		return nil
+	}
+	return h.layout.SidebarHost()
+}
+
+// SetPanelOpen opens or folds this window's leading sidebar without touching
+// the surface; the app's select/toggle paths use TogglePanel or SelectPanel.
+func (h *WorkbenchHost) SetPanelOpen(open bool) {
+	if h != nil && h.layout != nil && h.layout.sidebar != nil {
+		h.layout.sidebar.SetOpen(sidebarhost.Leading, open)
+	}
+}
+
+// SelectPanel brings a surface forward and opens the sidebar.
+func (h *WorkbenchHost) SelectPanel(surface Surface) {
+	if h == nil || h.layout == nil || h.layout.sidebar == nil {
+		return
+	}
+	host := h.layout.sidebar
+	host.SetSurface(sidebarhost.Leading, surface)
+	if host.State(sidebarhost.Leading).Open {
+		return
+	}
+	host.SetOpen(sidebarhost.Leading, true)
 }
 
 func (h *WorkbenchHost) Render() {
@@ -95,10 +136,6 @@ func (h *WorkbenchHost) dispatch(action Action) {
 	case SelectSurface:
 		if h.composition.Actions.SelectSurface != nil {
 			h.composition.Actions.SelectSurface(action.Surface)
-		}
-	case TogglePanel:
-		if h.composition.Actions.TogglePanel != nil {
-			h.composition.Actions.TogglePanel(action.PanelOpen, action.PanelWidth, action.Surface)
 		}
 	case PanelGeometryChanged:
 		if h.composition.Actions.Geometry != nil {

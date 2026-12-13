@@ -161,6 +161,22 @@ func (h *Controller) RenderDialog() {
 	h.controller.renderDialog(h.snapshot(), h.Dispatch)
 }
 
+// SidebarPreference reports the persisted leading-sidebar state.
+func (h *Controller) SidebarPreference() (open bool, width float64) {
+	if h == nil || h.ports.Native == nil {
+		return true, 0
+	}
+	return h.ports.Native.SidebarPreference()
+}
+
+// SaveSidebar persists a completed sidebar gesture.
+func (h *Controller) SaveSidebar(open bool, width float64) {
+	if h == nil || h.ports.Native == nil {
+		return
+	}
+	h.ports.Native.SaveSidebar(open, width)
+}
+
 // Runtime returns the current settings values used by shell/editor adapters.
 // Values are copied so callers cannot mutate feature-owned settings state.
 func (h *Controller) Runtime() RuntimeSettings {
@@ -1047,6 +1063,38 @@ func (a *NativeAdapter) Runtime() RuntimeSettings {
 		Editor: editorSettings, AIEnabled: a.preferences.AIEnabled,
 		Font: a.preferences.Font,
 	}
+}
+
+// SidebarPreference reports the persisted leading-sidebar state: whether it
+// was open and the width it kept. A zero width means the window has never
+// chosen one and should fit the sidebar to itself.
+func (a *NativeAdapter) SidebarPreference() (open bool, width float64) {
+	if a == nil {
+		return true, 0
+	}
+	if !a.loaded {
+		_ = a.Load()
+	}
+	return a.preferences.SidebarOpen, a.preferences.SidebarWidth
+}
+
+// SaveSidebar persists a completed sidebar gesture. It is called once per
+// gesture, not per drag move.
+func (a *NativeAdapter) SaveSidebar(open bool, width float64) {
+	if a == nil {
+		return
+	}
+	if !a.loaded {
+		_ = a.Load()
+	}
+	if a.preferences.SidebarOpen == open && a.preferences.SidebarWidth == width {
+		return
+	}
+	a.preferences.SidebarOpen = open
+	if width > 0 {
+		a.preferences.SidebarWidth = width
+	}
+	a.persistPreferences()
 }
 
 func (a *NativeAdapter) ViewModel() ViewModel {

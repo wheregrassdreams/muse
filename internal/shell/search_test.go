@@ -232,7 +232,7 @@ func TestQueryDocumentBecomesACollection(t *testing.T) {
 		t.Fatalf("query home = %#v (%d cards), want Alpha", cards, count)
 	}
 
-	tester := ui.NewTester(app.renderSidebar, 320, 640)
+	tester := ui.NewTester(func() { app.renderSidebar(nil) }, 320, 640)
 	tester.Frame()
 	if !tester.HasText(i18n.SidebarQueries()) {
 		t.Fatalf("the sidebar has no queries section; texts=%v", tester.Texts())

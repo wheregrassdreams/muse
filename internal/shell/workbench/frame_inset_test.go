@@ -67,13 +67,13 @@ func probeFrame(t *testing.T, w, h float32, home, inspector bool) frameProbe {
 	t.Helper()
 	var probe frameProbe
 	layout := NewLayout(LayoutPorts{
+		Sidebar: testSidebar(true, 248),
 		Frame: func() Frame {
 			page := PageSurface{}
 			if home {
 				page.Kind = PageHome
 			}
 			return Frame{
-				PanelOpen: true, PanelWidth: 248,
 				Page: page, TabsOutside: true,
 				PanelToggleLabel: "frame-probe-toggle",
 				PanelToggleIcon:  ui.MustParseSVG([]byte(`<svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 8h12"/></svg>`)),
@@ -81,7 +81,7 @@ func probeFrame(t *testing.T, w, h float32, home, inspector bool) frameProbe {
 		},
 		RenderPanel: func(_ Surface) {
 			sidebar.Render(sidebar.ViewModel{
-				Width:       248,
+				Width:       sidebar.FixedWidth(248),
 				Collections: []sidebar.Collection{{ID: "inbox", Label: "Inbox", Count: 12}},
 			}, nil)
 		},

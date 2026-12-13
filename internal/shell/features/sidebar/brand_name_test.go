@@ -80,7 +80,7 @@ func TestBrandRowKeepsTheActionClusterInsideTheRow(t *testing.T) {
 		for _, width := range []int{182, 200, 216, 248, 300} {
 			model := testModel()
 			model.ShowAI = ai
-			model.Width = float32(width)
+			model.Width = FixedWidth(float32(width))
 			model.VaultName = "muse-lab-brand-fold-20261205"
 			model.Labels = testModel().Labels
 			tt := ui.NewTesterWith(func() {
@@ -134,7 +134,7 @@ func TestBrandRowKeepsItsContentInsideItsOwnBand(t *testing.T) {
 		for _, width := range []float32{182, 216, 248, 300} {
 			model := testModel()
 			model.ShowAI = ai
-			model.Width = width
+			model.Width = FixedWidth(width)
 			var rects brandRects
 			tt := ui.NewTesterWith(func() {
 				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {

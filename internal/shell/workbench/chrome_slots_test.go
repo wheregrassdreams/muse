@@ -9,16 +9,14 @@ import (
 )
 
 func TestRenderChromeSlotsReceivesBandGeometry(t *testing.T) {
-	open := true
 	var got layout.Output
 	called := false
 	host := NewWorkbenchHost(Composition{
+		Sidebar: testSidebar(true, 268),
 		Frame: func() Frame {
 			return Frame{
-				Page:       PageSurface{Kind: PageEditor},
-				PanelOpen:  open,
-				PanelWidth: 268,
-				Surface:    SurfaceFiles,
+				Page:    PageSurface{Kind: PageEditor},
+				Surface: SurfaceFiles,
 			}
 		},
 		RenderChromeSlots: func(g layout.Output) { called = true; got = g },

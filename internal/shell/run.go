@@ -128,7 +128,7 @@ func (a *App) startupFromEnvironment() {
 		a.configureActiveNote(0)
 	}
 	if os.Getenv("TARN_PANEL_CLOSED") == "1" {
-		a.panelState.panelOpen, a.panelState.panelW = false, 0
+		a.setPanelOpen(false)
 	}
 	if os.Getenv("TARN_TABS_OUTSIDE") == "1" {
 		a.panelState.tabsInside = false
@@ -199,7 +199,7 @@ func (a *App) startupFromEnvironment() {
 	case "ai":
 		a.togglePanel(shellui.SurfaceAgent)
 	case "closed":
-		a.panelState.panelOpen, a.panelState.panelW = false, 0
+		a.setPanelOpen(false)
 	}
 	a.invalidate()
 }

@@ -27,7 +27,7 @@ func sidebarSpringApp(t *testing.T) (*App, string, *ui.Tester) {
 		}
 	}
 	a := newFileTreeTestApp(t, root)
-	tt := ui.NewTester(a.renderSidebar, 400, 800)
+	tt := ui.NewTester(func() { a.renderSidebar(nil) }, 400, 800)
 	tt.Frame()
 	return a, root, tt
 }

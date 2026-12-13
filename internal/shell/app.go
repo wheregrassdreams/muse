@@ -57,6 +57,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/shell/features/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/vaulthome"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/viewer"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
 	"github.com/wheregrassdreams/tarn/internal/shell/tabsstate"
 	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	commands "github.com/wheregrassdreams/tarn/internal/ui/commands"
@@ -339,11 +340,8 @@ func NewWithDependencies(deps Dependencies) *App {
 		sidebar:       sidebarState{scroll: ui.NewScrollState()},
 		panelState: panelState{
 			panel:        shellui.SurfaceFiles,
-			panelOpen:    true,
 			flat:         false,
 			tabsInside:   true,
-			panelWidth:   panelWidthCeiling,
-			panelW:       156,
 			themeApplied: -1,
 		},
 		home:            homeState{visible: true, cards: make(map[homeCardKey]vaulthome.Card), scroll: ui.NewScrollState()},
@@ -696,7 +694,11 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 			a.home.visible = true
 			// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 			a.storage.directoryCatalog.Invalidate()
-			a.panelState.panel, a.panelState.panelOpen = shellui.SurfaceFiles, true
+			a.panelState.panel = shellui.SurfaceFiles
+			if h := a.sidebarHost(nil); h != nil {
+				h.SetSurface(sidebarhost.Leading, shellui.SurfaceFiles)
+				h.SetOpen(sidebarhost.Leading, true)
+			}
 		},
 		Persist: a.workspaceRestorer.Persist,
 	})
@@ -860,7 +862,7 @@ func (a *App) editorOptionsFor(path, source string) editorui.Options {
 		ResolveWikiEmbed:            a.resolveWikiEmbed,
 		ResolveWikiLink:             a.resolveWikiLinkStyle,
 		OnImagePreview:              a.openImagePreview,
-		OutlineInSidebar:            func() bool { return a.panelState.panelOpen && a.panelState.panel == shellui.SurfaceOutline },
+		OutlineInSidebar:            func() bool { return a.panelOpen() && a.panelState.panel == shellui.SurfaceOutline },
 		OpenOutlineInSidebar:        func() { a.selectPanel(shellui.SurfaceOutline) },
 		OnDiagramPreview:            a.openMermaidPreview,
 		OnTablePreview:              a.openTablePreview,
@@ -1106,19 +1108,19 @@ func (a *App) openWorkspaceSearch() {
 
 // selectPanel brings one module forward. Selecting the module already on
 // screen is a view switch, not a collapse: the rail icons and the sidebar's
-// module rows never hide the panel they just selected.
+// module rows never hide the panel they just selected. The window's host owns
+// open/width; the app only names the surface and asks for it.
 func (a *App) selectPanel(surface shellui.Surface) {
 	if a == nil {
 		return
 	}
-	if a.panelState.panelOpen && a.panelState.panel == surface {
+	if a.panelState.panel == surface && a.panelOpen() {
 		return
 	}
-	a.panelState.panel, a.panelState.panelOpen = surface, true
-	if a.panelState.panelWidth <= 0 {
-		a.panelState.panelWidth = 156
+	a.panelState.panel = surface
+	if host := a.sidebarHost(nil); host != nil {
+		host.SelectPanel(surface)
 	}
-	a.panelState.panelW = a.panelState.panelWidth
 	a.invalidate()
 }
 
@@ -1128,15 +1130,28 @@ func (a *App) togglePanel(surface shellui.Surface) {
 	if a == nil {
 		return
 	}
-	if a.panelState.panelOpen && a.panelState.panel == surface {
-		a.panelState.panelOpen = false
-		a.panelState.panelW = 0
-	} else {
-		a.panelState.panel, a.panelState.panelOpen = surface, true
-		if a.panelState.panelWidth <= 0 {
-			a.panelState.panelWidth = 156
+	host := a.sidebarHost(nil)
+	if a.panelOpen() && a.panelState.panel == surface {
+		if host != nil {
+			host.TogglePanel()
 		}
-		a.panelState.panelW = a.panelState.panelWidth
+	} else {
+		a.panelState.panel = surface
+		if host != nil {
+			host.SelectPanel(surface)
+		}
+	}
+	a.invalidate()
+}
+
+// setPanelOpen folds or opens the primary window's sidebar, for the startup
+// environment and tests. The window's host is the one state.
+func (a *App) setPanelOpen(open bool) {
+	if a == nil {
+		return
+	}
+	if host := a.sidebarHost(nil); host != nil {
+		host.SetOpen(sidebarhost.Leading, open)
 	}
 	a.invalidate()
 }

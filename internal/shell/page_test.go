@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/application/library"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
 	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
@@ -1261,7 +1262,7 @@ func TestThePageColumnKeepsTheChromeOnOneLine(t *testing.T) {
 	})
 	// One panel width for every frame here, so the only x difference is the
 	// page's own inset.
-	a.panelState.panelWidth, a.panelState.panelW, a.panelState.panelFitted = 268, 268, true
+	a.sidebarHost(nil).SetWidth(sidebarhost.Leading, 268)
 	tt := ui.NewTesterWith(a.View, 1400, 900, ui.TesterOptions{
 		Preferences: ui.Preferences{ReduceMotion: true},
 	})
@@ -1304,7 +1305,7 @@ func TestThePageColumnKeepsTheChromeOnOneLine(t *testing.T) {
 	// same panel width: it inherits the card's column instead of the home
 	// canvas's plus a correction.
 	blank := pageSurfaceState(t, "no-vault")
-	blank.panelState.panelWidth, blank.panelState.panelW, blank.panelState.panelFitted = 268, 268, true
+	blank.sidebarHost(nil).SetWidth(sidebarhost.Leading, 268)
 	pageSurfaceRender(t, blank, true)
 	if blank.panelState.paneRect.X != cardPane.X {
 		t.Fatalf("no-vault page x = %.1f, note page x = %.1f; both are editor pages and must share the column",

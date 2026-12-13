@@ -99,10 +99,11 @@ type ViewModel struct {
 	// draws its own label as the field.
 	Rename *RenameEdit
 	Labels Labels
-	// Width is the panel's own width. The brand row derives its name's room
-	// from it: the panel less the sidebar's edge padding, the badge, the
-	// chevron and the action cluster, with the gap between them reserved.
-	Width float32
+	// Width is the panel's animated frame width as a reader, not a target
+	// captured at build: a retained view reads the reveal the frame draws, so
+	// a slide costs bindings rather than a rebuild. Use FixedWidth in a test,
+	// or where there is no host.
+	Width ui.Reader[float32]
 	// ScrollEdge softens the rows as they scroll under the brand row.
 	ScrollEdge bool
 	// Scroll keeps the rows' place.
@@ -671,7 +672,7 @@ func brandRow(model ViewModel, labels Labels, rename *RenameEdit, dispatch func(
 	// costs.
 	label := vaultLabel(model)
 	textWidth := c.ShapeText(label, s.Of(s.FontSize(brandTypeSize), s.FontWeight(500)), 0).Width
-	layout := brandNameAt(brandRowWidth(model.Width), brandActionWidth(model.ShowAI), textWidth)
+	layout := brandNameAt(brandRowWidth(modelWidth(model)), brandActionWidth(model.ShowAI), textWidth)
 	rects.nameShown = layout.Shown
 	// The row clips to its own box. Its height is 44 and its content 28, and
 	// no future change to either may paint over the rows below; the
@@ -812,6 +813,25 @@ func vaultRenameField(rename *RenameEdit, textWidth, maxWidth float32, dark bool
 // means no extra padding.
 func brandSearchPad() float32 {
 	return max(brandSearchGap-brandGap, 0)
+}
+
+// FixedWidth is a width that does not move. A component test and a caller
+// with no host use it; the shell passes the host's animated reveal.
+func FixedWidth(w float32) ui.Reader[float32] { return fixedWidth(w) }
+
+type fixedWidth float32
+
+func (w fixedWidth) Get() float32  { return float32(w) }
+func (w fixedWidth) Peek() float32 { return float32(w) }
+
+// modelWidth is the panel width to lay the brand row out with. It is a Peek:
+// the brand's room is decided once, at build, and must not make the sidebar
+// rebuild on every frame of a reveal.
+func modelWidth(model ViewModel) float32 {
+	if model.Width == nil {
+		return 268
+	}
+	return model.Width.Peek()
 }
 
 func brandRowWidth(panelWidth float32) float32 {

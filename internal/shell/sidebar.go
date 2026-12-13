@@ -10,6 +10,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/shell/features/linkpreview"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/vaulthome"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
 	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
@@ -22,18 +23,28 @@ import (
 
 // renderSidebar projects the collection model and the vault's tree onto the
 // redesigned sidebar.
-func (a *App) renderSidebar() {
+func (a *App) renderSidebar(session *windowSession) {
 	if a == nil || a.sidebarRev == nil {
-		a.renderSidebarNow()
+		a.renderSidebarNow(session)
 		return
 	}
 	ui.Dynamic(func() {
 		a.sidebarRev.Get()
-		a.renderSidebarNow()
+		a.renderSidebarNow(session)
 	})
 }
 
-func (a *App) renderSidebarNow() {
+// sidebarWidth is the leading sidebar's animated frame width as a reader. The
+// feature lays its brand row out from it; a reveal follows it through a
+// binding, not a rebuild.
+func (a *App) sidebarWidth(session *windowSession) ui.Reader[float32] {
+	if h := a.sidebarHost(session); h != nil {
+		return h.Width(sidebarhost.Leading)
+	}
+	return sidebar.FixedWidth(268)
+}
+
+func (a *App) renderSidebarNow(session *windowSession) {
 	c := ui.Current()
 	if a == nil || c == nil {
 		return
@@ -50,7 +61,7 @@ func (a *App) renderSidebarNow() {
 		VaultName:  vaultName,
 		VaultPath:  vaultPath,
 		ShowAI:     a.features.settings != nil && a.features.settings.Runtime().AIEnabled,
-		Width:      a.panelState.panelWidth,
+		Width:      a.sidebarWidth(session),
 		Labels:     sidebar.DefaultLabels(),
 		ScrollEdge: a.headerFadeEnabled(), Scroll: a.sidebar.scroll,
 		ScrollIndicator:  &a.sidebar.scrollIndicator,

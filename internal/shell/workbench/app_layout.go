@@ -10,7 +10,9 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/wheregrassdreams/tarn/internal/shell/contract"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/chrome"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"github.com/wheregrassdreams/tarn/internal/ui/widgets/grip"
@@ -218,13 +220,6 @@ type PageSurface struct {
 }
 
 type Frame struct {
-	PanelOpen      bool
-	PanelWidth     float32
-	PanelMinWidth  float32
-	PanelMaxWidth  float32
-	PanelFoldAt    float32
-	PanelOpenAt    float32
-	PanelResizeTop float32
 	// Page is the one value the chrome and the content share. See PageSurface:
 	// the shell must not derive a canvas kind of its own.
 	Page PageSurface
@@ -253,8 +248,7 @@ type Frame struct {
 	InspectorToggleIcon      *ui.SVG
 	// InspectorWidth is the sheet card's own width, the properties feature's
 	// SheetWidth. The shell composes the sheet's whole animated span from it
-	// (the seam's half and the window's inset around the card), the way
-	// PanelWidth is the sidebar's width and not the panel's whole column.
+	// (the seam's half and the window's inset around the card).
 	InspectorWidth float32
 	ThemeMode      uint8
 	AccentID       string
@@ -282,7 +276,6 @@ type ActionKind uint8
 const (
 	PanelGeometryChanged ActionKind = iota + 1
 	SelectSurface
-	TogglePanel
 	OpenSettings
 	ToggleInspector
 )
@@ -314,9 +307,11 @@ type LayoutPorts struct {
 	// RenderChromeSlots receives the title-band geometry for this frame.
 	// App passes brand/toggle slots; nil leaves the existing band untouched.
 	RenderChromeSlots func(layout.Output)
-	PanelWidth        func(float32)
-	ObserveInput      func(ui.InputEvent)
-	Dispatch          func(Action)
+	// Sidebar configures the window's one sidebar host. Its OnChange is set
+	// here, so a completed gesture reaches Dispatch exactly once.
+	Sidebar      sidebarhost.Config
+	ObserveInput func(ui.InputEvent)
+	Dispatch     func(Action)
 }
 
 type Layout struct {
@@ -329,65 +324,60 @@ type Layout struct {
 	canvas     *ui.Element
 	homeCanvas *ui.Element
 	ports      LayoutPorts
+	// sidebar owns this window's open/width/reveal/surface and the divider
+	// drag. The layout only computes rects from the widths it reports.
+	sidebar *sidebarhost.Host
 	// motion holds the animated values the frame keeps between builds (1.0
-	// animates values, not elements): the sidebar's reveal width, the
-	// inspector sheet's width and the resize grip's own size and ink.
-	motion            *layoutMotion
-	dragging          bool
-	dragWidth         float32
-	dragX             float32
-	awaitingFinalEdge bool
-	panelPrevTarget   float32
-	panelPrevOpen     bool
-	panelOpenKnown    bool
-	panelTransition   bool
-	panelDirect       bool
-	dragOpen          bool
-	themeMode         uint8
-	accentID          string
-	themeReady        bool
+	// animates values, not elements): the inspector sheet's width is the one
+	// value the layout still animates of its own.
+	motion     *layoutMotion
+	themeMode  uint8
+	accentID   string
+	themeReady bool
 }
 
 // layoutMotion is the state a retained workbench animates instead of keying
 // animations on elements. The values are made once, in the window's first
 // view, and retargeted as the frame's state says.
 type layoutMotion struct {
-	panel *ui.Animated
 	sheet *ui.Animated
-	// grip is the resize handle's hover and held look: the capsule's size and
-	// ink follow them frame by frame during a drag. The sizes are animated
-	// values so a hold springs the capsule open while a hover lands at once,
-	// as the pre-1.0 element-keyed animation did.
-	gripHover *ui.Signal[bool]
-	gripHeld  *ui.Signal[bool]
-	gripW     *ui.Animated
-	gripH     *ui.Animated
 }
 
 func NewLayout(ports LayoutPorts) *Layout {
-	return &Layout{ports: ports, canvas: &ui.Element{}, homeCanvas: &ui.Element{}}
+	cfg := ports.Sidebar
+	if cfg.Leading == (sidebarhost.Limits{}) && cfg.Trailing == (sidebarhost.Limits{}) &&
+		cfg.Default == (sidebarhost.Persisted{}) {
+		// A layout that configures no sidebar has no panel: the application
+		// always passes its window's config, and a bare Layout is the frame
+		// without features (the canvas, the band, the inspector).
+		cfg.Default = sidebarhost.Persisted{Open: false, Width: 248}
+	}
+	notify := cfg.OnChange
+	cfg.OnChange = func(side sidebarhost.Side, state sidebarhost.State) {
+		if notify != nil {
+			notify(side, state)
+		}
+		if side != sidebarhost.Leading || ports.Dispatch == nil {
+			return
+		}
+		// One change per gesture: the drag's moves never reach here.
+		ports.Dispatch(Action{
+			Kind: PanelGeometryChanged, PanelOpen: state.Open, PanelWidth: state.Width,
+		})
+	}
+	l := &Layout{ports: ports, canvas: &ui.Element{}, homeCanvas: &ui.Element{}}
+	l.sidebar = sidebarhost.New(cfg)
+	return l
 }
 
 // ensureMotion makes the animated values on the first view of the window and
 // returns the same ones on every later build: 1.0 makes an animated value
 // once, not on each element.
-func (l *Layout) ensureMotion(panelTarget, sheetTarget float32) *layoutMotion {
+func (l *Layout) ensureMotion(sheetTarget float32) *layoutMotion {
 	if l.motion == nil {
 		l.motion = &layoutMotion{
-			panel:     ui.NewAnimated(panelTarget, ui.Animation{Duration: 180 * time.Millisecond, Ease: ui.EaseOut}),
-			sheet:     ui.NewAnimated(sheetTarget, ui.Animation{Duration: 180 * time.Millisecond, Ease: ui.EaseOut}),
-			gripHover: ui.NewSignal(false),
-			gripHeld:  ui.NewSignal(false),
-			gripW:     ui.NewAnimated(gripRestWidth, gripSpring),
-			gripH:     ui.NewAnimated(gripRestHeight, gripSpring),
+			sheet: ui.NewAnimated(sheetTarget, ui.Animation{Duration: 180 * time.Millisecond, Ease: ui.EaseOut}),
 		}
-		// A transition ends when the reveal comes to rest: watching the
-		// animated value is what a per-frame Settled poll used to do.
-		ui.Watch(l.motion.panel.Settled, func(rest, _ bool) {
-			if rest {
-				l.panelTransition = false
-			}
-		})
 	}
 	return l.motion
 }
@@ -439,36 +429,41 @@ func (l *Layout) Render() {
 			c.After(remaining, func() { c.Root().Repaint() })
 		}
 	}
-	// The pane is read before the canvas is built: its committed bounds are
-	// the previous frame's, so a fresh window falls back to the frame's own
-	// geometry instead of handing the canvas the window's rect.
-	pane := l.contentPane(frame)
+	// The sidebar fits the window on the first build and creates its animated
+	// reveal there: NewAnimated belongs to the window whose view is running,
+	// so this is the one place that may make it. Everything below reads the
+	// host's widths; nothing keeps a second target of its own.
+	windowW := c.Size().Get().Width
+	l.sidebar.Fit(windowW)
+	out := l.chromeLayout(frame)
+	// The canvas keeps the committed pane once it has one: that rect carries
+	// the card's seams. A fresh window falls back to the pane layout.Output
+	// computes from the same reveal, never to the window's own rect.
+	pane := l.contentPane(frame, out)
 	// The frame's rim geometry is read once per frame: every band and inset
 	// below takes its distance from this value, so a change to the correction
 	// or the band height moves all of them together.
 	band := chrome.Window()
-	// The toggle rides the panel's animated width, so the width the panel
-	// reports this frame has to outlive the row that draws it. The sheet's
-	// animated width is the same kind of value read the other way round: the
-	// canvas's trailing insets and the title band's reserve need it before the
-	// canvas builds, though the surface order puts the sheet itself last (see
-	// inspectorSheet). 1.0 animates the values themselves, so they are made
-	// once and retargeted here.
+	// The sheet's animated width is read the other way round: the canvas's
+	// trailing insets and the title band's reserve need it before the canvas
+	// builds, though the surface order puts the sheet itself last (see
+	// inspectorSheet). 1.0 animates the value itself, so it is made once and
+	// retargeted here.
 	inspectorOpen := l.ports.InspectorOpen != nil && l.ports.InspectorOpen()
-	panelGoal := panelTarget(frame)
 	sheetGoal, sheetSpan := l.sheetTarget(frame, band, inspectorOpen)
-	motion := l.ensureMotion(panelGoal, sheetGoal)
-	var panelWidth, sheetWidth float32
+	motion := l.ensureMotion(sheetGoal)
+	reveal := l.sidebar.State(sidebarhost.Leading).Reveal
+	var sheetWidth float32
 	row.Children(func() {
-		panelWidth = l.renderPanel(frame, motion)
+		l.renderSidebar(frame, out)
 		sheetWidth = l.inspectorSheet(motion, sheetGoal)
-		l.renderCanvas(frame, panelWidth, pane, inspectorProgress(sheetWidth, sheetSpan), band, sheetWidth, sheetSpan)
+		l.renderCanvas(frame, reveal, pane, inspectorProgress(sheetWidth, sheetSpan), band, sheetWidth, sheetSpan)
 	})
 	if l.ports.RenderChromeSlots != nil {
-		l.ports.RenderChromeSlots(l.chromeLayout(frame, motion))
+		l.ports.RenderChromeSlots(out)
 	}
 	if l.ports.RenderChromeSlots == nil {
-		l.renderPanelToggle(frame, motion, band)
+		l.renderPanelToggle(frame, band)
 	}
 	l.renderInspectorToggleAtTitleBand(frame, band)
 	if l.ports.RenderOverlays != nil {
@@ -502,45 +497,56 @@ func (l *Layout) currentFrame() Frame {
 	return l.ports.Frame()
 }
 
-// panelTarget is where the sidebar's reveal width heads this build: folded at
-// zero, or the configured width (268 when the frame carries none).
-func panelTarget(frame Frame) float32 {
-	return panelTargetFor(frame.PanelOpen, frame.PanelWidth)
-}
-
-// panelTargetFor is the width the reveal heads for a given open state: the
-// toggle uses it to start the motion as it dispatches, without waiting for the
-// next build.
-func panelTargetFor(open bool, width float32) float32 {
-	if !open {
-		return 0
-	}
-	if width <= 0 {
-		width = 268
-	}
-	return width
-}
-
-// revealPanel starts the sidebar's motion toward target now. A retained view
-// does not rebuild on the action, so the control that dispatches it also moves
-// the animated value.
-func (l *Layout) revealPanel(target float32) {
-	if l.motion == nil {
+// TogglePanel flips this window's leading sidebar, starting its reveal from
+// where it is now. The host owns the state; the application only persists the
+// change it reports.
+func (l *Layout) TogglePanel() {
+	if l == nil || l.sidebar == nil {
 		return
 	}
-	l.panelTransition = true
-	l.panelDirect = false
-	l.motion.panel.Animate(target, panelRevealAnimation)
+	l.sidebar.Toggle(sidebarhost.Leading)
+}
+
+// SidebarHost is the window's sidebar model, for the application's chrome
+// slots and for tests that ask it for a state instead of a frame's copy.
+func (l *Layout) SidebarHost() *sidebarhost.Host {
+	if l == nil {
+		return nil
+	}
+	return l.sidebar
+}
+
+// renderSidebar draws the leading sidebar through the host: the host owns the
+// animated width and the divider, the workbench supplies the background the
+// sidebar sits on and the surface renderer the frame chose.
+func (l *Layout) renderSidebar(frame Frame, out layout.Output) {
+	if l.sidebar == nil {
+		return
+	}
+	background := appearance.Canvas(currentTheme().Dark)
+	if frame.WindowBlur {
+		background = style.Transparent
+	}
+	l.sidebar.Render(sidebarhost.Leading, out, func(contract.Frame) {
+		ui.Column().Style(
+			style.Width(style.Fill), style.Height(style.Fill), style.Background(background),
+		).Children(func() {
+			if l.ports.RenderPanel != nil {
+				l.ports.RenderPanel(frame.Surface)
+			}
+		})
+	})
 }
 
 // revealInspector starts the sheet's motion toward what InspectorOpen now
-// reports, for the same reason revealPanel exists.
+// reports. A retained view does not rebuild on the action, so the control that
+// dispatches it also moves the animated value.
 func (l *Layout) revealInspector() {
 	if l.motion == nil || l.ports.InspectorOpen == nil {
 		return
 	}
 	target, _ := l.sheetTarget(l.currentFrame(), chrome.Window(), l.ports.InspectorOpen())
-	l.motion.sheet.Animate(target, panelRevealAnimation)
+	l.motion.sheet.Animate(target, sheetRevealAnimation)
 }
 
 // sheetTarget is where the inspector sheet's width heads, plus the span that
@@ -549,7 +555,7 @@ func (l *Layout) revealInspector() {
 func (l *Layout) sheetTarget(frame Frame, band chrome.Frame, open bool) (target, span float32) {
 	card := frame.InspectorWidth
 	if card <= 0 {
-		// The frame carries the card's width the way it carries the panel's;
+		// The frame carries the card's width the way it carried the panel's;
 		// a fixture that leaves it out stands in for the properties feature's
 		// shipped sheet.
 		card = 340
@@ -561,69 +567,9 @@ func (l *Layout) sheetTarget(frame Frame, band chrome.Frame, open bool) (target,
 	return target, span
 }
 
-// panelRevealAnimation is the panel's and the sheet's one motion: a 180 ms
-// ease-out, or none when a drag has already put the width where it belongs.
-var panelRevealAnimation = ui.Animation{Duration: 180 * time.Millisecond, Ease: ui.EaseOut}
-
-func (l *Layout) renderPanel(frame Frame, motion *layoutMotion) float32 {
-	width := frame.PanelWidth
-	if width <= 0 {
-		width = 268
-	}
-	target := panelTarget(frame)
-	if l.panelOpenKnown && l.panelPrevOpen != frame.PanelOpen {
-		l.panelTransition = true
-		l.panelDirect = false
-	}
-	anim := panelRevealAnimation
-	if !l.panelTransition && frame.PanelOpen && l.panelPrevTarget > 0.5 && l.panelPrevTarget != target {
-		anim.Duration = 0
-	}
-	if l.panelDirect && !l.panelTransition {
-		motion.panel.Jump(target)
-	} else {
-		motion.panel.Animate(target, anim)
-	}
-	if l.panelDirect && !l.dragging {
-		l.panelDirect = false
-	}
-	l.panelPrevTarget, l.panelPrevOpen, l.panelOpenKnown = target, frame.PanelOpen, true
-	visible := motion.panel.Peek()
-	if l.ports.PanelWidth != nil {
-		l.ports.PanelWidth(visible)
-	}
-	panelBackground := appearance.Canvas(currentTheme().Dark)
-	if frame.WindowBlur {
-		panelBackground = style.Transparent
-	}
-	// The reveal width is the animated value's, read frame by frame while it
-	// moves: 1.0 binds the style, so nothing here rebuilds the panel.
-	panel := ui.Column().Key("shell-context-panel").Style(
-		style.NoShrink(true), style.Height(style.Fill), style.Overflow(style.Clip),
-		style.Width(func() style.Length { return style.Px(motion.panel.Get()) }),
-		style.Background(panelBackground),
-	)
-	panel.Children(func() {
-		ui.Show(func() bool { return motion.panel.Get() > 0.5 }, func() {
-			reveal := positive(width, 1)
-			ui.Column().Style(
-				style.Width(width), style.Height(style.Fill),
-				style.Opacity(func() float32 { return min(motion.panel.Get()/reveal, 1) }),
-			).Children(func() {
-				if l.ports.RenderPanel != nil {
-					l.ports.RenderPanel(frame.Surface)
-				}
-			})
-			// A flat editor fills the canvas, so the grip would sit on its paper;
-			// the overview is flush too but keeps the card layout's grip at the
-			// sidebar's edge, where it is the only resize affordance.
-			if !frame.Page.Flat || frame.Page.Kind == PageHome {
-				l.resizeHandle(frame, width-12)
-			}
-		})
-	})
-	return visible
-}
+// sheetRevealAnimation is the inspector sheet's motion: the sidebar host's one
+// token, so the two panels cannot drift into different curves.
+var sheetRevealAnimation = sidebarhost.DefaultMotion
 
 // HeaderInset is how far the content's header moves right while the panel is
 // folded away, so its controls clear the window's traffic lights: none when
@@ -642,20 +588,20 @@ func panelProgress(panelWidth, full float32) float32 {
 // panelToggleX interpolates the toggle between its folded dock and its open
 // column with the panel's own animated progress. Both endpoints are x
 // positions, so expanding and collapsing travel the same path; nothing here
-// reads PanelOpen to choose a state.
+// reads the open flag to choose a state.
 func panelToggleX(panelWidth, full, dock float32) float32 {
 	open := positive(full, 156) - panelToggleInset() - panelToggleSize
 	return dock + (open-dock)*panelProgress(panelWidth, full)
 }
 
 // inspectorSheet advances the right sheet's open/close motion and reports the
-// width the sheet occupies this build. The motion is the left panel's own
-// (renderPanel): one 180 ms ease-out, so retargeting mid-flight continues from
-// where the width is and a desktop asking for less motion lands on the target
-// at once. 1.0 animates the value itself (layoutMotion): the sheet's column
-// reads it and the canvas's trailing insets read it before the sheet builds.
+// width the sheet occupies this build. The motion is the sidebar host's token,
+// so retargeting mid-flight continues from where the width is and a desktop
+// asking for less motion lands on the target at once. 1.0 animates the value
+// itself (layoutMotion): the sheet's column reads it and the canvas's trailing
+// insets read it before the sheet builds.
 func (l *Layout) inspectorSheet(motion *layoutMotion, target float32) float32 {
-	motion.sheet.Animate(target, panelRevealAnimation)
+	motion.sheet.Animate(target, sheetRevealAnimation)
 	return motion.sheet.Peek()
 }
 
@@ -669,9 +615,9 @@ func inspectorProgress(sheetWidth, full float32) float32 {
 // contentPane is the rect the canvas content occupies this frame, in window
 // coordinates: x starts after the sidebar, never at the window's edge while the
 // panel is open. The bound column carries the real insets (the card's inset and
-// border, the tab band); until it has been laid out once, the frame's own
-// geometry stands in for it — still the pane, never the whole window.
-func (l *Layout) contentPane(frame Frame) ui.Rect {
+// border, the tab band); until it has been laid out once, layout.Output's pane
+// — computed from the same reveal — stands in for it, never the window.
+func (l *Layout) contentPane(frame Frame, out layout.Output) ui.Rect {
 	c := ui.Current()
 	width, height := float32(0), float32(0)
 	if c != nil {
@@ -692,13 +638,10 @@ func (l *Layout) contentPane(frame Frame) ui.Rect {
 	if pane.W > 0 && pane.H > 0 {
 		return pane
 	}
-	left := float32(0)
-	if frame.PanelOpen {
-		left = frame.PanelWidth
-		if left <= 0 {
-			left = 268
-		}
-	}
+	// The fallback is layout.Output's pane, computed from the host's reveal:
+	// the frame's target is never used to place content, so a first frame
+	// during a reveal cannot hand the canvas the wrong column.
+	left := out.PaneArea.X
 	if width <= 0 {
 		width = 800
 	}
@@ -828,7 +771,7 @@ func (l *Layout) renderCanvas(frame Frame, panelWidth float32, pane ui.Rect, she
 	// traffic lights; once it is open the sidebar itself owns that space.
 	// Follow the panel's animated width instead of its target boolean so the
 	// tab strip slides with the sidebar rather than jumping when it closes.
-	trafficInset := HeaderInset(panelWidth, frame.PanelWidth)
+	trafficInset := HeaderInset(panelWidth, l.sidebar.State(sidebarhost.Leading).Width)
 	// The strip's trailing air is the window's right edge: the caption
 	// buttons' margin that MyGo reports through TitleBar (macOS has none; its
 	// lights are on the left, handled by HeaderInset), plus the title-band
@@ -935,7 +878,6 @@ func (l *Layout) renderFlatCanvas(s canvasScaffold) {
 						})
 						ui.Column().Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0)).Ref(l.canvas).Children(func() {
 							l.ports.RenderCanvas(pane, frame.Page)
-							l.resizeHandle(frame, 0)
 						})
 					})
 				})
@@ -962,7 +904,6 @@ func (l *Layout) renderFlatCanvas(s canvasScaffold) {
 				})
 				ui.Column().Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0)).Ref(l.canvas).Children(func() {
 					l.ports.RenderCanvas(pane, frame.Page)
-					l.resizeHandle(frame, 0)
 				})
 			})
 		})
@@ -1097,7 +1038,7 @@ func (l *Layout) renderInspector(frame Frame, band chrome.Frame, sheetWidth, ful
 	})
 }
 
-func (l *Layout) renderPanelToggle(frame Frame, motion *layoutMotion, band chrome.Frame) {
+func (l *Layout) renderPanelToggle(frame Frame, band chrome.Frame) {
 	icon, label := frame.PanelToggleIcon, frame.PanelToggleLabel
 	if label == "" || icon == nil {
 		return
@@ -1106,9 +1047,9 @@ func (l *Layout) renderPanelToggle(frame Frame, motion *layoutMotion, band chrom
 	if tooltip == "" {
 		tooltip = label
 	}
-	// The x is a function of the sidebar's own trailing edge and the panel's
-	// animated width, not a second animation or a branch on PanelOpen: both
-	// directions travel the same path.
+	// The x is a function of the sidebar's own trailing edge and the host's
+	// animated reveal, not a second animation or a branch on the open flag:
+	// both directions travel the same path.
 	// Keep the panel toggle on the titlebar centre line in every canvas mode.
 	// It used to sit at 18 in card/home and at 9 in flat, so the icon shifted
 	// down whenever the home overview or a card was shown.
@@ -1117,18 +1058,17 @@ func (l *Layout) renderPanelToggle(frame Frame, motion *layoutMotion, band chrom
 	// the 2..46 band, its centre still 24.
 	top := band.CentreTop(panelToggleSize)
 	panelToggleButton("shell-panel-toggle", label, tooltip, icon, func() {
-		live := l.currentFrame()
-		l.revealPanel(panelTargetFor(!live.PanelOpen, live.PanelWidth))
-		if l.ports.Dispatch != nil {
-			l.ports.Dispatch(Action{Kind: TogglePanel, PanelOpen: !live.PanelOpen, PanelWidth: live.PanelWidth, Surface: live.Surface})
-		}
+		l.TogglePanel()
 	}, func(button ui.Element) {
 		// The button is the hit box and the visual box; the icon only paints in
 		// it, so the pointer target is exactly the square the user sees.
 		button.Style(
 			style.Position(style.Absolute), style.Top(top),
 			style.Left(func() float32 {
-				return panelToggleX(motion.panel.Get(), l.currentFrame().PanelWidth, collapsedPanelToggleX)
+				state := l.sidebar.State(sidebarhost.Leading)
+				// Width is read through Get so the binding follows the reveal
+				// frame by frame; State's Reveal is a Peek for layout maths.
+				return panelToggleX(l.sidebar.Width(sidebarhost.Leading).Get(), state.Width, collapsedPanelToggleX)
 			}),
 		)
 	})
@@ -1301,226 +1241,32 @@ func clamp(value, minValue, maxValue float32) float32 {
 	return min(max(value, minValue), maxValue)
 }
 
-const (
-	gripRestWidth   float32 = 2
-	gripRestHeight  float32 = 8
-	gripHoverWidth  float32 = 3
-	gripHoverHeight float32 = 40
-	gripHeldWidth   float32 = 4
-	gripHeldHeight  float32 = 56
-)
-
-// gripSpring is the hold's size motion: the capsule opens with a little bounce
-// and settles back the same way, as the pre-1.0 element-keyed animation did.
-var gripSpring = ui.Animation{Spring: ui.SpringOptions{Duration: 220 * time.Millisecond, Bounce: 0.16}}
-
-// gripSize moves the capsule to a target: landed at once for a hover, sprung
-// for a hold.
-func (l *Layout) gripSize(width, height float32, spring bool) {
-	m := l.motion
-	if m == nil {
-		return
-	}
-	if spring {
-		m.gripW.Set(width)
-		m.gripH.Set(height)
-		return
-	}
-	m.gripW.Jump(width)
-	m.gripH.Jump(height)
-}
-
-func (l *Layout) resizeHandle(frame Frame, left float32) {
-	handle := ui.Box().Key("shell-panel-resize").Style(
-		style.Position(style.Absolute), style.Left(left), style.Top(max(frame.PanelResizeTop, 0)),
-		style.Bottom(0), style.Width(12), style.Cursor(style.CursorResizeEW),
-		style.Direction(style.Vertical), style.Align(style.Center),
-	).Label("调整面板宽度")
-	m := l.motion
-	if m != nil {
-		// The grip's look follows the pointer and the press through signals:
-		// 1.0 has no Hovered, Pressed or Dragged polls left.
-		handle.OnHover(func(in bool) {
-			m.gripHover.Set(in)
-			if m.gripHeld.Peek() {
-				return
-			}
-			if in {
-				l.gripSize(gripHoverWidth, gripHoverHeight, false)
-			} else {
-				l.gripSize(gripRestWidth, gripRestHeight, false)
-			}
-		})
-	}
-	handle.OnPointer(func(ev ui.PointerEvent) { l.resizePointer(l.currentFrame(), ev) })
-	handle.Children(func() {
-		ui.Box().Style(style.Grow(0.9))
-		held := func() bool { return m != nil && m.gripHeld.Get() }
-		hovered := func() bool { return m != nil && m.gripHover.Get() }
-		// The grip's ink: held is louder than a hover, and pulling a folded
-		// panel out keeps its own opacity rather than the ramp's.
-		gripInk := func() style.Color {
-			color := style.Palette.TextMuted
-			opacity := float32(0)
-			switch {
-			case held():
-				color, opacity = style.Palette.Text, grip.Alpha(grip.Held)
-				if !l.dragOpen {
-					opacity = 0.95
-				}
-			case hovered():
-				color, opacity = style.Palette.TextMuted, grip.Alpha(grip.Hover)
-			}
-			return color.Alpha(opacity)
-		}
-		ui.Box().Key("shell-panel-grip").Label("侧栏把手").Style(
-			style.Radius(2),
-			style.Width(func() float32 {
-				if m == nil {
-					return gripRestWidth
-				}
-				return m.gripW.Get()
-			}),
-			style.Height(func() float32 {
-				if m == nil {
-					return gripRestHeight
-				}
-				return m.gripH.Get()
-			}),
-			style.Background(func() style.Color { return gripInk() }),
-		)
-		ui.Box().Style(style.Grow(1.1))
-	})
-}
-
-// resizePointer is the panel drag's state machine over the pointer's events:
-// a press begins the drag, the moves widen or fold the panel and dispatch the
-// geometry, and the release settles it. It replaced the per-frame Dragged
-// poll of the pre-1.0 API.
-func (l *Layout) resizePointer(frame Frame, ev ui.PointerEvent) {
-	m := l.motion
-	switch ev.Kind {
-	case ui.PointerPress:
-		if ev.Button != 0 {
-			return
-		}
-		if ev.Clicks == 2 {
-			if l.ports.Dispatch != nil {
-				width := frame.PanelWidth
-				if width <= 0 {
-					width = 248
-				}
-				l.ports.Dispatch(Action{Kind: PanelGeometryChanged, PanelOpen: true, PanelWidth: width, Surface: frame.Surface})
-			}
-			return
-		}
-		if m != nil {
-			m.gripHeld.Set(true)
-		}
-		l.gripSize(gripHeldWidth, gripHeldHeight, true)
-		l.dragging = true
-		l.dragWidth = 0
-		l.dragOpen = frame.PanelOpen
-		if frame.PanelOpen {
-			l.dragWidth = frame.PanelWidth
-		}
-		l.dragX = ev.Window.X
-	case ui.PointerMove:
-		if !l.dragging {
-			return
-		}
-		dx := ev.Window.X - l.dragX
-		l.dragX = ev.Window.X
-		l.panelDirect = true
-		if l.awaitingFinalEdge {
-			if ev.Window.X >= frame.PanelWidth {
-				l.awaitingFinalEdge = false
-				l.dragWidth = frame.PanelWidth
-				l.dragOpen = true
-				l.panelTransition = false
-				l.panelDirect = true
-				if m != nil {
-					m.panel.Animate(frame.PanelWidth, panelRevealAnimation)
-				}
-			}
-			return
-		}
-		l.dragWidth += dx
-		minWidth, maxWidth := frame.PanelMinWidth, frame.PanelMaxWidth
-		if minWidth <= 0 {
-			minWidth = 224
-		}
-		if maxWidth < minWidth {
-			maxWidth = 440
-		}
-		foldAt, openAt := frame.PanelFoldAt, frame.PanelOpenAt
-		if foldAt <= 0 {
-			foldAt = 120
-		}
-		if openAt <= 0 {
-			openAt = 36
-		}
-		if l.dragOpen && l.dragWidth < foldAt {
-			l.dragOpen, l.dragWidth = false, 0
-		} else if !l.dragOpen && l.dragWidth >= openAt {
-			l.dragOpen, l.awaitingFinalEdge, l.dragWidth = true, true, frame.PanelWidth
-			l.panelTransition, l.panelDirect = true, false
-		}
-		if l.dragOpen {
-			width := min(max(l.dragWidth, minWidth), maxWidth)
-			if m != nil {
-				m.panel.Jump(width)
-			}
-			if l.ports.Dispatch != nil {
-				l.ports.Dispatch(Action{Kind: PanelGeometryChanged, PanelOpen: l.dragOpen, PanelWidth: width, Surface: frame.Surface})
-			}
-		} else {
-			if m != nil {
-				m.panel.Jump(0)
-			}
-			if l.ports.Dispatch != nil {
-				l.ports.Dispatch(Action{Kind: PanelGeometryChanged, PanelOpen: false, PanelWidth: frame.PanelWidth, Surface: frame.Surface})
-			}
-		}
-	case ui.PointerRelease, ui.PointerCancel:
-		if m != nil {
-			m.gripHeld.Set(false)
-		}
-		if m != nil && m.gripHover.Peek() {
-			l.gripSize(gripHoverWidth, gripHoverHeight, false)
-		} else {
-			l.gripSize(gripRestWidth, gripRestHeight, true)
-		}
-		if l.dragging {
-			l.dragging, l.awaitingFinalEdge = false, false
-			l.dragWidth = 0
-			l.dragOpen = false
-			if !l.panelTransition {
-				l.panelDirect = false
-			}
-		}
-	}
-}
-
 // chromeLayout is the title-band geometry the framework slots use. It reads
-// the frame and the animated panel/sheet widths, so slots follow a reveal
-// without rebuilding the shell.
-func (l *Layout) chromeLayout(frame Frame, motion *layoutMotion) layout.Output {
+// the host's animated widths, so slots follow a reveal without rebuilding the
+// shell; the trailing sheet is still the inspector's own motion until its host
+// lands, so its animated width is read from there.
+func (l *Layout) chromeLayout(frame Frame) layout.Output {
 	c := ui.Current()
-	if c == nil || motion == nil {
+	if c == nil || l.sidebar == nil {
 		return layout.Output{}
 	}
 	size := c.Size().Get()
 	inspector := l.ports.InspectorOpen != nil && l.ports.InspectorOpen()
+	leading := l.sidebar.State(sidebarhost.Leading)
+	var trailingWidth float32
+	if l.motion != nil {
+		trailingWidth = max(l.motion.sheet.Peek(), 0)
+	}
 	return layout.Compute(layout.Input{
 		WindowW: size.Width, WindowH: size.Height,
 		Bar: c.TitleBar().Peek(), BandMin: appearance.ChromeBand,
-		PanelOpen: frame.PanelOpen, PanelReveal: motion.panel.Peek(),
-		LeadingSidebarWidth:  motion.panel.Peek(),
-		TrailingSidebarWidth: motion.sheet.Peek(),
+		PanelOpen: leading.Open, PanelReveal: leading.Reveal,
+		LeadingSidebarWidth:  leading.Reveal,
+		TrailingSidebarWidth: trailingWidth,
 		TabsInside:           !frame.TabsOutside,
 		TabHeight:            TabsHeight, TabGap: 8, CanvasInset: CanvasInset,
 		InspectorOpen: inspector, InspectorToggleWidth: appearance.ToggleSize,
+		DividerHit: l.sidebar.Limits(sidebarhost.Leading).DividerHit,
 	})
 }
 

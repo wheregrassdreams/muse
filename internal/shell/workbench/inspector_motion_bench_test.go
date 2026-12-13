@@ -71,10 +71,11 @@ func newInspectorMotionBench(t *testing.T, open *bool, width, height int, tabsOu
 	t.Helper()
 	b := &inspectorMotionBench{open: open, width: width, height: height}
 	b.layout = NewLayout(LayoutPorts{
+		Sidebar: testSidebar(true, 248),
 		Frame: func() Frame {
 			return Frame{
-				PanelOpen: true, PanelWidth: 248, TabsOutside: tabsOutside,
-				Background: s.RGB(0, 0, 0), InspectorWidth: 340,
+				TabsOutside: tabsOutside,
+				Background:  s.RGB(0, 0, 0), InspectorWidth: 340,
 			}
 		},
 		InspectorOpen: func() bool { return *b.open },

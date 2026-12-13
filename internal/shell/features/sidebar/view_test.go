@@ -22,7 +22,7 @@ func testModel() ViewModel {
 		AppName:   "Muse",
 		VaultName: "Notes",
 		ShowAI:    true,
-		Width:     268,
+		Width:     FixedWidth(268),
 		Collections: []Collection{
 			{ID: "inbox", Label: "Inbox", Selected: true},
 			{ID: "all", Label: "All notes"},
@@ -273,7 +273,7 @@ func TestBrandRowFoldsTheNameWhenTheGapRunsOut(t *testing.T) {
 	} {
 		model := testModel()
 		model.ShowAI = tc.ai
-		model.Width = tc.width
+		model.Width = FixedWidth(tc.width)
 		var rects brandRects
 		var texts []string
 		tt := ui.NewTesterWith(func() {
@@ -797,11 +797,11 @@ func TestTheBrandNamesTheVault(t *testing.T) {
 		out = tt.Texts()
 		return out
 	}
-	if texts := shown(ViewModel{VaultName: "atlas", AppName: "Muse", Width: 340}); !contains(texts, "atlas") || contains(texts, "Muse") {
+	if texts := shown(ViewModel{VaultName: "atlas", AppName: "Muse", Width: FixedWidth(340)}); !contains(texts, "atlas") || contains(texts, "Muse") {
 		t.Fatalf("the brand showed %q, want the vault's name", texts)
 	}
 	// With no vault open there is nothing but the application to name.
-	if texts := shown(ViewModel{AppName: "Muse", Width: 340}); !contains(texts, "Muse") {
+	if texts := shown(ViewModel{AppName: "Muse", Width: FixedWidth(340)}); !contains(texts, "Muse") {
 		t.Fatalf("the brand showed %q, want the application", texts)
 	}
 }
@@ -809,7 +809,7 @@ func TestTheBrandNamesTheVault(t *testing.T) {
 // The badge, the name and the menu are one group: set in over the row icons,
 // close to each other, so the row reads as one thing rather than three.
 func TestTheBrandIsOneGroup(t *testing.T) {
-	model := ViewModel{VaultName: "atlas", Width: 340}
+	model := ViewModel{VaultName: "atlas", Width: FixedWidth(340)}
 	var rects brandRects
 	tt := ui.NewTesterWith(func() {
 		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(0, 10)).Children(func() {
@@ -819,7 +819,7 @@ func TestTheBrandIsOneGroup(t *testing.T) {
 	tt.Frame()
 
 	if !rects.nameShown {
-		t.Fatalf("the name is hidden at %v wide", model.Width)
+		t.Fatalf("the name is hidden at %v wide", model.Width.Peek())
 	}
 	if rects.badge.W != brandBadge || rects.badge.H != brandBadge {
 		t.Fatalf("the badge is %vx%v, want %v", rects.badge.W, rects.badge.H, brandBadge)
@@ -858,7 +858,7 @@ func contains(list []string, want string) bool {
 // The badge, the name and the chevron are one control: the pointer anywhere in
 // the pill lights all of it, not just the chevron the menu hangs off.
 func TestTheWholeBrandPillLightsUp(t *testing.T) {
-	model := ViewModel{VaultName: "atlas", VaultPath: "/notes/atlas", Width: 340}
+	model := ViewModel{VaultName: "atlas", VaultPath: "/notes/atlas", Width: FixedWidth(340)}
 	var rects brandRects
 	tt := ui.NewTesterWith(func() {
 		c := ui.Current()
@@ -1446,7 +1446,7 @@ func TestSidebarEdgesLeaveTheMaterialUntouched(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		tester.Frame()
 	}
-	body := ui.Rect{W: model.Width, H: 640}
+	body := ui.Rect{W: model.Width.Peek(), H: 640}
 	if body.W <= 0 || body.H <= 0 {
 		t.Fatalf("the sidebar's scroll box was not measured: %+v", body)
 	}
@@ -1527,7 +1527,7 @@ func TestTheSidebarBandDissolvesTheLastRow(t *testing.T) {
 			}, 360, 420, ui.TesterOptions{Dark: dark})
 			tester.Frame()
 			tester.Frame()
-			body := ui.Rect{W: model.Width, H: 640}
+			body := ui.Rect{W: model.Width.Peek(), H: 640}
 			if body.H <= 0 {
 				t.Fatalf("the sidebar's scroll box was not measured: %+v", body)
 			}

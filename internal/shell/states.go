@@ -13,9 +13,10 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
-// panelState is the context panel and page-layout state: which surface the
-// sidebar shows, how wide it slides, and the pane and page the last frame
-// laid out. Grouping it keeps the App's panel bookkeeping in one place.
+// panelState is the page-layout and surface state: which surface the leading
+// sidebar shows, and the pane and page the last frame laid out. The sidebar's
+// open/width/reveal live in each window's sidebarhost, not here. Grouping the
+// rest keeps the App's layout bookkeeping in one place.
 type panelState struct {
 	// flat 是"Anytype 那种扁平"：编辑器不再是一张浮起的卡片，没有描边、
 	// 没有圆角、没有投影，和窗口同色，页面直接铺满。关掉就是现在的卡片。
@@ -33,14 +34,10 @@ type panelState struct {
 	headerFadeCache edgefade.FadeCache
 	themeApplied    int
 
-	// context panel
-	panel      shellui.Surface
-	panelOpen  bool
-	panelWidth float32
-	// panelW is the animated width the last frame drew, 0 when collapsed.
-	// The canvas reads it instead of panelOpen so it moves with the slide
-	// instead of jumping at the ends.
-	panelW float32
+	// panel is the surface the leading sidebar shows. Open/width/reveal live
+	// in the window's sidebarhost: there is deliberately no second copy here,
+	// so two windows cannot share one panel width.
+	panel shellui.Surface
 	// paneRect is the content pane the last first-window frame laid its canvas
 	// out in. The shell measures it; nothing derives a canvas from the window.
 	paneRect ui.Rect
@@ -57,20 +54,9 @@ type panelState struct {
 	editorEdgePage   ui.Rect
 	editorEdgeScroll float32
 	editorEdgeValid  bool
-	// panelFitted records that the sidebar took its opening width from the
-	// window's first frame; a later resize leaves the user's width alone.
-	panelFitted bool
 	// treeRevealedFor is the vault-relative note the sidebar tree last opened
 	// its folders for.
 	treeRevealedFor string
-	// panelPrevTarget 是上一帧的宽度目标，用来识别「开着切换模块」。
-	panelPrevTarget float32
-	// panelDrag 累计一次边缘拖动，拖动期间面板宽度逐帧跟手；
-	// panelNarrow 记录这次拖动已经越过了收起的阈值。
-	// After edge-triggered opening, resize waits for the held pointer to
-	// catch the final handle position rather than following its initial delta.
-	panelDrag   float32
-	panelNarrow bool
 }
 
 // tabsState owns the host's side of the tab strip: the preview card with the

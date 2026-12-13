@@ -156,7 +156,7 @@ func (a *E2EApp) TabOrder() []string {
 }
 
 // PanelOpen reports whether the left sidebar is open.
-func (a *E2EApp) PanelOpen() bool { return a.panelState.panelOpen }
+func (a *E2EApp) PanelOpen() bool { return a.panelOpen() }
 
 // TabCount reports how many tabs the workspace has.
 func (a *E2EApp) TabCount() int { return len(a.workspace.state.Tabs) }

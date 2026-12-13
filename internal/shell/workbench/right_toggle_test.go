@@ -17,7 +17,6 @@ func rightToggleIcon() *ui.SVG {
 
 func rightToggleFrame(placement InspectorTogglePlacement) Frame {
 	return Frame{
-		PanelOpen: true, PanelWidth: 248,
 		InspectorTogglePlacement: placement,
 		InspectorToggleLabel:     "Properties panel",
 		InspectorToggleHint:      "Show Properties",
@@ -55,6 +54,7 @@ func TestInspectorToggleIsTheLeftToggleMirrored(t *testing.T) {
 // the left toggle uses in the 44 DIP band.
 func TestInspectorToggleSitsOnTheStripTrailingEdge(t *testing.T) {
 	layout := NewLayout(LayoutPorts{
+		Sidebar:       testSidebar(true, 248),
 		Frame:         func() Frame { return rightToggleFrame(InspectorToggleTitleBand) },
 		InspectorOpen: func() bool { return false },
 	})
@@ -86,6 +86,7 @@ func TestInspectorToggleStaysPutAtThreeWidthsAndBothStates(t *testing.T) {
 	for _, width := range []int{900, 1200, 1600} {
 		open := false
 		layout := NewLayout(LayoutPorts{
+			Sidebar:       testSidebar(true, 248),
 			Frame:         func() Frame { return rightToggleFrame(InspectorToggleTitleBand) },
 			InspectorOpen: func() bool { return open },
 		})
@@ -118,6 +119,7 @@ func TestInspectorToggleOpensAndClosesTheSheet(t *testing.T) {
 	open := false
 	toggles := 0
 	layout := NewLayout(LayoutPorts{
+		Sidebar: testSidebar(true, 248),
 		Frame: func() Frame {
 			frame := rightToggleFrame(InspectorToggleTitleBand)
 			if open {
@@ -168,7 +170,8 @@ func TestTitleBandToggleReservesTheStripTrailingEdge(t *testing.T) {
 	const width = 1000
 	placement := InspectorToggleTitleBand
 	layout := NewLayout(LayoutPorts{
-		Frame: func() Frame { return rightToggleFrame(placement) },
+		Sidebar: testSidebar(true, 248),
+		Frame:   func() Frame { return rightToggleFrame(placement) },
 		RenderTabs: func() {
 			ui.Box().Style(s.Width(s.Fill), s.Height(1)).Children(func() {
 				ui.Box().Label("tabs-content-right").Style(s.Position(s.Absolute), s.Right(0), s.Top(0), s.Width(1), s.Height(1))
@@ -213,6 +216,7 @@ func TestInspectorSheetTravelsAndCarriesTheReserve(t *testing.T) {
 	const width = 1000
 	open := false
 	layout := NewLayout(LayoutPorts{
+		Sidebar:       testSidebar(true, 248),
 		Frame:         func() Frame { return rightToggleFrame(InspectorToggleTitleBand) },
 		InspectorOpen: func() bool { return open },
 		RenderCanvas:  func(ui.Rect, PageSurface) {},
@@ -301,6 +305,7 @@ func TestTheSheetStartsOnTheBandFloor(t *testing.T) {
 	frame := rightToggleFrame(InspectorTogglePageHeader)
 	frame.TabsOutside = true
 	layout := NewLayout(LayoutPorts{
+		Sidebar:       testSidebar(true, 248),
 		Frame:         func() Frame { return frame },
 		InspectorOpen: func() bool { return open },
 		RenderCanvas:  func(ui.Rect, PageSurface) {},
@@ -356,8 +361,9 @@ func TestTheSheetIsDrawnInEveryCanvasStyle(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			open := true
 			layout := NewLayout(LayoutPorts{
+				Sidebar: testSidebar(true, 248),
 				Frame: func() Frame {
-					return Frame{PanelOpen: true, PanelWidth: 248, TabsOutside: tc.outside, Page: PageSurface{Flat: tc.flat}}
+					return Frame{TabsOutside: tc.outside, Page: PageSurface{Flat: tc.flat}}
 				},
 				InspectorOpen: func() bool { return open },
 				RenderCanvas:  func(ui.Rect, PageSurface) {},

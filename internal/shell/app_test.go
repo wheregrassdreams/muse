@@ -282,8 +282,8 @@ func TestSidebarModulesInsetFromWindowEdge(t *testing.T) {
 				if r.X < 7 {
 					t.Fatalf("%q starts at x=%.1f, want it inset from the window's edge", label, r.X)
 				}
-				if right := r.X + r.W; right > a.panelState.panelWidth {
-					t.Fatalf("%q ends at x=%.1f, past the sidebar's width %.0f", label, right, a.panelState.panelWidth)
+				if right := r.X + r.W; right > a.sidebarState(nil).Width {
+					t.Fatalf("%q ends at x=%.1f, past the sidebar's width %.0f", label, right, a.sidebarState(nil).Width)
 				}
 			}
 			if _, ok := tt.Find("设置"); !ok {
@@ -309,8 +309,8 @@ func TestSidebarOpensAtAShareOfTheWindow(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			a := New()
 			ui.NewTester(a.View, float32(tc.window), 700).Frame()
-			if a.panelState.panelWidth != tc.want {
-				t.Fatalf("sidebar opens at %.0f for a %d window, want %.0f", a.panelState.panelWidth, tc.window, tc.want)
+			if got := a.sidebarState(nil).Width; got != tc.want {
+				t.Fatalf("sidebar opens at %.0f for a %d window, want %.0f", got, tc.window, tc.want)
 			}
 		})
 	}
@@ -394,7 +394,7 @@ func TestRailSelectsModulesAndHeaderCollapses(t *testing.T) {
 	a.features.settings.Dispatch(Action{Kind: AssistantEnabledChanged, Enabled: true})
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
-	if !a.panelState.panelOpen {
+	if !a.panelOpen() {
 		t.Fatal("panel should start open")
 	}
 	if err := tt.Click("AI 助手"); err != nil {
@@ -408,7 +408,7 @@ func TestRailSelectsModulesAndHeaderCollapses(t *testing.T) {
 		t.Fatalf("click AI again: %v", err)
 	}
 	tt.Frame()
-	if !a.panelState.panelOpen {
+	if !a.panelOpen() {
 		t.Fatal("clicking the active rail icon collapsed the panel")
 	}
 	// The one sidebar toggle folds the panel away.
@@ -417,7 +417,7 @@ func TestRailSelectsModulesAndHeaderCollapses(t *testing.T) {
 		t.Fatalf("collapse: %v", err)
 	}
 	tt.Frame()
-	if a.panelState.panelOpen {
+	if a.panelOpen() {
 		t.Fatal("the header icon did not collapse the panel")
 	}
 	tt.Advance(time.Second)
@@ -425,7 +425,7 @@ func TestRailSelectsModulesAndHeaderCollapses(t *testing.T) {
 		t.Fatalf("reopen through the sidebar toggle: %v", err)
 	}
 	tt.Frame()
-	if !a.panelState.panelOpen {
+	if !a.panelOpen() {
 		t.Fatal("the sidebar toggle did not reopen the panel")
 	}
 }
@@ -440,9 +440,8 @@ func TestSidebarHandleSlowDragAndReverseCatchUp(t *testing.T) {
 		t.Fatal("sidebar resize handle is missing")
 	}
 	// The panel opens at 22% of a 1200 window (264), folds below 120 DIPs and
-	// will not resize under 152. Drag to pointer positions, which the handle
-	// translates to panel widths: the handle's centre sits at width-6, so the
-	// glyph under the pointer follows the drag one-for-one.
+	// does not resize under 216. The handle's centre sits inside the sidebar's
+	// edge, so the glyph under the pointer follows the drag one-for-one.
 	x, y := edge.X+edge.W/2, edge.Y+edge.H/2
 	tt.Press(ui.Point{X: x, Y: y}, 0)
 	tt.Frame()
@@ -450,50 +449,37 @@ func TestSidebarHandleSlowDragAndReverseCatchUp(t *testing.T) {
 		tt.MoveTo(ui.Point{X: x + delta, Y: y})
 		tt.Frame()
 	}
-	if !a.panelState.panelOpen {
+	if !a.panelOpen() {
 		t.Fatal("slow drag collapsed the sidebar before crossing the fold threshold")
 	}
 	// Above the fold threshold the panel is open and already at its floor.
 	tt.MoveTo(ui.Point{X: 130, Y: y})
 	tt.Frame()
-	if !a.panelState.panelOpen || a.panelState.panelWidth != 152 {
-		t.Fatalf("drag above the fold: open=%v width=%v, want open at the 152 floor", a.panelState.panelOpen, a.panelState.panelWidth)
+	if st := a.sidebarState(nil); !st.Open || st.Width != 216 {
+		t.Fatalf("drag above the fold: open=%v width=%v, want open at the 216 floor", st.Open, st.Width)
 	}
 	// Below the fold threshold the panel folds away.
 	tt.MoveTo(ui.Point{X: 100, Y: y})
 	tt.Frame()
 	tt.Frame()
-	if a.panelState.panelOpen {
+	if a.panelOpen() {
 		t.Fatal("slow drag did not collapse the sidebar after crossing the fold threshold")
 	}
-	// Reverse before the handle: the open threshold reopens the panel at its
-	// floor, not at the pointer, so the catch-up below still has to run.
+	// Reverse past the open threshold: the panel reopens at its floor, not at
+	// the pointer, and the drag resumes from that floor one DIP for one DIP.
 	tt.MoveTo(ui.Point{X: 140, Y: y})
 	tt.Frame()
 	tt.Frame()
-	if !a.panelState.panelOpen {
-		t.Fatal("reverse drag did not reopen the sidebar")
+	st := a.sidebarState(nil)
+	if !st.Open || st.Width != 216 {
+		t.Fatalf("reverse open = %+v, want open at the 216 floor", st)
 	}
-	width := a.panelState.panelWidth
-	if width != 152 {
-		t.Fatalf("reopened width = %v, want the 152 floor rather than the pointer", width)
-	}
-	tt.MoveTo(ui.Point{X: width - 4, Y: y}) // pointer is still left of the target edge
+	tt.MoveTo(ui.Point{X: 141, Y: y})
 	tt.Frame()
-	if a.panelState.panelWidth != width {
-		t.Fatalf("handle catch-up changed width early: width=%v want=%v", a.panelState.panelWidth, width)
+	if got := a.sidebarState(nil).Width; got != 217 {
+		t.Fatalf("after the reopen the edge did not track 1:1: width=%v", got)
 	}
-	tt.MoveTo(ui.Point{X: width + 6, Y: y}) // pointer reaches the panel edge
-	tt.Frame()
-	if a.panelState.panelWidth != width {
-		t.Fatalf("catching the grip changed width: width=%v want=%v", a.panelState.panelWidth, width)
-	}
-	tt.MoveTo(ui.Point{X: width + 26, Y: y})
-	tt.Frame()
-	if a.panelState.panelWidth <= width {
-		t.Fatalf("drag did not resume resizing after catch-up: width=%v start=%v", a.panelState.panelWidth, width)
-	}
-	tt.Release(ui.Point{X: width + 26, Y: y})
+	tt.Release(ui.Point{X: 141, Y: y})
 	tt.Frame()
 }
 
@@ -839,3 +825,59 @@ const (
 	themeLight  = ThemeLight
 	themeDark   = ThemeDark
 )
+
+// TestSidebarGesturePersistsOnceAndRestoresAsDefault is the persistence half:
+// one completed drag writes the width the window settled on, and the next
+// window opens at it. A second window built beside the first keeps its own
+// live state.
+func TestSidebarGesturePersistsOnceAndRestoresAsDefault(t *testing.T) {
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
+	store := platform.NewConfigStore()
+	newApp := func() *App {
+		return NewWithDependencies(Dependencies{
+			Configuration:             store,
+			AssistantSettingsLocation: store.AssistantSettingsLocation(),
+		})
+	}
+	a := newApp()
+	other := newApp()
+	tt := ui.NewTester(a.View, 1200, 800)
+	tt.Frame()
+	start := a.sidebarState(nil).Width
+	if start != 264 {
+		t.Fatalf("opening width = %v, want the 1200 window's 264", start)
+	}
+	otherWidth := other.sidebarState(nil).Width
+	edge, ok := tt.Find("调整面板宽度")
+	if !ok {
+		t.Fatal("sidebar divider is missing")
+	}
+	x, y := edge.X+edge.W/2, edge.Y+edge.H/2
+	tt.Press(ui.Point{X: x, Y: y}, 0)
+	tt.Frame()
+	tt.MoveTo(ui.Point{X: x + 40, Y: y})
+	tt.Frame()
+	tt.Release(ui.Point{X: x + 40, Y: y})
+	tt.Frame()
+	if got := a.sidebarState(nil).Width; got != start+40 {
+		t.Fatalf("dragged width = %v, want %v", got, start+40)
+	}
+	if got := other.sidebarState(nil).Width; got != otherWidth {
+		t.Fatalf("resizing one window changed another: %v -> %v", otherWidth, got)
+	}
+	prefs, err := store.LoadPreferences()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !prefs.SidebarOpen || prefs.SidebarWidth != float64(start+40) {
+		t.Fatalf("persisted sidebar = open %v width %v, want open at %v", prefs.SidebarOpen, prefs.SidebarWidth, start+40)
+	}
+
+	// A window built after the gesture opens at the persisted width, not at
+	// the window share.
+	restored := newApp()
+	ui.NewTester(restored.View, 1200, 800).Frame()
+	if got := restored.sidebarState(nil).Width; got != start+40 {
+		t.Fatalf("restored window width = %v, want %v", got, start+40)
+	}
+}

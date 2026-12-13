@@ -199,7 +199,7 @@ func sidebarTester(a *App) *ui.Tester {
 			a.workspace.vaultSnapshot = a.workspace.vault.Snapshot()
 		}
 		pumpVaultOnFrame(a)
-		a.renderSidebar()
+		a.renderSidebar(nil)
 	}, 320, 640)
 	tt.Frame()
 	return tt
@@ -337,7 +337,7 @@ func TestDroppingATabOnTheTrashTrashesItsNote(t *testing.T) {
 		pumpVaultOnFrame(a)
 		ui.Column().Children(func() {
 			ui.Row().Style(s.Height(44), s.NoShrink(true)).Children(func() { a.renderTabsBar() })
-			a.renderSidebar()
+			a.renderSidebar(nil)
 		})
 	}, 640, 700)
 	tt.Frame()

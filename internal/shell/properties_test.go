@@ -20,7 +20,7 @@ func TestPropertiesInspectorKeepsFileSidebarAndSource(t *testing.T) {
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	tt.Frame()
-	beforePanel, beforeOpen := a.panelState.panel, a.panelState.panelOpen
+	beforePanel, beforeOpen := a.panelState.panel, a.panelOpen()
 	// The floating card reveals its header only while the pointer is over the
 	// top strip, so park it there before clicking Info.
 	if ed, ok := tt.Find("文档"); ok {
@@ -34,7 +34,7 @@ func TestPropertiesInspectorKeepsFileSidebarAndSource(t *testing.T) {
 	if !a.features.properties.IsOpen() {
 		t.Fatal("Info did not open right property sidebar")
 	}
-	if a.panelState.panel != beforePanel || a.panelState.panelOpen != beforeOpen {
+	if a.panelState.panel != beforePanel || a.panelOpen() != beforeOpen {
 		t.Fatal("opening properties replaced the left file sidebar")
 	}
 	if a.noteEditor().Source() != src {
@@ -311,7 +311,7 @@ func TestReferencePageLayoutAndHiddenProperties(t *testing.T) {
 			// Switching a vault opens the Files panel; close it so the sidebar's
 			// "最近打开" collection row cannot be mistaken for the inspector's
 			// last-opened property below.
-			a.panelState.panelOpen, a.panelState.panelW = false, 0
+			a.setPanelOpen(false)
 			waitDocument(t, tt, func() bool { return a.workspace.vaultSnapshot.Ready && a.documentSource() == referencePage })
 			a.features.properties.Open()
 			tt.Frame()
