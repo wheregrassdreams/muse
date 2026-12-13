@@ -2345,3 +2345,71 @@ framework 封装细节的方式不是“提供 helper”，而是：
 - 契约/几何/e2e 三层测试。
 
 这样 z-index、样式、焦点、分屏、dismiss、signal 生命周期都由 framework 保证，组件不会各写一套。
+
+## 25. `*Host` 这个命名成熟吗
+
+### 25.1 Host 的常见含义
+
+`Host` 在软件里很常见，但语义是“**承载/运行别的东西的环境**”：
+
+- .NET Generic Host / `IHost`：应用生命周期、依赖注入、服务的宿主；
+- WPF `HwndHost`：在 WPF 里承载一个 Win32 窗口；
+- WinUI `DesktopWindowXamlSource`：承载 XAML 内容的宿主；
+- 浏览器/Electron：host window、host process、web contents host；
+- UI 组合里常见 `PortalHost`、`ToastHost`、`DialogHost`、`OverlayHost`：承载任意子内容并管理挂载点；
+- 插件系统：plugin host。
+
+所以 `Host` 不冷门，但它是**容器/环境**语义，不是“状态机/控制器”语义。
+
+### 25.2 我们命名的问题
+
+`ChromeHost`、`SidebarHost`、`PaneHost` 实际做的是：
+
+- 拥有布局状态；
+- 处理交互；
+- 协调子组件；
+- 发 action。
+
+这不是“host 任意内容”，更像 controller/coordinator。叫 Host 会让人以为是挂载容器，和 `OverlayHost` 这种真正 host 混淆。
+
+### 25.3 更准确的命名规则
+
+| 角色 | 建议后缀 | 例子 |
+| --- | --- | --- |
+| 承载任意内容、提供挂载点 | `Host` | `OverlayHost`、`WindowHost` |
+| 拥有交互状态机、协调子组件 | `Controller` | `ChromeController`、`SidebarController`、`SplitController` |
+| 跨组件策略 | `Manager` | `FocusManager` |
+| 有序集合 | `Stack` | `OverlayStack`、`LayerStack` |
+| 上下文/主题 | `Provider` | `ThemeProvider` |
+| 生命周期/所有权 | `Scope` / `Owner` | `Scope`、`Owner` |
+
+### 25.4 对本项目命名的修正
+
+| 之前 | 建议 | 理由 |
+| --- | --- | --- |
+| `ChromeHost` | `ChromeController` | 拥有 title/tab strip 交互 |
+| `SidebarHost` | `SidebarController` | 拥有 open/width/surface 状态 |
+| `PaneHost` | `SplitController` | 拥有 split tree/ratio/resize |
+| `OverlayHost` | `OverlayStack` 或保留 `OverlayHost` | 它确实 host 任意 overlay 内容；`OverlayStack` 更强调层级 |
+| `FocusHost` | `FocusManager` | 标准叫法 |
+| `StyleHost` | `ThemeProvider` | 标准叫法 |
+| `LayerHost` | `LayerStack` | 它是有序层集合 |
+| `ScopeHost` | `Scope` / `Owner` | reactive 生命周期 |
+
+### 25.5 什么时候保留 Host
+
+保留 `Host` 当且仅当：
+
+- 它承载任意子内容；
+- 它提供挂载点/生命周期；
+- 它不决定子内容的业务；
+- 它可能承载多种实现。
+
+`OverlayHost` 满足；`ChromeHost` 不满足（它知道 title/tab strip 的交互），所以改 `Controller`。
+
+### 25.6 结论
+
+- `Host` 是成熟命名，但语义偏“容器/环境”；
+- 我们之前把 controller 叫 Host，不够准确；
+- 建议只保留 `OverlayHost`/`WindowHost` 这类真正的宿主；
+- 其余改为 `ChromeController`、`SidebarController`、`SplitController`、`FocusManager`、`ThemeProvider`、`LayerStack`、`Scope`。
