@@ -1,7 +1,7 @@
 // Package tabsview is the thin tab strip. It draws a row of pills, routes
 // activate/close/reorder intents and nothing else: no reorder springs, no
 // join/clip geometry, no strip-owned animation state.
-package tabsview
+package tabstrip
 
 import (
 	s "github.com/egoist/mygo/style"

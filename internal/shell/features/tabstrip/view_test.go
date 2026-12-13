@@ -1,4 +1,4 @@
-package tabsview
+package tabstrip
 
 import (
 	"testing"
