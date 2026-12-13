@@ -102,7 +102,7 @@ func (e *Editor) wikiNoteObject(target string, width float32) *object {
 	child.colX, child.colW, child.elemW = 0, contentWidth, contentWidth
 	child.padTop, child.padBottom = 0, 0
 	child.viewH = max(child.docH, e.lk.size*4)
-	child.scroll.X, child.scroll.Y = 0, 0
+	child.scroll.ScrollTo(0, 0)
 	cache.width = width
 	// The virtual document has no active caret. Keeping it beyond the source
 	// prevents its opening heading or inline syntax from being revealed.

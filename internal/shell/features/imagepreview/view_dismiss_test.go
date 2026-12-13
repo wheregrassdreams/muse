@@ -28,15 +28,19 @@ func renderDismissPreview(t *testing.T, bmp *ui.Bitmap, loading bool) (*ui.Teste
 	}
 	state.baseZoom = 1
 	var actions []Action
+	version := ui.NewSignal(0)
 	tt := ui.NewTester(func() {
-		c := ui.Current()
-		Render(state.ViewModel(), func(action Action) {
-			actions = append(actions, action)
-			if action.Kind != Close {
-				state.Apply(action)
-				// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-				c.Invalidate()
-			}
+		ui.Dynamic(func() {
+			version.Get()
+			Render(state.ViewModel(), func(action Action) {
+				actions = append(actions, action)
+				if action.Kind != Close {
+					state.Apply(action)
+					if !state.transform.Dragging {
+						version.Update(func(n int) int { return n + 1 })
+					}
+				}
+			})
 		})
 	}, testWindowW, testWindowH)
 	tt.SetDark(false)
@@ -57,7 +61,7 @@ func TestBackdropClickDismissesThePreview(t *testing.T) {
 	tt, actions := renderDismissPreview(t, previewBitmap(), false)
 
 	*actions = (*actions)[:0]
-	tt.ClickAt(100, 500)
+	tt.ClickAt(ui.Point{X: 100, Y: 500})
 	tt.Frame()
 
 	got := *actions
@@ -73,7 +77,7 @@ func TestClickOnTheImageDoesNotDismiss(t *testing.T) {
 	tt, actions := renderDismissPreview(t, previewBitmap(), false)
 
 	*actions = (*actions)[:0]
-	tt.ClickAt(450, 300)
+	tt.ClickAt(ui.Point{X: 450, Y: 300})
 	tt.Frame()
 
 	got := *actions
@@ -89,9 +93,9 @@ func TestDraggingFromTheBackdropPansWithoutDismissing(t *testing.T) {
 	tt, actions := renderDismissPreview(t, previewBitmap(), false)
 
 	*actions = (*actions)[:0]
-	tt.Press(100, 500)
-	tt.Move(140, 540)
-	tt.Release(140, 540)
+	tt.PressButton(ui.Point{X: 100, Y: 500}, 0, 1)
+	tt.MoveTo(ui.Point{X: 140, Y: 540})
+	tt.ReleaseButton(ui.Point{X: 140, Y: 540}, 0)
 	tt.Frame()
 
 	got := *actions
@@ -109,7 +113,7 @@ func TestToolbarBandPressDoesNotDismiss(t *testing.T) {
 	*actions = (*actions)[:0]
 	// The empty part of the band: the title sits at the left and the
 	// controls at the right, and neither takes this spot.
-	tt.ClickAt(450, 20)
+	tt.ClickAt(ui.Point{X: 450, Y: 20})
 	tt.Frame()
 
 	if got := *actions; len(got) != 0 {
@@ -123,9 +127,9 @@ func TestReleaseOverTheToolbarBandDoesNotDismiss(t *testing.T) {
 	*actions = (*actions)[:0]
 	// Just under the band, then released in it: the release belongs to the
 	// chrome even though the press began on the backdrop.
-	tt.Press(100, 62)
-	tt.Move(100, 58)
-	tt.Release(100, 58)
+	tt.PressButton(ui.Point{X: 100, Y: 62}, 0, 1)
+	tt.MoveTo(ui.Point{X: 100, Y: 58})
+	tt.ReleaseButton(ui.Point{X: 100, Y: 58}, 0)
 	tt.Frame()
 
 	if want := []ActionKind{BeginDrag, PanBy, BeginDrag, EndDrag}; !slices.Equal(actionKinds(*actions), want) {
@@ -137,9 +141,9 @@ func TestJitterWithinTheSlopStillDismisses(t *testing.T) {
 	tt, actions := renderDismissPreview(t, previewBitmap(), false)
 
 	*actions = (*actions)[:0]
-	tt.Press(100, 500)
-	tt.Move(102, 501)
-	tt.Release(102, 501)
+	tt.PressButton(ui.Point{X: 100, Y: 500}, 0, 1)
+	tt.MoveTo(ui.Point{X: 102, Y: 501})
+	tt.ReleaseButton(ui.Point{X: 102, Y: 501}, 0)
 	tt.Frame()
 
 	got := *actions
@@ -160,7 +164,7 @@ func TestMissingImageBackdropClickStillDismisses(t *testing.T) {
 			tt, actions := renderDismissPreview(t, nil, tc.loading)
 
 			*actions = (*actions)[:0]
-			tt.ClickAt(450, 300)
+			tt.ClickAt(ui.Point{X: 450, Y: 300})
 			tt.Frame()
 			if want := []ActionKind{BeginDrag, EndDrag, Close}; !slices.Equal(actionKinds(*actions), want) {
 				t.Fatalf("backdrop click emitted %v, want %v", actionKinds(*actions), want)

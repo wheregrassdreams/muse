@@ -783,7 +783,7 @@ func TestAPictureRowMarkerIsQuietAndRowZeroHasNone(t *testing.T) {
 func TestAVimPictureRowWithoutGutterPaintsNoMarker(t *testing.T) {
 	h, imageAt := pictureBlockHarness(t, 300, 300, VimWalkLines)
 	moveVimToImage(t, h, imageAt)
-	h.tt.SetSize(128, 700)
+	h.tt.Resize(128, 700)
 	h.frame()
 	h.frame()
 	leaf := h.e.leafAt(imageAt)
@@ -852,16 +852,16 @@ func TestProductionViewRoutesVimInputThroughSession(t *testing.T) {
 	e.Focus()
 	tester.Frame()
 	tester.Frame()
-	tester.TypeKey(0, ui.KeyL, "l")
-	tester.TypeKey(0, ui.KeyI, "i")
+	tester.Type("l")
+	tester.Type("i")
 	if got := e.vimController().Mode(); got != helix.ModeInsert {
 		t.Fatalf("mode after entering Vim insert = %q, want insert", got)
 	}
-	tester.TypeKey(0, ui.KeyX, "X")
+	tester.Type("X")
 	if got := e.vimController().Mode(); got != helix.ModeInsert {
 		t.Fatalf("mode after inserting one character = %q, want insert", got)
 	}
-	tester.KeyDown(ui.KeyEscape)
+	tester.KeyPress(0, ui.KeyEscape)
 	tester.Frame()
 	if got, want := e.Session.Source(), "aXbc"; got != want {
 		t.Fatalf("Session source = %q, want %q", got, want)
@@ -897,7 +897,7 @@ func TestVimLeadingSpaceEscapeKeepsFocusAndCaretVisible(t *testing.T) {
 	e.Select(len("alpha\n\n"), len("alpha\n\n"))
 	tester.Type("i")
 	tester.Type(" ")
-	tester.KeyDown(ui.KeyEscape)
+	tester.KeyPress(0, ui.KeyEscape)
 	tester.Frame()
 
 	if got, want := e.Source(), "alpha\n\n beta"; got != want {

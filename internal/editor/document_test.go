@@ -17,13 +17,13 @@ import (
 
 func TestDocumentHeaderScrollsWithPage(t *testing.T) {
 	e := New(strings.Repeat("body paragraph\n\n", 80), Options{HeaderHeight: 60})
-	// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
-	var h ui.Handle
+	// TODO(mygo 1.0): ui.Element is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
+	var h ui.Element
 	var headerY float32
 	opts := e.Options()
 	opts.Header = func() {
 		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-		ui.Text("Page title").Bind(&h)
+		ui.Text("Page title").Ref(&h)
 		headerY = h.Bounds().Y
 	}
 	e.SetOptions(opts)
@@ -33,12 +33,12 @@ func TestDocumentHeaderScrollsWithPage(t *testing.T) {
 	tt.Frame()
 	tt.Frame()
 	before := headerY
-	tt.Wheel(500, 400, 0, 180)
+	tt.Wheel(ui.Point{X: 500, Y: 400}, 0, 180, false, 0)
 	tt.Advance(300 * time.Millisecond)
 	tt.Frame()
 	tt.Frame()
-	if e.scroll.Y <= 0 || headerY >= before-20 {
-		t.Fatalf("header fixed: before=%v after=%v scroll=%v", before, headerY, e.scroll.Y)
+	if e.scroll.Y() <= 0 || headerY >= before-20 {
+		t.Fatalf("header fixed: before=%v after=%v scroll=%v", before, headerY, e.scroll.Y())
 	}
 }
 

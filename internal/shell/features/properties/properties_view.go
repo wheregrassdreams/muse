@@ -206,25 +206,33 @@ func renderPanel(handle *state, model ViewModel, dispatch func(Action)) ui.Eleme
 	if handle == nil {
 		return ui.Element{}
 	}
-	model = handle.project(model)
-	t := c.Theme()
-	title := model.Title
-	if title == "" {
-		title = i18n.PropertyTitle()
-	}
+	handle.ensure()
+	original := model
 	var body ui.Element
-	ui.Column().Key("properties-panel").Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-		renderHeader(model, title, dispatch)
-		panelDivider(t.Dark)
-		if model.Error != "" {
-			ui.Text(model.Error).Style(s.Width(s.Fill), s.Padding(8, panelPad), s.FontSize(captionSize), s.TextColor(s.Palette.
-				Danger))
+	// An edit, the add form or the source view changes which rows and
+	// controls the panel has: the revision is what makes it again. A draft's
+	// typing is the field's own signal and rebuilds nothing.
+	ui.Dynamic(func() {
+		handle.revision.Get()
+		model := handle.project(original)
+		t := c.Theme()
+		title := model.Title
+		if title == "" {
+			title = i18n.PropertyTitle()
 		}
-		if model.SourceMode {
-			renderSourceEditor(model, dispatch)
-			return
-		}
-		body = renderContent(model, dispatch)
+		ui.Column().Key("properties-panel").Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			renderHeader(model, title, dispatch)
+			panelDivider(t.Dark)
+			if model.Error != "" {
+				ui.Text(model.Error).Style(s.Width(s.Fill), s.Padding(8, panelPad), s.FontSize(captionSize), s.TextColor(s.Palette.
+					Danger))
+			}
+			if model.SourceMode {
+				renderSourceEditor(model, dispatch)
+				return
+			}
+			body = renderContent(model, dispatch)
+		})
 	})
 	return body
 }

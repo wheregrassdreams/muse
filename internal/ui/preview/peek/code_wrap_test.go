@@ -29,8 +29,8 @@ func TestCardGivesEachUnwrappedFenceItsOwnScrollState(t *testing.T) {
 		t.Fatalf("the card kept %d fence scroll states, want one per fence: %+v", len(geom.CodeScrolls), geom.CodeScrolls)
 	}
 	for start, state := range geom.CodeScrolls {
-		if state.MaxX <= 0 {
-			t.Fatalf("the fence at %d did not scroll sideways: max=%v", start, state.MaxX)
+		if state.MaxX() <= 0 {
+			t.Fatalf("the fence at %d did not scroll sideways: max=%v", start, state.MaxX())
 		}
 	}
 }

@@ -144,7 +144,6 @@ func keycap(label string, fill, ink s.Color) {
 // link) are deliberately absent: this app does not have them.
 func footerKeys(t *ui.Theme) {
 	label := func(text string) {
-		// TODO(mygo 1.0): .TextColor(t.TextMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(text).Style(s.FontSize(10.5), s.TextColor(t.TextMuted), s.SingleLine(true))
 	}
 	group := func(keys func(), text string) {

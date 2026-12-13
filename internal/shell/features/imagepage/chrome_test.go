@@ -75,7 +75,7 @@ func newImageFrame(t *testing.T, vm ViewModel, floats bool) *imageFrame {
 			OnBacklinks:   func() { f.actions = append(f.actions, Action{Kind: OpenPreview}) },
 			OnOpenPreview: func() { f.actions = append(f.actions, Action{Kind: OpenPreview, Path: vm.Path}) },
 		}, func(action Action) { f.actions = append(f.actions, action) })
-	}, int(f.width), 700)
+	}, f.width, 700)
 	for range 3 {
 		f.tester.Frame()
 	}

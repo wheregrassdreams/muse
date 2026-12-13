@@ -72,7 +72,7 @@ func clipRowScene(t *testing.T, withLayer bool) (*ui.Tester, ui.Rect, float32) {
 		}
 	}
 	viewport := e.ViewportBounds()
-	tt.Move(viewport.X+table.x+2, viewport.Y+2)
+	tt.MoveTo(ui.Point{X: viewport.X + table.x + 2, Y: viewport.Y + 2})
 	tt.Frame()
 	tt.Advance(300 * time.Millisecond)
 	tt.Frame()
@@ -147,8 +147,8 @@ type pageRhythm struct {
 func newPageRhythm(t *testing.T, src string, withMetadata bool) *pageRhythm {
 	t.Helper()
 	h := newHarness(t, src)
-	// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
-	var headerRow ui.Handle
+	// TODO(mygo 1.0): ui.Element is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
+	var headerRow ui.Element
 	var row ui.Rect
 	opts := h.e.Options()
 	opts.TopInset = testChromeInset
@@ -156,7 +156,7 @@ func newPageRhythm(t *testing.T, src string, withMetadata bool) *pageRhythm {
 	opts.Header = func() {
 		row = headerRow.Bounds()
 		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-		ui.Column().Bind(&headerRow).Children(func() {
+		ui.Column().Ref(&headerRow).Children(func() {
 			if !withMetadata {
 				return
 			}
@@ -176,7 +176,7 @@ func (p *pageRhythm) pageInsetTop() float32 {
 	return p.h.e.viewport.Y + testChromeInset + pageInset
 }
 
-func (p *pageRhythm) rowTop() float32    { return p.row.Y + p.h.e.scroll.Y }
+func (p *pageRhythm) rowTop() float32    { return p.row.Y + p.h.e.scroll.Y() }
 func (p *pageRhythm) rowBottom() float32 { return p.rowTop() + p.row.H }
 
 func (p *pageRhythm) title() *leaf {
@@ -264,12 +264,12 @@ func TestDeepScrollKeepsThePageRhythm(t *testing.T) {
 	titleY, bodyY := title.y, body.y
 	rowBottom := p.rowBottom()
 	padTop := p.h.e.padTop
-	p.h.tt.Wheel(500, 400, 0, 900)
+	p.h.tt.Wheel(ui.Point{X: 500, Y: 400}, 0, 900, false, 0)
 	p.h.tt.Advance(300 * time.Millisecond)
 	p.h.frame()
 	p.h.frame()
-	if p.h.e.scroll.Y < 200 {
-		t.Fatalf("the fixture did not scroll: y=%.1f", p.h.e.scroll.Y)
+	if p.h.e.scroll.Y() < 200 {
+		t.Fatalf("the fixture did not scroll: y=%.1f", p.h.e.scroll.Y())
 	}
 	if p.h.e.padTop != padTop {
 		t.Fatalf("scrolling changed padTop from %.1f to %.1f", padTop, p.h.e.padTop)
@@ -306,12 +306,12 @@ func TestEnterOnTheBlankLineKeepsThePageStill(t *testing.T) {
 	blank := strings.Index(noteAroundTheCodeBlocks, "这个位置\n\n") + len("这个位置\n")
 	h.caretAt(blank)
 	h.frame()
-	before := h.e.scroll.Y
+	before := h.e.scroll.Y()
 	caretBefore := h.e.selectionFocus()
 	h.e.enter(false)
 	h.frame()
 	h.frame()
-	after := h.e.scroll.Y
+	after := h.e.scroll.Y()
 	line := h.e.lk.size * h.e.lk.lh
 	t.Logf("caret %d -> %d, scroll %.1f -> %.1f, line %.1f, docH %.1f",
 		caretBefore, h.e.selectionFocus(), before, after, line, h.e.docH)
@@ -371,8 +371,8 @@ func walkToTheFirstLine(t *testing.T, h *harness) float32 {
 	}
 	// Put the caret in the middle of the note, which scrolls the view down.
 	h.caretAt(len(h.e.Source()) / 2)
-	if h.e.scroll.Y <= 0 {
-		t.Fatalf("the view did not scroll to the caret: %v", h.e.scroll.Y)
+	if h.e.scroll.Y() <= 0 {
+		t.Fatalf("the view did not scroll to the caret: %v", h.e.scroll.Y())
 	}
 	for i := 0; i < 200 && !h.e.onFirstLine(h.e.Caret()); i++ {
 		h.key(0, ui.KeyUp)
@@ -383,7 +383,7 @@ func walkToTheFirstLine(t *testing.T, h *harness) float32 {
 	if !h.e.scroll.Scrolling() {
 		t.Fatal("a keyboard move to the first line did not start the eased reveal")
 	}
-	before := h.e.scroll.Y
+	before := h.e.scroll.Y()
 	if before <= 0 {
 		t.Fatalf("the view was already at the top before the reveal: %v", before)
 	}
@@ -395,13 +395,13 @@ func TestKeyboardMoveToFirstLineEasesTheViewToTheTop(t *testing.T) {
 	before := walkToTheFirstLine(t, h)
 
 	h.tt.Advance(80 * time.Millisecond)
-	mid := h.e.scroll.Y
+	mid := h.e.scroll.Y()
 	if mid <= 0 || mid >= before {
 		t.Fatalf("80 ms into the reveal the offset is %v, want it between 0 and %v", mid, before)
 	}
 
 	h.tt.Advance(250 * time.Millisecond)
-	if got := h.e.scroll.Y; got != 0 {
+	if got := h.e.scroll.Y(); got != 0 {
 		t.Fatalf("after the reveal the offset is %v, want 0", got)
 	}
 	if h.e.scroll.Scrolling() {
@@ -409,21 +409,21 @@ func TestKeyboardMoveToFirstLineEasesTheViewToTheTop(t *testing.T) {
 	}
 	// Once at the top, going up again must not start another one.
 	h.key(0, ui.KeyUp)
-	if h.e.scroll.Scrolling() || h.e.scroll.Y != 0 {
-		t.Fatalf("a keyboard move at the top re-fired the reveal: scrolling %v, offset %v", h.e.scroll.Scrolling(), h.e.scroll.Y)
+	if h.e.scroll.Scrolling() || h.e.scroll.Y() != 0 {
+		t.Fatalf("a keyboard move at the top re-fired the reveal: scrolling %v, offset %v", h.e.scroll.Scrolling(), h.e.scroll.Y())
 	}
 }
 
 func TestWheelTakesOverTheFirstLineReveal(t *testing.T) {
 	h := revealHarness(t, proseSource(40), 200)
 	walkToTheFirstLine(t, h)
-	h.tt.Wheel(500, 300, 0, 12)
+	h.tt.Wheel(ui.Point{X: 500, Y: 300}, 0, 12, false, 0)
 	if h.e.scroll.Scrolling() {
 		t.Fatal("the wheel did not stop the first-line reveal")
 	}
-	moved := h.e.scroll.Y
+	moved := h.e.scroll.Y()
 	h.tt.Advance(250 * time.Millisecond)
-	if got := h.e.scroll.Y; got == 0 {
+	if got := h.e.scroll.Y(); got == 0 {
 		t.Fatalf("the wheel stopped the reveal at %v, then it went on to the top", moved)
 	}
 }
@@ -436,10 +436,10 @@ func TestMousePlacementOnTheFirstLineDoesNotRevealTheTop(t *testing.T) {
 		t.Fatal("the first line has no geometry")
 	}
 	// Scroll down but leave the first line in the viewport, then click it.
-	h.e.scroll.Y = first.Y - 30
+	h.e.scroll.ScrollTo(h.e.scroll.X(), first.Y-30)
 	h.frame()
-	y := first.Y + first.H/2 - h.e.scroll.Y
-	h.tt.ClickAt(first.X+2, y)
+	y := first.Y + first.H/2 - h.e.scroll.Y()
+	h.tt.ClickAt(ui.Point{X: first.X + 2, Y: y})
 	h.frame()
 	if !h.e.onFirstLine(h.e.Caret()) {
 		t.Fatalf("the click did not put the caret on the first line: caret %d", h.e.Caret())
@@ -448,8 +448,8 @@ func TestMousePlacementOnTheFirstLineDoesNotRevealTheTop(t *testing.T) {
 		t.Fatal("a mouse click on the first line started the keyboard reveal")
 	}
 	h.tt.Advance(250 * time.Millisecond)
-	if h.e.scroll.Y <= 0 {
-		t.Fatalf("a mouse click scrolled the view to the top: %v", h.e.scroll.Y)
+	if h.e.scroll.Y() <= 0 {
+		t.Fatalf("a mouse click scrolled the view to the top: %v", h.e.scroll.Y())
 	}
 }
 
@@ -461,9 +461,9 @@ func TestMidDocumentKeyboardMoveDoesNotRevealTheTop(t *testing.T) {
 	h.e.setSessionSelection(off, off)
 	h.e.wantReveal = true
 	h.frame()
-	h.e.scroll.Y = max(h.e.scroll.Y, 100)
+	h.e.scroll.ScrollTo(h.e.scroll.X(), max(h.e.scroll.Y(), 100))
 	h.frame()
-	before := h.e.scroll.Y
+	before := h.e.scroll.Y()
 	h.key(0, ui.KeyUp)
 	if h.e.onFirstLine(h.e.Caret()) {
 		t.Fatal("one Up from paragraph 6 already reached the first line")
@@ -471,8 +471,8 @@ func TestMidDocumentKeyboardMoveDoesNotRevealTheTop(t *testing.T) {
 	if h.e.scroll.Scrolling() {
 		t.Fatal("a mid-document move started the first-line reveal")
 	}
-	if h.e.scroll.Y != before {
-		t.Fatalf("a mid-document move moved the view: %v, want %v", h.e.scroll.Y, before)
+	if h.e.scroll.Y() != before {
+		t.Fatalf("a mid-document move moved the view: %v, want %v", h.e.scroll.Y(), before)
 	}
 }
 
@@ -503,7 +503,7 @@ func TestClickingAnImageCentresItInTheViewport(t *testing.T) {
 		if leaf == nil {
 			t.Fatal("the image has no leaf")
 		}
-		e.scroll.Y = max(e.virtualYFor(leaf)-100, 0)
+		e.scroll.ScrollTo(e.scroll.X(), max(e.virtualYFor(leaf)-100, 0))
 		tt.Frame()
 		tt.Frame()
 	}
@@ -512,19 +512,19 @@ func TestClickingAnImageCentresItInTheViewport(t *testing.T) {
 	}
 	hit := e.imageHits[0]
 	want := min(max(hit.box.Y+hit.box.H/2-e.viewH/2, 0), max(e.docH-e.viewH, 0))
-	if float32(math.Abs(float64(e.scroll.Y-want))) < 2 {
+	if float32(math.Abs(float64(e.scroll.Y()-want))) < 2 {
 		// Clicking an already centred image still asks for the same place;
 		// move away first so the assertion sees it travel.
-		e.scroll.Y = max(want-220, 0)
+		e.scroll.ScrollTo(e.scroll.X(), max(want-220, 0))
 		tt.Frame()
 	}
-	start := e.scroll.Y
-	tt.ClickAt(hit.box.X+hit.box.W/2, hit.box.Y+hit.box.H/2-start)
+	start := e.scroll.Y()
+	tt.ClickAt(ui.Point{X: hit.box.X + hit.box.W/2, Y: hit.box.Y + hit.box.H/2 - start})
 	if !e.scroll.Scrolling() {
 		t.Fatal("clicking an image did not start the eased reveal")
 	}
 	tt.Advance(300 * time.Millisecond)
-	if got := e.scroll.Y; float32(math.Abs(float64(got-want))) > 1 {
+	if got := e.scroll.Y(); float32(math.Abs(float64(got-want))) > 1 {
 		t.Fatalf("clicking the image left the view at %v, want it centred at %v", got, want)
 	}
 }
@@ -539,10 +539,10 @@ func TestVirtualScrollShapesEveryVisibleProseLeafAfterLargeScrolls(t *testing.T)
 	// Reproduce ordinary scrolling followed by a larger jump that crosses the
 	// cached layout band, then scroll back across the same boundary.
 	for _, delta := range []float32{500, 500, 900, -300, 10000, -800} {
-		tt.Scroll(600, 400, 0, delta)
+		tt.Scroll(ui.Point{X: 600, Y: 400}, 0, delta)
 		tt.Frame()
 
-		top, bottom := e.scroll.Y, e.scroll.Y+e.viewH
+		top, bottom := e.scroll.Y(), e.scroll.Y()+e.viewH
 		for i, leaf := range e.visibleLeaves {
 			y := leaf.y
 			if e.virtualIndex.Ready(len(e.visibleLeaves)) {
@@ -550,7 +550,7 @@ func TestVirtualScrollShapesEveryVisibleProseLeafAfterLargeScrolls(t *testing.T)
 			}
 			if leaf.kind == kPara && y+leaf.h > top && y < bottom && leaf.view == nil {
 				t.Fatalf("visible paragraph %d at y=%.1f h=%.1f is still estimated after scroll to %.1f (viewport %.1f..%.1f)",
-					i, y, leaf.h, e.scroll.Y, top, bottom)
+					i, y, leaf.h, e.scroll.Y(), top, bottom)
 			}
 		}
 
@@ -566,7 +566,7 @@ func TestVirtualScrollShapesEveryVisibleProseLeafAfterLargeScrolls(t *testing.T)
 				}
 			}
 			if ink == 0 {
-				t.Fatalf("rendered viewport has a blank 100px band at y=%d after scroll to %.1f", y, e.scroll.Y)
+				t.Fatalf("rendered viewport has a blank 100px band at y=%d after scroll to %.1f", y, e.scroll.Y())
 			}
 		}
 	}
@@ -682,16 +682,16 @@ func TestVirtualLayoutReusesShapedBandForSmallScroll(t *testing.T) {
 		t.Fatalf("invalid shaped band [%v, %v]", coverageTop, coverageBottom)
 	}
 
-	e.scroll.Y = 100
+	e.scroll.ScrollTo(e.scroll.X(), 100)
 	e.layoutIfNeeded()
-	if e.laidKey.scrollY != e.scroll.Y {
-		t.Fatalf("cached layout scroll key is %v, want %v", e.laidKey.scrollY, e.scroll.Y)
+	if e.laidKey.scrollY != e.scroll.Y() {
+		t.Fatalf("cached layout scroll key is %v, want %v", e.laidKey.scrollY, e.scroll.Y())
 	}
 	if e.viewTop != coverageTop || e.viewBottom != coverageBottom {
 		t.Fatalf("small scroll rebuilt layout band to [%v, %v], want reuse of [%v, %v]", e.viewTop, e.viewBottom, coverageTop, coverageBottom)
 	}
 
-	e.scroll.Y = coverageBottom
+	e.scroll.ScrollTo(e.scroll.X(), coverageBottom)
 	e.layoutIfNeeded()
 	if e.viewBottom == coverageBottom {
 		t.Fatalf("viewport outside shaped band did not trigger relayout: bottom remains %v", e.viewBottom)
@@ -761,7 +761,7 @@ func TestVirtualLayoutHeightChange(t *testing.T) {
 		t.Fatalf("leaf at y=%.0f is already shaped, below the viewport ending at %.0f", target.y, low)
 	}
 
-	h.tt.SetSize(1000, 1400)
+	h.tt.Resize(1000, 1400)
 	h.frame()
 	h.frame()
 
@@ -797,7 +797,7 @@ func TestVirtualLayoutScroll(t *testing.T) {
 		h.frame()
 	}
 
-	if h.e.scroll.Y <= 0 {
+	if h.e.scroll.Y() <= 0 {
 		t.Fatalf("the scroll stayed at the top, want the target's offset")
 	}
 	if target.view == nil {
@@ -824,9 +824,9 @@ func TestVirtualLayoutScroll(t *testing.T) {
 		t.Fatalf("scrolling shaped %d of %d leaves", n, total)
 	}
 	// The scrolled-to leaf is inside the viewport, not merely shaped.
-	if target.y+target.h < h.e.scroll.Y || target.y > h.e.scroll.Y+h.e.viewH {
+	if target.y+target.h < h.e.scroll.Y() || target.y > h.e.scroll.Y()+h.e.viewH {
 		t.Fatalf("the target is at y=%.0f h=%.0f, outside the viewport [%.0f, %.0f]",
-			target.y, target.h, h.e.scroll.Y, h.e.scroll.Y+h.e.viewH)
+			target.y, target.h, h.e.scroll.Y(), h.e.scroll.Y()+h.e.viewH)
 	}
 }
 
@@ -856,7 +856,7 @@ func TestVirtualLayoutTyping(t *testing.T) {
 	if got := l.view.disp.text; !strings.Contains(got, "xParagraph 700") {
 		t.Fatalf("the caret's leaf shows %q, want the typed text", got)
 	}
-	if l.y+l.h < h.e.scroll.Y || l.y > h.e.scroll.Y+h.e.viewH {
+	if l.y+l.h < h.e.scroll.Y() || l.y > h.e.scroll.Y()+h.e.viewH {
 		t.Fatalf("the caret's leaf is outside the viewport after typing")
 	}
 }
@@ -890,7 +890,7 @@ func TestVirtualLayoutReestimatesAfterResize(t *testing.T) {
 		t.Fatalf("the unshaped leaf has height %.1f", before)
 	}
 
-	h.tt.SetSize(600, 700)
+	h.tt.Resize(600, 700)
 	h.frame()
 	h.frame()
 

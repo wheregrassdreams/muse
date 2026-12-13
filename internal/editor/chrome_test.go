@@ -28,7 +28,7 @@ func TestCursorOverTasksAndLinks(t *testing.T) {
 	task := h.e.leaves[0]
 	tx := h.e.colX + h.e.lk.size*itemIndent - h.e.lk.size*0.9
 	ty := task.y + h.e.lk.size*0.8
-	h.tt.Move(tx, ty)
+	h.tt.MoveTo(ui.Point{X: tx, Y: ty})
 	h.frame()
 	if got := h.tt.Cursor(); got != s.CursorPointer {
 		t.Fatalf("cursor over the check box = %v, want pointer", got)
@@ -39,13 +39,13 @@ func TestCursorOverTasksAndLinks(t *testing.T) {
 	if h.e.linkAt(h.e.hitTest(lx, ly)) == "" {
 		t.Fatal("the test's pointer is not on the link")
 	}
-	h.tt.Move(lx, ly)
+	h.tt.MoveTo(ui.Point{X: lx, Y: ly})
 	h.frame()
 	if got := h.tt.Cursor(); got != s.CursorPointer {
 		t.Fatalf("cursor over the link = %v, want pointer", got)
 	}
 
-	h.tt.Move(h.e.colX+700, ly)
+	h.tt.MoveTo(ui.Point{X: h.e.colX + 700, Y: ly})
 	h.frame()
 	if got := h.tt.Cursor(); got != s.CursorText {
 		t.Fatalf("cursor over the text = %v, want text", got)
@@ -263,17 +263,17 @@ func TestBlockControlsLeaveTheCaretAndTheViewAlone(t *testing.T) {
 			if c.name == "diagram-source" {
 				target = mermaidLeaf(h)
 			}
-			h.e.scroll.Y = target.y - 25
+			h.e.scroll.ScrollTo(h.e.scroll.X(), target.y-25)
 			if c.name == "picture-tag" {
 				for _, l := range h.e.leaves {
 					if h.e.pictureBlock(l) {
-						h.e.scroll.Y = l.y - 100
+						h.e.scroll.ScrollTo(h.e.scroll.X(), l.y-100)
 						break
 					}
 				}
 			}
 			h.frame()
-			caret, scroll := h.e.Caret(), h.e.scroll.Y
+			caret, scroll := h.e.Caret(), h.e.scroll.Y()
 			for i, want := range []func(*harness) bool{c.on, c.off} {
 				if !c.press(h) {
 					t.Fatal("no control to press")
@@ -289,8 +289,8 @@ func TestBlockControlsLeaveTheCaretAndTheViewAlone(t *testing.T) {
 				} else if h.e.Caret() != caret {
 					t.Fatalf("press %d moved the caret: %d -> %d", i+1, caret, h.e.Caret())
 				}
-				if h.e.scroll.Y != scroll {
-					t.Fatalf("press %d scrolled the view: %.1f -> %.1f", i+1, scroll, h.e.scroll.Y)
+				if h.e.scroll.Y() != scroll {
+					t.Fatalf("press %d scrolled the view: %.1f -> %.1f", i+1, scroll, h.e.scroll.Y())
 				}
 				if !want(h) {
 					t.Fatalf("press %d did not change what the block shows", i+1)
@@ -304,7 +304,7 @@ func pressTaskBox(h *harness) bool {
 	for _, l := range h.e.leaves {
 		if it, ok := l.innerItem(); ok && it.task != 0 {
 			x := h.e.colX + h.e.indentOf(l.conts) - h.e.lk.size*0.9
-			h.tt.ClickAt(x, l.y+h.e.lk.size*0.8-h.e.scroll.Y)
+			h.tt.ClickAt(ui.Point{X: x, Y: l.y + h.e.lk.size*0.8 - h.e.scroll.Y()})
 			return true
 		}
 	}
@@ -321,7 +321,7 @@ func pressCodeLabel(h *harness) bool {
 	if !ok {
 		return false
 	}
-	h.tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	h.tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	return true
 }
 
@@ -369,7 +369,7 @@ func pressDiagram(h *harness) bool {
 	if !ok {
 		return false
 	}
-	h.tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	h.tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	return true
 }
 
@@ -384,13 +384,13 @@ func pressTableTag(h *harness) bool {
 	if l == nil {
 		return false
 	}
-	h.tt.Move(l.x+40, l.y+20-h.e.scroll.Y)
+	h.tt.MoveTo(ui.Point{X: l.x + 40, Y: l.y + 20 - h.e.scroll.Y()})
 	h.frame()
 	r, ok := h.tt.Find(i18n.EditorSourceAction())
 	if !ok {
 		return false
 	}
-	h.tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	h.tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	return true
 }
 
@@ -402,7 +402,7 @@ func pictureSourceAction(h *harness, p *leaf) (ui.Rect, bool) {
 		if hit.leaf == nil || hit.leaf.lineStart != p.lineStart {
 			continue
 		}
-		h.tt.Move(hit.box.X+hit.box.W/2, hit.box.Y+hit.box.H/2-h.e.scroll.Y)
+		h.tt.MoveTo(ui.Point{X: hit.box.X + hit.box.W/2, Y: hit.box.Y + hit.box.H/2 - h.e.scroll.Y()})
 		h.frame()
 		return h.tt.Find(i18n.EditorSourceAction())
 	}
@@ -431,7 +431,7 @@ func pressPictureTag(h *harness) bool {
 	if !ok {
 		return false
 	}
-	h.tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	h.tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	return true
 }
 
@@ -519,10 +519,10 @@ func quietCaret(h *dropHarness, off int) {
 // quietScroll puts the document at y and lets two frames settle it: the first
 // reads the new offset, the second the one the layout made from it.
 func quietScroll(h *dropHarness, y float32) float32 {
-	h.e.scroll.Y = y
+	h.e.scroll.ScrollTo(h.e.scroll.X(), y)
 	h.tt.Frame()
 	h.tt.Frame()
-	return h.e.scroll.Y
+	return h.e.scroll.Y()
 }
 
 // quietLeaf is the leaf starting at off, laid out by the last frame.
@@ -551,11 +551,11 @@ func TestAPressOnTheAddRowControlKeepsTheView(t *testing.T) {
 	}
 	x := h.e.elemRect.X + tab.x + 20
 	y := h.e.elemRect.Y + tab.y + tab.h + 8
-	h.tt.ClickAt(x, y)
+	h.tt.ClickAt(ui.Point{X: x, Y: y})
 	h.tt.Frame()
 	h.tt.Frame()
-	if h.e.scroll.Y != before {
-		t.Fatalf("the add-row control scrolled the view: %.1f -> %.1f", before, h.e.scroll.Y)
+	if h.e.scroll.Y() != before {
+		t.Fatalf("the add-row control scrolled the view: %.1f -> %.1f", before, h.e.scroll.Y())
 	}
 	if got := h.e.Caret(); got < tab.lineStart || got > blockEnd(h.e.Source(), tab) {
 		t.Fatalf("the add-row control left the caret at %d, outside the table at %d", got, tab.lineStart)
@@ -578,18 +578,18 @@ func TestAPressOnARowHandleKeepsTheView(t *testing.T) {
 	}
 	x := h.e.elemRect.X + tab.x - 18 + 7
 	y := h.e.elemRect.Y + tab.y + (tab.geom.rowY[0]+tab.geom.rowY[1])/2
-	h.tt.Press(x, y)
+	h.tt.Press(ui.Point{X: x, Y: y}, 0)
 	h.tt.Frame()
 	if h.e.tableHandleDrag == nil {
 		t.Fatal("the row handle took no press")
 	}
-	if h.e.scroll.Y != before {
-		t.Fatalf("the row handle scrolled the view: %.1f -> %.1f", before, h.e.scroll.Y)
+	if h.e.scroll.Y() != before {
+		t.Fatalf("the row handle scrolled the view: %.1f -> %.1f", before, h.e.scroll.Y())
 	}
-	h.tt.Release(x, y)
+	h.tt.Release(ui.Point{X: x, Y: y})
 	h.tt.Frame()
-	if h.e.scroll.Y != before {
-		t.Fatalf("releasing the row handle scrolled the view: %.1f -> %.1f", before, h.e.scroll.Y)
+	if h.e.scroll.Y() != before {
+		t.Fatalf("releasing the row handle scrolled the view: %.1f -> %.1f", before, h.e.scroll.Y())
 	}
 	if got := h.e.Caret(); got < tab.lineStart || got > blockEnd(h.e.Source(), tab) {
 		t.Fatalf("the row handle left the caret at %d, outside the table at %d", got, tab.lineStart)
@@ -607,7 +607,7 @@ func TestAPressOnTheGutterGripKeepsTheView(t *testing.T) {
 	}
 	target := quietVisibleBlock(t, h)
 	px, py := quietBlockPoint(t, h, target.lineStart)
-	h.tt.Move(px, py)
+	h.tt.MoveTo(ui.Point{X: px, Y: py})
 	h.tt.Frame()
 	box, ok := h.e.blockGripRect(target)
 	if !ok {
@@ -616,16 +616,16 @@ func TestAPressOnTheGutterGripKeepsTheView(t *testing.T) {
 	gx := h.e.elemRect.X + box.X + box.W/2
 	gy := h.e.elemRect.Y + box.Y + box.H/2
 
-	h.tt.Press(gx, gy)
+	h.tt.Press(ui.Point{X: gx, Y: gy}, 0)
 	h.tt.Frame()
-	if h.e.scroll.Y != before {
-		t.Fatalf("pressing the grip scrolled the view: %.1f -> %.1f", before, h.e.scroll.Y)
+	if h.e.scroll.Y() != before {
+		t.Fatalf("pressing the grip scrolled the view: %.1f -> %.1f", before, h.e.scroll.Y())
 	}
-	h.tt.Release(gx, gy)
+	h.tt.Release(ui.Point{X: gx, Y: gy})
 	h.tt.Frame()
 	h.tt.Frame()
-	if h.e.scroll.Y != before {
-		t.Fatalf("clicking the grip scrolled the view: %.1f -> %.1f", before, h.e.scroll.Y)
+	if h.e.scroll.Y() != before {
+		t.Fatalf("clicking the grip scrolled the view: %.1f -> %.1f", before, h.e.scroll.Y())
 	}
 	if !h.e.blockSelected(target) {
 		t.Fatal("clicking the grip did not take its block whole")
@@ -653,11 +653,11 @@ func TestAClickThatSelectsABlockKeepsTheView(t *testing.T) {
 	hit := h.e.imageHits[0]
 	x := h.e.elemRect.X + hit.box.X + hit.box.W/2
 	y := h.e.elemRect.Y + hit.box.Y + hit.box.H/2
-	h.tt.ClickAt(x, y)
+	h.tt.ClickAt(ui.Point{X: x, Y: y})
 	h.tt.Frame()
 	h.tt.Frame()
-	if h.e.scroll.Y != before {
-		t.Fatalf("selecting the block scrolled the view: %.1f -> %.1f", before, h.e.scroll.Y)
+	if h.e.scroll.Y() != before {
+		t.Fatalf("selecting the block scrolled the view: %.1f -> %.1f", before, h.e.scroll.Y())
 	}
 	if !h.e.blockSelected(pic) {
 		t.Fatal("a press on the picture did not select its block")
@@ -672,7 +672,7 @@ func TestAClickThatSelectsABlockKeepsTheView(t *testing.T) {
 func quietVisibleBlock(t *testing.T, h *dropHarness) *leaf {
 	t.Helper()
 	for _, l := range h.e.leaves {
-		if l.y <= h.e.scroll.Y+100 || l.y+l.h >= h.e.scroll.Y+h.e.viewH-100 {
+		if l.y <= h.e.scroll.Y()+100 || l.y+l.h >= h.e.scroll.Y()+h.e.viewH-100 {
 			continue
 		}
 		if l.tab != nil {
@@ -832,10 +832,10 @@ func TestVimBlockSlideIsSolidDuringAndAfterThenBlinks(t *testing.T) {
 	if destination == imageAt {
 		t.Fatal("j did not leave the single stop")
 	}
-	if !h.e.vimSlideActive(h.tt.Now()) {
+	if !h.e.vimSlideActive(time.Now()) {
 		t.Fatal("leaving the single stop did not start a slide")
 	}
-	for h.e.vimSlideActive(h.tt.Now()) {
+	for h.e.vimSlideActive(time.Now()) {
 		if alpha, drawn := h.caretPaintAlphaAt(destination); !drawn || alpha != 1 {
 			t.Fatalf("mid-slide: caret alpha=%v drawn=%v, want solid", alpha, drawn)
 		}
@@ -934,10 +934,10 @@ func TestScrollKeepsTheCaretSolid(t *testing.T) {
 	if alpha, drawn := h.caretPaintAlphaAt(h.e.Caret()); drawn || alpha != 0 {
 		t.Fatalf("before the scroll: caret alpha=%v drawn=%v, want hidden", alpha, drawn)
 	}
-	before := h.e.scroll.Y
-	h.tt.Scroll(200, 200, 0, 100)
+	before := h.e.scroll.Y()
+	h.tt.Scroll(ui.Point{X: 200, Y: 200}, 0, 100)
 	h.frame()
-	if h.e.scroll.Y == before {
+	if h.e.scroll.Y() == before {
 		t.Fatal("the scroll did not move the page")
 	}
 	// The content box did not move; only the viewport did. The caret is still
@@ -991,7 +991,7 @@ func TestHandleColumnShots(t *testing.T) {
 			pointer = at["codeText"]
 		}
 		x, y := h.point(pointer)
-		h.tt.Move(x, y)
+		h.tt.MoveTo(ui.Point{X: x, Y: y})
 		h.tt.Frame()
 		h.tt.Frame()
 		l := h.e.blockLeafAt(off)
@@ -1080,7 +1080,7 @@ func TestHandleColumnShots(t *testing.T) {
 func windowRect(h *dropHarness, r ui.Rect) ui.Rect {
 	return ui.Rect{
 		X: h.e.elemRect.X + r.X,
-		Y: h.e.elemRect.Y + r.Y - h.e.scroll.Y,
+		Y: h.e.elemRect.Y + r.Y - h.e.scroll.Y(),
 		W: r.W, H: r.H,
 	}
 }
@@ -1095,7 +1095,7 @@ func foldBox(h *dropHarness) (x, y, size float32, centre ui.Point, ok bool) {
 	if !ok {
 		return 0, 0, 0, ui.Point{}, false
 	}
-	return h.e.elemRect.X + fx, h.e.elemRect.Y + fy - h.e.scroll.Y, fw, ui.Point{}, true
+	return h.e.elemRect.X + fx, h.e.elemRect.Y + fy - h.e.scroll.Y(), fw, ui.Point{}, true
 }
 
 // pixels turns a window-DIP box into device pixels at scale.
@@ -1260,7 +1260,7 @@ func TestRawTableSourceScrollsAcrossWithTheWheel(t *testing.T) {
 	}
 
 	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	scrolled := h.e.scrollBlock(ui.InputEvent{Kind: ui.InputScroll, X: raw.x + 10, Y: raw.y + 10, DX: 40})
+	scrolled := h.e.scrollBlock(ui.ScrollEvent{X: raw.x + 10, Y: raw.y + 10, DX: 40})
 	h.frame()
 	if !scrolled {
 		t.Fatal("the wheel over the raw source did not scroll it across")
@@ -1288,7 +1288,7 @@ func TestRawTableSourceCaretStillLandsInItsLines(t *testing.T) {
 	top, bottom := rawLineBand(h, raw, 2)
 	x := h.e.elemRect.X + raw.x + 6
 	y := (top + bottom) / 2
-	h.tt.ClickAt(x, y)
+	h.tt.ClickAt(ui.Point{X: x, Y: y})
 	h.frame()
 	got := h.e.Caret()
 	if got < long.off || got > long.off+len(long.text) {

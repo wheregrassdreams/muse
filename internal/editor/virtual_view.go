@@ -622,7 +622,7 @@ func (e *Editor) View() ui.Element {
 		motion.Frame(true)
 	}
 	// TODO(mygo 1.0): c.Services is gone: take c := ui.Current() before a goroutine starts and change signals in c.Post
-	e.services = c.Services()
+	e.services = c.Clipboard()
 	e.focused = e.handle.Focused()
 	// A grip reports its drag as the content below is built; a frame none
 	// reported keeps the last one's state one more frame, which is the frame
@@ -708,7 +708,7 @@ func (e *Editor) View() ui.Element {
 	showBar := e.scrollIndicator.Visible(c.Now(), e.scroll.X(), e.scroll.Y())
 	if showBar {
 		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(e.scrollIndicator.Remaining(c.Now()))
+		c.After(e.scrollIndicator.Remaining(c.Now()), func() { e.invalidate() })
 	}
 	var scrollbarAnimating bool
 	e.scrollbarShown, scrollbarAnimating = e.scrollbarThumb.update(c.Now(), e.scroll.Y(), e.viewH, h, showBar)
@@ -718,7 +718,7 @@ func (e *Editor) View() ui.Element {
 		// page is the scrolling viewport: a dropped item lands on the page,
 		// whichever line the pointer happens to be over.
 		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-		page := ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).Scrollbars(false).TrackScroll(&e.scroll).Ref(&e.scrollHandle)
+		page := ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).Scrollbars(false).TrackScroll(e.scroll).Ref(&e.scrollHandle)
 		sc := page
 		if e.opts.Edge != nil && e.scroll.Y() > 0.5 {
 			e.opts.Edge(b, e.scroll.Y())
@@ -836,7 +836,7 @@ func (e *Editor) View() ui.Element {
 					row := pageshell.MetadataRow(e.columnMaxWidth(), e.columnPadX(), func(column ui.Element) {
 						column.Ref(&e.headerHandle).Children(func() { e.opts.Header() })
 					})
-					row.Key("document-header").ZIndex(zlayers.Content.Stack())
+					row.Key("document-header").Style(style.ZIndex(zlayers.Content.Stack()))
 					e.headerLaid = true
 				}
 				// The grip of the block under the pointer, and, while it is
@@ -904,7 +904,7 @@ func (e *Editor) View() ui.Element {
 			// The caret asks for its next opacity change; its rest clock says
 			// whether that is the end of a solid period or a blink edge.
 			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(feedback.CaretNextRedraw(e.caretRest(c.Now()), e.opts.CursorFade))
+			c.After(feedback.CaretNextRedraw(e.caretRest(c.Now()), e.opts.CursorFade), func() { e.invalidate() })
 		}
 		if e.elemW <= 0 {
 			// The first frame has no size yet: lay out again at the next.
@@ -1233,8 +1233,8 @@ func (e *Editor) advanceVisibleImageAssets() {
 			return
 		}
 		layoutChanged := false
-		visibleTop := editor.scroll.Y - 48
-		visibleBottom := editor.scroll.Y + editor.viewH + 48
+		visibleTop := editor.scroll.Y() - 48
+		visibleBottom := editor.scroll.Y() + editor.viewH + 48
 		advance := func(o *object) {
 			if o == nil {
 				return
@@ -1640,9 +1640,8 @@ func (e *Editor) menu(m *ui.Menu) {
 		m.Item(i18n.CommonCopyAsPlainText()).OnClick(func() {
 			e.copyImageObjectAs(imagePath, blockcopy.Plain)
 		})
-		// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-		if m.Item(i18n.ImagePreviewTitle()).Chosen() && e.opts.OnImagePreview != nil {
-			e.opts.OnImagePreview(imagePath)
+		if e.opts.OnImagePreview != nil {
+			m.Item(i18n.ImagePreviewTitle()).OnClick(func() { e.opts.OnImagePreview(imagePath) })
 		}
 		// The block's own items (its copy group and source toggle) come from
 		// its capabilities; the reference copy above is the image object's,
@@ -1659,13 +1658,9 @@ func (e *Editor) menu(m *ui.Menu) {
 	}
 	menuBlock := e.leafAt(e.Caret())
 	blockCopyAs := e.blockMenuOffersCopyAs(menuBlock)
-	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-	if !blockCopyAs && m.Item(i18n.CommonCopyAsMarkdown()).Disabled(!e.commandEnabled(commandCopy)).Chosen() {
-		e.CopyAs(blockcopy.Markdown)
-	}
-	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-	if !blockCopyAs && m.Item(i18n.CommonCopyAsPlainText()).Disabled(!e.commandEnabled(commandCopy)).Chosen() {
-		e.CopyAs(blockcopy.Plain)
+	if !blockCopyAs {
+		m.Item(i18n.CommonCopyAsMarkdown()).Disabled(!e.commandEnabled(commandCopy)).OnClick(func() { e.CopyAs(blockcopy.Markdown) })
+		m.Item(i18n.CommonCopyAsPlainText()).Disabled(!e.commandEnabled(commandCopy)).OnClick(func() { e.CopyAs(blockcopy.Plain) })
 	}
 	m.Separator()
 	// The block at the caret supplies its own items: a link opens, a block
@@ -1679,7 +1674,7 @@ func (e *Editor) menu(m *ui.Menu) {
 			if e.opts.WriteClipboard != nil {
 				e.opts.WriteClipboard(textData(url))
 			} else {
-				e.services.WriteClipboard(url)
+				ui.Current().WriteClipboard(url)
 			}
 		})
 		m.Separator()
@@ -1714,9 +1709,7 @@ func (e *Editor) menu(m *ui.Menu) {
 			if item.ID == editormenu.Body || strings.HasPrefix(string(item.ID), "paragraph.heading-") {
 				mi = mi.Shortcut(ui.Cmd, ui.Key0+ui.Key(item.Level)).Checked(lv == item.Level)
 			}
-			if mi.Chosen() {
-				e.RunCommand(item.ID, item.Level)
-			}
+			mi.OnClick(func() { e.RunCommand(item.ID, item.Level) })
 		}
 	})
 	m.Submenu(i18n.EditorFormatMenu(), func(m *ui.Menu) {
@@ -1740,7 +1733,5 @@ func (e *Editor) menuCommand(m *ui.Menu, item editormenu.Item) {
 	if !e.CommandEnabled(item.ID) {
 		mi = mi.Disabled(true)
 	}
-	if mi.Chosen() {
-		e.RunCommand(item.ID, item.Level)
-	}
+	mi.OnClick(func() { e.RunCommand(item.ID, item.Level) })
 }

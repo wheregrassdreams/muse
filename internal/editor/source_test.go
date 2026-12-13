@@ -35,7 +35,7 @@ func TestTableSourceActionIsTheSharedButton(t *testing.T) {
 	if tbl == nil {
 		t.Fatal("the source made no table")
 	}
-	h.tt.Move(h.e.colX+40, tbl.y+20-h.e.scroll.Y)
+	h.tt.MoveTo(ui.Point{X: h.e.colX + 40, Y: tbl.y + 20 - h.e.scroll.Y()})
 	h.frame()
 	action, ok := h.tt.Find(i18n.EditorSourceAction())
 	if !ok {
@@ -46,7 +46,7 @@ func TestTableSourceActionIsTheSharedButton(t *testing.T) {
 	}
 	inset := blockactions.DefaultPadding
 	tableLeft := h.e.elemRect.X + tbl.x
-	tableTop := h.e.elemRect.Y - h.e.scroll.Y + tbl.y
+	tableTop := h.e.elemRect.Y - h.e.scroll.Y() + tbl.y
 	tableWidth := tableViewportWidth(tbl)
 	tableRight := tableLeft + tableWidth
 	tableBox := ui.Rect{X: tableLeft, Y: tableTop, W: tableWidth, H: tbl.h}
@@ -98,7 +98,7 @@ func TestTableSourceActionIsTheSharedButton(t *testing.T) {
 	// The click shows the table as its Markdown, keeps the caret, and the same
 	// row on the source view puts it back.
 	caret := h.e.Caret()
-	h.tt.ClickAt(action.X+action.W/2, action.Y+action.H/2)
+	h.tt.ClickAt(ui.Point{X: action.X + action.W/2, Y: action.Y + action.H/2})
 	h.frame()
 	if h.e.Caret() != caret {
 		t.Fatalf("the source action moved the caret: %d -> %d", caret, h.e.Caret())
@@ -118,13 +118,13 @@ func TestTableSourceActionIsTheSharedButton(t *testing.T) {
 	// their box too instead of riding above them.
 	sourceBox := ui.Rect{
 		X: h.e.elemRect.X + l.x,
-		Y: h.e.elemRect.Y - h.e.scroll.Y + l.y,
+		Y: h.e.elemRect.Y - h.e.scroll.Y() + l.y,
 		W: l.w, H: l.h,
 	}
 	if !rectInside(action, sourceBox) {
 		t.Fatalf("source-view action = %+v, want it inside the source box %+v", action, sourceBox)
 	}
-	h.tt.ClickAt(action.X+action.W/2, action.Y+action.H/2)
+	h.tt.ClickAt(ui.Point{X: action.X + action.W/2, Y: action.Y + action.H/2})
 	h.frame()
 	back := false
 	for _, x := range h.e.leaves {
@@ -206,7 +206,7 @@ func TestTableSourceActionIsOnThePaperPlate(t *testing.T) {
 	if tbl == nil {
 		t.Fatal("the source made no table")
 	}
-	h.tt.Move(h.e.colX+40, tbl.y+20-h.e.scroll.Y)
+	h.tt.MoveTo(ui.Point{X: h.e.colX + 40, Y: tbl.y + 20 - h.e.scroll.Y()})
 	h.frame()
 	action, ok := h.tt.Find(i18n.EditorSourceAction())
 	if !ok {
@@ -260,14 +260,14 @@ func TestASourceControlShowsABlockAsMarkdown(t *testing.T) {
 		t.Fatal("the control is drawn before the pointer is on the block")
 	}
 	// The pointer on the block shows its tools.
-	h.tt.Move(h.e.colX+40, tbl.y+20-h.e.scroll.Y)
+	h.tt.MoveTo(ui.Point{X: h.e.colX + 40, Y: tbl.y + 20 - h.e.scroll.Y()})
 	h.frame()
 	action, ok := h.tt.Find(i18n.EditorSourceAction())
 	if !ok {
 		t.Fatalf("the control is not drawn while the pointer is on the block; texts=%v", h.tt.Texts())
 	}
 	// The control turns the block into its source.
-	h.tt.ClickAt(action.X+action.W/2, action.Y+action.H/2)
+	h.tt.ClickAt(ui.Point{X: action.X + action.W/2, Y: action.Y + action.H/2})
 	h.frame()
 	l := h.e.leafAt(h.e.Caret())
 	if l == nil || l.kind != kRaw || l.view == nil {
@@ -286,7 +286,7 @@ func TestASourceControlShowsABlockAsMarkdown(t *testing.T) {
 	if !ok {
 		t.Fatal("the source view has no source control")
 	}
-	h.tt.ClickAt(action.X+action.W/2, action.Y+action.H/2)
+	h.tt.ClickAt(ui.Point{X: action.X + action.W/2, Y: action.Y + action.H/2})
 	h.frame()
 	back := false
 	for _, x := range h.e.leaves {
@@ -309,7 +309,7 @@ func TestTheControlGoesWithThePointer(t *testing.T) {
 			tbl = l
 		}
 	}
-	h.tt.Move(h.e.colX+40, tbl.y+20-h.e.scroll.Y)
+	h.tt.MoveTo(ui.Point{X: h.e.colX + 40, Y: tbl.y + 20 - h.e.scroll.Y()})
 	h.frame()
 	if h.e.hoverBlock != tbl.lineStart {
 		t.Fatalf("hoverBlock = %d, want the table at %d", h.e.hoverBlock, tbl.lineStart)
@@ -318,7 +318,7 @@ func TestTheControlGoesWithThePointer(t *testing.T) {
 	if !ok {
 		t.Fatal("the control is not drawn while the pointer is on the block")
 	}
-	h.tt.Move(h.e.colX+40, tbl.y+tbl.h+80-h.e.scroll.Y)
+	h.tt.MoveTo(ui.Point{X: h.e.colX + 40, Y: tbl.y + tbl.h + 80 - h.e.scroll.Y()})
 	h.frame()
 	if h.e.hoverBlock != -1 {
 		t.Fatalf("hoverBlock = %d, want none", h.e.hoverBlock)
@@ -471,8 +471,8 @@ func assertCodeViewPiece(t *testing.T, h *harness, l *leaf, text string, kind ed
 	for _, piece := range l.view.disp.pieces {
 		if piece.kind == pText && piece.text == text {
 			want := h.e.lk.code.TokenColor(kind)
-			if piece.span.Color != want {
-				t.Fatalf("Mermaid token %q color = %+v, want token %v color %+v", text, piece.span.Color, kind, want)
+			if testSpanColor != want {
+				t.Fatalf("Mermaid token %q color = %+v, want token %v color %+v", text, testSpanColor, kind, want)
 			}
 			return
 		}
@@ -515,8 +515,8 @@ func assertMathToken(t *testing.T, h *harness, l *leaf, text string, kind editor
 	t.Helper()
 	for _, piece := range l.view.disp.pieces {
 		if piece.kind == pText && piece.text == text {
-			if piece.span.Color != h.e.lk.code.TokenColor(kind) {
-				t.Fatalf("LaTeX token %q color = %+v, want token %v color %+v", text, piece.span.Color, kind, h.e.lk.code.TokenColor(kind))
+			if testSpanColor != h.e.lk.code.TokenColor(kind) {
+				t.Fatalf("LaTeX token %q color = %+v, want token %v color %+v", text, testSpanColor, kind, h.e.lk.code.TokenColor(kind))
 			}
 			return
 		}
@@ -652,10 +652,10 @@ func TestVirtualSearchRevealIsAppliedWhenOffscreenMatchEntersViewport(t *testing
 	if target.view != nil {
 		t.Fatal("offscreen search result was eagerly shaped")
 	}
-	h.e.scroll.Y = target.y
+	h.e.scroll.ScrollTo(h.e.scroll.X(), target.y)
 	h.frame()
 	if target.view == nil || !strings.Contains(target.view.disp.text, "**search target**") {
-		t.Fatalf("offscreen match did not reveal source when virtual scrolling reached it: view=%+v scroll=%.1f targetY=%.1f view=[%.1f,%.1f] stale=%v", target.view, h.e.scroll.Y, target.y, h.e.viewTop, h.e.viewBottom, h.e.sourceRevealStale(target))
+		t.Fatalf("offscreen match did not reveal source when virtual scrolling reached it: view=%+v scroll=%.1f targetY=%.1f view=[%.1f,%.1f] stale=%v", target.view, h.e.scroll.Y(), target.y, h.e.viewTop, h.e.viewBottom, h.e.sourceRevealStale(target))
 	}
 }
 
@@ -690,7 +690,7 @@ func TestVirtualSearchHeightCorrectionUsesIndexedDeltas(t *testing.T) {
 	if want := h.e.virtualIndex.BaseDocumentHeight() + h.e.virtualHeightPrefix(len(h.e.visibleLeaves)); math.Abs(float64(h.e.docH-want)) > 0.05 || math.Abs(float64(h.e.docH-baseDocH-delta)) > 0.05 {
 		t.Fatalf("document extent did not use indexed correction: before=%v got=%v want=%v", baseDocH, h.e.docH, want)
 	}
-	h.e.scroll.Y = max(h.e.virtualY(len(h.e.visibleLeaves)-10)-h.e.viewH/2, 0)
+	h.e.scroll.ScrollTo(h.e.scroll.X(), max(h.e.virtualY(len(h.e.visibleLeaves)-10)-h.e.viewH/2, 0))
 	h.frame()
 	previousY := float32(-1)
 	for i, leaf := range h.e.visibleLeaves {
@@ -699,10 +699,10 @@ func TestVirtualSearchHeightCorrectionUsesIndexedDeltas(t *testing.T) {
 			t.Fatalf("virtual geometry is not ordered after height correction: leaf=%d y=%v previous=%v", i, y, previousY)
 		}
 		previousY = y
-		if y+leaf.h > h.e.scroll.Y && y < h.e.scroll.Y+h.e.viewH && math.Abs(float64(leaf.y-y)) > 0.05 {
+		if y+leaf.h > h.e.scroll.Y() && y < h.e.scroll.Y()+h.e.viewH && math.Abs(float64(leaf.y-y)) > 0.05 {
 			t.Fatalf("visible leaf %d cached y=%v differs from indexed y=%v", i, leaf.y, y)
 		}
-		if leaf.kind == kPara && y+leaf.h > h.e.scroll.Y && y < h.e.scroll.Y+h.e.viewH && leaf.view == nil {
+		if leaf.kind == kPara && y+leaf.h > h.e.scroll.Y() && y < h.e.scroll.Y()+h.e.viewH && leaf.view == nil {
 			t.Fatalf("visible leaf %d remained unshaped after scrolling through indexed correction", i)
 		}
 	}
@@ -827,11 +827,11 @@ func TestClickingExpandedTaskSourceDoesNotToggleCheckbox(t *testing.T) {
 	if !ok {
 		t.Fatal("expanded task source has no caret geometry")
 	}
-	x, y := r.X, r.Y-h.e.scroll.Y
+	x, y := r.X, r.Y-h.e.scroll.Y()
 	if _, hit := h.e.taskBoxAt(x, y); hit {
 		t.Fatal("expanded task source still has a checkbox hit target")
 	}
-	h.tt.ClickAt(x, y+r.H/2)
+	h.tt.ClickAt(ui.Point{X: x, Y: y + r.H/2})
 	h.want("- [ ] task")
 }
 

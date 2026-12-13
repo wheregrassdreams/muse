@@ -101,7 +101,7 @@ func TestUnwrappedFenceCardEstimateHoldsALongLine(t *testing.T) {
 	for _, state := range longModel.Geometry.CodeScrolls {
 		fence = state
 	}
-	if fence == nil || fence.MaxX <= 0 {
+	if fence == nil || fence.MaxX() <= 0 {
 		t.Fatalf("the fence did not scroll its long line: %+v", longModel.Geometry.CodeScrolls)
 	}
 	if block := longLayout.Blocks[0]; block.W > longModel.contentWidth()+1 {

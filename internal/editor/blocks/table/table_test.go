@@ -34,7 +34,7 @@ func TestTheAddRowPlusIsTheRegisteredMark(t *testing.T) {
 	tt := quietTester(t, func() {
 		component.EdgesView(previewViewport, pointer, frame, false)
 	})
-	tt.Move(x, y)
+	tt.MoveTo(ui.Point{x, y})
 	tt.Frame()
 	img := tt.Image()
 
@@ -472,7 +472,7 @@ func TestHoveredBoundaryMarkGrowsIntoItsButton(t *testing.T) {
 		})
 	}, 1000, 600)
 	tt.SetScale(1)
-	tt.Move(240, 140)
+	tt.MoveTo(ui.Point{240, 140})
 	tt.Frame()
 
 	// The grown button is the accent at full strength, twenty-four DIP
@@ -503,7 +503,7 @@ func TestHoveredBoundaryMarkGrowsIntoItsButton(t *testing.T) {
 		})
 	}, 1000, 600)
 	tt2.SetScale(1)
-	tt2.Move(240, 260)
+	tt2.MoveTo(ui.Point{240, 260})
 	tt2.Frame()
 	if got := accentCountY(tt2.Image(), 240, 137, 143); got != 0 {
 		t.Fatalf("no column hover still shows %d DIP of mark, want none", got)
@@ -622,11 +622,12 @@ type clockHost struct {
 	target HandleTarget
 }
 
-func (h *clockHost) Frame() Frame                                      { return h.frame }
-func (h *clockHost) Dispatch(Action) (Result, error)                   { return Result{}, nil }
-func (h *clockHost) EdgeAction(Action) (Result, error)                 { return Result{}, nil }
-func (*clockHost) Focus()                                              {}
-func (*clockHost) MenuInput(int, ui.Rect, ui.Rect, ui.InputEvent) bool { return false }
+func (h *clockHost) Frame() Frame                                        { return h.frame }
+func (h *clockHost) Dispatch(Action) (Result, error)                     { return Result{}, nil }
+func (h *clockHost) EdgeAction(Action) (Result, error)                   { return Result{}, nil }
+func (*clockHost) Focus()                                                {}
+func (*clockHost) MenuScroll(int, ui.Rect, ui.Rect, ui.ScrollEvent) bool { return false }
+func (*clockHost) MenuHover(int, ui.Rect, ui.Rect, float32, float32)     {}
 
 func (h *clockHost) HandleGrowth(key string, now time.Time) float32 {
 	return h.clock.Growth(key, now)
@@ -726,7 +727,7 @@ func sampleHandleLeave(t *testing.T, name string, x, y float32, at ui.Point) []i
 	tt.SetScale(2)
 
 	// Take the handle to its plate first.
-	tt.Move(140, 160)
+	tt.MoveTo(ui.Point{140, 160})
 	tt.Frame()
 	tt.Advance(200 * time.Millisecond)
 	if host.grow != 1 {
@@ -738,7 +739,7 @@ func sampleHandleLeave(t *testing.T, name string, x, y float32, at ui.Point) []i
 	log := fmt.Sprintf("%-9s target=%s grow=%.2f mark=%d DIP", "expanded", targetName(host.target), host.grow, spans[0])
 
 	// Leave: the frame that chooses the transition, then five samples.
-	tt.Move(x, y)
+	tt.MoveTo(ui.Point{x, y})
 	pointer = at
 	tt.Frame()
 	record := func(label string) {
@@ -870,10 +871,10 @@ func quietTester(t *testing.T, draw func()) *ui.Tester {
 // quietPointer presses the source and walks onto x, y, leaving the value in
 // flight as a hand crossing the chrome does.
 func quietPointer(tt *ui.Tester, x, y float32) {
-	tt.Press(6, 6)
+	tt.PressButton(ui.Point{6, 6}, 0, 1)
 	for step := 1; step <= 4; step++ {
 		f := float32(step) / 4
-		tt.Move(6+(x-6)*f, 6+(y-6)*f)
+		tt.MoveTo(ui.Point{X: 6 + (x-6)*f, Y: 6 + (y-6)*f})
 	}
 	tt.Frame()
 }
@@ -918,23 +919,23 @@ func TestADragPaintsNoAddRowPlate(t *testing.T) {
 	rest := quietPixel(tt.Image(), x, y)
 
 	pointer = contentPoint(x, y)
-	tt.Move(x, y)
+	tt.MoveTo(ui.Point{x, y})
 	tt.Frame()
 	hover := quietPixel(tt.Image(), x, y)
 	if hover == rest {
 		t.Fatalf("a hovered add-row plate paints its resting ink %v", rest)
 	}
 
-	tt.Move(700, 500)
+	tt.MoveTo(ui.Point{700, 500})
 	tt.Frame()
 	quietPointer(tt, x, y)
 	if got := quietPixel(tt.Image(), x, y); got != rest {
 		t.Fatalf("the plate a drag crosses paints %v, want its resting %v", got, rest)
 	}
 
-	tt.Release(x, y)
+	tt.ReleaseButton(ui.Point{x, y}, 0)
 	tt.Frame()
-	tt.Move(x, y)
+	tt.MoveTo(ui.Point{x, y})
 	tt.Frame()
 	if got := quietPixel(tt.Image(), x, y); got != hover {
 		t.Fatalf("the plate hovers again at %v, want %v", got, hover)
@@ -957,14 +958,14 @@ func TestADragPaintsNoRowHandle(t *testing.T) {
 	rest := quietPixel(tt.Image(), line, cy)
 
 	pointer = contentPoint(cx, cy)
-	tt.Move(cx, cy)
+	tt.MoveTo(ui.Point{cx, cy})
 	tt.Frame()
 	hover := quietPixel(tt.Image(), line, cy)
 	if hover == rest {
 		t.Fatalf("a hovered row handle paints its resting ink %v", rest)
 	}
 
-	tt.Move(700, 500)
+	tt.MoveTo(ui.Point{700, 500})
 	tt.Frame()
 	quietPointer(tt, cx, cy)
 	// The strip belongs to the pointer's row and may stay; the plate is the
@@ -981,9 +982,9 @@ func TestADragPaintsNoRowHandle(t *testing.T) {
 	// row paints it; the plate still needs the pointer close to the strip.
 	inRowX, inRowY := previewViewport.X+50, previewViewport.Y+50
 	pointer = contentPoint(inRowX, inRowY)
-	tt.Release(cx, cy)
+	tt.ReleaseButton(ui.Point{cx, cy}, 0)
 	tt.Frame()
-	tt.Move(inRowX, inRowY)
+	tt.MoveTo(ui.Point{inRowX, inRowY})
 	tt.Frame()
 	if got := quietPixel(tt.Image(), line, cy); got == rest {
 		t.Fatalf("a pointer in the handle's row left its strip at rest %v", rest)
@@ -993,9 +994,9 @@ func TestADragPaintsNoRowHandle(t *testing.T) {
 		t.Fatalf("the line a drag crosses paints %v, want its resting %v", got, rest)
 	}
 
-	tt.Release(inRowX, inRowY)
+	tt.ReleaseButton(ui.Point{inRowX, inRowY}, 0)
 	tt.Frame()
-	tt.Move(cx, cy)
+	tt.MoveTo(ui.Point{cx, cy})
 	tt.Frame()
 	if got := quietPixel(tt.Image(), line, cy); got != hover {
 		t.Fatalf("the handle hovers again at %v, want %v", got, hover)
@@ -1015,23 +1016,23 @@ func TestADragPaintsNoCellKebab(t *testing.T) {
 	rest := quietPixel(tt.Image(), x, y)
 
 	pointer = contentPoint(x, y)
-	tt.Move(x, y)
+	tt.MoveTo(ui.Point{x, y})
 	tt.Frame()
 	hover := quietPixel(tt.Image(), x, y)
 	if hover == rest {
 		t.Fatalf("a hovered cell kebab paints its resting ink %v", rest)
 	}
 
-	tt.Move(700, 500)
+	tt.MoveTo(ui.Point{700, 500})
 	tt.Frame()
 	quietPointer(tt, x, y)
 	if got := quietPixel(tt.Image(), x, y); got != rest {
 		t.Fatalf("the kebab a drag crosses paints %v, want its resting %v", got, rest)
 	}
 
-	tt.Release(x, y)
+	tt.ReleaseButton(ui.Point{x, y}, 0)
 	tt.Frame()
-	tt.Move(x, y)
+	tt.MoveTo(ui.Point{x, y})
 	tt.Frame()
 	if got := quietPixel(tt.Image(), x, y); got != hover {
 		t.Fatalf("the kebab hovers again at %v, want %v", got, hover)
@@ -1293,7 +1294,7 @@ func TestHoveredRowHandleDrawsTheSixDotGrip(t *testing.T) {
 	// plate is 135,148..145,172.
 	plate := image.Rect(135, 148, 145, 172)
 	img := renderPreview(t, previewFrame(nil), func(tt *ui.Tester) {
-		tt.Move(140, 160)
+		tt.MoveTo(ui.Point{140, 160})
 	})
 	cs := lightClusters(img, plate.Inset(2))
 	if len(cs) != 6 {
@@ -1528,8 +1529,9 @@ func (h *testHost) EdgeAction(action Action) (Result, error) {
 	h.actions = append(h.actions, action)
 	return Result{Changed: true}, nil
 }
-func (*testHost) Focus()                                              {}
-func (*testHost) MenuInput(int, ui.Rect, ui.Rect, ui.InputEvent) bool { return false }
+func (*testHost) Focus()                                                {}
+func (*testHost) MenuScroll(int, ui.Rect, ui.Rect, ui.ScrollEvent) bool { return false }
+func (*testHost) MenuHover(int, ui.Rect, ui.Rect, float32, float32)     {}
 
 // InsertMark is the pair standing, if the test raised one.
 func (h *testHost) InsertMark(int) (tablemodel.Axis, int, bool) {

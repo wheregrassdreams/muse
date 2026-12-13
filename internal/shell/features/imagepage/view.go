@@ -200,10 +200,11 @@ func renderPicture(vm ViewModel, opts Options, emit func(Action)) {
 				Style(style.Width(bw*fit), style.Height(bh*fit), style.Cursor(style.CursorPointer)).Label(i18n.ImageOpenPreview()).Tooltip(i18n.ImageOpenPreview()).
 				OnClick(func() { emit(Action{Kind: OpenPreview, Path: vm.Path}) }).
 				ContextMenu(func(m *ui.Menu) {
-					// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-					if m.Item(i18n.CommonCopyAction()).Chosen() && opts.OnCopy != nil {
-						opts.OnCopy()
-					}
+					m.Item(i18n.CommonCopyAction()).OnClick(func() {
+						if opts.OnCopy != nil {
+							opts.OnCopy()
+						}
+					})
 				})
 		})
 	})

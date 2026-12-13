@@ -33,7 +33,7 @@ func floatingFixture(t *testing.T, model ViewModel, cardScroll, pageScroll *ui.S
 	for i := 0; i < 3; i++ {
 		tester.Frame()
 	}
-	if pageScroll.MaxY <= 0 {
+	if pageScroll.MaxY() <= 0 {
 		t.Fatal("the fixture page must scroll behind the card")
 	}
 	return tester, &layout
@@ -43,7 +43,7 @@ func floatingFixture(t *testing.T, model ViewModel, cardScroll, pageScroll *ui.S
 // in its padding as well as its viewport. The page keeps its offset.
 func TestFloatingCardOwnsTheWheelAtItsEdge(t *testing.T) {
 	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	cardScroll, pageScroll := &ui.ScrollState{}, &ui.ScrollState{}
+	cardScroll, pageScroll := ui.NewScrollState(), ui.NewScrollState()
 	model := ViewModel{
 		Title: "Long note", Body: scrollDoc(), Width: 240, Height: 300,
 		MaxHeight: 300, Density: CardDensity, Images: CardImages, Surface: GridSurface,
@@ -54,32 +54,32 @@ func TestFloatingCardOwnsTheWheelAtItsEdge(t *testing.T) {
 	// The card's own padding, outside the viewport it scrolls.
 	x := layout.Card.X + 2
 	y := layout.Card.Y + 2
-	tester.Move(x, y)
+	tester.MoveTo(ui.Point{X: x, Y: y})
 	tester.Frame()
-	tester.Scroll(x, y, 0, 40)
+	tester.Scroll(ui.Point{X: x, Y: y}, 0, 40)
 	tester.Frame()
-	if cardScroll.Y <= 0 {
+	if cardScroll.Y() <= 0 {
 		t.Fatalf("the wheel on the card's pad did not scroll it: %+v", cardScroll)
 	}
-	if pageScroll.Y != 0 {
-		t.Fatalf("the wheel on the card's pad moved the page to %v", pageScroll.Y)
+	if pageScroll.Y() != 0 {
+		t.Fatalf("the wheel on the card's pad moved the page to %v", pageScroll.Y())
 	}
 
 	// The viewport itself, to the card's end, then no further.
 	x = layout.Viewport.X + layout.Viewport.W/2
 	y = layout.Viewport.Y + layout.Viewport.H/2
-	tester.Move(x, y)
+	tester.MoveTo(ui.Point{X: x, Y: y})
 	tester.Frame()
-	tester.Scroll(x, y, 0, 8000)
+	tester.Scroll(ui.Point{X: x, Y: y}, 0, 8000)
 	tester.Frame()
-	if cardScroll.Y != cardScroll.MaxY || cardScroll.MaxY <= 0 {
-		t.Fatalf("the card reached %v of %v", cardScroll.Y, cardScroll.MaxY)
+	if cardScroll.Y() != cardScroll.MaxY() || cardScroll.MaxY() <= 0 {
+		t.Fatalf("the card reached %v of %v", cardScroll.Y(), cardScroll.MaxY())
 	}
-	tester.Scroll(x, y, 0, 120)
+	tester.Scroll(ui.Point{X: x, Y: y}, 0, 120)
 	tester.Frame()
-	if pageScroll.Y != 0 || cardScroll.Y != cardScroll.MaxY {
+	if pageScroll.Y() != 0 || cardScroll.Y() != cardScroll.MaxY() {
 		t.Fatalf("a wheel at the card's end moved the page: page %v, card %v/%v",
-			pageScroll.Y, cardScroll.Y, cardScroll.MaxY)
+			pageScroll.Y(), cardScroll.Y(), cardScroll.MaxY())
 	}
 }
 
@@ -99,7 +99,7 @@ func TestFloatingCardWithNothingToScrollChangesNothing(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-			cardScroll, pageScroll := &ui.ScrollState{}, &ui.ScrollState{}
+			cardScroll, pageScroll := ui.NewScrollState(), ui.NewScrollState()
 			model := ViewModel{
 				Title: "Note", Body: tc.doc, Width: 240, Height: 300,
 				MaxHeight: 300, Density: CardDensity, Images: CardImages, Surface: GridSurface,
@@ -108,12 +108,12 @@ func TestFloatingCardWithNothingToScrollChangesNothing(t *testing.T) {
 			tester, layout := floatingFixture(t, model, cardScroll, pageScroll)
 			x := layout.Viewport.X + layout.Viewport.W/2
 			y := layout.Viewport.Y + layout.Viewport.H/2
-			tester.Move(x, y)
+			tester.MoveTo(ui.Point{X: x, Y: y})
 			tester.Frame()
-			tester.Scroll(x, y, 0, 300)
+			tester.Scroll(ui.Point{X: x, Y: y}, 0, 300)
 			tester.Frame()
-			if pageScroll.Y != 0 {
-				t.Fatalf("a wheel over a card with nothing to scroll moved the page to %v", pageScroll.Y)
+			if pageScroll.Y() != 0 {
+				t.Fatalf("a wheel over a card with nothing to scroll moved the page to %v", pageScroll.Y())
 			}
 		})
 	}
@@ -131,7 +131,7 @@ func TestFloatingCardShot(t *testing.T) {
 	var geom Geometry
 	var layout Layout
 	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	cardScroll, pageScroll := &ui.ScrollState{}, &ui.ScrollState{}
+	cardScroll, pageScroll := ui.NewScrollState(), ui.NewScrollState()
 	model := ViewModel{
 		Title: "Long note", Body: scrollDoc(), Width: 260, Height: 320,
 		MaxHeight: 320, Density: CardDensity, Images: CardImages, Surface: GridSurface,
@@ -157,19 +157,19 @@ func TestFloatingCardShot(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		tester.Frame()
 	}
-	tester.Scroll(230, 480, 0, 260)
+	tester.Scroll(ui.Point{X: 230, Y: 480}, 0, 260)
 	tester.Frame()
 	tester.SetScale(2)
 	x := layout.Viewport.X + layout.Viewport.W/2
 	y := layout.Viewport.Y + layout.Viewport.H/2
-	tester.Move(x, y)
+	tester.MoveTo(ui.Point{X: x, Y: y})
 	tester.Frame()
-	pageBefore := pageScroll.Y
-	tester.Scroll(x, y, 0, 120)
+	pageBefore := pageScroll.Y()
+	tester.Scroll(ui.Point{X: x, Y: y}, 0, 120)
 	tester.Frame()
-	if pageScroll.Y == 0 || pageScroll.Y != pageBefore || cardScroll.Y == 0 {
+	if pageScroll.Y() == 0 || pageScroll.Y() != pageBefore || cardScroll.Y() == 0 {
 		t.Fatalf("the record needs a scrolled page the card leaves alone: page %v then %v, card %v",
-			pageBefore, pageScroll.Y, cardScroll.Y)
+			pageBefore, pageScroll.Y(), cardScroll.Y())
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)

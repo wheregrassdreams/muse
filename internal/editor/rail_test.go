@@ -41,7 +41,7 @@ func TestTheRailJumpFlashRenders(t *testing.T) {
 		h.tt.SetScale(2)
 		h.frame()
 		leaf := h.e.railLeaves[3]
-		h.e.railFlash = railFlash{offset: leaf.start, at: h.tt.Now()}
+		h.e.railFlash = railFlash{offset: leaf.start, at: time.Now()}
 		h.frame()
 		writeFlashShot(t, dir, name+"-flash-arrival", h.tt.Image())
 		h.tt.Advance(railFlashHold)
@@ -137,7 +137,7 @@ func headingBand(e *Editor, off int) (top, bottom int) {
 	if l == nil {
 		return 0, 0
 	}
-	y := l.y - e.scroll.Y + e.elemRect.Y
+	y := l.y - e.scroll.Y() + e.elemRect.Y
 	return int(y) - 2, int(y+l.h) + 2
 }
 
@@ -151,7 +151,7 @@ func TestTheJumpFlashMovesToTheLatestHeading(t *testing.T) {
 	if len(leaves) < 3 {
 		t.Fatalf("need three headings, got %d", len(leaves))
 	}
-	now := h.tt.Now()
+	now := time.Now()
 	h.e.railFlash = railFlash{offset: leaves[1].start, at: now}
 	h.frame()
 	first := diffRows(base, h.tt.Image())
@@ -190,7 +190,7 @@ func TestTheJumpFlashFadesOnThePage(t *testing.T) {
 	h.frame()
 	base := copyFrame(h.tt.Image())
 	leaf := h.e.railLeaves[1]
-	h.e.railFlash = railFlash{offset: leaf.start, at: h.tt.Now()}
+	h.e.railFlash = railFlash{offset: leaf.start, at: time.Now()}
 	h.frame()
 	full := copyFrame(h.tt.Image())
 	h.tt.Advance(railFlashHold + railFlashFade/2)
@@ -230,7 +230,7 @@ func TestAJumpSurvivesTheClicksOwnCaretPlacement(t *testing.T) {
 		h.tt.Advance(20 * time.Millisecond)
 		h.frame()
 	}
-	got := leaf.y - h.e.scroll.Y - h.e.viewH/2
+	got := leaf.y - h.e.scroll.Y() - h.e.viewH/2
 	if got < -24 || got > 24 {
 		t.Fatalf("the jump settled with the heading %.1f DIP from the centre, want it centred", got)
 	}
@@ -345,7 +345,7 @@ func TestEditorRenderClipsTheRailPanelToThePageCard(t *testing.T) {
 		t.Fatalf("the rail projected %d headings, want at least 2", len(snap.Ys))
 	}
 	// Rest on the middle tooth until the list opens, as the reader does.
-	tt.Move(snap.Rect.X+snap.Rect.W-4, snap.Rect.Y+snap.Ys[1])
+	tt.MoveTo(ui.Point{X: snap.Rect.X + snap.Rect.W - 4, Y: snap.Rect.Y + snap.Ys[1]})
 	tt.Advance(navigationrail.PanelDwell + 40*time.Millisecond)
 	tt.Frame()
 	tt.Advance(200 * time.Millisecond)
@@ -374,12 +374,12 @@ func TestEditorRenderClipsTheRailPanelToThePageCard(t *testing.T) {
 // it without moving the caret. Heading positions are document coordinates, so
 // a test can name the section a viewport is looking at.
 func (h *harness) scrollTo(y float32) {
-	h.e.scroll.Y = y
+	h.e.scroll.ScrollTo(h.e.scroll.X(), y)
 	h.e.wantReveal = false
 	h.frame()
 	h.frame()
-	if h.e.scroll.Y != y {
-		h.t.Fatalf("scroll settled at %v, want %v", h.e.scroll.Y, y)
+	if h.e.scroll.Y() != y {
+		h.t.Fatalf("scroll settled at %v, want %v", h.e.scroll.Y(), y)
 	}
 }
 
@@ -399,7 +399,7 @@ func railActive(h *harness) int {
 // centreHeading is the independent expectation for the scroll fallback: the
 // last heading whose top is at or above the viewport's centre.
 func centreHeading(h *harness) int {
-	centre := h.e.scroll.Y + h.e.viewH/2
+	centre := h.e.scroll.Y() + h.e.viewH/2
 	active := 0
 	for i, leaf := range h.e.railLeaves {
 		if leaf.y <= centre {
@@ -417,10 +417,10 @@ func TestRailActiveFollowsTheVisibleCaret(t *testing.T) {
 	h.frame()
 	first, second := h.e.railLeaves[0], h.e.railLeaves[1]
 	h.scrollTo(first.y + 100)
-	if second.y >= h.e.scroll.Y+h.e.viewH {
-		t.Fatalf("the test needs both headings in view: h2.y=%v viewport=%v..%v", second.y, h.e.scroll.Y, h.e.scroll.Y+h.e.viewH)
+	if second.y >= h.e.scroll.Y()+h.e.viewH {
+		t.Fatalf("the test needs both headings in view: h2.y=%v viewport=%v..%v", second.y, h.e.scroll.Y(), h.e.scroll.Y()+h.e.viewH)
 	}
-	centre := h.e.scroll.Y + h.e.viewH/2
+	centre := h.e.scroll.Y() + h.e.viewH/2
 	if centre >= second.y {
 		t.Fatalf("the viewport centre %v must still be inside the H1's section (before %v)", centre, second.y)
 	}
@@ -438,8 +438,8 @@ func TestRailActiveFallsBackWhenTheCaretLeavesTheViewport(t *testing.T) {
 	h.frame()
 	h.caretWithoutReveal(h.e.railLeaves[1].start + 1)
 	h.scrollTo(2000)
-	if caret := h.e.Caret(); caret < 0 || h.e.railLeaves[1].y >= h.e.scroll.Y {
-		t.Fatalf("the caret must be above the viewport for this case: caret=%d leafY=%v scroll=%v", caret, h.e.railLeaves[1].y, h.e.scroll.Y)
+	if caret := h.e.Caret(); caret < 0 || h.e.railLeaves[1].y >= h.e.scroll.Y() {
+		t.Fatalf("the caret must be above the viewport for this case: caret=%d leafY=%v scroll=%v", caret, h.e.railLeaves[1].y, h.e.scroll.Y())
 	}
 	// The viewport centre is inside heading 3's section (y 1872..2484).
 	if got := railActive(h); got != 3 {
@@ -463,8 +463,8 @@ func TestRailActiveReturnsToTheCaretWhenItComesBack(t *testing.T) {
 	}
 	// 600..1300 holds the caret's line (~640) and its section's start.
 	h.scrollTo(600)
-	if y := h.e.railLeaves[1].y; y < h.e.scroll.Y || y >= h.e.scroll.Y+h.e.viewH {
-		t.Fatalf("the caret's line %v must be back in view %v..%v", y, h.e.scroll.Y, h.e.scroll.Y+h.e.viewH)
+	if y := h.e.railLeaves[1].y; y < h.e.scroll.Y() || y >= h.e.scroll.Y()+h.e.viewH {
+		t.Fatalf("the caret's line %v must be back in view %v..%v", y, h.e.scroll.Y(), h.e.scroll.Y()+h.e.viewH)
 	}
 	if got := railActive(h); got != 1 {
 		t.Fatalf("caret back on screen: active = %d, want the caret's heading (1)", got)
@@ -497,8 +497,8 @@ func TestRailActiveFollowsTheCaretAtTheTopOfTheDocument(t *testing.T) {
 		t.Fatalf("the document has %d headings, want at least 2", len(h.e.railLeaves))
 	}
 	second := h.e.railLeaves[1]
-	if second.y >= h.e.scroll.Y+h.e.viewH {
-		t.Fatalf("the second heading is already off screen: %v..%v", h.e.scroll.Y, h.e.scroll.Y+h.e.viewH)
+	if second.y >= h.e.scroll.Y()+h.e.viewH {
+		t.Fatalf("the second heading is already off screen: %v..%v", h.e.scroll.Y(), h.e.scroll.Y()+h.e.viewH)
 	}
 	h.caretWithoutReveal(second.start + 1)
 	if got := railActive(h); got != 1 {
@@ -597,7 +597,7 @@ func TestRailActiveFollowsTheCaretAcrossThreeVisibleHeadings(t *testing.T) {
 	}
 	h.scrollTo(leaves[centre].y - h.e.viewH/2)
 	t.Logf("viewport %.1f..%.1f: headings %d at %.1f, %d at %.1f, %d at %.1f",
-		h.e.scroll.Y, h.e.scroll.Y+h.e.viewH,
+		h.e.scroll.Y(), h.e.scroll.Y()+h.e.viewH,
 		centre-1, leaves[centre-1].y, centre, leaves[centre].y, centre+1, leaves[centre+1].y)
 	// Without a caret the centre names the middle heading: that is the
 	// fallback the three caret cases must beat.
@@ -608,14 +608,14 @@ func TestRailActiveFollowsTheCaretAcrossThreeVisibleHeadings(t *testing.T) {
 	h.e.focused = true
 	for _, i := range []int{centre - 1, centre, centre + 1} {
 		y := leaves[i].y
-		if y < h.e.scroll.Y || y >= h.e.scroll.Y+h.e.viewH {
+		if y < h.e.scroll.Y() || y >= h.e.scroll.Y()+h.e.viewH {
 			t.Fatalf("heading %d at %.1f is not inside the viewport %.1f..%.1f",
-				i, y, h.e.scroll.Y, h.e.scroll.Y+h.e.viewH)
+				i, y, h.e.scroll.Y(), h.e.scroll.Y()+h.e.viewH)
 		}
 		h.caretWithoutReveal(leaves[i].start + 1)
 		if got := railActive(h); got != i {
 			t.Fatalf("caret in heading %d (viewport %.1f..%.1f, centre heading %d): active = %d, want %d",
-				i, h.e.scroll.Y, h.e.scroll.Y+h.e.viewH, centre, got, i)
+				i, h.e.scroll.Y(), h.e.scroll.Y()+h.e.viewH, centre, got, i)
 		}
 	}
 }
@@ -693,7 +693,7 @@ func TestJumpToHeadingNavigatesToCurrentSnapshotOffset(t *testing.T) {
 	if h.e.Caret() != target {
 		t.Fatalf("caret after jump = %d, want heading at %d", h.e.Caret(), target)
 	}
-	if h.e.scroll.Y <= 0 {
+	if h.e.scroll.Y() <= 0 {
 		t.Fatal("jump did not scroll the heading into view")
 	}
 	if h.e.JumpToHeading(frame.Revision, target+1) {

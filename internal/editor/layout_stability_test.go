@@ -51,7 +51,7 @@ func layoutStabilityLongSource(paragraphs int) string {
 // view, as the anchor counts it.
 func viewportTopLeaf(e *Editor) *leaf {
 	for _, l := range e.visibleLeaves {
-		if l.y+l.h <= e.scroll.Y {
+		if l.y+l.h <= e.scroll.Y() {
 			continue
 		}
 		return l
@@ -100,18 +100,18 @@ func TestLayoutStabilityDocumentHeightIsScrollIndependent(t *testing.T) {
 		0, maxY * .1, maxY * .33, maxY * .5, maxY * .75, maxY,
 		maxY * .6, maxY * .2, 0,
 	} {
-		h.e.scroll.Y = y
+		h.e.scroll.ScrollTo(h.e.scroll.X(), y)
 		h.frame()
 		h.frame()
 		if got := h.e.docH; got != docH {
-			t.Fatalf("document height changed with the scroll position: %.3f at scroll %.1f, %.3f at rest", got, h.e.scroll.Y, docH)
+			t.Fatalf("document height changed with the scroll position: %.3f at scroll %.1f, %.3f at rest", got, h.e.scroll.Y(), docH)
 		}
 		if len(h.e.visibleLeaves) != len(heights) {
-			t.Fatalf("at scroll %.1f the document has %d leaves, want %d", h.e.scroll.Y, len(h.e.visibleLeaves), len(heights))
+			t.Fatalf("at scroll %.1f the document has %d leaves, want %d", h.e.scroll.Y(), len(h.e.visibleLeaves), len(heights))
 		}
 		for i, want := range heights {
 			if got := h.e.visibleLeaves[i]; got.lineStart != want.lineStart || math.Abs(float64(got.h-want.h)) > 0.01 {
-				t.Fatalf("at scroll %.1f leaf %d (line %d) is %.3f high, want line %d at %.3f", h.e.scroll.Y, i, got.lineStart, got.h, want.lineStart, want.h)
+				t.Fatalf("at scroll %.1f leaf %d (line %d) is %.3f high, want line %d at %.3f", h.e.scroll.Y(), i, got.lineStart, got.h, want.lineStart, want.h)
 			}
 		}
 	}
@@ -123,14 +123,14 @@ func TestLayoutStabilityDocumentHeightIsScrollIndependent(t *testing.T) {
 func TestLayoutStabilityViewportTopStaysPut(t *testing.T) {
 	h := newHarness(t, layoutStabilityLongSource(320))
 	maxY := max(h.e.docH-h.e.viewH, 0)
-	h.e.scroll.Y = maxY * .4
+	h.e.scroll.ScrollTo(h.e.scroll.X(), maxY*.4)
 	h.frame()
 	h.frame()
 	l := viewportTopLeaf(h.e)
 	if l == nil {
 		t.Fatal("the viewport shows no leaf at rest")
 	}
-	lineStart, y, top := l.lineStart, l.y, l.y-h.e.scroll.Y
+	lineStart, y, top := l.lineStart, l.y, l.y-h.e.scroll.Y()
 	for i := 0; i < 6; i++ {
 		h.frame()
 		got := viewportTopLeaf(h.e)
@@ -143,8 +143,8 @@ func TestLayoutStabilityViewportTopStaysPut(t *testing.T) {
 		if got.y != y {
 			t.Fatalf("frame %d: line %d is at %.4f, was at %.4f", i, lineStart, got.y, y)
 		}
-		if d := (got.y - h.e.scroll.Y) - top; math.Abs(float64(d)) > 0.01 {
-			t.Fatalf("frame %d: line %d sits %.4f DIP from the viewport top, was %.4f", i, lineStart, got.y-h.e.scroll.Y, top)
+		if d := (got.y - h.e.scroll.Y()) - top; math.Abs(float64(d)) > 0.01 {
+			t.Fatalf("frame %d: line %d sits %.4f DIP from the viewport top, was %.4f", i, lineStart, got.y-h.e.scroll.Y(), top)
 		}
 	}
 }
@@ -170,7 +170,7 @@ func TestLayoutStabilityOneLineInsertionMovesViewAtMostOneLine(t *testing.T) {
 	h.caretAt(h.e.leaves[last].end)
 	h.frame()
 	h.frame()
-	before, docHBefore := h.e.scroll.Y, h.e.docH
+	before, docHBefore := h.e.scroll.Y(), h.e.docH
 	h.e.enter(false)
 	h.frame()
 	h.frame()
@@ -178,15 +178,15 @@ func TestLayoutStabilityOneLineInsertionMovesViewAtMostOneLine(t *testing.T) {
 	if lineH <= 0 {
 		t.Fatalf("no line height: size %.2f, line height %.2f", h.e.lk.size, h.e.lk.lh)
 	}
-	if delta := math.Abs(float64(h.e.scroll.Y - before)); delta > float64(lineH*2) {
+	if delta := math.Abs(float64(h.e.scroll.Y() - before)); delta > float64(lineH*2) {
 		t.Fatalf("one inserted line moved the view %.1f DIP, more than two lines of %.1f (document height %.1f -> %.1f)", delta, lineH, docHBefore, h.e.docH)
 	}
 	r, ok := h.e.caretRectStatic(h.e.Caret())
 	if !ok {
 		t.Fatal("the caret has no box after the insertion")
 	}
-	if r.Y < h.e.scroll.Y-0.5 || r.Y+r.H > h.e.scroll.Y+h.e.viewH+0.5 {
-		t.Fatalf("the caret at %.1f..%.1f is outside the view %.1f..%.1f after the insertion", r.Y, r.Y+r.H, h.e.scroll.Y, h.e.scroll.Y+h.e.viewH)
+	if r.Y < h.e.scroll.Y()-0.5 || r.Y+r.H > h.e.scroll.Y()+h.e.viewH+0.5 {
+		t.Fatalf("the caret at %.1f..%.1f is outside the view %.1f..%.1f after the insertion", r.Y, r.Y+r.H, h.e.scroll.Y(), h.e.scroll.Y()+h.e.viewH)
 	}
 }
 
@@ -197,22 +197,22 @@ func TestLayoutStabilityOneLineInsertionMovesViewAtMostOneLine(t *testing.T) {
 func TestLayoutStabilityScrollAwayAndBack(t *testing.T) {
 	h := newHarness(t, layoutStabilityLongSource(320))
 	maxY := max(h.e.docH-h.e.viewH, 0)
-	h.e.scroll.Y = maxY * .35
+	h.e.scroll.ScrollTo(h.e.scroll.X(), maxY*.35)
 	h.frame()
 	h.frame()
 	l := viewportTopLeaf(h.e)
 	if l == nil {
 		t.Fatal("the viewport shows no leaf at rest")
 	}
-	lineStart, at, top := l.lineStart, h.e.scroll.Y, l.y-h.e.scroll.Y
+	lineStart, at, top := l.lineStart, h.e.scroll.Y(), l.y-h.e.scroll.Y()
 	// Down past several blocks, a screen at a time, then back the same way.
 	for _, y := range []float32{at + h.e.viewH*.75, at + h.e.viewH*1.5, at + h.e.viewH*2.25} {
-		h.e.scroll.Y = min(y, max(h.e.docH-h.e.viewH, 0))
+		h.e.scroll.ScrollTo(h.e.scroll.X(), min(y, max(h.e.docH-h.e.viewH, 0)))
 		h.frame()
 		h.frame()
 	}
 	for _, y := range []float32{at + h.e.viewH*1.5, at + h.e.viewH*.75, at} {
-		h.e.scroll.Y = y
+		h.e.scroll.ScrollTo(h.e.scroll.X(), y)
 		h.frame()
 		h.frame()
 	}
@@ -221,10 +221,10 @@ func TestLayoutStabilityScrollAwayAndBack(t *testing.T) {
 		t.Fatal("the viewport shows no leaf after coming back")
 	}
 	if back.lineStart != lineStart {
-		t.Fatalf("came back to line %d at scroll %.1f, where line %d was the top leaf", back.lineStart, h.e.scroll.Y, lineStart)
+		t.Fatalf("came back to line %d at scroll %.1f, where line %d was the top leaf", back.lineStart, h.e.scroll.Y(), lineStart)
 	}
-	if d := (back.y - h.e.scroll.Y) - top; math.Abs(float64(d)) > 1 {
-		t.Fatalf("line %d sits %.1f DIP below the viewport top after coming back, was %.1f", lineStart, back.y-h.e.scroll.Y, top)
+	if d := (back.y - h.e.scroll.Y()) - top; math.Abs(float64(d)) > 1 {
+		t.Fatalf("line %d sits %.1f DIP below the viewport top after coming back, was %.1f", lineStart, back.y-h.e.scroll.Y(), top)
 	}
 }
 

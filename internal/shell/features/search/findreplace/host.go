@@ -69,8 +69,9 @@ func (h *Controller) Invalidate() {
 }
 
 // Sync refreshes matches from the active editor source and projects current
-// match highlights. It is safe to call once per frame; unchanged inputs do no
-// search work.
+// match highlights. The host calls it when the document changes, or after an
+// invalidating edit; unchanged inputs do no search work. It writes the view's
+// signals, so it runs from a handler, not from the view's body.
 func (h *Controller) Sync() {
 	if h == nil || h.ports.Editor == nil {
 		return
@@ -82,11 +83,13 @@ func (h *Controller) Sync() {
 	h.invalidate()
 }
 
+// Render builds the panel's retained view. The view runs once: the host
+// refreshes it through Sync when the document changes, and the panel's own
+// controls dispatch through the typed action contract, which syncs in turn.
 func (h *Controller) Render() {
 	if h == nil {
 		return
 	}
-	h.Sync()
 	Render(h.handle, h.dispatch)
 }
 

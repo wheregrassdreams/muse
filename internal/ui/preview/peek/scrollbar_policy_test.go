@@ -19,7 +19,7 @@ func TestCardBarOnlyWhileScrolling(t *testing.T) {
 	var geom Geometry
 	var layout Layout
 	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	state := &ui.ScrollState{}
+	state := ui.NewScrollState()
 	var indicator scrollbar.Indicator
 	model := ViewModel{
 		Title: "Long note", Body: scrollDoc(), Width: 240, Height: 300,
@@ -38,5 +38,5 @@ func TestCardBarOnlyWhileScrolling(t *testing.T) {
 	scrollcheck.Probe(t, tt, ui.Point{
 		X: layout.Viewport.X + layout.Viewport.W/2,
 		Y: layout.Viewport.Y + layout.Viewport.H/2,
-	}, strip, func() bool { return state.Y > 0 })
+	}, strip, func() bool { return state.Y() > 0 })
 }

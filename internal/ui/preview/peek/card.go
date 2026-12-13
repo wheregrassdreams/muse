@@ -257,16 +257,15 @@ type Action struct {
 	Blocks   []int
 }
 
-// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // Geometry keeps what a card measured between frames. The host owns it; the
 // card binds into it and reads it, so a card's rects and a block's place are
-// available a frame after they are drawn.
+// available a frame after they are drawn. In v1 an element lasts as long as it
+// is mounted, so the parts are kept directly through Element.Ref.
 type Geometry struct {
-	Card, Viewport, Content, Body ui.Handle
+	Card, Viewport, Content, Body ui.Element
 	// Expand is the open-in-a-pane glyph inside the affordance's button.
-	Expand ui.Handle
-	Blocks []ui.Handle
+	Expand ui.Element
+	Blocks []ui.Element
 	// CodeScrolls keeps one horizontal scroll state per unwrapped fence, keyed
 	// by the fence's source offset, so a code block keeps its place between
 	// frames and fades the edge it is cut on.

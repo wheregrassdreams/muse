@@ -247,7 +247,7 @@ func TestAnObjectIsOneCharacter(t *testing.T) {
 			at += float32(pc.d0) * h.e.lk.size * 0.6
 		}
 	}
-	h.tt.ClickAt(h.e.colX+22, l.y+10)
+	h.tt.ClickAt(ui.Point{X: h.e.colX + 22, Y: l.y + 10})
 	h.frame()
 	if h.e.Session.Selection().Anchor != from || h.e.Caret() != to {
 		t.Fatalf("the click selected %d..%d, want %d..%d", h.e.Session.Selection().Anchor, h.e.Caret(), from, to)
@@ -273,7 +273,7 @@ func TestABlockImageIsOneCharacter(t *testing.T) {
 		t.Fatal("the picture shows its source with the caret at its start")
 	}
 	l := h.e.leaves[0]
-	h.tt.ClickAt(h.e.colX+20, l.y+l.h/2)
+	h.tt.ClickAt(ui.Point{X: h.e.colX + 20, Y: l.y + l.h/2})
 	h.frame()
 	if h.e.Session.Selection().Anchor != 0 || h.e.Caret() != len(h.e.Source()) {
 		t.Fatalf("the click selected %d..%d, want the whole picture", h.e.Session.Selection().Anchor, h.e.Caret())
@@ -370,7 +370,7 @@ func TestHeadingMarkerMouseClick(t *testing.T) {
 	if !ok {
 		t.Fatal("no caret position inside heading marks")
 	}
-	h.tt.ClickAt(r.X, r.Y+r.H/2-h.e.scroll.Y)
+	h.tt.ClickAt(ui.Point{X: r.X, Y: r.Y + r.H/2 - h.e.scroll.Y()})
 	h.frame()
 	if h.e.Caret() < start || h.e.Caret() >= start+2 {
 		t.Fatalf("click on # placed caret at %d, want marker range %d..%d", h.e.Caret(), start, start+2)

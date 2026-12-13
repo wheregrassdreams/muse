@@ -280,7 +280,7 @@ func TestScrollingCardLaysOutItsFirstFrame(t *testing.T) {
 	var geom Geometry
 	var layout Layout
 	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	state := &ui.ScrollState{}
+	state := ui.NewScrollState()
 	model := ViewModel{
 		Title: "Photo", Body: doc, Markdown: opts, Width: 300, Height: 300, MaxHeight: 300,
 		Density: CardDensity, Images: CardImages, Surface: GridSurface,

@@ -51,7 +51,7 @@ func renderPreviewMode(t *testing.T, vm ViewModel, width, height int, dark bool)
 	var actions []Action
 	tt := ui.NewTester(func() {
 		Render(vm, func(action Action) { actions = append(actions, action) })
-	}, width, height)
+	}, float32(width), float32(height))
 	tt.SetDark(dark)
 	tt.SetScale(1)
 	tt.Frame()
@@ -68,15 +68,19 @@ func renderLivePreview(t *testing.T) (*ui.Tester, *state, *[]Action) {
 	}
 	state.baseZoom = 1
 	var actions []Action
+	version := ui.NewSignal(0)
 	tt := ui.NewTester(func() {
-		c := ui.Current()
-		Render(state.ViewModel(), func(action Action) {
-			actions = append(actions, action)
-			if action.Kind != Close {
-				state.Apply(action)
-				// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-				c.Invalidate()
-			}
+		ui.Dynamic(func() {
+			version.Get()
+			Render(state.ViewModel(), func(action Action) {
+				actions = append(actions, action)
+				if action.Kind != Close {
+					state.Apply(action)
+					if !state.transform.Dragging {
+						version.Update(func(n int) int { return n + 1 })
+					}
+				}
+			})
 		})
 	}, testWindowW, testWindowH)
 	tt.SetDark(false)
@@ -111,7 +115,7 @@ func TestToolbarShowsTheFileNameAndKeepsThePathInATooltip(t *testing.T) {
 		t.Fatalf("toolbar texts = %q, want the parent folder under the title", tt.Texts())
 	}
 
-	access, ok := tt.Access("diagram.png")
+	access, ok := tt.AccessNamed("diagram.png")
 	if !ok {
 		t.Fatalf("no accessible title named %q", "diagram.png")
 	}
@@ -253,9 +257,9 @@ func TestPreviewKeepsEscapeAndDragGestures(t *testing.T) {
 	}
 
 	*actions = (*actions)[:0]
-	tt.Press(450, 300)
-	tt.Move(470, 320)
-	tt.Release(470, 320)
+	tt.PressButton(ui.Point{X: 450, Y: 300}, 0, 1)
+	tt.MoveTo(ui.Point{X: 470, Y: 320})
+	tt.ReleaseButton(ui.Point{X: 470, Y: 320}, 0)
 	tt.Frame()
 	got := *actions
 	want := []ActionKind{BeginDrag, PanBy, BeginDrag, EndDrag}
@@ -303,7 +307,7 @@ func TestToolbarControlsAreBorderlessMarks(t *testing.T) {
 		if rest != backdrop {
 			t.Fatalf("dark=%v resting control = %+v, want the scrim %+v: the row has no plate", dark, rest, backdrop)
 		}
-		tt.Move(button.X+button.W/2, button.Y+button.H/2)
+		tt.MoveTo(ui.Point{X: button.X + button.W/2, Y: button.Y + button.H/2})
 		tt.Frame()
 		hover := pixelColor(tt.Image(), int(button.X+3), int(button.Y+button.H/2))
 		if hover == backdrop {
@@ -332,7 +336,7 @@ func TestZoomOutIsSpentAtTheMinimum(t *testing.T) {
 			if len(*actions) != 0 {
 				t.Fatalf("a press on the spent %q dispatched %+v", tc.spent, *actions)
 			}
-			info, ok := tt.Access(tc.spent)
+			info, ok := tt.AccessNamed(tc.spent)
 			if !ok || !info.Disabled {
 				t.Fatalf("%q is not disabled at its limit: %+v", tc.spent, info)
 			}

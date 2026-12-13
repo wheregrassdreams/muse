@@ -620,7 +620,7 @@ func (e *Editor) scrollBlock(ev ui.ScrollEvent) bool {
 			continue
 		}
 		box := e.horizontalViewport(l)
-		if box.Contains(ev.X, ev.Y) && blockContentWidth(l) > box.W {
+		if box.Contains(ui.Point{X: ev.X, Y: ev.Y}) && blockContentWidth(l) > box.W {
 			e.setBlockHorizontal(l, editorlayout.ScrollOffset(horizontalFrame(l), dx))
 			if ev.Mods&ui.Shift == 0 && ev.DY != 0 {
 				e.scrollDocumentBy(ev.DY)
@@ -640,7 +640,7 @@ func (e *Editor) diagramAt(x, y float32) (*leaf, *leafView, ui.Rect, float32, bo
 			continue
 		}
 		box, contentW := e.diagramBox(l, v, 0, 0)
-		if contentW > box.W && box.Contains(x, y) {
+		if contentW > box.W && box.Contains(ui.Point{X: x, Y: y}) {
 			return l, v, box, contentW, true
 		}
 	}
@@ -723,7 +723,7 @@ func (e *Editor) horizontalBarAt(x, y float32) (*leaf, bool) {
 			continue
 		}
 		track, _ := horizontalBarRects(e.horizontalViewport(l), blockContentWidth(l), l.horizontal.Offset)
-		if track.Contains(x, y) {
+		if track.Contains(ui.Point{X: x, Y: y}) {
 			return l, true
 		}
 	}

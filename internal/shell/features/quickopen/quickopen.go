@@ -214,6 +214,9 @@ type Content struct {
 	rowsKey  Revision
 	rowsFor  string
 	hasRows  bool
+	// rev changes when the rows or their selection do: the retained
+	// palette is made again from it.
+	rev *ui.Signal[uint64]
 }
 
 func NewContent(options SurfaceOptions) *Content {
@@ -223,45 +226,66 @@ func NewContent(options SurfaceOptions) *Content {
 func (s *Content) Bind(controls hosting.Controls) { s.controls = controls }
 
 func (s *Content) Render() {
-	c := ui.Current()
 	if s == nil || s.closed {
 		return
 	}
-	rowsKey := Revision{}
-	if s.options.Candidates != nil {
-		rowsKey = s.options.Candidates.Revision()
+	if s.rev == nil {
+		s.rev = ui.NewSignal(uint64(0))
 	}
-	if !s.hasRows || s.rowsFor != s.state.Query || s.rowsKey != rowsKey {
-		s.rowsFor, s.rowsKey, s.hasRows = s.state.Query, rowsKey, true
-		s.rows = nil
-		if s.options.Candidates != nil {
-			s.rows = s.options.Candidates.Rows(s.state.Query)
+	// The candidate source is a live value, not a signal: a frame loop
+	// notices a new revision and rebuilds the rows, as the old per-frame
+	// render did.
+	ui.OnFrame(func(ui.Frame) bool {
+		if s == nil || s.closed || s.options.Candidates == nil {
+			return false
 		}
-	}
-	rows := s.rows
-	tint := style.Color{}
-	if s.options.IconTint != nil {
-		tint = s.options.IconTint(c.Theme())
-	}
-	Render(ViewModel{State: s.state, Rows: rows, FileIcon: s.options.FileIcon, IconTint: tint}, func(action Action) {
-		switch action.Kind {
-		case QueryChanged:
-			s.state.Query = action.Query
-			s.state.Selected = 0
-		case MoveSelection:
-			s.state.Selected = action.Index
-		case OpenSelection:
-			if rows != nil && action.Index >= 0 && action.Index < rows.Len() && s.options.OnOpen != nil {
+		if s.options.Candidates.Revision() != s.rowsKey {
+			// Leave rowsKey to the build below: it is what notices the
+			// new revision and asks the source for its rows.
+			s.rev.Set(s.rev.Peek() + 1)
+		}
+		return true
+	})
+	ui.Dynamic(func() {
+		s.rev.Get()
+		c := ui.Current()
+		rowsKey := Revision{}
+		if s.options.Candidates != nil {
+			rowsKey = s.options.Candidates.Revision()
+		}
+		if !s.hasRows || s.rowsFor != s.state.Query || s.rowsKey != rowsKey {
+			s.rowsFor, s.rowsKey, s.hasRows = s.state.Query, rowsKey, true
+			s.rows = nil
+			if s.options.Candidates != nil {
+				s.rows = s.options.Candidates.Rows(s.state.Query)
+			}
+		}
+		rows := s.rows
+		tint := style.Color{}
+		if s.options.IconTint != nil {
+			tint = s.options.IconTint(c.Theme())
+		}
+		Render(ViewModel{State: s.state, Rows: rows, FileIcon: s.options.FileIcon, IconTint: tint}, func(action Action) {
+			switch action.Kind {
+			case QueryChanged:
+				s.state.Query = action.Query
+				s.state.Selected = 0
+			case MoveSelection:
+				s.state.Selected = action.Index
+			case OpenSelection:
+				if rows != nil && action.Index >= 0 && action.Index < rows.Len() && s.options.OnOpen != nil {
+					if s.controls != nil {
+						s.controls.CloseSelf()
+					}
+					s.options.OnOpen(rows.At(action.Index).Path)
+				}
+			case Dismiss:
 				if s.controls != nil {
 					s.controls.CloseSelf()
 				}
-				s.options.OnOpen(rows.At(action.Index).Path)
 			}
-		case Dismiss:
-			if s.controls != nil {
-				s.controls.CloseSelf()
-			}
-		}
+			s.rev.Set(s.rev.Peek() + 1)
+		})
 	})
 }
 
@@ -387,6 +411,14 @@ func Render(model ViewModel, dispatch func(Action)) {
 	ui.Shortcut(0, ui.KeyEscape, func() {
 		dispatch(Action{Kind: Dismiss})
 	})
+	// The selection is the surface's own signal: the keys move it here, and
+	// the rows and the Enter handler read it rather than the model's
+	// snapshot, which the view no longer rebuilds on every key.
+	selected := ui.NewSignal(model.State.Selected)
+	selectIndex := func(index int) {
+		selected.Set(index)
+		dispatch(Action{Kind: MoveSelection, Index: index})
+	}
 	count := 0
 	if model.Rows != nil {
 		count = model.Rows.Len()
@@ -400,12 +432,12 @@ func Render(model ViewModel, dispatch func(Action)) {
 		EmptyText:   i18n.QuickOpenNoMatch(),
 		RowCount:    count,
 		Limit:       12,
-		Selected:    model.State.Selected,
+		Selected:    selected.Get(),
 		RowHeight:   42,
 		RowGap:      9,
 		OnQuery:     func(query string) { dispatch(Action{Kind: QueryChanged, Query: query}) },
 		OnSubmit: func() {
-			dispatch(Action{Kind: OpenSelection, Index: model.State.Selected})
+			dispatch(Action{Kind: OpenSelection, Index: selected.Peek()})
 		},
 		OnTextKey: func(k ui.TextKey) bool {
 			if k.Mods != ui.Ctrl || (k.Key != ui.KeyN && k.Key != ui.KeyP) || count == 0 {
@@ -415,11 +447,14 @@ func Render(model ViewModel, dispatch func(Action)) {
 			if k.Key == ui.KeyP {
 				step = -1
 			}
-			index := max(0, min(model.State.Selected+step, count-1))
-			dispatch(Action{Kind: MoveSelection, Index: index})
+			index := max(0, min(selected.Peek()+step, count-1))
+			selectIndex(index)
 			return true
 		},
-		OnRowClick: func(index int) { dispatch(Action{Kind: OpenSelection, Index: index}) },
+		OnRowClick: func(index int) {
+			selected.Set(index)
+			dispatch(Action{Kind: OpenSelection, Index: index})
+		},
 		Row: func(index int, _ bool) {
 			row := model.Rows.At(index)
 			// TODO(mygo 1.0): .TextColor(model.IconTint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})

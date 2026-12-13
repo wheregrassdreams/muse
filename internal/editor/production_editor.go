@@ -487,7 +487,7 @@ type Editor struct {
 	// it.
 	estW, estSize, estLH float32
 
-	scroll          ui.ScrollState
+	scroll          *ui.ScrollState
 	scrollIndicator scrollbar.Indicator
 	scrollbarThumb  scrollbarThumbState
 	scrollbarShown  bool
@@ -551,7 +551,7 @@ type Editor struct {
 	diagDrag       *diagDrag
 	diagPan        *diagPan
 	horizontalDrag *blockHorizontalDrag
-	services       ui.Services
+	services       ui.Clipboard
 	lastChange     time.Time
 
 	// highlights are ranges of the source drawn as found, as a search's
@@ -760,7 +760,7 @@ func NewFromSession(session *editormodel.Session, opts Options) *Editor {
 		session = editormodel.NewSession("")
 	}
 	e := &Editor{Session: session, opts: opts, uiScopeID: nextEditorScopeID.Add(1), views: map[viewKey]*leafView{}, current: -1, cursor: style.CursorText, keymapName: "default",
-		hoverBlock: -1, foldHover: -1, rail: navigationrail.NewHandle()}
+		hoverBlock: -1, foldHover: -1, rail: navigationrail.NewHandle(), scroll: ui.NewScrollState()}
 	e.paintMu.owner = e
 	e.imeClient = ime.NewClient(e, e)
 	e.p = source.New(exts, source.ParserText)

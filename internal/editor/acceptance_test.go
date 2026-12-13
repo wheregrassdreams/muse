@@ -366,7 +366,7 @@ func TestVirtualScrollHeightIndexKeepsViewportShaped(t *testing.T) {
 	// leave an estimated paragraph inside the actual viewport.
 	for _, fraction := range []float32{0.72, 0.24, 0.91, 0.48} {
 		maxScroll := max(e.docH-e.viewH, 0)
-		e.scroll.Y = fraction * maxScroll
+		e.scroll.ScrollTo(e.scroll.X(), fraction*maxScroll)
 		tt.Frame()
 
 		if e.visibleLeafNeedsShape() {
@@ -379,7 +379,7 @@ func TestVirtualScrollHeightIndexKeepsViewportShaped(t *testing.T) {
 				t.Fatalf("height index is not ordered at leaf %d: y=%f after %f", i, y, previousY)
 			}
 			previousY = y
-			if leaf.kind == kPara && y+leaf.h > e.scroll.Y && y < e.scroll.Y+e.viewH && leaf.view == nil {
+			if leaf.kind == kPara && y+leaf.h > e.scroll.Y() && y < e.scroll.Y()+e.viewH && leaf.view == nil {
 				t.Fatalf("visible paragraph %d at y=%.1f h=%.1f is still estimated", i, y, leaf.h)
 			}
 		}
@@ -527,7 +527,7 @@ func TestLargeDocumentFrames(t *testing.T) {
 	}
 	t.Logf("moving down: %v a key", time.Since(start)/20)
 	start = time.Now()
-	h.tt.SetSize(640, 700)
+	h.tt.Resize(640, 700)
 	h.frame()
 	h.frame()
 	t.Logf("relayout at a new width: %v", time.Since(start))
@@ -701,7 +701,7 @@ func TestSmoothCursorOverlayPassesPointerInputToEditor(t *testing.T) {
 	h.e.SetKeymap("vim")
 	h.frame()
 	h.e.setCaret(0, false)
-	h.tt.ClickAt(120, 160)
+	h.tt.ClickAt(ui.Point{X: 120, Y: 160})
 	h.frame()
 	if h.e.Caret() == 0 {
 		t.Fatal("caret overlay intercepted pointer placement")
@@ -815,13 +815,13 @@ func TestRealHomeMouseWheelRoundTripKeepsImagesAndTextShaped(t *testing.T) {
 	}
 	assertVisibleImagesShaped := func(step string) {
 		t.Helper()
-		for _, l := range e.paintVisibleSpan(e.scroll.Y, e.scroll.Y+e.viewH) {
-			if !leafMayContainImage(e.Source(), l) || l.y+l.h <= e.scroll.Y || l.y >= e.scroll.Y+e.viewH {
+		for _, l := range e.paintVisibleSpan(e.scroll.Y(), e.scroll.Y()+e.viewH) {
+			if !leafMayContainImage(e.Source(), l) || l.y+l.h <= e.scroll.Y() || l.y >= e.scroll.Y()+e.viewH {
 				continue
 			}
 			if l.view == nil {
 				t.Fatalf("%s left a visible image leaf unshaped: scroll=[%.1f,%.1f] leaf=(%d,%d y=%.1f h=%.1f) source=%q coverage=[%.1f,%.1f]",
-					step, e.scroll.Y, e.scroll.Y+e.viewH, l.start, l.end, l.y, l.h, strings.TrimSpace(e.Source()[l.start:l.end]), e.viewTop, e.viewBottom)
+					step, e.scroll.Y(), e.scroll.Y()+e.viewH, l.start, l.end, l.y, l.h, strings.TrimSpace(e.Source()[l.start:l.end]), e.viewTop, e.viewBottom)
 			}
 		}
 		for _, hit := range e.imageHits {
@@ -829,7 +829,7 @@ func TestRealHomeMouseWheelRoundTripKeepsImagesAndTextShaped(t *testing.T) {
 				seenBitmaps[hit.obj.bmp] = struct{}{}
 			}
 		}
-		for _, l := range e.paintVisibleSpan(e.scroll.Y, e.scroll.Y+e.viewH) {
+		for _, l := range e.paintVisibleSpan(e.scroll.Y(), e.scroll.Y()+e.viewH) {
 			if l.view == nil {
 				continue
 			}
@@ -849,29 +849,29 @@ func TestRealHomeMouseWheelRoundTripKeepsImagesAndTextShaped(t *testing.T) {
 	}
 	assertVisibleTextShaped := func(step string) {
 		t.Helper()
-		for _, l := range e.paintVisibleSpan(e.scroll.Y, e.scroll.Y+e.viewH) {
-			if (l.kind == kHeading || l.kind == kPara) && l.h > 0 && l.y+l.h > e.scroll.Y && l.y < e.scroll.Y+e.viewH && l.view == nil {
+		for _, l := range e.paintVisibleSpan(e.scroll.Y(), e.scroll.Y()+e.viewH) {
+			if (l.kind == kHeading || l.kind == kPara) && l.h > 0 && l.y+l.h > e.scroll.Y() && l.y < e.scroll.Y()+e.viewH && l.view == nil {
 				t.Fatalf("%s left visible text unshaped: scroll=[%.1f,%.1f] leaf=(%d,%d y=%.1f h=%.1f kind=%d) source=%q coverage=[%.1f,%.1f]",
-					step, e.scroll.Y, e.scroll.Y+e.viewH, l.start, l.end, l.y, l.h, l.kind, strings.TrimSpace(e.Source()[l.start:l.end]), e.viewTop, e.viewBottom)
+					step, e.scroll.Y(), e.scroll.Y()+e.viewH, l.start, l.end, l.y, l.h, l.kind, strings.TrimSpace(e.Source()[l.start:l.end]), e.viewTop, e.viewBottom)
 			}
 		}
 	}
 	for i := 0; i < 30; i++ {
-		tt.Wheel(900, 420, 0, 120)
+		tt.Wheel(ui.Point{X: 900, Y: 420}, 0, 120, false, 0)
 		tt.Advance(180 * time.Millisecond)
 		tt.Frame()
 		assertVisibleImagesShaped("forward mouse wheel")
 	}
-	if e.scroll.Y < 1000 {
-		t.Fatalf("mouse wheel did not reach the Wiki embeds section: scroll=%v", e.scroll.Y)
+	if e.scroll.Y() < 1000 {
+		t.Fatalf("mouse wheel did not reach the Wiki embeds section: scroll=%v", e.scroll.Y())
 	}
 	stable := 0
 	for i := 0; i < 60 && stable < 3; i++ {
-		previous := e.scroll.Y
-		tt.Wheel(900, 420, 0, 120)
+		previous := e.scroll.Y()
+		tt.Wheel(ui.Point{X: 900, Y: 420}, 0, 120, false, 0)
 		tt.Advance(180 * time.Millisecond)
 		tt.Frame()
-		if previous == e.scroll.Y {
+		if previous == e.scroll.Y() {
 			stable++
 		} else {
 			stable = 0
@@ -879,7 +879,7 @@ func TestRealHomeMouseWheelRoundTripKeepsImagesAndTextShaped(t *testing.T) {
 		assertVisibleImagesShaped("mouse wheel at document end")
 	}
 	if stable < 3 {
-		t.Fatalf("mouse wheel did not reach document end after 60 more notches: scroll=%.1f docH=%.1f", e.scroll.Y, e.docH)
+		t.Fatalf("mouse wheel did not reach document end after 60 more notches: scroll=%.1f docH=%.1f", e.scroll.Y(), e.docH)
 	}
 	// Keep the editor alive long enough for its periodic stale-view pruning to
 	// run, then return through the same animated wheel path used by the user.
@@ -888,20 +888,20 @@ func TestRealHomeMouseWheelRoundTripKeepsImagesAndTextShaped(t *testing.T) {
 	}
 	stable = 0
 	for i := 0; i < 80 && stable < 3; i++ {
-		previous := e.scroll.Y
-		tt.Wheel(900, 420, 0, -120)
+		previous := e.scroll.Y()
+		tt.Wheel(ui.Point{X: 900, Y: 420}, 0, -120, false, 0)
 		tt.Advance(180 * time.Millisecond)
 		tt.Frame()
 		assertVisibleImagesShaped("reverse mouse wheel")
 		assertVisibleTextShaped("reverse mouse wheel")
-		if previous == e.scroll.Y {
+		if previous == e.scroll.Y() {
 			stable++
 		} else {
 			stable = 0
 		}
 	}
-	if e.scroll.Y != 0 {
-		t.Fatalf("mouse wheel did not return to the top after 80 reverse notches: scroll=%.1f", e.scroll.Y)
+	if e.scroll.Y() != 0 {
+		t.Fatalf("mouse wheel did not return to the top after 80 reverse notches: scroll=%.1f", e.scroll.Y())
 	}
 	// Give the last decode a moment to land, then hold the sharing contract:
 	// four pictures, one bitmap each, no matter how many places draw them.
@@ -1247,7 +1247,7 @@ func TestCommentLinesAreReachableByClick(t *testing.T) {
 	const src = "before\n\n%% hidden note %%\n\nafter"
 	// The line right below the paragraph is the blank line between them.
 	h := newHarness(t, src)
-	if h.tt.ClickAt(h.e.colX+40, h.e.leaves[0].y+42); true {
+	if h.tt.ClickAt(ui.Point{X: h.e.colX + 40, Y: h.e.leaves[0].y + 42}); true {
 		h.frame()
 		if h.e.Caret() != 7 {
 			t.Fatalf("the blank line above the comment takes the caret at %d, want 7", h.e.Caret())
@@ -1255,7 +1255,7 @@ func TestCommentLinesAreReachableByClick(t *testing.T) {
 	}
 	// The comment's own line takes the caret into the comment.
 	h = newHarness(t, src)
-	h.tt.ClickAt(h.e.colX+40, h.e.leaves[0].y+70)
+	h.tt.ClickAt(ui.Point{X: h.e.colX + 40, Y: h.e.leaves[0].y + 70})
 	h.frame()
 	if _, in := source.FindComment(h.e.p.Comments(), h.e.Caret()); !in {
 		t.Fatalf("the click on the comment's line put the caret at %d, outside the comment", h.e.Caret())
@@ -1432,7 +1432,7 @@ func TestClickOnABlankLinePuts(t *testing.T) {
 	if blank.kind != kBlank {
 		t.Fatalf("leaf 1 is kind %d, want the blank line", blank.kind)
 	}
-	h.tt.ClickAt(h.e.colX+20, blank.y+blank.h/2)
+	h.tt.ClickAt(ui.Point{X: h.e.colX + 20, Y: blank.y + blank.h/2})
 	h.frame()
 	if h.e.Caret() != blank.start {
 		t.Fatalf("the caret is at %d, want the blank line at %d", h.e.Caret(), blank.start)
@@ -1521,7 +1521,7 @@ func TestQuotationBlankLineTakesText(t *testing.T) {
 		t.Fatalf("leaf 1 is kind %d at %d with %d containers, want the `>` line at 5",
 			blank.kind, blank.start, len(blank.conts))
 	}
-	h.tt.ClickAt(h.e.colX+20, blank.y+blank.h/2)
+	h.tt.ClickAt(ui.Point{X: h.e.colX + 20, Y: blank.y + blank.h/2})
 	h.frame()
 	if h.e.Caret() != 5 {
 		t.Fatalf("the click put the caret at %d, want 5", h.e.Caret())
@@ -1563,7 +1563,7 @@ func TestClickOnEachQuotationBlankLine(t *testing.T) {
 		dy   float32
 		want int
 	}{{42, 5}, {70, 7}, {98, 10}} {
-		h.tt.ClickAt(h.e.colX+20, first.y+c.dy)
+		h.tt.ClickAt(ui.Point{X: h.e.colX + 20, Y: first.y + c.dy})
 		h.frame()
 		if h.e.Caret() != c.want {
 			t.Fatalf("a click %.0f below the first line put the caret at %d, want %d",
@@ -1636,7 +1636,7 @@ func TestBlankLineInACallout(t *testing.T) {
 	if blank == nil || len(blank.conts) != 1 {
 		t.Fatalf("no empty line of the callout: %+v", blank)
 	}
-	h.tt.ClickAt(h.e.colX+40, blank.y+blank.h/2)
+	h.tt.ClickAt(ui.Point{X: h.e.colX + 40, Y: blank.y + blank.h/2})
 	h.frame()
 	h.typ("x")
 	h.want("> [!NOTE]\n> 一\n>x\n> 二")
@@ -1708,7 +1708,7 @@ func TestEmptyDocumentStaysAddressable(t *testing.T) {
 	if len(h.e.leaves) != 1 || h.e.leaves[0].kind != kPhantom {
 		t.Fatalf("an emptied note has %d leaves, want its phantom back", len(h.e.leaves))
 	}
-	h.tt.ClickAt(h.e.colX+200, 200)
+	h.tt.ClickAt(ui.Point{X: h.e.colX + 200, Y: 200})
 	h.frame()
 	if h.e.Caret() != 0 {
 		t.Fatalf("the click put the caret at %d", h.e.Caret())
@@ -1916,8 +1916,8 @@ func TestPlaceRestoreClampsAShrunkenDocument(t *testing.T) {
 	if got.Caret != len(h.e.Source()) || got.Selection.End != len(h.e.Source()) {
 		t.Fatalf("caret/selection not clamped: %+v (length %d)", got, len(h.e.Source()))
 	}
-	if got.Scroll < 0 || got.Scroll > h.e.scroll.MaxY+1 {
-		t.Fatalf("scroll not clamped: %v max %v", got.Scroll, h.e.scroll.MaxY)
+	if got.Scroll < 0 || got.Scroll > h.e.scroll.MaxY()+1 {
+		t.Fatalf("scroll not clamped: %v max %v", got.Scroll, h.e.scroll.MaxY())
 	}
 	if len(got.Folds) != 0 {
 		t.Fatalf("fold whose heading vanished survived: %+v", got.Folds)

@@ -178,9 +178,9 @@ func TestDragAcrossCellsSelectsThemAndCopyIsTabAndNewlineShaped(t *testing.T) {
 	}
 	startX, startY := runPoint(content, layer.Runs[0], 0)
 	endX, endY := runPoint(content, layer.Runs[3], 1.2)
-	tt.Press(startX, startY)
-	tt.Move(endX, endY)
-	tt.Release(endX, endY)
+	tt.PressButton(ui.Point{X: startX, Y: startY}, 0, 1)
+	tt.MoveTo(ui.Point{X: endX, Y: endY})
+	tt.ReleaseButton(ui.Point{X: endX, Y: endY}, 0)
 	tt.Frame()
 	if got, want := layer.SelectedText(content.selection), "A\tB\nC\tD"; got != want {
 		t.Fatalf("selected text = %q, want %q", got, want)
@@ -192,7 +192,7 @@ func TestDragAcrossCellsSelectsThemAndCopyIsTabAndNewlineShaped(t *testing.T) {
 		t.Fatalf("selecting closed the preview %d times", controls.closeCount)
 	}
 
-	tt.RightClickAt(startX, startY)
+	tt.RightClickAt(ui.Point{X: startX, Y: startY})
 	tt.Frame()
 	if err := tt.ChooseMenuItem(i18n.CommonCopyAction()); err != nil {
 		t.Fatalf("choose copy: %v", err)
@@ -207,6 +207,7 @@ func TestSelectionRunsStayHittableAfterZoom(t *testing.T) {
 	tt, content, _ := renderTable(t, gridSnapshot())
 	content.view.Zoom = 2
 	content.selection = viewer.Selection{}
+	content.touch()
 	tt.Frame()
 	frame := tableFrame(content)
 	if !nearly(frame.Scale, 2) {
@@ -215,9 +216,9 @@ func TestSelectionRunsStayHittableAfterZoom(t *testing.T) {
 	layer := content.Selectable()
 	startX, startY := runPoint(content, layer.Runs[1], 0)
 	endX, endY := runPoint(content, layer.Runs[2], 1)
-	tt.Press(startX, startY)
-	tt.Move(endX, endY)
-	tt.Release(endX, endY)
+	tt.PressButton(ui.Point{X: startX, Y: startY}, 0, 1)
+	tt.MoveTo(ui.Point{X: endX, Y: endY})
+	tt.ReleaseButton(ui.Point{X: endX, Y: endY}, 0)
 	tt.Frame()
 	if got, want := layer.SelectedText(content.selection), "B\nC"; got != want {
 		t.Fatalf("zoomed selection = %q, want %q", got, want)
@@ -231,13 +232,13 @@ func TestClickOnThePlateDoesNotDismissAndBackdropClickDoes(t *testing.T) {
 	if !ok {
 		t.Fatal("no plate")
 	}
-	tt.ClickAt(plate.X+2, plate.Y+plate.H/2)
+	tt.ClickAt(ui.Point{X: plate.X + 2, Y: plate.Y + plate.H/2})
 	tt.Frame()
 	if controls.closeCount != 0 {
 		t.Fatalf("a click on the plate closed the preview %d times", controls.closeCount)
 	}
 
-	tt.ClickAt(40, tableWindowH-40)
+	tt.ClickAt(ui.Point{X: 40, Y: tableWindowH - 40})
 	tt.Frame()
 	if controls.closeCount != 1 {
 		t.Fatalf("a backdrop click closed the preview %d times, want once", controls.closeCount)
@@ -246,9 +247,9 @@ func TestClickOnThePlateDoesNotDismissAndBackdropClickDoes(t *testing.T) {
 
 func TestBackdropDragPansWithoutClosing(t *testing.T) {
 	tt, content, controls := renderTable(t, testSnapshot())
-	tt.Press(40, tableWindowH-40)
-	tt.Move(80, tableWindowH-20)
-	tt.Release(80, tableWindowH-20)
+	tt.PressButton(ui.Point{X: 40, Y: tableWindowH - 40}, 0, 1)
+	tt.MoveTo(ui.Point{X: 80, Y: tableWindowH - 20})
+	tt.ReleaseButton(ui.Point{X: 80, Y: tableWindowH - 20}, 0)
 	tt.Frame()
 	if !nearly(content.view.X, 40) || !nearly(content.view.Y, 20) {
 		t.Fatalf("pan = (%v,%v), want the 40/20 DIP drag", content.view.X, content.view.Y)

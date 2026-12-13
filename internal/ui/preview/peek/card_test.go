@@ -210,7 +210,7 @@ func TestCardDensitySetsTheLinePitch(t *testing.T) {
 			}
 			tester := ui.NewTester(func() {
 				ui.Column().Style(s.Width(width)).Children(func() { Render(model) })
-			}, int(width)+40, 600)
+			}, float32(width)+40, 600)
 			for i := 0; i < 3; i++ {
 				tester.Frame()
 			}
@@ -282,7 +282,7 @@ func renderScrollCard(t *testing.T, actions *[]Action, offset *float32) (*ui.Tes
 	var geom Geometry
 	var layout Layout
 	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	state := &ui.ScrollState{}
+	state := ui.NewScrollState()
 	var indicator scrollbar.Indicator
 	model := ViewModel{
 		Title: "Long note", Body: scrollDoc(), Width: 240, Height: 300,
@@ -315,7 +315,7 @@ func renderScrollCard(t *testing.T, actions *[]Action, offset *float32) (*ui.Tes
 func TestScrollbarSitsInTheCardGutter(t *testing.T) {
 	offset := float32(0)
 	tester, layout := renderScrollCard(t, nil, &offset)
-	tester.Scroll(layout.Viewport.X+layout.Viewport.W/2, layout.Viewport.Y+layout.Viewport.H/2, 0, 120)
+	tester.Scroll(ui.Point{X: layout.Viewport.X + layout.Viewport.W/2, Y: layout.Viewport.Y + layout.Viewport.H/2}, 0, 120)
 	tester.Frame()
 	img := tester.Image()
 	paper := img.RGBAAt(int(layout.Viewport.X+2), int(layout.Viewport.Y+layout.Viewport.H/2))
@@ -378,7 +378,7 @@ func TestEdgeFadeLeavesTheScrollbarAlone(t *testing.T) {
 	var geom Geometry
 	var layout Layout
 	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	state := &ui.ScrollState{}
+	state := ui.NewScrollState()
 	var indicator scrollbar.Indicator
 	offset := float32(0)
 	model := ViewModel{
@@ -394,10 +394,10 @@ func TestEdgeFadeLeavesTheScrollbarAlone(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		tester.Frame()
 	}
-	tester.Move(layout.Card.X+layout.Card.W/2, layout.Card.Y+layout.Card.H/2)
+	tester.MoveTo(ui.Point{X: layout.Card.X + layout.Card.W/2, Y: layout.Card.Y + layout.Card.H/2})
 	tester.Frame()
 	// Near the end, so the thumb's foot crosses the bottom fade band.
-	offset = max(state.MaxY-2, 0)
+	offset = max(state.MaxY()-2, 0)
 	tester.Frame()
 	tester.Frame()
 
@@ -525,7 +525,7 @@ func TestToBlockLandsAtTheRequestedAlignment(t *testing.T) {
 			model := ViewModel{
 				Title: "Long note", Body: scrollDoc(), Width: 240, Height: 300,
 				MaxHeight: 300, Density: CardDensity, Images: CardImages, Surface: GridSurface,
-				Scroll: Scroll{Enabled: true, Scrollbar: true, EdgeFade: 22, State: &ui.ScrollState{},
+				Scroll: Scroll{Enabled: true, Scrollbar: true, EdgeFade: 22, State: ui.NewScrollState(),
 					To: &ScrollTarget{Block: block, Align: tc.align}},
 				Geometry: &geom, Measure: func(l Layout) { layout = l },
 				Dispatch: func(a Action) { actions = append(actions, a) },
@@ -562,9 +562,9 @@ func TestScrollReportsOneMove(t *testing.T) {
 	offset := float32(0)
 	tester, layout := renderScrollCard(t, &actions, &offset)
 	actions = nil
-	tester.Move(layout.Viewport.X+layout.Viewport.W/2, layout.Viewport.Y+layout.Viewport.H/2)
+	tester.MoveTo(ui.Point{X: layout.Viewport.X + layout.Viewport.W/2, Y: layout.Viewport.Y + layout.Viewport.H/2})
 	tester.Frame()
-	tester.Scroll(layout.Viewport.X+layout.Viewport.W/2, layout.Viewport.Y+layout.Viewport.H/2, 0, 40)
+	tester.Scroll(ui.Point{X: layout.Viewport.X + layout.Viewport.W/2, Y: layout.Viewport.Y + layout.Viewport.H/2}, 0, 40)
 	tester.Frame()
 	scrolled, visible := 0, 0
 	for _, a := range actions {
@@ -648,7 +648,7 @@ func TestWheelStaysInsideTheCard(t *testing.T) {
 	var geom Geometry
 	var layout Layout
 	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	cardScroll, pageScroll := &ui.ScrollState{}, &ui.ScrollState{}
+	cardScroll, pageScroll := ui.NewScrollState(), ui.NewScrollState()
 	model := ViewModel{
 		Title: "Long note", Body: scrollDoc(), Width: 240, Height: 300,
 		MaxHeight: 300, Density: CardDensity, Images: CardImages, Surface: GridSurface,
@@ -667,45 +667,45 @@ func TestWheelStaysInsideTheCard(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		tester.Frame()
 	}
-	if pageScroll.MaxY <= 0 {
+	if pageScroll.MaxY() <= 0 {
 		t.Fatal("the fixture page must scroll behind the card")
 	}
 	x := layout.Viewport.X + layout.Viewport.W/2
 	y := layout.Viewport.Y + layout.Viewport.H/2
-	tester.Move(x, y)
+	tester.MoveTo(ui.Point{X: x, Y: y})
 	tester.Frame()
 
 	// The card can move: it takes the wheel and the page stays put.
-	tester.Scroll(x, y, 0, 40)
+	tester.Scroll(ui.Point{X: x, Y: y}, 0, 40)
 	tester.Frame()
-	if cardScroll.Y <= 0 {
+	if cardScroll.Y() <= 0 {
 		t.Fatalf("the wheel did not scroll the card: %+v", cardScroll)
 	}
-	if pageScroll.Y != 0 {
-		t.Fatalf("the wheel chained to the page at %.1f", pageScroll.Y)
+	if pageScroll.Y() != 0 {
+		t.Fatalf("the wheel chained to the page at %.1f", pageScroll.Y())
 	}
 
 	// At the card's end the wheel is swallowed, not passed on.
-	tester.Scroll(x, y, 0, 5000)
+	tester.Scroll(ui.Point{X: x, Y: y}, 0, 5000)
 	tester.Frame()
-	if cardScroll.MaxY <= 0 || cardScroll.Y != cardScroll.MaxY {
+	if cardScroll.MaxY() <= 0 || cardScroll.Y() != cardScroll.MaxY() {
 		t.Fatalf("the card did not reach its end: %+v", cardScroll)
 	}
-	tester.Scroll(x, y, 0, 120)
+	tester.Scroll(ui.Point{X: x, Y: y}, 0, 120)
 	tester.Frame()
-	if pageScroll.Y != 0 || cardScroll.Y != cardScroll.MaxY {
+	if pageScroll.Y() != 0 || cardScroll.Y() != cardScroll.MaxY() {
 		t.Fatalf("a wheel at the card's end moved the page: page %.1f card %.1f/%.1f",
-			pageScroll.Y, cardScroll.Y, cardScroll.MaxY)
+			pageScroll.Y(), cardScroll.Y(), cardScroll.MaxY())
 	}
 
 	// And at the card's top, scrolling up is swallowed too.
-	tester.Scroll(x, y, 0, -5000)
+	tester.Scroll(ui.Point{X: x, Y: y}, 0, -5000)
 	tester.Frame()
-	tester.Scroll(x, y, 0, -120)
+	tester.Scroll(ui.Point{X: x, Y: y}, 0, -120)
 	tester.Frame()
-	if pageScroll.Y != 0 || cardScroll.Y != 0 {
+	if pageScroll.Y() != 0 || cardScroll.Y() != 0 {
 		t.Fatalf("a wheel at the card's top moved the page: page %.1f card %.1f",
-			pageScroll.Y, cardScroll.Y)
+			pageScroll.Y(), cardScroll.Y())
 	}
 }
 
@@ -736,7 +736,7 @@ func TestExpandAffordanceSitsOnTheCardsPad(t *testing.T) {
 	if _, ok := tester.Find("Expand"); ok {
 		t.Fatal("the expand affordance showed while the card was not hovered")
 	}
-	tester.Move(layout.Card.X+layout.Card.W/2, layout.Card.Y+layout.Card.H/2)
+	tester.MoveTo(ui.Point{X: layout.Card.X + layout.Card.W/2, Y: layout.Card.Y + layout.Card.H/2})
 	tester.Frame()
 	// The layout reports committed rects, so the glyph's box is one frame
 	// behind the frame that first drew it.
@@ -935,7 +935,7 @@ func TestRampSetsTheDrawnLinePitch(t *testing.T) {
 	}
 	tester := ui.NewTester(func() {
 		ui.Column().Style(s.Width(width)).Children(func() { Render(model) })
-	}, int(width)+40, 600)
+	}, float32(width)+40, 600)
 	for i := 0; i < 3; i++ {
 		tester.Frame()
 	}
@@ -1012,7 +1012,7 @@ func TestReadingPaddingFollowsTheCardWidth(t *testing.T) {
 		tester := ui.NewTester(func() {
 			// TODO(mygo 1.0): .Width(tc.width) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Column().Style(s.Width(tc.width)).Children(func() { Render(model) })
-		}, int(tc.width)+80, 700)
+		}, float32(tc.width)+80, 700)
 		for i := 0; i < 3; i++ {
 			tester.Frame()
 		}
@@ -1090,7 +1090,7 @@ func TestReadingPaddingSplitsAcrossTheAxes(t *testing.T) {
 	}
 	tester := ui.NewTester(func() {
 		ui.Column().Style(s.Width(width)).Children(func() { Render(model) })
-	}, int(width)+40, 700)
+	}, float32(width)+40, 700)
 	for i := 0; i < 3; i++ {
 		tester.Frame()
 	}
@@ -1132,7 +1132,7 @@ func TestReadingPaddingDoesNotMoveTheScrollbar(t *testing.T) {
 	var geom Geometry
 	var layout Layout
 	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	state := &ui.ScrollState{}
+	state := ui.NewScrollState()
 	var indicator scrollbar.Indicator
 	model := ViewModel{
 		Title: "Long note", Body: scrollDoc(), Width: 300, Height: 320,
@@ -1149,7 +1149,7 @@ func TestReadingPaddingDoesNotMoveTheScrollbar(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		tester.Frame()
 	}
-	tester.Scroll(layout.Viewport.X+layout.Viewport.W/2, layout.Viewport.Y+layout.Viewport.H/2, 0, 120)
+	tester.Scroll(ui.Point{X: layout.Viewport.X + layout.Viewport.W/2, Y: layout.Viewport.Y + layout.Viewport.H/2}, 0, 120)
 	tester.Frame()
 	img := tester.Image()
 	paper := img.RGBAAt(int(layout.Viewport.X+2), int(layout.Viewport.Y+layout.Viewport.H/2))

@@ -17,10 +17,26 @@ const (
 	LeaveDelay = 220 * time.Millisecond
 )
 
-// handle is the private state reference owned by Controller.
-type handle struct{ state *state }
+// handle is the private state reference owned by Controller. tick is the
+// signal the rendered card follows: the dwell and leave timers are plain
+// clocks, so each one that comes due asks for one more build by bumping it.
+type handle struct {
+	state *state
+	tick  *ui.Signal[int]
+	// timer cancels the lifecycle timer of the current build, so a rebuild
+	// re-arms one wait instead of stacking another.
+	timer func()
+}
 
-func newHandle() handle { return handle{state: &state{}} }
+func newHandle() *handle { return &handle{state: &state{}, tick: ui.NewSignal(0)} }
+
+// bump asks the card to build again, as c.After(d) asked for a frame before
+// 1.0.
+func (h *handle) bump() {
+	if h != nil && h.tick != nil {
+		h.tick.Update(func(n int) int { return n + 1 })
+	}
+}
 
 // PreviewSnapshot is a detached read-only view for UI integration and diagnostics.
 type PreviewSnapshot struct {
@@ -36,7 +52,7 @@ type PreviewSnapshot struct {
 	HasImageAsset  bool
 }
 
-func (h handle) Snapshot() PreviewSnapshot {
+func (h *handle) Snapshot() PreviewSnapshot {
 	if h.state == nil {
 		return PreviewSnapshot{}
 	}
@@ -48,23 +64,47 @@ func (h handle) Snapshot() PreviewSnapshot {
 	}
 }
 
-func (h handle) Hover(target string, anchor popup.Anchor, now time.Time) {
-	if h.state != nil {
-		h.state.Hover(target, anchor, now, LeaveDelay)
+func (h *handle) Hover(target string, anchor popup.Anchor, now time.Time) {
+	if h.state == nil {
+		return
+	}
+	prev := *h.state
+	snapshot := PreviewSnapshot{Target: prev.Target, Anchor: prev.Anchor, Entered: prev.Entered, LeaveAt: prev.LeaveAt}
+	h.state.Hover(target, anchor, now, LeaveDelay)
+	// A new link, a moved anchor or a leave that began changes what the card
+	// draws: ask for the build the next frame used to give it. The pointer
+	// moving within the same link changes nothing and asks for nothing.
+	next := *h.state
+	if h.tick != nil && (snapshot.Target != next.Target || snapshot.Anchor != next.Anchor ||
+		snapshot.Entered != next.Entered || snapshot.LeaveAt != next.LeaveAt) {
+		h.bump()
 	}
 }
 
-func (h handle) Clear() {
+// clear ends the session without asking for a build: the card's own build is
+// already running when it dismisses itself.
+func (h *handle) clear() {
 	if h.state != nil {
 		h.state.Clear()
 	}
 }
 
-func (h handle) SetOverlayHovered(hovered bool, now time.Time) {
+func (h *handle) Clear() {
+	if h.state == nil {
+		return
+	}
+	wasActive := h.state.Target != ""
+	h.state.Clear()
+	if wasActive {
+		h.bump()
+	}
+}
+
+func (h *handle) SetOverlayHovered(hovered bool, now time.Time) {
 	h.setOverlayHoveredAt(hovered, now)
 }
 
-func (h handle) StillImage() *ui.Bitmap {
+func (h *handle) StillImage() *ui.Bitmap {
 	if h.state == nil {
 		return nil
 	}
@@ -75,7 +115,7 @@ func (h handle) StillImage() *ui.Bitmap {
 // preview remains active, whether it should be drawn, and the delay until the
 // next lifecycle check. The card stays drawn through the leave grace: that is
 // the room the pointer has to cross from the trigger to it.
-func (h handle) Tick(now time.Time) (active, drawn bool, wait time.Duration) {
+func (h *handle) Tick(now time.Time) (active, drawn bool, wait time.Duration) {
 	if h.state == nil || h.state.Target == "" {
 		return false, false, 0
 	}
@@ -133,22 +173,47 @@ type Ports struct {
 
 // RenderActive renders one hover preview using application-provided vault,
 // image, viewport, and navigation capabilities.
-func (h handle) RenderActive(ports Ports) {
+func (h *handle) RenderActive(ports Ports) {
 	c := ui.Current()
 	if c == nil || h.state == nil {
 		return
+	}
+	// The card is rebuilt when its lifecycle asks for it: the view runs once
+	// in 1.0, so the tick the timers bump is what a later frame used to be.
+	ui.Dynamic(func() {
+		h.drawActive(c, ports)
+	})
+}
+
+// drawActive is one build of the active preview: it reads the tick, advances
+// the lifecycle at the frame's clock, and draws the card it says to draw.
+func (h *handle) drawActive(c *ui.Context, ports Ports) {
+	if h.tick != nil {
+		h.tick.Get()
 	}
 	s := h.state
 	if s.Target == "" || ports.Suppressed != nil && ports.Suppressed() {
 		return
 	}
-	active, drawn, wait := h.Tick(time.Now())
+	active, drawn, wait := h.Tick(c.Now())
 	if !active {
 		return
 	}
 	if wait > 0 {
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(wait)
+		// The dwell and the leave grace are plain clocks: when one comes due
+		// the card builds again, which advances Tick to its next state. The
+		// previous build's timer is cancelled first, so a rebuild re-arms one
+		// wait rather than stacking another.
+		if h.timer != nil {
+			h.timer()
+		}
+		h.timer = c.After(wait, func() {
+			h.timer = nil
+			h.bump()
+		})
+	} else if h.timer != nil {
+		h.timer()
+		h.timer = nil
 	}
 	if !drawn {
 		return
@@ -158,7 +223,7 @@ func (h handle) RenderActive(ports Ports) {
 	if !ok {
 		// Nothing on screen holds the preview: dismiss it rather than leave
 		// it where the page used to be. The next hover opens a new anchor.
-		h.Clear()
+		h.clear()
 		return
 	}
 	viewport := ui.Rect{}
@@ -180,7 +245,7 @@ func (h handle) RenderActive(ports Ports) {
 			// asked to see.
 			bitmap := s.StillImage()
 			linkpreviewRenderImage(imagePath, bitmap, anchor, viewport, s.OverlayHovered, func(hovered bool) {
-				h.setOverlayHovered(hovered)
+				h.setOverlayHoveredAt(hovered, c.Now())
 			})
 			return
 		}
@@ -207,27 +272,28 @@ func (h handle) RenderActive(ports Ports) {
 	linkpreviewRenderMarkdown(note, title, previewDoc, options, anchor, viewport, s.OverlayHovered, &s.scroll, &s.indicator, &s.geometry, func(action Action) {
 		switch action.Kind {
 		case HoverChanged:
-			h.setOverlayHovered(action.Hovered)
+			h.setOverlayHoveredAt(action.Hovered, c.Now())
 		case Dismiss:
-			h.Clear()
+			h.clear()
 		case Expand:
 			if ports.OpenNote != nil {
 				ports.OpenNote(note.Path)
 			}
-			h.Clear()
+			h.clear()
 		}
 	})
 }
 
-func (h handle) setOverlayHovered(hovered bool) {
-	h.setOverlayHoveredAt(hovered, time.Now())
-}
-
-func (h handle) setOverlayHoveredAt(hovered bool, now time.Time) {
+func (h *handle) setOverlayHoveredAt(hovered bool, now time.Time) {
 	if h.state == nil {
 		return
 	}
-	h.state.SetOverlayHovered(hovered, now, LeaveDelay)
+	if h.state.OverlayHovered != hovered {
+		h.state.SetOverlayHovered(hovered, now, LeaveDelay)
+		// Entering or leaving the card changes when the leave grace ends: the
+		// card builds again to arm (or drop) that timer.
+		h.bump()
+	}
 }
 
 func linkpreviewRenderImage(imagePath string, bitmap *ui.Bitmap, anchor, viewport ui.Rect, overlayHovered bool, hover func(bool)) {

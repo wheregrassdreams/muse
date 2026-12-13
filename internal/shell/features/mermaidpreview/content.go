@@ -41,6 +41,11 @@ type Content struct {
 	// reports each frame, as the image preview does for its backdrop rule.
 	pressX, pressY float32
 	pressOnContent bool
+
+	// version drives a ui.Dynamic rebuild after an action changes the plain
+	// Go view state: v1 has no c.Invalidate, so the adapter tells its own
+	// binding that the model it builds from moved.
+	version *ui.Signal[int]
 }
 
 // NewContent snapshots the neutral diagram model. The editor remains the
@@ -53,6 +58,7 @@ func NewContent(source string, model diagrams.Result, onClose func()) *Content {
 		diagram: markdownui.DiagramFromResult(model),
 		view:    viewport.NewTransform(),
 		onClose: onClose,
+		version: ui.NewSignal(0),
 	}
 }
 
@@ -66,11 +72,28 @@ func (s *Content) Render() {
 	if s == nil || s.closed {
 		return
 	}
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	windowW, windowH := c.Size()
-	viewer.Render(s.previewModel(windowW, windowH), func(action viewer.Action) {
-		s.apply(action, windowW, windowH)
+	// The window size and the adapter's version are readers in v1: the
+	// viewer is rebuilt when the window resizes or an action moves the
+	// plain Go view state, in place of the removed c.Invalidate.
+	size := c.Size()
+	ui.Dynamic(func() {
+		s.version.Get()
+		if s.closed {
+			return
+		}
+		windowW, windowH := size.Get().Width, size.Get().Height
+		viewer.Render(s.previewModel(windowW, windowH), func(action viewer.Action) {
+			s.apply(action, windowW, windowH)
+		})
 	})
+}
+
+// touch asks the view to build again after an action changed the adapter's
+// state.
+func (s *Content) touch() {
+	if s.version != nil {
+		s.version.Update(func(n int) int { return n + 1 })
+	}
 }
 
 // previewModel is the shared viewer's state for one frame. Mermaid frames the
@@ -157,7 +180,6 @@ func (d diagramContent) Plate(ui.Rect) (viewer.Plate, bool) { return viewer.Plat
 // apply maps the shared viewer's typed actions back onto the adapter's view
 // state. It is the only place Mermaid state changes.
 func (s *Content) apply(action viewer.Action, windowW, windowH float32) {
-	c := ui.Current()
 	switch action.Kind {
 	case viewer.Close:
 		if s.controls != nil {
@@ -165,7 +187,7 @@ func (s *Content) apply(action viewer.Action, windowW, windowH float32) {
 		}
 		return
 	case viewer.Copy:
-		if c != nil && s.source != "" {
+		if c := ui.Current(); c != nil && s.source != "" {
 			c.WriteClipboard(s.source)
 		}
 	case viewer.ZoomBy:
@@ -187,10 +209,13 @@ func (s *Content) apply(action viewer.Action, windowW, windowH float32) {
 		// NoFit content keeps its intrinsic 100 % base; the viewer does not
 		// emit this, but ignoring it keeps the adapter exhaustive.
 	}
-	if c != nil {
-		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-		c.Invalidate()
+	// Rebuilding mid-gesture would drop the press's pointer capture. The
+	// gesture's own moves already updated the view, so the card is remade
+	// once, on release.
+	if s.view.Dragging {
+		return
 	}
+	s.touch()
 }
 
 // zoomBy scales the view by scale. A pointer-anchored zoom (pinch, modified
@@ -227,6 +252,7 @@ func (s *Content) Close() {
 		return
 	}
 	s.closed = true
+	s.touch()
 	s.model = diagrams.Result{}
 	s.diagram = markdownui.Diagram{}
 	s.view.EndDrag()

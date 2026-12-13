@@ -97,7 +97,7 @@ func TestCellMenuDrawsAKebabWhileHandlesKeepTheGrip(t *testing.T) {
 	if menu.W != 12 || menu.H != 24 {
 		t.Fatalf("cell menu plate = %.0f×%.0f, want the 12×24 button", menu.W, menu.H)
 	}
-	h.tt.Move(menu.X+menu.W/2, menu.Y+menu.H/2)
+	h.tt.MoveTo(ui.Point{X: menu.X + menu.W/2, Y: menu.Y + menu.H/2})
 	h.frame()
 	menu, _ = h.tt.Find(i18n.EditorTableCellAlignment(2, 1))
 	img := h.tt.Image()
@@ -123,7 +123,7 @@ func TestCellMenuDrawsAKebabWhileHandlesKeepTheGrip(t *testing.T) {
 	if !ok {
 		t.Fatalf("the first row handle is missing; texts=%v", h.tt.Texts())
 	}
-	h.tt.Move(row.X+row.W/2, row.Y+row.H/2)
+	h.tt.MoveTo(ui.Point{X: row.X + row.W/2, Y: row.Y + row.H/2})
 	h.frame()
 	row, _ = h.tt.Find(i18n.EditorSelectRow(1))
 	img = h.tt.Image()
@@ -144,7 +144,7 @@ func TestCellMenuDrawsAKebabWhileHandlesKeepTheGrip(t *testing.T) {
 	if !ok {
 		t.Fatalf("the first column handle is missing; texts=%v", h.tt.Texts())
 	}
-	h.tt.Move(column.X+column.W/2, column.Y+column.H/2)
+	h.tt.MoveTo(ui.Point{X: column.X + column.W/2, Y: column.Y + column.H/2})
 	h.frame()
 	column, _ = h.tt.Find(i18n.EditorSelectColumn(1))
 	img = h.tt.Image()
@@ -177,9 +177,9 @@ func TestABlockDroppedJustBelowATableMoves(t *testing.T) {
 	// Eight DIP under the last row: inside the add-row control's band, which
 	// used to take the pointer-up first.
 	x := h.e.elemRect.X + table.x + 20
-	y := h.e.elemRect.Y + table.y + table.h - h.e.scroll.Y + 8
+	y := h.e.elemRect.Y + table.y + table.h - h.e.scroll.Y() + 8
 	pressGrip(h, box, x, y)
-	h.tt.Release(x, y)
+	h.tt.Release(ui.Point{X: x, Y: y})
 	h.tt.Frame()
 	h.tt.Frame()
 
@@ -202,7 +202,7 @@ func TestTheAddRowControlWorksAgainAfterABlockDrag(t *testing.T) {
 	h := newDropHarness(t, src, Options{FontSize: 16})
 	table := documentTestTable(t, h.e)
 	x := h.e.elemRect.X + table.x + 20
-	y := h.e.elemRect.Y + table.y + table.h - h.e.scroll.Y + 8
+	y := h.e.elemRect.Y + table.y + table.h - h.e.scroll.Y() + 8
 
 	// A block drag first, let go over the document, so the chrome was skipped
 	// on that frame.
@@ -210,7 +210,7 @@ func TestTheAddRowControlWorksAgainAfterABlockDrag(t *testing.T) {
 	box := hoverBlock(h, first.lineStart)
 	toX, toY := h.e.elemRect.X+h.e.colX+200, h.e.elemRect.Y+40
 	pressGrip(h, box, toX, toY)
-	h.tt.Release(toX, toY)
+	h.tt.Release(ui.Point{X: toX, Y: toY})
 	h.tt.Frame()
 	h.tt.Frame()
 	if h.e.blockDragLive() {
@@ -218,7 +218,7 @@ func TestTheAddRowControlWorksAgainAfterABlockDrag(t *testing.T) {
 	}
 
 	before := h.source()
-	h.tt.ClickAt(x, y)
+	h.tt.ClickAt(ui.Point{X: x, Y: y})
 	h.tt.Frame()
 	if h.source() == before {
 		t.Fatal("the add-row control did not insert a row once the drag was over")
@@ -361,13 +361,13 @@ func TestTablePreviewActionOpensTheWholeTableFromTheHoverRow(t *testing.T) {
 	h.e.SetOptions(opts)
 	h.frame()
 	table := documentTestTable(t, h.e)
-	h.tt.Move(h.e.colX+40, table.y+20-h.e.scroll.Y)
+	h.tt.MoveTo(ui.Point{X: h.e.colX + 40, Y: table.y + 20 - h.e.scroll.Y()})
 	h.frame()
 	action, ok := h.tt.Find(i18n.EditorTablePreviewAction())
 	if !ok {
 		t.Fatalf("the table hover row has no preview action; texts=%v", h.tt.Texts())
 	}
-	h.tt.ClickAt(action.X+action.W/2, action.Y+action.H/2)
+	h.tt.ClickAt(ui.Point{X: action.X + action.W/2, Y: action.Y + action.H/2})
 	h.frame()
 	if len(got.Cells) != 2 || got.Cells[0][0] != "甲" || got.Cells[1][1] != "two" {
 		t.Fatalf("preview snapshot = %q, want the header and body rows", got.Cells)
@@ -546,7 +546,7 @@ func TestCellAlignmentMenuTargetsDisplayedColumnAndKeepsTextSelection(t *testing
 	a := strings.Index(src, "outside")
 	e.Select(a, a+len("outside"))
 	h.frame()
-	beforeScroll := e.scroll.Y
+	beforeScroll := e.scroll.Y()
 	if err := h.tt.Click(i18n.EditorTableCellAlignment(2, 2)); err != nil {
 		t.Fatal(err)
 	}
@@ -559,8 +559,8 @@ func TestCellAlignmentMenuTargetsDisplayedColumnAndKeepsTextSelection(t *testing
 	if table.tab.align[1] != syntax.IncrementalAlignCenter || table.tab.align[0] != syntax.IncrementalAlignNone || table.tab.align[2] != syntax.IncrementalAlignNone {
 		t.Fatalf("cell menu aligned the caret's table/column instead of its target: %v", table.tab.align)
 	}
-	if e.SelectedText() != "outside" || e.scroll.Y != beforeScroll {
-		t.Fatalf("cell alignment moved text selection or viewport: %q scroll=%v", e.SelectedText(), e.scroll.Y)
+	if e.SelectedText() != "outside" || e.scroll.Y() != beforeScroll {
+		t.Fatalf("cell alignment moved text selection or viewport: %q scroll=%v", e.SelectedText(), e.scroll.Y())
 	}
 	if !e.Undo() || e.Source() != src || e.SelectedText() != "outside" {
 		t.Fatal("alignment did not undo as one source edit with the original selection")
@@ -631,13 +631,13 @@ func TestTableChromeHoverAndHandlesKeepNativeSelection(t *testing.T) {
 			table := documentTestTable(t, h.e)
 			h.shot("table-idle-" + name)
 			beforeCaret := h.e.Caret()
-			h.tt.Move(table.x+table.geom.w-2, table.y+table.h/2)
+			h.tt.MoveTo(ui.Point{X: table.x + table.geom.w - 2, Y: table.y + table.h/2})
 			h.frame()
 			h.shot("table-add-column-capsule-" + name)
 			if h.e.Caret() != beforeCaret || h.e.Source() != src {
 				t.Fatal("table control hover changed the caret or Markdown")
 			}
-			h.tt.Move(table.x+table.geom.w/2, table.y+table.h+8)
+			h.tt.MoveTo(ui.Point{X: table.x + table.geom.w/2, Y: table.y + table.h + 8})
 			h.frame()
 			h.shot("table-add-row-capsule-" + name)
 			if err := h.tt.Click("选择第 2 行"); err != nil {
@@ -670,13 +670,13 @@ func TestWrappedCellHoverUsesContainingRowAndOnlyExposedEdges(t *testing.T) {
 	if len(table.tab.rows[1][0].view.layout.Lines()) < 3 {
 		t.Fatalf("fixture must exercise a tall, wrapped body row: rows=%v cols=%v width=%v", g.rowY, g.colW, table.w)
 	}
-	h.e.scroll.Y = table.y + g.rowY[1] - 100
+	h.e.scroll.ScrollTo(h.e.scroll.X(), table.y+g.rowY[1]-100)
 	h.e.wantReveal = false
 	h.frame()
-	h.tt.Move(950, 550)
+	h.tt.MoveTo(ui.Point{X: 950, Y: 550})
 	h.frame()
-	rowCenter := table.y + (g.rowY[1]+g.rowY[2])/2 - h.e.scroll.Y
-	nextCenter := table.y + (g.rowY[2]+g.rowY[3])/2 - h.e.scroll.Y
+	rowCenter := table.y + (g.rowY[1]+g.rowY[2])/2 - h.e.scroll.Y()
+	nextCenter := table.y + (g.rowY[2]+g.rowY[3])/2 - h.e.scroll.Y()
 	x := int(table.x)
 	baseRow := h.tt.Image().RGBAAt(x, int(rowCenter))
 	baseNext := h.tt.Image().RGBAAt(x, int(nextCenter))
@@ -704,9 +704,9 @@ func TestWrappedCellHoverUsesContainingRowAndOnlyExposedEdges(t *testing.T) {
 		// table first: a move already over that button would keep the last
 		// cell's pointer. Off the table, the button is gone and the move
 		// reaches the cell before the button comes back over it.
-		h.tt.Move(950, 550)
+		h.tt.MoveTo(ui.Point{X: 950, Y: 550})
 		h.frame()
-		h.tt.Move(px, py-h.e.scroll.Y)
+		h.tt.MoveTo(ui.Point{X: px, Y: py - h.e.scroll.Y()})
 		h.frame()
 		row, col := tableHoverAxes(table, h.e.pointerX, h.e.pointerY)
 		if row != tc.wantRow || col != tc.wantCol {
@@ -729,18 +729,18 @@ func TestWrappedCellHoverUsesContainingRowAndOnlyExposedEdges(t *testing.T) {
 	// should be required to move the indicator to the newly hovered row.
 	px := table.x + g.colW[0]/2
 	py := table.y + g.rowY[1] + (g.rowY[2]-g.rowY[1])*.85
-	h.tt.Move(px, py-h.e.scroll.Y)
+	h.tt.MoveTo(ui.Point{X: px, Y: py - h.e.scroll.Y()})
 	h.frame()
 	delta := (g.rowY[2]-g.rowY[1])*.15 + (g.rowY[3]-g.rowY[2])*.3
-	h.e.scroll.Y += delta
+	h.e.scroll.ScrollTo(h.e.scroll.X(), h.e.scroll.Y()+delta)
 	h.frame()
 	h.frame()
-	newNextCenter := table.y + (g.rowY[2]+g.rowY[3])/2 - h.e.scroll.Y
+	newNextCenter := table.y + (g.rowY[2]+g.rowY[3])/2 - h.e.scroll.Y()
 	if h.tt.Image().RGBAAt(x, int(newNextCenter)) == baseNext {
 		t.Fatal("stationary pointer retained a stale hover row after scrolling")
 	}
 	h.shot("table-stationary-pointer-after-scroll")
-	h.tt.Move(1100, 500)
+	h.tt.MoveTo(ui.Point{X: 1100, Y: 500})
 	h.frame()
 	if h.tt.Image().RGBAAt(x, int(newNextCenter)) != baseNext {
 		t.Fatal("table hover indicator remained after the pointer left the editor")
@@ -1100,18 +1100,18 @@ func TestTableEdgesControls(t *testing.T) {
 						target = l
 					}
 				}
-				e.scroll.Y = target.y - 100
+				e.scroll.ScrollTo(e.scroll.X(), target.y-100)
 				h.frame()
-				x, y := target.x+target.geom.w/2, target.y-e.scroll.Y+target.geom.rowY[len(target.geom.rowY)-1]-2
+				x, y := target.x+target.geom.w/2, target.y-e.scroll.Y()+target.geom.rowY[len(target.geom.rowY)-1]-2
 				label, name := "在下方新增行", "table-edge-row"
 				if column {
-					x, y = target.x+target.geom.w-2, target.y-e.scroll.Y+15
+					x, y = target.x+target.geom.w-2, target.y-e.scroll.Y()+15
 					label, name = "在右侧新增列", "table-edge-column"
 				}
 				rows, cols := len(target.tab.rows), target.tab.cols()
 				align := append([]syntax.IncrementalAlign(nil), target.tab.align...)
-				a, b, scroll := e.Session.Selection().Anchor, e.Caret(), e.scroll.Y
-				h.tt.Move(x, y)
+				a, b, scroll := e.Session.Selection().Anchor, e.Caret(), e.scroll.Y()
+				h.tt.MoveTo(ui.Point{X: x, Y: y})
 				h.frame()
 				h.tt.Advance(time.Second)
 				if dark {
@@ -1156,8 +1156,8 @@ func TestTableEdgesControls(t *testing.T) {
 				if e.Source()[e.Session.Selection().Anchor:e.Caret()] != src[a:b] {
 					t.Fatal("selection changed")
 				}
-				if e.scroll.Y != scroll {
-					t.Fatalf("scroll changed: %v -> %v", scroll, e.scroll.Y)
+				if e.scroll.Y() != scroll {
+					t.Fatalf("scroll changed: %v -> %v", scroll, e.scroll.Y())
 				}
 				if !e.focused {
 					t.Fatal("lost editing focus")
@@ -1239,10 +1239,10 @@ func TestTableEdgeHoverLeaves(t *testing.T) {
 		}
 	}
 	x, y := l.x+l.geom.w/2, l.y+l.geom.rowY[len(l.geom.rowY)-1]+12
-	h.tt.Move(x, y)
+	h.tt.MoveTo(ui.Point{X: x, Y: y})
 	h.frame()
 	on := h.tt.Image().At(int(x), int(y))
-	h.tt.Move(900, 600)
+	h.tt.MoveTo(ui.Point{X: 900, Y: 600})
 	h.frame()
 	off := h.tt.Image().At(int(x), int(y))
 	if on == off {
@@ -1280,23 +1280,23 @@ func TestTableEdgeScrollStaysWithEditor(t *testing.T) {
 			break
 		}
 	}
-	if table == nil || e.scroll.MaxY <= 0 || viewport.W <= 0 || viewport.H <= 0 {
-		t.Fatalf("editor table or scroll range missing: table=%v max=%v viewport=%+v", table != nil, e.scroll.MaxY, viewport)
+	if table == nil || e.scroll.MaxY() <= 0 || viewport.W <= 0 || viewport.H <= 0 {
+		t.Fatalf("editor table or scroll range missing: table=%v max=%v viewport=%+v", table != nil, e.scroll.MaxY(), viewport)
 	}
 	x := viewport.X + table.x + table.geom.w/2
-	y := viewport.Y + table.y - e.scroll.Y + table.geom.rowY[len(table.geom.rowY)-1] - 2
-	before := e.scroll.Y
-	otherBefore := other.Y
-	tt.Move(x, y)
+	y := viewport.Y + table.y - e.scroll.Y() + table.geom.rowY[len(table.geom.rowY)-1] - 2
+	before := e.scroll.Y()
+	otherBefore := other.Y()
+	tt.MoveTo(ui.Point{X: x, Y: y})
 	tt.Frame()
-	tt.Wheel(x, y, 0, 80)
+	tt.Wheel(ui.Point{X: x, Y: y}, 0, 80, false, 0)
 	tt.Advance(300 * time.Millisecond)
 	tt.Frame()
-	if e.scroll.Y <= before {
-		t.Fatalf("wheel over table edge left editor at %v", e.scroll.Y)
+	if e.scroll.Y() <= before {
+		t.Fatalf("wheel over table edge left editor at %v", e.scroll.Y())
 	}
-	if other.Y != otherBefore {
-		t.Fatalf("wheel over table edge scrolled other panel: %v -> %v", otherBefore, other.Y)
+	if other.Y() != otherBefore {
+		t.Fatalf("wheel over table edge scrolled other panel: %v -> %v", otherBefore, other.Y())
 	}
 }
 
@@ -1337,7 +1337,7 @@ func TestClickInTableToHeadingSpacingTargetsBlankLine(t *testing.T) {
 	if h.e.onALine(y) {
 		t.Fatalf("fixture click y %.1f unexpectedly falls on a leaf", y)
 	}
-	h.tt.ClickAt(h.e.colX+30, y)
+	h.tt.ClickAt(ui.Point{X: h.e.colX + 30, Y: y})
 	h.frame()
 	if h.e.Caret() != blank.start || h.e.phantom != nil {
 		t.Fatalf("gap click landed at %d (phantom=%v), want existing blank row at %d", h.e.Caret(), h.e.phantom, blank.start)
@@ -1377,10 +1377,10 @@ func pointerPlaceVimCaret(t *testing.T, h *harness, needle string, delta int) {
 	if !ok {
 		t.Fatalf("no caret geometry for %q at %d", needle, off)
 	}
-	x, y := caret.X, caret.Y+caret.H/2-h.e.scroll.Y
-	h.tt.Move(x, y)
-	h.tt.Press(x, y)
-	h.tt.Release(x, y)
+	x, y := caret.X, caret.Y+caret.H/2-h.e.scroll.Y()
+	h.tt.MoveTo(ui.Point{X: x, Y: y})
+	h.tt.Press(ui.Point{X: x, Y: y}, 0)
+	h.tt.Release(ui.Point{X: x, Y: y})
 	h.frame()
 }
 
@@ -1409,10 +1409,10 @@ func TestTextVisualHFromBodyLicenseAcrossWrappedTableTracksSelectionState(t *tes
 	if !ok {
 		t.Fatal("wrapped body License caret geometry unavailable")
 	}
-	x, y := caret.X, caret.Y+caret.H/2-h.e.scroll.Y
-	h.tt.Move(x, y)
-	h.tt.Press(x, y)
-	h.tt.Release(x, y)
+	x, y := caret.X, caret.Y+caret.H/2-h.e.scroll.Y()
+	h.tt.MoveTo(ui.Point{X: x, Y: y})
+	h.tt.Press(ui.Point{X: x, Y: y}, 0)
+	h.tt.Release(ui.Point{X: x, Y: y})
 	h.frame()
 	physicalVim(t, h, ui.KeyV, "v", 0)
 	for i := 0; i < 240; i++ {
@@ -1449,13 +1449,13 @@ func TestTextVisualHAfterPointerClickInWrappedLicenseCellBlankArea(t *testing.T)
 	// The link is laid out at the top of the tall row. This point is well below
 	// its rendered text but still inside the License cell, matching the report.
 	x := table.x + (left+right)*0.5
-	y := table.y + top + (bottom-top)*0.78 - h.e.scroll.Y
+	y := table.y + top + (bottom-top)*0.78 - h.e.scroll.Y()
 	if row, col, inside := tableCellIndexAt(table, x, y); !inside || row != 1 || col != 3 {
 		t.Fatalf("blank-area test point maps to (%d,%d), inside=%v", row, col, inside)
 	}
-	h.tt.Move(x, y)
-	h.tt.Press(x, y)
-	h.tt.Release(x, y)
+	h.tt.MoveTo(ui.Point{X: x, Y: y})
+	h.tt.Press(ui.Point{X: x, Y: y}, 0)
+	h.tt.Release(ui.Point{X: x, Y: y})
 	h.frame()
 	_, row, col := cellAt(table, h.e.Caret())
 	if row != 1 || col != 3 {
@@ -1478,10 +1478,10 @@ func TestVimHorizontalMotionFromBodyLicenseToHeaderSourceKeepsRow(t *testing.T) 
 	if !ok {
 		t.Fatal("body License caret geometry unavailable")
 	}
-	x, y := caret.X, caret.Y+caret.H/2-h.e.scroll.Y
-	h.tt.Move(x, y)
-	h.tt.Press(x, y)
-	h.tt.Release(x, y)
+	x, y := caret.X, caret.Y+caret.H/2-h.e.scroll.Y()
+	h.tt.MoveTo(ui.Point{X: x, Y: y})
+	h.tt.Press(ui.Point{X: x, Y: y}, 0)
+	h.tt.Release(ui.Point{X: x, Y: y})
 	h.frame()
 	_, row, col := cellAt(table, h.e.Caret())
 	if row != 1 || col != 3 {
@@ -1506,10 +1506,10 @@ func TestVimTextVisualHorizontalMotionFromBodyLicenseKeepsCellFocusConsistent(t 
 	if !ok {
 		t.Fatal("body License caret geometry unavailable")
 	}
-	x, y := caret.X, caret.Y+caret.H/2-h.e.scroll.Y
-	h.tt.Move(x, y)
-	h.tt.Press(x, y)
-	h.tt.Release(x, y)
+	x, y := caret.X, caret.Y+caret.H/2-h.e.scroll.Y()
+	h.tt.MoveTo(ui.Point{X: x, Y: y})
+	h.tt.Press(ui.Point{X: x, Y: y}, 0)
+	h.tt.Release(ui.Point{X: x, Y: y})
 	h.frame()
 	physicalVim(t, h, ui.KeyV, "v", 0)
 	for i := 0; i < 120; i++ {
@@ -1539,9 +1539,9 @@ func TestNormalVimHorizontalMotionFromBodyLicense(t *testing.T) {
 	if !ok {
 		t.Fatal("body License caret geometry unavailable")
 	}
-	x, y := caret.X, caret.Y+caret.H/2-h.e.scroll.Y
-	h.tt.Press(x, y)
-	h.tt.Release(x, y)
+	x, y := caret.X, caret.Y+caret.H/2-h.e.scroll.Y()
+	h.tt.Press(ui.Point{X: x, Y: y}, 0)
+	h.tt.Release(ui.Point{X: x, Y: y})
 	h.frame()
 	for i := 0; i < 80; i++ {
 		physicalVim(t, h, ui.KeyH, "h", 0)
@@ -1557,9 +1557,9 @@ func TestBodyLicenseVimVKHRetainsHeaderAndBodyRows(t *testing.T) {
 	if !ok {
 		t.Fatal("body License caret geometry unavailable")
 	}
-	x, y := caret.X, caret.Y+caret.H/2-h.e.scroll.Y
-	h.tt.Press(x, y)
-	h.tt.Release(x, y)
+	x, y := caret.X, caret.Y+caret.H/2-h.e.scroll.Y()
+	h.tt.Press(ui.Point{X: x, Y: y}, 0)
+	h.tt.Release(ui.Point{X: x, Y: y})
 	h.frame()
 	physicalVim(t, h, ui.KeyV, "V", ui.Shift)
 	physicalVim(t, h, ui.KeyK, "k", 0)
@@ -1628,10 +1628,10 @@ func TestPointerPlacedWrappedHeaderVJKeepsHeaderRowSelected(t *testing.T) {
 	if !ok {
 		t.Fatal("header caret geometry unavailable")
 	}
-	x, y := caret.X, caret.Y+caret.H/2-h.e.scroll.Y
-	h.tt.Move(x, y)
-	h.tt.Press(x, y)
-	h.tt.Release(x, y)
+	x, y := caret.X, caret.Y+caret.H/2-h.e.scroll.Y()
+	h.tt.MoveTo(ui.Point{X: x, Y: y})
+	h.tt.Press(ui.Point{X: x, Y: y}, 0)
+	h.tt.Release(ui.Point{X: x, Y: y})
 	h.frame()
 	table := documentTestTable(t, h.e)
 	_, row, col := cellAt(table, h.e.Caret())
@@ -1680,10 +1680,10 @@ func TestLowercaseVHorizontalCellSelectionThemes(t *testing.T) {
 			table := documentTestTable(t, h.e)
 			rowTop, rowBottom := table.geom.rowY[1], table.geom.rowY[2]
 			x := table.x + (table.geom.colX[3]+table.geom.colX[4])/2
-			y := table.y + rowTop + (rowBottom-rowTop)*0.78 - h.e.scroll.Y
-			h.tt.Move(x, y)
-			h.tt.Press(x, y)
-			h.tt.Release(x, y)
+			y := table.y + rowTop + (rowBottom-rowTop)*0.78 - h.e.scroll.Y()
+			h.tt.MoveTo(ui.Point{X: x, Y: y})
+			h.tt.Press(ui.Point{X: x, Y: y}, 0)
+			h.tt.Release(ui.Point{X: x, Y: y})
 			h.frame()
 			_, row, col := cellAt(table, h.e.Caret())
 			if row != 1 || col != 3 {
@@ -1803,10 +1803,10 @@ func TestPointerPlacedHeaderCaretVisualRowsIncludeHeader(t *testing.T) {
 				t.Fatalf("could not resolve caret geometry over Source: rect=%+v ok=%v off=%d cell=[%d,%d)", caret, ok, off, cell.start, cell.end)
 			}
 			x := caret.X
-			y := caret.Y + caret.H/2 - h.e.scroll.Y
-			h.tt.Move(x, y)
-			h.tt.Press(x, y)
-			h.tt.Release(x, y)
+			y := caret.Y + caret.H/2 - h.e.scroll.Y()
+			h.tt.MoveTo(ui.Point{X: x, Y: y})
+			h.tt.Press(ui.Point{X: x, Y: y}, 0)
+			h.tt.Release(ui.Point{X: x, Y: y})
 			_, row, col := cellAt(table, h.e.Caret())
 			if row != 0 || col != 1 {
 				t.Fatalf("pointer caret landed at row=%d col=%d offset=%d, want header cell (0,1)", row, col, h.e.Caret())
@@ -1836,17 +1836,17 @@ func TestPointerDragFromHeaderIntoBodyIncludesHeaderRow(t *testing.T) {
 	table := documentTestTable(t, h.e)
 	point := func(row, col int) (float32, float32) {
 		return table.x + (table.geom.colX[col]+table.geom.colX[col+1])/2,
-			table.y + (table.geom.rowY[row]+table.geom.rowY[row+1])/2 - h.e.scroll.Y
+			table.y + (table.geom.rowY[row]+table.geom.rowY[row+1])/2 - h.e.scroll.Y()
 	}
 	x, y := point(0, 1)
-	h.tt.Press(x, y)
+	h.tt.Press(ui.Point{X: x, Y: y}, 0)
 	tx, ty := point(1, 1)
-	h.tt.Move(tx, ty)
+	h.tt.MoveTo(ui.Point{X: tx, Y: ty})
 	s := h.e.tableSelection
 	if s == nil || !s.cellRegion || s.anchorRow != 0 || s.focusRow != 1 || s.anchorCol != 1 || s.focusCol != 1 {
 		t.Fatalf("drag from header into body omitted header cell: %+v", s)
 	}
-	h.tt.Release(tx, ty)
+	h.tt.Release(ui.Point{X: tx, Y: ty})
 }
 
 func TestWrappedTableBodyVimSelectionKeepsHeaderAnchor(t *testing.T) {
@@ -1910,9 +1910,9 @@ func TestRealKeyboardVJFromPointerPlacedHeaderIncludesHeader(t *testing.T) {
 	if !ok {
 		t.Fatal("header caret has no geometry")
 	}
-	x, y := caret.X, caret.Y+caret.H/2-h.e.scroll.Y
-	h.tt.Press(x, y)
-	h.tt.Release(x, y)
+	x, y := caret.X, caret.Y+caret.H/2-h.e.scroll.Y()
+	h.tt.Press(ui.Point{X: x, Y: y}, 0)
+	h.tt.Release(ui.Point{X: x, Y: y})
 	h.key(ui.Shift, ui.KeyV)
 	h.typ("V")
 	h.key(0, ui.KeyJ)
@@ -1942,9 +1942,9 @@ func TestHeaderVimRowSelectionThemeShots(t *testing.T) {
 			if !ok {
 				t.Fatal("header caret geometry unavailable")
 			}
-			x, y := caret.X, caret.Y+caret.H/2-h.e.scroll.Y
-			h.tt.Press(x, y)
-			h.tt.Release(x, y)
+			x, y := caret.X, caret.Y+caret.H/2-h.e.scroll.Y()
+			h.tt.Press(ui.Point{X: x, Y: y}, 0)
+			h.tt.Release(ui.Point{X: x, Y: y})
 			_, pointerRow, pointerCol := cellAt(documentTestTable(t, h.e), h.e.Caret())
 			t.Logf("after pointer: caret=%d cell=(%d,%d) mode=%s selection=%+v", h.e.Caret(), pointerRow, pointerCol, h.e.vimController().Mode(), h.e.tableSelection)
 			h.key(ui.Shift, ui.KeyV)
@@ -1989,7 +1989,7 @@ func TestTablePointerReleaseKeepsBoundaryEndpoint(t *testing.T) {
 					x = table.x + table.geom.w + 4
 				}
 				// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-				h.e.input(ui.InputEvent{Kind: ui.InputPointerMove, Button: 0, X: x, Y: y})
+				h.e.input(ui.InputEvent{Kind: inputPointerMove, Button: 0, X: x, Y: y})
 				anchor, caret := h.e.Session.Selection().Anchor, h.e.Caret()
 				want := h.e.tableRowBoundary(table, row, right)
 				if caret != want {
@@ -2035,13 +2035,13 @@ func clickTableCellAtPoint(t *testing.T, h *harness, row, col int, fx, fy float3
 	h.e.layoutIfNeeded()
 	table := documentTestTable(t, h.e)
 	x := table.x + table.geom.colX[col] + (table.geom.colX[col+1]-table.geom.colX[col])*fx
-	y := table.y + table.geom.rowY[row] + (table.geom.rowY[row+1]-table.geom.rowY[row])*fy - h.e.scroll.Y
-	if gotRow, gotCol, inside := tableCellIndexAt(table, x, y+h.e.scroll.Y); !inside || gotRow != row || gotCol != col {
+	y := table.y + table.geom.rowY[row] + (table.geom.rowY[row+1]-table.geom.rowY[row])*fy - h.e.scroll.Y()
+	if gotRow, gotCol, inside := tableCellIndexAt(table, x, y+h.e.scroll.Y()); !inside || gotRow != row || gotCol != col {
 		t.Fatalf("test pointer maps to (%d,%d), inside=%v; want (%d,%d)", gotRow, gotCol, inside, row, col)
 	}
-	h.tt.Move(x, y)
-	h.tt.Press(x, y)
-	h.tt.Release(x, y)
+	h.tt.MoveTo(ui.Point{X: x, Y: y})
+	h.tt.Press(ui.Point{X: x, Y: y}, 0)
+	h.tt.Release(ui.Point{X: x, Y: y})
 	h.frame()
 	_, gotRow, gotCol := cellAt(table, h.e.Caret())
 	if gotRow != row || gotCol != col {
@@ -2520,18 +2520,18 @@ func TestPointerTableDragUpgradesAndLocksCellRegion(t *testing.T) {
 	x, y := cellPoint(1, 0)
 	h.e.input(ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, Clicks: 1, X: x, Y: y})
 	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	h.e.input(ui.InputEvent{Kind: ui.InputPointerMove, Button: 0, X: x + 1, Y: y})
+	h.e.input(ui.InputEvent{Kind: inputPointerMove, Button: 0, X: x + 1, Y: y})
 	if h.e.tableSelection != nil {
 		t.Fatal("same-cell drag unexpectedly became a structural selection")
 	}
 	x, y = cellPoint(2, 2)
-	h.e.input(ui.InputEvent{Kind: ui.InputPointerMove, Button: 0, X: x, Y: y})
+	h.e.input(ui.InputEvent{Kind: inputPointerMove, Button: 0, X: x, Y: y})
 	s := h.e.tableSelection
 	if s == nil || !s.cellRegion || s.anchorRow != 1 || s.anchorCol != 0 || s.focusRow != 2 || s.focusCol != 2 {
 		t.Fatalf("cross-cell drag did not create the anchored rectangle: %+v", s)
 	}
 	x, y = cellPoint(1, 0)
-	h.e.input(ui.InputEvent{Kind: ui.InputPointerMove, Button: 0, X: x, Y: y})
+	h.e.input(ui.InputEvent{Kind: inputPointerMove, Button: 0, X: x, Y: y})
 	if s := h.e.tableSelection; s == nil || !s.cellRegion || s.anchorRow != 1 || s.anchorCol != 0 || s.focusRow != 1 || s.focusCol != 0 {
 		t.Fatalf("returning to anchor lost region mode: %+v", s)
 	}
@@ -2711,7 +2711,7 @@ func TestPointerTableRegionLeavesTableForDocumentSelection(t *testing.T) {
 	other := h.e.leaves[len(h.e.leaves)-1]
 	x, y := other.x+other.w/2, other.y+other.h/2
 	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	h.e.input(ui.InputEvent{Kind: ui.InputPointerMove, Button: 0, X: x, Y: y})
+	h.e.input(ui.InputEvent{Kind: inputPointerMove, Button: 0, X: x, Y: y})
 	if h.e.tableSelection != nil {
 		t.Fatalf("drag leaving table retained structural selection: %+v", h.e.tableSelection)
 	}
@@ -2769,7 +2769,7 @@ func TestPointerDragIntoTableSplitsTextAndCellSelection(t *testing.T) {
 	h.e.input(ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, Clicks: 1, X: x, Y: y})
 	cell := table.tab.rows[1][0]
 	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	h.e.input(ui.InputEvent{Kind: ui.InputPointerMove, Button: 0, X: table.x + (table.geom.colX[0]+table.geom.colX[1])/2, Y: table.y + (table.geom.rowY[1]+table.geom.rowY[2])/2})
+	h.e.input(ui.InputEvent{Kind: inputPointerMove, Button: 0, X: table.x + (table.geom.colX[0]+table.geom.colX[1])/2, Y: table.y + (table.geom.rowY[1]+table.geom.rowY[2])/2})
 	if a, z := h.e.selection(); a == z || z <= cell.start {
 		t.Fatalf("drag did not retain a document text range through the table: [%d,%d)", a, z)
 	}
@@ -2789,7 +2789,7 @@ func TestPointerCellDragLeavingTableKeepsMixedParts(t *testing.T) {
 	h.e.input(ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, Clicks: 1, X: x, Y: y})
 	x, y = table.x+(table.geom.colX[0]+table.geom.colX[1])/2, table.y+(table.geom.rowY[1]+table.geom.rowY[2])/2
 	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	h.e.input(ui.InputEvent{Kind: ui.InputPointerMove, Button: 0, X: x, Y: y})
+	h.e.input(ui.InputEvent{Kind: inputPointerMove, Button: 0, X: x, Y: y})
 	if s := h.e.tableSelection; s == nil || !s.cellRegion || s.anchorRow != 2 || s.anchorCol != 3 || s.focusRow != 1 || s.focusCol != 0 {
 		t.Fatalf("cross-cell drag did not start cell region: %+v", s)
 	}
@@ -2803,7 +2803,7 @@ func TestPointerCellDragLeavingTableKeepsMixedParts(t *testing.T) {
 	if after == nil {
 		t.Fatal("after-table leaf not found")
 	}
-	h.e.input(ui.InputEvent{Kind: ui.InputPointerMove, Button: 0, X: after.x + after.w/2, Y: after.y + after.h/2})
+	h.e.input(ui.InputEvent{Kind: inputPointerMove, Button: 0, X: after.x + after.w/2, Y: after.y + after.h/2})
 	if h.e.tableSelection != nil {
 		t.Fatalf("pointer leaving the table kept cell state: %+v", h.e.tableSelection)
 	}
@@ -3327,8 +3327,8 @@ func TestPointerTableCellDragFromInlineContentUsesRealHarnessDispatch(t *testing
 
 			// Tester takes viewport coordinates; the table is below the lead-in
 			// paragraph, so map its document point back to the viewport.
-			screenX, screenY := startX, startY-h.e.scroll.Y
-			h.tt.Press(screenX, screenY)
+			screenX, screenY := startX, startY-h.e.scroll.Y()
+			h.tt.Press(ui.Point{X: screenX, Y: screenY}, 0)
 			captureAfterDown := snapshotPointerTableDrag(h.e)
 			t.Logf("down: %s", captureAfterDown)
 			if h.e.pointerDrag.table == nil || h.e.pointerDrag.table.crossed || h.e.tableSelection != nil {
@@ -3336,7 +3336,7 @@ func TestPointerTableCellDragFromInlineContentUsesRealHarnessDispatch(t *testing
 			}
 
 			// A move inside the same cell must remain an ordinary text drag.
-			h.tt.Move(screenX+1, screenY)
+			h.tt.MoveTo(ui.Point{X: screenX + 1, Y: screenY})
 			t.Logf("same-cell move: %s", snapshotPointerTableDrag(h.e))
 			if h.e.pointerDrag.table == nil || h.e.pointerDrag.table.crossed || h.e.tableSelection != nil {
 				t.Fatalf("same-cell move changed structural state: %s", snapshotPointerTableDrag(h.e))
@@ -3345,7 +3345,7 @@ func TestPointerTableCellDragFromInlineContentUsesRealHarnessDispatch(t *testing
 			target := table.tab.rows[1][2]
 			targetX := table.x + (table.geom.colX[2]+table.geom.colX[3])/2
 			targetY := table.y + (table.geom.rowY[1]+table.geom.rowY[2])/2
-			h.tt.Move(targetX, targetY-h.e.scroll.Y)
+			h.tt.MoveTo(ui.Point{X: targetX, Y: targetY - h.e.scroll.Y()})
 			t.Logf("cross-cell move: %s", snapshotPointerTableDrag(h.e))
 			if s := h.e.tableSelection; s == nil || !s.cellRegion || s.anchorRow != 1 || s.anchorCol != 0 || s.focusRow != 1 || s.focusCol != 2 {
 				t.Fatalf("cross-cell move failed to select the rectangle: state=%s selection=%+v target=%+v", snapshotPointerTableDrag(h.e), s, target)
@@ -3354,7 +3354,7 @@ func TestPointerTableCellDragFromInlineContentUsesRealHarnessDispatch(t *testing
 				t.Fatalf("crossed capture did not stay latched: %s", snapshotPointerTableDrag(h.e))
 			}
 
-			h.tt.Release(targetX, targetY-h.e.scroll.Y)
+			h.tt.Release(ui.Point{X: targetX, Y: targetY - h.e.scroll.Y()})
 			t.Logf("release: %s", snapshotPointerTableDrag(h.e))
 			if h.e.pointerDrag.table != nil {
 				t.Fatalf("pointer release retained transient capture: %s", snapshotPointerTableDrag(h.e))
@@ -3371,20 +3371,20 @@ func TestPointerTableSourceActionPressDoesNotStartCellDrag(t *testing.T) {
 	h.e.layoutIfNeeded()
 	table := documentTestTable(t, h.e)
 	cellX := table.x + (table.geom.colX[0]+table.geom.colX[1])/2
-	cellY := table.y + (table.geom.rowY[1]+table.geom.rowY[2])/2 - h.e.scroll.Y
-	h.tt.Move(cellX, cellY)
+	cellY := table.y + (table.geom.rowY[1]+table.geom.rowY[2])/2 - h.e.scroll.Y()
+	h.tt.MoveTo(ui.Point{X: cellX, Y: cellY})
 	h.frame() // reveal the table's source action
 	action, ok := h.tt.Find(i18n.EditorSourceAction())
 	if !ok {
 		t.Fatalf("the table's source action is missing; texts=%v", h.tt.Texts())
 	}
 	x, y := action.X+action.W/2, action.Y+action.H/2
-	h.tt.Press(x, y)
+	h.tt.Press(ui.Point{X: x, Y: y}, 0)
 	t.Logf("source-action down: %s", snapshotPointerTableDrag(h.e))
 	if h.e.pointerDrag.table != nil || h.e.pointerDrag.active {
 		t.Fatalf("source action press entered cell drag: %s", snapshotPointerTableDrag(h.e))
 	}
-	h.tt.Release(x, y)
+	h.tt.Release(ui.Point{X: x, Y: y})
 	h.frame()
 	t.Logf("source-action release: %s", snapshotPointerTableDrag(h.e))
 	var source *leaf
@@ -3490,9 +3490,9 @@ func TestEveryColumnHandleKeepsPointerCaptureAcrossPressedFrames(t *testing.T) {
 				}
 				x := table.x + (table.geom.colX[col]+table.geom.colX[col+1])/2
 				y := table.y - 11
-				h.tt.Move(x, y)
+				h.tt.MoveTo(ui.Point{X: x, Y: y})
 				h.frame()
-				h.tt.Press(x, y)
+				h.tt.Press(ui.Point{X: x, Y: y}, 0)
 				for frame := 0; frame < 4; frame++ {
 					h.frame()
 					if d := h.e.tableHandleDrag; d == nil || d.axis != tableColumns || d.index != col {
@@ -3503,12 +3503,12 @@ func TestEveryColumnHandleKeepsPointerCaptureAcrossPressedFrames(t *testing.T) {
 				if col == 0 {
 					dropX, want = table.x+table.geom.w+30, 2
 				}
-				h.tt.Move(dropX, y)
+				h.tt.MoveTo(ui.Point{X: dropX, Y: y})
 				h.frame()
 				if d := h.e.tableHandleDrag; d == nil || !d.moving || h.e.Source() != src {
 					t.Fatal("pressed column flashed away instead of starting a drag")
 				}
-				h.tt.Release(dropX, y)
+				h.tt.Release(ui.Point{X: dropX, Y: y})
 				h.frame()
 				table = h.e.tableSelectionLeaf()
 				if table == nil || h.e.tableSelection.firstIndex() != want || h.e.tableSelection.lastIndex() != want || h.e.Source()[table.tab.rows[0][want].start:table.tab.rows[0][want].end] != string(rune('A'+col)) {
@@ -3583,7 +3583,7 @@ func TestTableHandleDragMovesInsteadOfExtendingAndCanCancel(t *testing.T) {
 	x, y := r.X+r.W/2, r.Y+r.H/2
 	probeX, probeY := int(table.x+table.geom.colW[0]/2), int(table.y)
 	beforeTop := h.tt.Image().RGBAAt(probeX, probeY)
-	h.tt.Press(x, y)
+	h.tt.Press(ui.Point{X: x, Y: y}, 0)
 	h.frame()
 	if d := h.e.tableHandleDrag; d == nil || d.axis != tableRows || d.first != 1 || d.last != 1 {
 		t.Fatal("press did not create an independent row handle gesture")
@@ -3593,13 +3593,13 @@ func TestTableHandleDragMovesInsteadOfExtendingAndCanCancel(t *testing.T) {
 	}
 	h.shot("table-row-handle-pressed")
 	dropY := table.y + table.h + 100
-	h.tt.Move(x, dropY)
+	h.tt.MoveTo(ui.Point{X: x, Y: dropY})
 	h.frame()
 	if d := h.e.tableHandleDrag; d == nil || !d.moving || d.gap != 4 || d.position > table.y+table.h || h.e.tableSelection.firstIndex() != 1 || h.e.tableSelection.lastIndex() != 1 || h.e.Source() != src {
 		t.Fatalf("drag extended/edited instead of previewing a clamped move: %+v %s", d, tableSelectionState(h.e))
 	}
 	h.shot("table-row-reorder-preview")
-	h.tt.Release(x, dropY)
+	h.tt.Release(ui.Point{X: x, Y: dropY})
 	h.frame()
 	table = documentTestTable(t, h.e)
 	if h.e.tableHandleDrag != nil || h.e.tableSelection.firstIndex() != 3 || h.e.tableSelection.lastIndex() != 3 || h.e.Source()[table.tab.rows[3][0].start:table.tab.rows[3][0].end] != "one" {
@@ -3612,13 +3612,13 @@ func TestTableHandleDragMovesInsteadOfExtendingAndCanCancel(t *testing.T) {
 	for _, cancel := range []string{"escape", "pointercancel"} {
 		r, _ = h.tt.Find("选择第 2 行")
 		x, y = r.X+r.W/2, r.Y+r.H/2
-		h.tt.Press(x, y)
+		h.tt.Press(ui.Point{X: x, Y: y}, 0)
 		h.frame()
-		h.tt.Move(x, dropY)
+		h.tt.MoveTo(ui.Point{X: x, Y: dropY})
 		h.frame()
 		if cancel == "escape" {
 			h.key(0, ui.KeyEscape)
-			h.tt.Release(x, dropY)
+			h.tt.Release(ui.Point{X: x, Y: dropY})
 		} else {
 			h.tt.CancelPress()
 		}
@@ -3633,7 +3633,7 @@ func TestKeyboardStructureSelectionDoesNotShowMouseHandles(t *testing.T) {
 	const src = "| A | B |\n| --- | --- |\n| one | two |\n| three | four |\n\nafter"
 	h := newHarness(t, src)
 	table := documentTestTable(t, h.e)
-	h.tt.Move(950, 550)
+	h.tt.MoveTo(ui.Point{X: 950, Y: 550})
 	h.frame()
 	bg := h.tt.Image().RGBAAt(int(table.x-9), int(table.y+table.h/2))
 	h.e.SetKeymap("vim")
@@ -3658,15 +3658,15 @@ func TestColumnHandleDragPreviewsAndMovesItsAlignment(t *testing.T) {
 		t.Fatal("column handle missing")
 	}
 	x, y := r.X+r.W/2, r.Y+r.H/2
-	h.tt.Press(x, y)
+	h.tt.Press(ui.Point{X: x, Y: y}, 0)
 	h.frame()
-	h.tt.Move(table.x+table.geom.w+100, y)
+	h.tt.MoveTo(ui.Point{X: table.x + table.geom.w + 100, Y: y})
 	h.frame()
 	if d := h.e.tableHandleDrag; d == nil || d.axis != tableColumns || d.gap != 3 || d.position > table.x+table.geom.w || h.e.tableSelection.firstIndex() != 0 || h.e.tableSelection.lastIndex() != 0 || h.e.Source() != src {
 		t.Fatalf("column drag resized the range or left its rail: %+v", d)
 	}
 	h.shot("table-column-reorder-preview")
-	h.tt.Release(table.x+table.geom.w+100, y)
+	h.tt.Release(ui.Point{X: table.x + table.geom.w + 100, Y: y})
 	h.frame()
 	table = documentTestTable(t, h.e)
 	if table.tab.align[2] != syntax.IncrementalAlignLeft || h.e.Source()[table.tab.rows[0][2].start:table.tab.rows[0][2].end] != "Left" || h.e.tableSelection.firstIndex() != 2 || h.e.tableSelection.lastIndex() != 2 {
@@ -3707,18 +3707,18 @@ func TestTableBoundaryTextDragStaysSeparateFromHandleReorder(t *testing.T) {
 	table := documentTestTable(t, h.e)
 	x := table.x - 1
 	y := table.y + (table.geom.rowY[1]+table.geom.rowY[2])/2
-	h.tt.Move(x, y)
+	h.tt.MoveTo(ui.Point{X: x, Y: y})
 	h.frame()
-	h.tt.Press(x, y)
+	h.tt.Press(ui.Point{X: x, Y: y}, 0)
 	h.frame()
 	if h.e.tableHandleDrag != nil || !h.e.pointerDrag.active {
 		t.Fatal("the border caret strip was intercepted by the separate handle gesture")
 	}
 	x = table.x + table.geom.w + 1
 	y = table.y + (table.geom.rowY[2]+table.geom.rowY[3])/2
-	h.tt.Move(x, y)
+	h.tt.MoveTo(ui.Point{X: x, Y: y})
 	h.frame()
-	h.tt.Release(x, y)
+	h.tt.Release(ui.Point{X: x, Y: y})
 	h.frame()
 	if h.e.Source() != src || h.e.tableHandleDrag != nil || h.e.pointerDrag.active {
 		t.Fatal("a native structure-selection drag reordered the table")
@@ -3728,12 +3728,12 @@ func TestTableBoundaryTextDragStaysSeparateFromHandleReorder(t *testing.T) {
 	}
 	x = table.x + table.geom.w + 1
 	y = table.y + (table.geom.rowY[1]+table.geom.rowY[2])/2
-	h.tt.Press(x, y)
+	h.tt.Press(ui.Point{X: x, Y: y}, 0)
 	h.frame()
 	if !h.e.pointerDrag.active || h.e.tableHandleDrag != nil || h.e.Source() != src {
 		t.Fatal("right boundary caret was intercepted by the add-column capsule")
 	}
-	h.tt.Release(x, y)
+	h.tt.Release(ui.Point{X: x, Y: y})
 	h.frame()
 	if h.e.Source() != src {
 		t.Fatal("clicking the right boundary inserted a column")
@@ -3830,7 +3830,7 @@ func TestTableScrollViewportKeepsGridTextAndColumnControlsAligned(t *testing.T) 
 	}
 
 	// Use the public tester path so this also exercises editor input routing.
-	h.tt.Scroll(table.x+tableViewportWidth(table)/2, table.y+table.geom.rowY[0]+8, 170, 0)
+	h.tt.Scroll(ui.Point{X: table.x + tableViewportWidth(table)/2, Y: table.y + table.geom.rowY[0] + 8}, 170, 0)
 	h.frame()
 	if table.horizontal.Offset <= 0 {
 		t.Fatal("horizontal scroll over the table did not move its viewport")
@@ -3868,7 +3868,7 @@ func TestTableScrollViewportKeepsGridTextAndColumnControlsAligned(t *testing.T) 
 	col := 4
 	centerX := table.x + table.geom.colX[col] + table.geom.colW[col]/2 - table.horizontal.Offset
 	centerY := table.y + (table.geom.rowY[0]+table.geom.rowY[1])/2
-	h.tt.Move(centerX, centerY)
+	h.tt.MoveTo(ui.Point{X: centerX, Y: centerY})
 	h.frame()
 	if _, ok := h.tt.Find("选择第 5 列"); !ok {
 		t.Fatal("hovering visible header did not expose its column handle")
@@ -3902,14 +3902,14 @@ func TestScrolledMiddleColumnHandleKeepsCaptureAndReorders(t *testing.T) {
 	col := 5
 	x := table.x + (table.geom.colX[col]+table.geom.colX[col+1])/2 - table.horizontal.Offset
 	y := table.y + table.geom.rowY[0] + 6
-	h.tt.Move(x, y)
+	h.tt.MoveTo(ui.Point{X: x, Y: y})
 	h.frame()
 	handle, ok := h.tt.Find("选择第 6 列")
 	if !ok || handle.X < table.x || handle.X+handle.W > table.x+tableViewportWidth(table)+1 {
 		t.Fatalf("middle column handle not reachable after scroll: %+v", handle)
 	}
 	saveTableScrollShot(t, h, "table-scrolled-middle-handle-hover")
-	h.tt.Press(handle.X+handle.W/2, handle.Y+handle.H/2)
+	h.tt.Press(ui.Point{X: handle.X + handle.W/2, Y: handle.Y + handle.H/2}, 0)
 	h.frame()
 	if d := e.tableHandleDrag; d == nil || d.axis != tableColumns || d.index != col {
 		t.Fatalf("pressing middle handle did not capture column %d: %+v", col, d)
@@ -3917,13 +3917,13 @@ func TestScrolledMiddleColumnHandleKeepsCaptureAndReorders(t *testing.T) {
 	// Drop before original column 2. The handle overlay set changes while
 	// dragging, so this catches regressions in stable tableHandleKey identity.
 	dropX := table.x + table.geom.colX[2] + 8 - table.horizontal.Offset
-	h.tt.Move(dropX, y)
+	h.tt.MoveTo(ui.Point{X: dropX, Y: y})
 	h.frame()
 	if d := e.tableHandleDrag; d == nil || !d.moving || d.gap != 2 {
 		t.Fatalf("captured handle did not track the insertion gap after scroll: %+v", d)
 	}
 	saveTableScrollShot(t, h, "table-scrolled-middle-handle-drag")
-	h.tt.Release(dropX, y)
+	h.tt.Release(ui.Point{X: dropX, Y: y})
 	h.frame()
 	if e.tableHandleDrag != nil {
 		t.Fatal("release did not end the middle-column handle drag")

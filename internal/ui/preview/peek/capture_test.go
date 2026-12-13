@@ -72,7 +72,7 @@ which is when the overlay bar appears at the card's trailing edge.`)
 			Dark: dark,
 			Scroll: Scroll{
 				Enabled: true, Scrollbar: true, EdgeFade: 22,
-				State: &ui.ScrollState{},
+				State: ui.NewScrollState(),
 			},
 			Geometry: &geom, Measure: func(l Layout) { layout = l },
 			OnExpand: func() {}, ExpandLabel: "Expand",
@@ -101,7 +101,7 @@ which is when the overlay bar appears at the card's trailing edge.`)
 		if over.W <= 0 {
 			over = layout.Content
 		}
-		tester.Move(over.X+10, over.Y+10)
+		tester.MoveTo(ui.Point{X: over.X + 10, Y: over.Y + 10})
 		tester.Advance(150 * time.Millisecond)
 		tester.Frame()
 		tester.Frame()
@@ -111,7 +111,7 @@ which is when the overlay bar appears at the card's trailing edge.`)
 		if !ok {
 			t.Fatalf("%s: expand control missing", appearance)
 		}
-		tester.Move(field.X+field.W/2, field.Y+field.H/2)
+		tester.MoveTo(ui.Point{X: field.X + field.W/2, Y: field.Y + field.H/2})
 		tester.Advance(150 * time.Millisecond)
 		tester.Frame()
 		tester.Frame()

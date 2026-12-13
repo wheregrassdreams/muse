@@ -837,7 +837,7 @@ func (e *Editor) writeClipboardData(data transfer.Data) {
 		e.opts.WriteClipboard(data)
 		return
 	}
-	e.services.WriteClipboardData(data)
+	e.services.SetData(data)
 }
 
 // copyImageObjectAs narrows the path-only image copy to one flavour, as the

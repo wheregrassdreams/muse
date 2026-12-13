@@ -82,16 +82,13 @@ func RenderHeader(model HeaderModel, dispatch func(HeaderAction)) {
 	// and the row clears the card's corner. The window's caption reserve is
 	// deliberately not kept: the controls this row owns are the document's,
 	// and the window's buttons are the shell's business.
-	// TODO(mygo 1.0): .Height(height) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	row := ui.Row().Style(s.Height(height), s.NoShrink(true), s.Padding(0, chromeInset, 0, chromeInset), s.Gap(2), s.Align(s.Center)).DragWindow()
+	attrs := []s.Attr{s.Height(height), s.NoShrink(true), s.Padding(0, chromeInset, 0, chromeInset), s.Gap(2), s.Align(s.Center)}
 	if model.Flat {
-		// TODO(mygo 1.0): .ZIndex is an attribute now: put s.ZIndex(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
-		row.Absolute().Top(0).Left(0).Right(0).ZIndex(zlayers.PageChrome.Stack())
+		// The flat header floats over the page, so it is taken out of the
+		// flow and spans the window's top edge on the page-chrome layer.
+		attrs = append(attrs, s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.ZIndex(zlayers.PageChrome.Stack()))
 	}
+	row := ui.Row().Style(attrs...).DragWindow()
 	row.Children(func() {
 		dark := c.Theme().Dark
 		tint := chromeInk(dark)
@@ -120,9 +117,9 @@ func RenderHeader(model HeaderModel, dispatch func(HeaderAction)) {
 					menu.Item(item)
 				}
 				menu.Separator()
-				// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-				if menu.Item(i18n.FilesInFinder()).Chosen() && model.HasFile {
-					dispatchHeader(dispatch, HeaderRevealFile)
+				reveal := menu.Item(i18n.FilesInFinder())
+				if model.HasFile {
+					reveal.OnClick(func() { dispatchHeader(dispatch, HeaderRevealFile) })
 				}
 			})
 		}
@@ -157,17 +154,22 @@ func RenderHeader(model HeaderModel, dispatch func(HeaderAction)) {
 			menu.Item(i18n.DocumentLinksMenu()).OnClick(func() {
 				dispatchHeader(dispatch, HeaderOpenBacklinks)
 			})
-			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-			if !model.ImageDocument && menu.Item(i18n.MenuSave()).Chosen() {
-				dispatchHeader(dispatch, HeaderSave)
+			// An image document has no editor to save, and an untitled
+			// buffer has no path to copy and no folder to become the
+			// workspace: each item keeps its place and does nothing until
+			// the document can.
+			if !model.ImageDocument {
+				menu.Item(i18n.MenuSave()).OnClick(func() {
+					dispatchHeader(dispatch, HeaderSave)
+				})
 			}
-			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-			if menu.Item(i18n.DocumentCopyPathMenu()).Chosen() && model.HasFile {
-				dispatchHeader(dispatch, HeaderCopyPath)
+			copyPath := menu.Item(i18n.DocumentCopyPathMenu())
+			if model.HasFile {
+				copyPath.OnClick(func() { dispatchHeader(dispatch, HeaderCopyPath) })
 			}
-			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-			if menu.Item(i18n.FilesSetWorkspace()).Chosen() && model.HasFile {
-				dispatchHeader(dispatch, HeaderSetWorkspace)
+			setWorkspace := menu.Item(i18n.FilesSetWorkspace())
+			if model.HasFile {
+				setWorkspace.OnClick(func() { dispatchHeader(dispatch, HeaderSetWorkspace) })
 			}
 		})
 	})
@@ -182,15 +184,15 @@ func headerIcon(icon *ui.SVG, label string, enabled bool, tint s.Color, dispatch
 // has, so it is spent on ink: a dead control keeps its shape and loses its
 // brightness, which is the difference the eye reads without a second cue.
 func headerButton(icon *ui.SVG, label string, enabled bool, tint s.Color, fn func()) ui.Element {
-	b := ui.ButtonBase().Style(s.Width(28), s.Height(28), s.Radius(7), s.Padding(0), s.Justify(s.Center), s.Align(s.Center)).Label(label).Tooltip(label)
-	if !enabled {
+	attrs := []s.Attr{s.Width(28), s.Height(28), s.Radius(7), s.Padding(0), s.Justify(s.Center), s.Align(s.Center)}
+	if enabled {
+		// The hover tint is the row's only motion: the button keeps its
+		// shape and gains the surface behind it under the pointer.
+		attrs = append(attrs, s.Hover(s.Background(s.Palette.SurfaceHover)))
+	} else {
 		tint = tint.Alpha(0.28)
 	}
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() && enabled {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(s.Palette.SurfaceHover)
-	}
+	b := ui.ButtonBase().Style(attrs...).Label(label).Tooltip(label)
 	if enabled && fn != nil {
 		b.OnClick(fn)
 	}
@@ -245,22 +247,17 @@ func nameInk(dark bool) s.Color {
 // separator in the quiet half so the segments do not run together.
 func pathLabel(path string, size float32, dark bool) {
 	if cut := strings.LastIndex(path, "/"); cut >= 0 {
-		// TODO(mygo 1.0): .TextColor(routeInk(dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(path[:cut+1]).Style(s.FontSize(size), s.TextColor(routeInk(dark)), s.SingleLine(true))
-		// TODO(mygo 1.0): .TextColor(nameInk(dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(path[cut+1:]).Style(s.FontSize(size), s.TextColor(nameInk(dark)), s.SingleLine(true))
 		return
 	}
-	// TODO(mygo 1.0): .TextColor(nameInk(dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Text(path).Style(s.FontSize(size), s.TextColor(nameInk(dark)), s.SingleLine(true))
 }
 
 func tailPath(path string, size, width float32) string {
 	c := ui.Current()
 	measure := func(value string) float32 {
-		// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
-		w, _ := c.MeasureText(0, ui.Span{Text: value, Style: s.FontSize(size)})
-		return w
+		return c.ShapeText(value, s.FontSize(size), 0).Width
 	}
 	if width <= 0 || measure(path) <= width {
 		return path

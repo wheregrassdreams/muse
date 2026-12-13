@@ -73,7 +73,7 @@ func pictureHarness(t *testing.T, src, dir string) (*harness, imageHit) {
 // hoverPicture puts the pointer in the middle of the picture and lets the frame
 // that reads it build the action row.
 func hoverPicture(h *harness, hit imageHit) {
-	h.tt.Move(hit.box.X+hit.box.W/2, hit.box.Y+hit.box.H/2-h.e.scroll.Y)
+	h.tt.MoveTo(ui.Point{X: hit.box.X + hit.box.W/2, Y: hit.box.Y + hit.box.H/2 - h.e.scroll.Y()})
 	h.frame()
 }
 
@@ -83,7 +83,7 @@ func hoverPicture(h *harness, hit imageHit) {
 func pictureWindowBox(h *harness, hit imageHit) ui.Rect {
 	return ui.Rect{
 		X: h.e.elemRect.X + hit.box.X,
-		Y: h.e.elemRect.Y - h.e.scroll.Y + hit.box.Y,
+		Y: h.e.elemRect.Y - h.e.scroll.Y() + hit.box.Y,
 		W: hit.box.W,
 		H: hit.box.H,
 	}
@@ -308,7 +308,7 @@ func TestImageHasNoAlignActionAndNoClickTurnsItLeft(t *testing.T) {
 	if !ok {
 		t.Fatal("the picture has no layout rectangle")
 	}
-	h.tt.ClickAt(click.X, click.Y)
+	h.tt.ClickAt(ui.Point{X: click.X, Y: click.Y})
 	h.frame()
 	h.frame()
 	hit = h.e.imageHits[0]
@@ -343,7 +343,7 @@ func TestImageActionsRunThePreviewAndSource(t *testing.T) {
 	if !ok {
 		t.Fatal("the preview action is missing")
 	}
-	h.tt.ClickAt(preview.X+preview.W/2, preview.Y+preview.H/2)
+	h.tt.ClickAt(ui.Point{X: preview.X + preview.W/2, Y: preview.Y + preview.H/2})
 	h.frame()
 	if want := filepath.Join(dir, "sample file.png"); previewed != want {
 		t.Fatalf("the preview action opened %q, want %q", previewed, want)
@@ -359,7 +359,7 @@ func TestImageActionsRunThePreviewAndSource(t *testing.T) {
 	if !ok {
 		t.Fatal("the source action is missing")
 	}
-	h.tt.ClickAt(source.X+source.W/2, source.Y+source.H/2)
+	h.tt.ClickAt(ui.Point{X: source.X + source.W/2, Y: source.Y + source.H/2})
 	h.frame()
 	h.frame()
 	// The source action enters the block for its Markdown: the caret goes to
@@ -514,7 +514,7 @@ func TestTheImageResizeGripIsOneRoundedL(t *testing.T) {
 	if len(h.e.imageHits) == 0 || h.e.imageHits[0].obj == nil || h.e.imageHits[0].obj.bmp == nil {
 		t.Fatal("the fixture's image did not render")
 	}
-	h.tt.Move(h.e.imageHits[0].box.X+h.e.imageHits[0].box.W/2, h.e.imageHits[0].box.Y+h.e.imageHits[0].box.H/2)
+	h.tt.MoveTo(ui.Point{X: h.e.imageHits[0].box.X + h.e.imageHits[0].box.W/2, Y: h.e.imageHits[0].box.Y + h.e.imageHits[0].box.H/2})
 	h.frame()
 	if len(h.e.imageHits) == 0 {
 		t.Fatal("the hovered image is not drawn")
@@ -529,7 +529,7 @@ func TestTheImageResizeGripIsOneRoundedL(t *testing.T) {
 	)
 	grip := media.GripRect(h.e.imageHits[0].box, h.e.lk.size)
 	x := float64(h.e.elemRect.X + grip.X + grip.W - inset - 1)
-	y := float64(h.e.elemRect.Y + grip.Y - h.e.scroll.Y + grip.H - inset - 1)
+	y := float64(h.e.elemRect.Y + grip.Y - h.e.scroll.Y() + grip.H - inset - 1)
 	img := h.tt.Image()
 	inked := func(px, py int) bool {
 		c := img.RGBAAt(px, py)
@@ -1025,7 +1025,7 @@ func TestPictureKeepsItsDecodedAssetAcrossColumnResize(t *testing.T) {
 		}
 	}
 	for _, width := range []int{1000, 560, 600, 640, 680, 520} {
-		h.tt.SetSize(width, 700)
+		h.tt.Resize(float32(width), 700)
 		h.frame()
 		check(width)
 		h.frame()
@@ -1130,10 +1130,10 @@ func scrolledPictureHarness(t *testing.T, fillers, w, height int) (h *harness, i
 // a reveal still in flight would otherwise paint a different one.
 func scrollDocumentTo(t *testing.T, h *harness, y float32) {
 	t.Helper()
-	h.e.scroll.Y = y
+	h.e.scroll.ScrollTo(h.e.scroll.X(), y)
 	h.frame()
 	h.frame()
-	if got := h.e.scroll.Y; abs(got-y) > .5 {
+	if got := h.e.scroll.Y(); abs(got-y) > .5 {
 		t.Fatalf("the document did not stay scrolled to %.0f: %.1f", y, got)
 	}
 }
@@ -1152,7 +1152,7 @@ func TestPictureIsPaintedInsideItsSlotWhenScrolled(t *testing.T) {
 	slotInk := pictureSlotInkBounds(t, h)
 	ink := pictureInkBounds(t, h)
 	t.Logf("slot %+v picture %+v painted slot %+v painted picture %+v elem %+v scroll %.0f",
-		slot, picture, slotInk, ink, h.e.elemRect, h.e.scroll.Y)
+		slot, picture, slotInk, ink, h.e.elemRect, h.e.scroll.Y())
 
 	if ink.X < slotInk.X-1 || ink.X+ink.W > slotInk.X+slotInk.W+1 {
 		t.Fatalf("the picture is painted outside its slot across: slot %+v, picture %+v", slotInk, ink)
@@ -1189,7 +1189,7 @@ func TestPictureAndSlotScrollTogether(t *testing.T) {
 	slotAfter := pictureSlotInkBounds(t, h)
 	pictureAfter := pictureInkBounds(t, h)
 	t.Logf("scroll %.0f -> %.0f: slot %+v -> %+v, picture %+v -> %+v",
-		h.e.scroll.Y-delta, h.e.scroll.Y, slotBefore, slotAfter, pictureBefore, pictureAfter)
+		h.e.scroll.Y()-delta, h.e.scroll.Y(), slotBefore, slotAfter, pictureBefore, pictureAfter)
 
 	moved := func(before, after ui.Rect) float32 { return after.Y - before.Y }
 	if got := moved(slotBefore, slotAfter); abs(got+delta) > 1 {
@@ -1241,7 +1241,7 @@ func TestTheEnteredShortPictureShowsItsMarkdown(t *testing.T) {
 func TestASelectedPictureIsDrawnAtFullSize(t *testing.T) {
 	h, imageAt := pictureBlockHarness(t, 160, 80, VimWalkLines)
 	before := h.e.imageHits[0].box
-	h.tt.ClickAt(h.e.elemRect.X+before.X+before.W/2, h.e.elemRect.Y+before.Y+before.H/2)
+	h.tt.ClickAt(ui.Point{X: h.e.elemRect.X + before.X + before.W/2, Y: h.e.elemRect.Y + before.Y + before.H/2})
 	h.frame()
 	h.tt.Advance(400 * time.Millisecond)
 	h.frame()
@@ -1293,7 +1293,7 @@ func TestEnteringAndLeavingAPictureAlwaysKeepsSomethingToSee(t *testing.T) {
 	moveVimToImage(t, h2, imageAt2)
 	h2.tt.Advance(400 * time.Millisecond)
 	h2.frame()
-	h2.tt.SetSize(760, 620)
+	h2.tt.Resize(760, 620)
 	h2.frame()
 	h2.frame()
 	leaf := h2.e.leafAt(imageAt2)
@@ -1356,7 +1356,7 @@ func TestLeavingAPictureGrowsItBack(t *testing.T) {
 		if !ok {
 			h.t.Fatal("the line above the picture has no geometry")
 		}
-		h.tt.ClickAt(h.e.elemRect.X+h.e.colX+10, h.e.elemRect.Y+line.Y+line.H/2)
+		h.tt.ClickAt(ui.Point{X: h.e.elemRect.X + h.e.colX + 10, Y: h.e.elemRect.Y + line.Y + line.H/2})
 		h.frame()
 	}
 	cases := []struct {
@@ -1409,7 +1409,7 @@ func TestAnImageBlockNeverShowsItsSourceForACaret(t *testing.T) {
 			if !ok {
 				h.t.Fatal("the line above the picture has no geometry")
 			}
-			h.tt.ClickAt(h.e.elemRect.X+h.e.colX+10, h.e.elemRect.Y+line.Y+line.H/2)
+			h.tt.ClickAt(ui.Point{X: h.e.elemRect.X + h.e.colX + 10, Y: h.e.elemRect.Y + line.Y + line.H/2})
 		}},
 		{"drag ending on it", func(h *harness, imageAt int) {
 			line, ok := h.e.caretRect(0)
@@ -1417,9 +1417,9 @@ func TestAnImageBlockNeverShowsItsSourceForACaret(t *testing.T) {
 				h.t.Fatal("the line above the picture has no geometry")
 			}
 			hit := h.e.imageHits[0]
-			h.tt.Press(h.e.elemRect.X+h.e.colX+10, h.e.elemRect.Y+line.Y+line.H/2)
-			h.tt.Move(h.e.elemRect.X+hit.box.X+hit.box.W/2, h.e.elemRect.Y+hit.box.Y+hit.box.H/2)
-			h.tt.Release(h.e.elemRect.X+hit.box.X+hit.box.W/2, h.e.elemRect.Y+hit.box.Y+hit.box.H/2)
+			h.tt.Press(ui.Point{X: h.e.elemRect.X + h.e.colX + 10, Y: h.e.elemRect.Y + line.Y + line.H/2}, 0)
+			h.tt.MoveTo(ui.Point{X: h.e.elemRect.X + hit.box.X + hit.box.W/2, Y: h.e.elemRect.Y + hit.box.Y + hit.box.H/2})
+			h.tt.Release(ui.Point{X: h.e.elemRect.X + hit.box.X + hit.box.W/2, Y: h.e.elemRect.Y + hit.box.Y + hit.box.H/2})
 		}},
 		{"vim standing on its line", func(h *harness, imageAt int) {
 			h.caretAt(imageAt + 3)
@@ -1464,7 +1464,7 @@ func TestAnImageBlockNeverShowsItsSourceForACaret(t *testing.T) {
 func TestTheSelectedSlotOutlineIsTheSlotRect(t *testing.T) {
 	h, imageAt := pictureBlockHarness(t, 300, 200, VimWalkLines)
 	hit := h.e.imageHits[0]
-	h.tt.ClickAt(h.e.elemRect.X+hit.box.X+hit.box.W/2, h.e.elemRect.Y+hit.box.Y+hit.box.H/2)
+	h.tt.ClickAt(ui.Point{X: h.e.elemRect.X + hit.box.X + hit.box.W/2, Y: h.e.elemRect.Y + hit.box.Y + hit.box.H/2})
 	h.frame()
 	leaf := h.e.leafAt(imageAt)
 	if !h.e.blockSelected(leaf) {
@@ -1535,7 +1535,7 @@ func TestTheSelectedSlotKeepsItsLineInsideTheRoundedEdge(t *testing.T) {
 	// the slot and reaches its corners.
 	h, imageAt := pictureBlockHarness(t, 2000, 800, VimWalkLines)
 	hit := h.e.imageHits[0]
-	h.tt.ClickAt(h.e.elemRect.X+hit.box.X+hit.box.W/2, h.e.elemRect.Y+hit.box.Y+hit.box.H/2)
+	h.tt.ClickAt(ui.Point{X: h.e.elemRect.X + hit.box.X + hit.box.W/2, Y: h.e.elemRect.Y + hit.box.Y + hit.box.H/2})
 	h.frame()
 	leaf := h.e.leafAt(imageAt)
 	if !h.e.blockSelected(leaf) {
@@ -1574,7 +1574,7 @@ func TestTheSelectedSlotKeepsItsLineInsideTheRoundedEdge(t *testing.T) {
 	// must not take the selected fill away.
 	h2, imageAt2 := pictureBlockHarness(t, 160, 80, VimWalkLines)
 	hit2 := h2.e.imageHits[0]
-	h2.tt.ClickAt(h2.e.elemRect.X+hit2.box.X+hit2.box.W/2, h2.e.elemRect.Y+hit2.box.Y+hit2.box.H/2)
+	h2.tt.ClickAt(ui.Point{X: h2.e.elemRect.X + hit2.box.X + hit2.box.W/2, Y: h2.e.elemRect.Y + hit2.box.Y + hit2.box.H/2})
 	h2.frame()
 	_, slot2, _, ok := h2.e.pictureGeometry(h2.e.leafAt(imageAt2))
 	if !ok {
@@ -1792,7 +1792,7 @@ func TestVimInsideAPictureDoesNotReflowTheDocument(t *testing.T) {
 func TestClickingAPictureSelectsTheBlockWithoutOpeningItsSource(t *testing.T) {
 	h, imageAt := pictureBlockHarness(t, 160, 80, VimWalkLines)
 	hit := h.e.imageHits[0]
-	h.tt.ClickAt(h.e.elemRect.X+hit.box.X+hit.box.W/2, h.e.elemRect.Y-h.e.scroll.Y+hit.box.Y+hit.box.H/2)
+	h.tt.ClickAt(ui.Point{X: h.e.elemRect.X + hit.box.X + hit.box.W/2, Y: h.e.elemRect.Y - h.e.scroll.Y() + hit.box.Y + hit.box.H/2})
 	h.frame()
 	leaf := h.e.leafAt(imageAt)
 	if !h.e.blockSelected(leaf) {
@@ -1814,7 +1814,7 @@ func TestClickingAPictureSelectsTheBlockWithoutOpeningItsSource(t *testing.T) {
 	if !ok {
 		t.Fatal("the text above the picture has no line")
 	}
-	h.tt.ClickAt(h.e.elemRect.X+h.e.colX+10, h.e.elemRect.Y-h.e.scroll.Y+line.Y+line.H/2)
+	h.tt.ClickAt(ui.Point{X: h.e.elemRect.X + h.e.colX + 10, Y: h.e.elemRect.Y - h.e.scroll.Y() + line.Y + line.H/2})
 	h.frame()
 	if h.e.blockSelected(h.e.leafAt(imageAt)) {
 		t.Fatal("a click elsewhere left the picture block selected")
@@ -1834,7 +1834,7 @@ func TestClickingAPictureSelectsTheBlockWithoutOpeningItsSource(t *testing.T) {
 	if !ok {
 		t.Fatalf("the source action is missing; labels=%v", h.tt.Texts())
 	}
-	h.tt.ClickAt(source.X+source.W/2, source.Y+source.H/2)
+	h.tt.ClickAt(ui.Point{X: source.X + source.W/2, Y: source.Y + source.H/2})
 	h.frame()
 	h.tt.Advance(400 * time.Millisecond)
 	h.frame()
@@ -1854,7 +1854,7 @@ func TestClickingAPictureSelectsTheBlockWithoutOpeningItsSource(t *testing.T) {
 func TestSelectedPictureWearsTheSlotOutline(t *testing.T) {
 	h, imageAt := pictureBlockHarness(t, 160, 80, VimWalkLines)
 	hit := h.e.imageHits[0]
-	h.tt.ClickAt(h.e.elemRect.X+hit.box.X+hit.box.W/2, h.e.elemRect.Y-h.e.scroll.Y+hit.box.Y+hit.box.H/2)
+	h.tt.ClickAt(ui.Point{X: h.e.elemRect.X + hit.box.X + hit.box.W/2, Y: h.e.elemRect.Y - h.e.scroll.Y() + hit.box.Y + hit.box.H/2})
 	h.frame()
 	_, slot, picture, ok := h.e.pictureGeometry(h.e.leafAt(imageAt))
 	if !ok {
@@ -2010,7 +2010,7 @@ func TestVimWalkOneStopAndExitSlide(t *testing.T) {
 	if !ok {
 		t.Fatal("the destination has no caret geometry")
 	}
-	if !h.e.vimSlideActive(h.tt.Now()) {
+	if !h.e.vimSlideActive(time.Now()) {
 		t.Fatal("leaving the single stop did not start a slide")
 	}
 	immediate, _ := h.e.caretRect(destination)

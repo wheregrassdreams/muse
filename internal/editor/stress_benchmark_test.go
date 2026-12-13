@@ -176,7 +176,7 @@ func BenchmarkStressNormalScrollFrames(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		start := time.Now()
-		e.scroll.Y = float32((i % 5) * 100)
+		e.scroll.ScrollTo(e.scroll.X(), float32((i%5)*100))
 		t.Frame()
 		samples = append(samples, time.Since(start))
 		if heap := sampleHeapPeak(); heap > peak {
@@ -208,7 +208,7 @@ func BenchmarkStressRepeatedDocumentSwitches(b *testing.B) {
 		t.Frame()
 		openSamples = append(openSamples, time.Since(start))
 		for step := 0; step < 8; step++ {
-			e.scroll.Y = float32(step) * max(e.docH-e.viewH, 0) / 7
+			e.scroll.ScrollTo(e.scroll.X(), float32(step)*max(e.docH-e.viewH, 0)/7)
 			start = time.Now()
 			t.Frame()
 			samples = append(samples, time.Since(start))
@@ -493,7 +493,7 @@ func BenchmarkStressScrollFrames(b *testing.B) {
 		// Settle a viewport position and render exactly one frame. Tester.Scroll
 		// drains its animation queue, which measures a whole scroll gesture
 		// rather than the latency of an individual display frame.
-		e.scroll.Y = float32((i % 24) * 600)
+		e.scroll.ScrollTo(e.scroll.X(), float32((i%24)*600))
 		t.Frame()
 		elapsed := time.Since(start)
 		samples = append(samples, elapsed)
@@ -550,7 +550,7 @@ func BenchmarkStressProseScrollFrames(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		step := float32(i % 24)
-		e.scroll.Y = step * maxScroll / 23
+		e.scroll.ScrollTo(e.scroll.X(), step*maxScroll/23)
 		start := time.Now()
 		t.Frame()
 		samples = append(samples, time.Since(start))
@@ -597,7 +597,7 @@ func BenchmarkStressIncrementalScrollFrames(b *testing.B) {
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {
 				start := time.Now()
-				e.scroll.Y = float32((i % 24) * 16)
+				e.scroll.ScrollTo(e.scroll.X(), float32((i%24)*16))
 				if tc.forceFull {
 					e.leavesLaid = false
 				}
@@ -634,9 +634,9 @@ func BenchmarkStressImageHeavyScroll(b *testing.B) {
 		if i == 0 {
 			t.Frame()
 		} else {
-			e.scroll.Y += 700
-			if e.scroll.Y > max(e.docH-e.viewH, 0) {
-				e.scroll.Y = 0
+			e.scroll.ScrollTo(e.scroll.X(), e.scroll.Y()+700)
+			if e.scroll.Y() > max(e.docH-e.viewH, 0) {
+				e.scroll.ScrollTo(e.scroll.X(), 0)
 			}
 			t.Frame()
 		}
@@ -674,9 +674,9 @@ func BenchmarkStressHighResolutionImageScroll(b *testing.B) {
 		if i == 0 {
 			t.Frame()
 		} else {
-			e.scroll.Y += 700
-			if e.scroll.Y > max(e.docH-e.viewH, 0) {
-				e.scroll.Y = 0
+			e.scroll.ScrollTo(e.scroll.X(), e.scroll.Y()+700)
+			if e.scroll.Y() > max(e.docH-e.viewH, 0) {
+				e.scroll.ScrollTo(e.scroll.X(), 0)
 			}
 			t.Frame()
 		}
@@ -701,7 +701,7 @@ func BenchmarkStressHighResolutionImageScroll(b *testing.B) {
 	for _, l := range e.leaves {
 		if l.view.hasImageAsset() {
 			imageViews++
-			if l.y > e.scroll.Y+e.viewH || l.y+l.h < e.scroll.Y {
+			if l.y > e.scroll.Y()+e.viewH || l.y+l.h < e.scroll.Y() {
 				offscreenImageViews++
 			}
 		}

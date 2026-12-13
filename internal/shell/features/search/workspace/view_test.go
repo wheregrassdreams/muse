@@ -468,15 +468,25 @@ func TestTheFieldTakesTheCaretOnTheFirstFrame(t *testing.T) {
 				t.Fatalf("the hint is still painted over the focused field: %q", tt.Texts())
 			}
 			// The caret sits on the field's leading edge, above the empty
-			// input and the pane, not under the hint's word.
+			// input and the pane, not under the hint's word. v1 paints it in
+			// the theme's own ink, which is not the accent on every
+			// appearance, so the mark is what differs from the empty field's
+			// ground rather than one hue.
 			r := st.inputFocus.Bounds()
 			img := tt.Image()
+			ground := pixel(img, int(r.X+r.W/2), int(r.Y)+1)
+			diff := func(a, b uint8) int {
+				if a > b {
+					return int(a - b)
+				}
+				return int(b - a)
+			}
 			caret := 0
 			for x := int(r.X); x <= int(r.X)+8; x++ {
 				run := 0
 				for y := int(r.Y); y < int(r.Y+r.H); y++ {
 					c := pixel(img, x, y)
-					if c.B > c.R+60 && c.B > c.G+40 {
+					if diff(c.R, ground.R) > 60 || diff(c.G, ground.G) > 60 || diff(c.B, ground.B) > 60 {
 						run++
 					}
 				}

@@ -358,20 +358,21 @@ func (h editorTableUIHost) Dispatch(action tableui.Action) (tableui.Result, erro
 	return tableui.Result{}, nil
 }
 
-func (h editorTableUIHost) MenuInput(lineStart int, button, viewport ui.Rect, event ui.InputEvent) bool {
+func (h editorTableUIHost) MenuScroll(lineStart int, button, viewport ui.Rect, event ui.ScrollEvent) bool {
 	e := h.editor
 	t := e.tableByLineStart(lineStart)
 	if t == nil {
 		return false
 	}
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	if event.Kind == ui.InputScroll {
-		return e.scrollTableOverlay(t, event)
+	return e.scrollTableOverlay(t, event)
+}
+
+func (h editorTableUIHost) MenuHover(lineStart int, button, viewport ui.Rect, x, y float32) {
+	e := h.editor
+	if e.tableByLineStart(lineStart) == nil {
+		return
 	}
-	if event.Kind == ui.InputPointerMove {
-		e.hover(button.X+event.X-viewport.X, button.Y+event.Y-viewport.Y+e.scroll.Y())
-	}
-	return false
+	e.hover(button.X+x-viewport.X, button.Y+y-viewport.Y+e.scroll.Y())
 }
 
 func (h editorTableUIHost) EdgeAction(action tableui.Action) (result tableui.Result, err error) {

@@ -78,137 +78,140 @@ func Render(m ViewModel) ui.Element {
 	// estimate and the drawing agree on a picture's box.
 	metrics.ImageMaxHeight = m.imageCap()
 
-	offset, maxOffset, progress, moved := m.syncScroll(geom, viewportMax)
-	if moved && m.Dispatch != nil {
-		m.Dispatch(Action{Kind: Scrolled, Offset: offset, Max: maxOffset, Progress: progress})
-		m.Dispatch(Action{Kind: Visible, Blocks: m.visibleBlocks(geom, offset, viewportMax), Progress: progress})
-	}
+	// The card follows the scroll state it is built from: in v1 a view runs
+	// once, so a Dynamic reads the state's signals and rebuilds the card when
+	// the wheel, a host offset or the indicator's window moves. The bar's
+	// timeout has no signal of its own, so tick is read here and bumped when
+	// the window closes.
+	tick := ui.NewSignal(0)
+	hovered := ui.NewSignal(false)
+	var barTimer func()
+	var cardEl ui.Element
+	ui.Dynamic(func() {
+		tick.Get()
+		offset, maxOffset, progress, moved := m.syncScroll(geom, viewportMax)
+		if moved && m.Dispatch != nil {
+			m.Dispatch(Action{Kind: Scrolled, Offset: offset, Max: maxOffset, Progress: progress})
+			m.Dispatch(Action{Kind: Visible, Blocks: m.visibleBlocks(geom, offset, viewportMax), Progress: progress})
+		}
 
-	cardEl := m.surface()
-	if m.Height > 0 {
-		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-		cardEl = cardEl.Height(m.Height)
-	} else if m.AspectRatio > 0 {
-		// TODO(mygo 1.0): .AspectRatio is an attribute now: put s.AspectRatio(…) in the element's Style, given a signal or a function of the state
-		cardEl = cardEl.AspectRatio(m.AspectRatio)
-	}
-	// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-	cardEl = cardEl.Bind(&geom.Card)
-	if m.OnClick != nil {
-		label := m.Label
-		if label == "" {
-			label = m.Title
+		cardEl = m.surface()
+		if m.Height > 0 {
+			cardEl = cardEl.Style(s.Height(m.Height))
+		} else if m.AspectRatio > 0 {
+			cardEl = cardEl.Style(s.AspectRatio(m.AspectRatio))
 		}
-		// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-		cardEl = cardEl.Role(ui.RoleButton).Label(label).Cursor(s.CursorPointer).OnClick(m.OnClick)
-		// The pose is the card's press language. Hover raises it a step and
-		// into the floating stack (see surface); a held press squeezes it
-		// into the page by the tab pill's own depth — a wash of selected
-		// tint would say "chosen", and a card under the pointer is not one.
-		// AnimatePose runs the raise on the compositor and steps aside for
-		// ReduceMotion, as every pose in the app does.
-		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-		if m.Surface.Lift {
-			pose := s.Transform{}
-			// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			if cardEl.Pressed() {
-				pose = s.Transform{Scale: 1 - theme.PressDepth}
-			} else if cardEl.Hovered() {
-				pose = s.Transform{Y: -theme.LiftRise, Scale: theme.LiftScale}
-			}
-			motion := grip.LiftMotion
-			// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-			if cardEl.Pressed() {
-				motion = grip.PressMotion
-			}
-			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-			// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
-			cardEl = cardEl.TransformOrigin(0.5, 0.5).AnimatePose(pose, motion)
-		} else if m.Surface.Paper && cardEl.Pressed() {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			cardEl = cardEl.Background(theme.SidebarSelected(m.Dark).Over(theme.Paper(m.Dark)))
+		cardEl = cardEl.Ref(&geom.Card)
+		if m.OnExpand != nil {
+			// The expand affordance appears only under the pointer, as it did
+			// when the view ran every frame.
+			cardEl = cardEl.OnHover(func(in bool) { hovered.Set(in) })
 		}
-	}
-	m.bindKeys(cardEl, viewportMax)
+		if m.OnClick != nil {
+			label := m.Label
+			if label == "" {
+				label = m.Title
+			}
+			cardEl = cardEl.Role(ui.RoleButton).Label(label).Style(s.Cursor(s.CursorPointer)).OnClick(m.OnClick)
+			// The pose is the card's press language. Hover raises it a step and
+			// into the floating stack (see surface); a held press squeezes it
+			// into the page by the tab pill's own depth — a wash of selected
+			// tint would say "chosen", and a card under the pointer is not one.
+			// A Transition animates the pose and the shadows on the compositor,
+			// and steps aside for ReduceMotion, as every pose in the app does.
+			if m.Surface.Lift {
+				cardEl = cardEl.Style(
+					s.Hover(s.Y(-theme.LiftRise), s.Scale(theme.LiftScale)),
+					s.Pressed(s.Scale(1-theme.PressDepth)),
+					s.Origin(0.5, 0.5),
+					ui.Animate(&ui.Transition{Animation: grip.LiftMotion}),
+				)
+			} else if m.Surface.Paper {
+				cardEl = cardEl.Style(s.Pressed(s.Background(theme.SidebarSelected(m.Dark).Over(theme.Paper(m.Dark)))))
+			}
+		}
+		m.bindKeys(cardEl, viewportMax)
 
-	overflow := m.overflowing(metrics, bodyLimit)
-	if m.Scroll.EdgeFade > 0 && m.Scroll.Enabled {
-		overflow = m.scrolledOverflow(geom, offset, viewportMax)
-	}
+		overflow := m.overflowing(metrics, bodyLimit)
+		if m.Scroll.EdgeFade > 0 && m.Scroll.Enabled {
+			overflow = m.scrolledOverflow(geom, offset, viewportMax)
+		}
 
-	var body ui.Element
-	cardEl.Children(func() {
-		viewport := ui.Box().Style(s.Width(s.Fill), s.MinHeight(0))
-		if fixed {
-			// TODO(mygo 1.0): .FillHeight is an attribute now: put s.Height(s.Fill) in the element's Style, given a signal or a function of the state
-			viewport = viewport.FillHeight()
-		}
-		// A pinned scrolling card leaves clipping to its scroll container,
-		// which clips the note itself: clipping here as well would cut the
-		// bar's edge in the card's gutter.
-		viewport = viewport.Bind(&geom.Viewport)
-		if m.Scroll.Enabled {
-			if !fixed {
-				// TODO(mygo 1.0): .Clip is an attribute now: put s.Overflow(s.Clip) in the element's Style, given a signal or a function of the state
-				viewport = viewport.Clip()
+		var body ui.Element
+		cardEl.Children(func() {
+			viewport := ui.Box().Style(s.Width(s.Fill), s.MinHeight(0))
+			if fixed {
+				viewport = viewport.Style(s.Height(s.Fill))
 			}
-		} else {
-			// TODO(mygo 1.0): .Clip is an attribute now: put s.Overflow(s.Clip) in the element's Style, given a signal or a function of the state
-			viewport = viewport.Clip().IgnoreInput(true)
-		}
-		viewport.Children(func() {
+			// A pinned scrolling card leaves clipping to its scroll container,
+			// which clips the note itself: clipping here as well would cut the
+			// bar's edge in the card's gutter.
+			viewport = viewport.Ref(&geom.Viewport)
 			if m.Scroll.Enabled {
-				// The inset belongs to the scrollbar's gutter: a card that
-				// draws no bar must not reserve the band, or its text ends up
-				// with more room on the right than on the left.
-				barInset := float32(0)
-				if m.Scroll.Scrollbar {
-					barInset = -m.viewportInset()
+				if !fixed {
+					viewport = viewport.Style(s.Overflow(s.Clip))
 				}
-				// The bar belongs to the wheel, not to the pointer: it shows
-				// while the viewport's offset is moving and fades one window
-				// later. Without the host's indicator the card draws none.
-				showBar := false
-				if m.Scroll.Scrollbar && m.Scroll.Indicator != nil {
-					showBar = m.Scroll.Indicator.Visible(c.Now(), 0, offset)
-					if showBar {
-						// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-						c.After(m.Scroll.Indicator.Remaining(c.Now()))
-					}
-				}
-				scroller := ui.ScrollView().Style(s.Width(s.Fill)).Scrollbars(showBar).
-					ScrollbarInsets(s.Pad(0, barInset, 0, 0))
-				body = scroller
-				if fixed {
-					// TODO(mygo 1.0): .FillHeight is an attribute now: put s.Height(s.Fill) in the element's Style, given a signal or a function of the state
-					scroller = scroller.FillHeight()
-				}
-				if m.Scroll.State != nil {
-					scroller = scroller.TrackScroll(m.Scroll.State)
-				}
-				scroller.Children(func() {
-					m.contentElement(geom, metrics, ramp, bodyLimit)
-				})
 			} else {
-				m.contentElement(geom, metrics, ramp, bodyLimit)
+				viewport = viewport.Style(s.Overflow(s.Clip)).IgnoreInput(true)
 			}
-			m.scrollEdges(offset, maxOffset, overflow)
+			viewport.Children(func() {
+				if m.Scroll.Enabled {
+					// The inset belongs to the scrollbar's gutter: a card that
+					// draws no bar must not reserve the band, or its text ends up
+					// with more room on the right than on the left.
+					barInset := float32(0)
+					if m.Scroll.Scrollbar {
+						barInset = -m.viewportInset()
+					}
+					// The bar belongs to the wheel, not to the pointer: it shows
+					// while the viewport's offset is moving and fades one window
+					// later. Without the host's indicator the card draws none.
+					showBar := false
+					if m.Scroll.Scrollbar && m.Scroll.Indicator != nil {
+						showBar = m.Scroll.Indicator.Visible(c.Now(), 0, offset)
+						if showBar && barTimer == nil {
+							barTimer = c.After(m.Scroll.Indicator.Remaining(c.Now()), func() {
+								barTimer = nil
+								tick.Update(func(n int) int { return n + 1 })
+							})
+						}
+					}
+					if !showBar && barTimer != nil {
+						barTimer()
+						barTimer = nil
+					}
+					scroller := ui.ScrollView().Style(s.Width(s.Fill)).Scrollbars(showBar).
+						ScrollbarInsets(s.Pad(0, barInset, 0, 0))
+					body = scroller
+					if fixed {
+						scroller = scroller.Style(s.Height(s.Fill))
+					}
+					if m.Scroll.State != nil {
+						scroller = scroller.TrackScroll(m.Scroll.State)
+					}
+					scroller.Children(func() {
+						m.contentElement(geom, metrics, ramp, bodyLimit)
+					})
+				} else {
+					m.contentElement(geom, metrics, ramp, bodyLimit)
+				}
+				m.scrollEdges(offset, maxOffset, overflow)
+			})
+			m.expandAffordance(geom, hovered)
 		})
-		m.expandAffordance(cardEl, geom)
-	})
 
-	if m.Measure != nil {
-		m.report(geom, offset, maxOffset, progress)
-	}
-	if m.Scroll.Enabled || m.Scroll.Floating {
-		// A card with content to scroll owns the wheel, and so does one
-		// floating over the page even when it has nothing to scroll: the
-		// whole card is the surface, its padding included. What the wheel
-		// cannot move stops at the card's edge. A card in the page's flow
-		// with nothing to scroll leaves the wheel to the page.
-		cardEl = wheelscope.Claim(cardEl, body, m.Scroll.State)
-	}
+		if m.Measure != nil {
+			m.report(geom, offset, maxOffset, progress)
+		}
+		if m.Scroll.Enabled || m.Scroll.Floating {
+			// A card with content to scroll owns the wheel, and so does one
+			// floating over the page even when it has nothing to scroll: the
+			// whole card is the surface, its padding included. What the wheel
+			// cannot move stops at the card's edge. A card in the page's flow
+			// with nothing to scroll leaves the wheel to the page.
+			cardEl = wheelscope.Claim(cardEl, body, m.Scroll.State)
+		}
+	})
 	return cardEl
 }
 
@@ -227,11 +230,9 @@ func (m ViewModel) surface() ui.Element {
 		el = ui.Box().Style(s.MinWidth(0), s.Padding(card), s.Radius(m.Surface.Radius), s.Align(s.Start))
 	}
 	if m.Width > 0 {
-		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-		el = el.Width(m.Width)
+		el = el.Style(s.Width(m.Width))
 	} else {
-		// TODO(mygo 1.0): .FillWidth is an attribute now: put s.Width(s.Fill) in the element's Style, given a signal or a function of the state
-		el = el.FillWidth()
+		el = el.Style(s.Width(s.Fill))
 	}
 	if !m.Surface.Paper {
 		return el
@@ -241,13 +242,30 @@ func (m ViewModel) surface() ui.Element {
 	// the press squeezes the card 3 % toward its centre, so a pointer near
 	// the edge leaves and re-enters the shrunken box, and a hover-tested
 	// shadow here would flicker between the two stacks while it is held.
-	// Everything else keeps the floating card's dress.
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	if m.Surface.Lift && (el.Hovered() || el.Pressed()) {
-		return theme.DressCard(el, m.Dark).Clip()
+	// Everything else keeps the resting page card's dress.
+	el = theme.DressPageCard(el, m.Dark).Style(s.Overflow(s.Clip))
+	if m.Surface.Lift {
+		lift := liftShadow(m.Dark)
+		el = el.Style(s.Hover(lift), s.Pressed(lift))
 	}
-	return theme.DressPageCard(el, m.Dark).Clip()
+	return el
+}
+
+// liftShadow is theme.DressCard's floating shadow as the hover and press state
+// of a lifting card. The dress itself is the resting page card; only the
+// shadow steps up, so a style state can express the raise without calling
+// DressCard from a build that cannot see the pointer.
+func liftShadow(dark bool) s.Attr {
+	if dark {
+		return s.Shadow(
+			s.BoxShadow{Y: 1, Blur: 2, Color: s.RGBA(0, 0, 0, 0.24)},
+			s.BoxShadow{Y: 8, Blur: 20, Spread: -8, Color: s.RGBA(0, 0, 0, 0.42)},
+		)
+	}
+	return s.Shadow(
+		s.BoxShadow{Y: 1, Blur: 2, Color: s.RGBA(0, 0, 0, 0.05)},
+		s.BoxShadow{Y: 8, Blur: 20, Spread: -6, Color: s.RGBA(0, 0, 0, 0.11)},
+	)
 }
 
 // expandAffordance draws the card's open-in-a-pane control in the card's own
@@ -255,9 +273,8 @@ func (m ViewModel) surface() ui.Element {
 // preview should not keep a button on every sheet. The field is the hit box
 // and the visual box; the ink lifts as the sidebar's icons do, on the chrome's
 // 120 ms fade, and the field itself is not animated.
-func (m ViewModel) expandAffordance(card ui.Element, geom *Geometry) {
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if m.OnExpand == nil || !card.Hovered() {
+func (m ViewModel) expandAffordance(geom *Geometry, hovering *ui.Signal[bool]) {
+	if m.OnExpand == nil {
 		return
 	}
 	label := m.ExpandLabel
@@ -265,23 +282,18 @@ func (m ViewModel) expandAffordance(card ui.Element, geom *Geometry) {
 		label = i18n.CommonExpand()
 	}
 	insetX, insetY := m.expandInsets()
-	// TODO(mygo 1.0): .Top(insetY) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Right(insetX) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Right(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	button := ui.ButtonBase().Style(s.Position(s.Absolute), s.Top(insetY), s.Right(insetX), s.Width(expandButton), s.Height(expandButton), s.Radius(expandRadius), s.Padding(0), s.Justify(s.Center), s.Align(s.Center)).Label(label)
-	hover := float32(0)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if button.Hovered() {
-		hover = 1
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		button = button.Background(s.Palette.SurfaceHover)
-	}
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	ink := button.AnimateTo("expand-ink", hover, grip.InkMotion)
-	button = button.OnClick(m.OnExpand)
-	button.Children(func() {
-		// TODO(mygo 1.0): .TextColor(expandInk(m.Dark, ink)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-		ui.Icon(icons.Fullscreen()).Style(s.Width(expandIcon), s.Height(expandIcon), s.TextColor(expandInk(m.Dark, ink))).Bind(&geom.Expand)
+	ui.Show(func() bool { return hovering != nil && hovering.Get() }, func() {
+		button := ui.ButtonBase().Style(
+			s.Position(s.Absolute), s.Top(insetY), s.Right(insetX),
+			s.Width(expandButton), s.Height(expandButton), s.Radius(expandRadius),
+			s.Padding(0), s.Justify(s.Center), s.Align(s.Center),
+			s.TextColor(expandInk(m.Dark, 0)),
+			s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(expandInk(m.Dark, 1))),
+			ui.Animate(&ui.Transition{Animation: grip.InkMotion}),
+		).Label(label).OnClick(m.OnExpand)
+		button.Children(func() {
+			ui.Icon(icons.Fullscreen()).Style(s.Width(expandIcon), s.Height(expandIcon)).Ref(&geom.Expand)
+		})
 	})
 }
 
@@ -317,15 +329,14 @@ func (m ViewModel) contentElement(geom *Geometry, metrics markdownui.PreviewMetr
 	padBottom := padY
 	// TODO(mygo 1.0): .Padding(padY) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-	content := ui.Column().Style(s.Width(s.Fill), s.MinHeight(0), s.Padding(padY, padX, padBottom, padX)).Bind(&geom.Content)
+	content := ui.Column().Style(s.Width(s.Fill), s.MinHeight(0), s.Padding(padY, padX, padBottom, padX)).Ref(&geom.Content)
 	if m.Scroll.Enabled {
 		if floor := m.viewportMax() - padY - padBottom; floor > 0 {
 			// A note's list measures its rows in slices: a content box that
 			// knows only the rows measured so far clips the rest, so the
 			// first frame shows a picture's top strip. The viewport is the
 			// floor the scrolling note will fill anyway.
-			// TODO(mygo 1.0): .MinHeight is an attribute now: put s.MinHeight(…) in the element's Style, given a signal or a function of the state
-			content = content.MinHeight(floor)
+			content = content.Style(s.MinHeight(floor))
 		}
 	}
 	content.Children(func() {
@@ -355,9 +366,9 @@ func (m ViewModel) contentElement(geom *Geometry, metrics markdownui.PreviewMetr
 		} else if m.Body != nil {
 			body := markdownui.View(m.Body, m.bodyOptions(geom, metrics, ramp))
 			if bodyLimit > 0 {
-				body = body.MaxHeight(bodyLimit)
+				body = body.Style(s.MaxHeight(bodyLimit))
 			}
-			body.Bind(&geom.Body)
+			body.Ref(&geom.Body)
 		}
 		if m.Footer != "" {
 			ui.Box().Style(s.Height(footerGap))
@@ -391,8 +402,7 @@ func textSkeleton(metrics markdownui.PreviewMetrics) {
 		bar := ui.Box().Style(s.Width(s.Fill), s.Height(line), s.Radius(min(line/2, 4)), s.Background(s.Palette.
 			Border.Alpha(0.35)))
 		if share < 1 {
-			// TODO(mygo 1.0): .MaxWidthPercent is an attribute now: put s.MaxWidth(…) in the element's Style, given a signal or a function of the state
-			bar = bar.MaxWidthPercent(share * 100)
+			bar.Style(s.MaxWidth(s.Percent(share * 100)))
 		}
 	}
 }
@@ -427,7 +437,7 @@ func (m ViewModel) bodyOptions(geom *Geometry, metrics markdownui.PreviewMetrics
 			}
 			state := geom.CodeScrolls[start]
 			if state == nil {
-				state = &ui.ScrollState{}
+				state = ui.NewScrollState()
 				geom.CodeScrolls[start] = state
 			}
 			return state
@@ -553,34 +563,34 @@ func (m ViewModel) syncScroll(geom *Geometry, viewportMax float32) (offset, maxO
 	if state == nil {
 		return m.Scroll.Offset, 0, 0, false
 	}
-	offset, maxOffset = state.Y, state.MaxY
+	offset, maxOffset = state.Y(), state.MaxY()
 	switch {
 	case m.Scroll.To != nil:
 		to := m.targetOffset(geom, *m.Scroll.To, viewportMax)
-		if !geom.appliedSet || abs(to-geom.applied) > 0.5 || abs(state.Y-to) > 0.5 {
-			state.Y = to
+		if !geom.appliedSet || abs(to-geom.applied) > 0.5 || abs(state.Y()-to) > 0.5 {
+			state.ScrollTo(state.X(), to)
 			geom.applied, geom.appliedSet = to, true
 			offset, moved = to, true
 		}
 	case !geom.lastOffsetSet || abs(m.Scroll.Offset-geom.lastOffset) > 0.5:
 		// The host asked for another place; applying it is not a move to
 		// report back.
-		state.Y = m.Scroll.Offset
+		state.ScrollTo(state.X(), m.Scroll.Offset)
 		geom.applied, geom.appliedSet = m.Scroll.Offset, true
 		geom.lastOffset, geom.lastOffsetSet = m.Scroll.Offset, true
 		offset = m.Scroll.Offset
-	case abs(state.Y-geom.applied) > 0.5:
+	case abs(state.Y()-geom.applied) > 0.5:
 		// The pointer moved the viewport since the last frame.
-		offset = state.Y
+		offset = state.Y()
 		geom.applied = offset
 		moved = true
 	}
 	geom.lastOffset, geom.lastOffsetSet = m.Scroll.Offset, true
 	progress = 0
-	if state.MaxY > 0 {
-		progress = min(max(offset/state.MaxY, 0), 1)
+	if maxOffset > 0 {
+		progress = min(max(offset/maxOffset, 0), 1)
 	}
-	return offset, state.MaxY, progress, moved
+	return offset, maxOffset, progress, moved
 }
 
 // targetOffset resolves a passage to the offset that shows it at the
@@ -628,8 +638,10 @@ func (m ViewModel) targetOffset(geom *Geometry, target ScrollTarget, viewportMax
 
 // maxOffset is how far the card's viewport can scroll.
 func (m ViewModel) maxOffset(geom *Geometry) float32 {
-	if m.Scroll.State != nil && m.Scroll.State.MaxY > 0 {
-		return m.Scroll.State.MaxY
+	if m.Scroll.State != nil {
+		if maxY := m.Scroll.State.MaxY(); maxY > 0 {
+			return maxY
+		}
 	}
 	return max(geom.Content.Bounds().H-geom.Viewport.Bounds().H, 0)
 }
@@ -707,19 +719,18 @@ func (m ViewModel) report(geom *Geometry, offset, maxOffset, progress float32) {
 	m.Measure(layout)
 }
 
-// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
-// blockHandles returns one bound handle per top-level block, when the host
-// wants measurements.
-func (g *Geometry) blockHandles(m ViewModel, n int) []*ui.Handle {
+// blockHandles returns one element per top-level block, when the host wants
+// measurements: an Element lasts as long as the block is mounted.
+func (g *Geometry) blockHandles(m ViewModel, n int) []*ui.Element {
 	if m.Geometry == nil {
 		return nil
 	}
 	if cap(g.Blocks) < n {
-		g.Blocks = make([]ui.Handle, n)
+		g.Blocks = make([]ui.Element, n)
 	} else {
 		g.Blocks = g.Blocks[:n]
 	}
-	out := make([]*ui.Handle, n)
+	out := make([]*ui.Element, n)
 	for i := range g.Blocks {
 		out[i] = &g.Blocks[i]
 	}
@@ -739,10 +750,11 @@ func (m ViewModel) bindKeys(el ui.Element, viewportMax float32) {
 			if step <= 0 {
 				step = m.Height
 			}
-			state.Y = max(0, state.Y+dir*step*0.9)
-			if state.MaxY > 0 {
-				state.Y = min(state.Y, state.MaxY)
+			y := max(0, state.Y()+dir*step*0.9)
+			if maxY := state.MaxY(); maxY > 0 {
+				y = min(y, maxY)
 			}
+			state.ScrollTo(state.X(), y)
 		}
 		if m.Dispatch != nil {
 			m.Dispatch(Action{Kind: kind})

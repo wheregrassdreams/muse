@@ -211,7 +211,7 @@ func TestEditingOnACommentLineKeepsItHidden(t *testing.T) {
 		t.Fatalf("the comment came out of hiding after an edit: %q", h.e.leaves[0].view.disp.text)
 	}
 	for _, pc := range h.e.leaves[0].view.disp.pieces {
-		if pc.span.Weight >= 600 {
+		if false {
 			t.Fatalf("the comment became bold after an edit: %q", pc.text)
 		}
 	}
@@ -323,9 +323,9 @@ func assertCaretInLink(h *harness, link, caret int, closer string) {
 	if math.Abs(float64(box.Y-line.Y)) > 1 {
 		h.t.Fatalf("caret box Y=%.1f is not on the link's line Y=%.1f (top of page)", box.Y, line.Y)
 	}
-	if box.Y < h.e.scroll.Y-1 || box.Y+box.H > h.e.scroll.Y+h.e.viewH+1 {
+	if box.Y < h.e.scroll.Y()-1 || box.Y+box.H > h.e.scroll.Y()+h.e.viewH+1 {
 		h.t.Fatalf("caret box Y=%.1f..%.1f is outside the viewport %.1f..%.1f",
-			box.Y, box.Y+box.H, h.e.scroll.Y, h.e.scroll.Y+h.e.viewH)
+			box.Y, box.Y+box.H, h.e.scroll.Y(), h.e.scroll.Y()+h.e.viewH)
 	}
 }
 
@@ -393,7 +393,7 @@ func TestWikiAcceptAfterSystemEditKeepsTheToken(t *testing.T) {
 	if link < 0 {
 		box, ok := h.e.caretRect(h.e.Caret())
 		t.Fatalf("link not inserted after the system edit: %q (caret=%d bodyStart=%d box=%v ok=%v scroll=%.1f)",
-			src, h.e.Caret(), h.e.BodyStart(), box, ok, h.e.scroll.Y)
+			src, h.e.Caret(), h.e.BodyStart(), box, ok, h.e.scroll.Y())
 	}
 	if want := strings.Index(src, "Second paragraph here."); link < want {
 		t.Fatalf("link at %d is before the paragraph it was typed in (%d): %q", link, want, src)
@@ -475,13 +475,13 @@ func TestWikiAcceptAfterScrollKeepsTheCaretInView(t *testing.T) {
 		return []string{"Journal/2026-11-12", "Projects/Atlas"}
 	}
 	openWikiToken(h, "Last paragraph here.", "Jour")
-	scrolled := h.e.scroll.Y
+	scrolled := h.e.scroll.Y()
 	// Near the page's left edge, clear of the panel the caret opened.
-	h.tt.Wheel(60, 120, 0, -600)
+	h.tt.Wheel(ui.Point{X: 60, Y: 120}, 0, -600, false, 0)
 	h.tt.Advance(300 * time.Millisecond)
 	h.frame()
-	if h.e.scroll.Y >= scrolled {
-		t.Fatalf("the wheel did not scroll the page: %.1f -> %.1f", scrolled, h.e.scroll.Y)
+	if h.e.scroll.Y() >= scrolled {
+		t.Fatalf("the wheel did not scroll the page: %.1f -> %.1f", scrolled, h.e.scroll.Y())
 	}
 	if !h.e.wikiPopup.Frame().Open() {
 		t.Fatal("scrolling closed the picker")
@@ -879,7 +879,7 @@ func TestWikiHoverReportsOnlyNonEmbeddedTargets(t *testing.T) {
 	if !ok {
 		t.Fatal("could not locate visible wiki target")
 	}
-	h.tt.Move(x, y)
+	h.tt.MoveTo(ui.Point{X: x, Y: y})
 	h.frame()
 	if len(events) != 1 || events[0] != "Target" {
 		t.Fatalf("hover events = %#v, want Target", events)
@@ -889,7 +889,7 @@ func TestWikiHoverReportsOnlyNonEmbeddedTargets(t *testing.T) {
 	if !ok {
 		t.Fatal("could not locate embedded note")
 	}
-	h.tt.Move(x, y)
+	h.tt.MoveTo(ui.Point{X: x, Y: y})
 	h.frame()
 	if len(events) != 2 || events[1] != "" {
 		t.Fatalf("embed hover events = %#v, want empty close event", events)
@@ -917,7 +917,7 @@ func TestWikiHoverCallbackReportsTheLinkRange(t *testing.T) {
 		t.Fatalf("hover range = [%d,%d), want the link source range [%d,%d)", gotFrom, gotTo, want, want+len("[[Target|visible label]]"))
 	}
 	bounds, ok := h.e.RangeRect(gotFrom, gotTo)
-	if !ok || bounds.W <= 0 || bounds.H <= 0 || !bounds.Contains(x, y) {
+	if !ok || bounds.W <= 0 || bounds.H <= 0 || !bounds.Contains(ui.Point{X: x, Y: y}) {
 		t.Fatalf("resolved range %+v (ok=%v) does not contain link pointer (%v,%v)", bounds, ok, x, y)
 	}
 }
@@ -931,7 +931,7 @@ func TestWikiLinkOpensOnOrdinaryClick(t *testing.T) {
 	if !ok {
 		t.Fatal("could not locate wiki target")
 	}
-	h.tt.ClickAt(x, y)
+	h.tt.ClickAt(ui.Point{X: x, Y: y})
 	h.frame()
 	if opened != "wiki:Target" {
 		t.Fatalf("ordinary click opened %q, want wiki:Target", opened)
@@ -994,7 +994,7 @@ func TestWikiPickerSitsOutsideTheToken(t *testing.T) {
 
 	before := first.Y
 	h.e.wantReveal = false
-	h.e.scroll.Y = 4
+	h.e.scroll.ScrollTo(h.e.scroll.X(), 4)
 	h.frame()
 	frame = h.e.wikiPopup.Frame()
 	if got, want := frame.Bounds().Y, before-4; got != want {

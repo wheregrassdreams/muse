@@ -1742,7 +1742,7 @@ func TestImageContextMenuCopyAsMarkdownNarrows(t *testing.T) {
 		t.Fatal("inline image has no hit box")
 	}
 	box := h.e.imageHits[0].box
-	h.tt.RightClickAt(box.X+box.W/2, box.Y+box.H/2)
+	h.tt.RightClickAt(ui.Point{X: box.X + box.W/2, Y: box.Y + box.H/2})
 	h.frame()
 	menu := h.tt.Menu()
 	found := false

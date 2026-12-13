@@ -144,7 +144,7 @@ func (lk *look) span(st istyle, size float32) ui.Span {
 		Heading: st.heading, Color: st.color, Background: st.bg,
 	}, size)
 	if st.weight > 0 && !st.bold {
-		sp.Weight = st.weight
+		sp = spanWith(sp, style.FontWeight(st.weight))
 	}
 	return sp
 }
@@ -721,7 +721,7 @@ func dropRange(pieces []piece, drop inlineDrop) [2]int {
 }
 
 // shapeDisplay lays out a display, or a space for an empty one.
-func shapeDisplay(d *display, f ui.Font, shape ui.TextShape, cache ...*textlayout.Cache) (*textlayout.Layout, bool) {
+func shapeDisplay(d *display, f textlayout.Font, shape ui.TextShape, cache ...*textlayout.Cache) (*textlayout.Layout, bool) {
 	if d.text == "" {
 		return textlayout.Shape([]ui.Span{{Text: " "}}, f, shape, false), true
 	}
@@ -880,12 +880,12 @@ func (e *Editor) codeView(l *leaf, width float32, at int, withCompose bool) *lea
 			}
 			sp := plain
 			if c := e.lk.code.TokenColor(tk.Kind); c.A != 0 {
-				sp.Color = c
+				sp = spanWith(sp, style.TextColor(c))
 			}
 			ts := e.lk.code.Tokens[tk.Kind]
-			sp.Italic = ts.Italic
+			sp = spanWith(sp, style.Italic(ts.Italic))
 			if ts.Bold {
-				sp.Weight = 700
+				sp = spanWith(sp, style.FontWeight(700))
 			}
 			b.codeRun(ln.off+at, ln.off+end, sp)
 			at = end
@@ -1084,7 +1084,7 @@ func (e *Editor) linesView(l *leaf, width float32, at int, withCompose, panel bo
 	b := e.newBuilder(l, at, withCompose, f.Size, inner)
 	sp := ui.Span{Style: style.TextColor(e.lk.muted)}
 	if panel {
-		sp.Color = e.lk.text
+		sp = spanWith(sp, style.TextColor(e.lk.text))
 	}
 	for k, ln := range l.codeLines() {
 		if k > 0 {
@@ -1145,7 +1145,7 @@ func (e *Editor) indentOf(conts []cont) float32 {
 func (e *Editor) footnoteIndent(c cont) float32 {
 	sp := ui.Span{Text: c.label + ": ", Style: style.Of(style.FontSize(e.lk.size), style.TextColor(e.lk.accent))}
 	l := ui.ShapeRichTextWith([]ui.Span{sp}, style.Of(style.Font(e.lk.font), style.FontSize(e.lk.size)), ui.TextShape{})
-	w, _ := l.Size()
+	w := l.Width
 	return layout.ContainerIndent(layout.FootnoteContainer, e.lk.size, w, false)
 }
 

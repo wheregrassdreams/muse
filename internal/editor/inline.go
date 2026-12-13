@@ -498,7 +498,7 @@ func (e *Editor) Paste(plain bool) {
 	if e.opts.ReadClipboard != nil {
 		data = e.opts.ReadClipboard()
 	} else {
-		data = e.services.ReadClipboardData(transfer.Markdown, transfer.PNG, transfer.FileList, transfer.HTML, transfer.Text)
+		data = e.services.Data(transfer.Markdown, transfer.PNG, transfer.FileList, transfer.HTML, transfer.Text)
 	}
 	if !plain {
 		if b, err := data.Read(rectangleClipboardFormat); err == nil {
@@ -848,7 +848,7 @@ func (e *Editor) linkRectAt(x, y float32, link Range) (ui.Rect, bool) {
 			continue
 		}
 		for _, r := range v.layout.SelectionRects(ui.TextInputRange{Start: p.d0, End: p.d1}) {
-			if r.Contains(local.X, local.Y) {
+			if r.Contains(ui.Point{X: local.X, Y: local.Y}) {
 				r.X += l.x + v.tx
 				r.Y += l.y + v.ty
 				return r, true
@@ -1097,9 +1097,8 @@ func (e *Editor) wikiSuggestionsView(viewport ui.Rect) {
 	// the page card, so it may spill onto the canvas or the sidebar. The
 	// anchor is still in the editor's content space; lift it by the page's
 	// origin, and Bounds subtracts the scroll.
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	width, height := c.Size()
-	window := ui.Rect{W: width, H: height}
+	size := c.Size().Get()
+	window := ui.Rect{W: size.Width, H: size.Height}
 	lift := func(r ui.Rect) ui.Rect {
 		return ui.Rect{X: viewport.X + r.X, Y: viewport.Y + r.Y, W: r.W, H: r.H}
 	}

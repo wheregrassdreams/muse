@@ -53,7 +53,7 @@ func TestExactNoteScrollNeverShapes(t *testing.T) {
 	shaped, stop := observeShapedTexts()
 	defer stop()
 	for i := 0; i < 120; i++ {
-		e.scroll.Y += 16
+		e.scroll.ScrollTo(e.scroll.X(), e.scroll.Y()+16)
 		tt.Frame()
 	}
 	if len(*shaped) != 0 {
@@ -76,7 +76,7 @@ func TestVirtualScrollNeverReshapesLaidOutText(t *testing.T) {
 	defer stop()
 	laidOut := shapedTexts{}
 	for frame := 0; frame < 400; frame++ {
-		e.scroll.Y += 16
+		e.scroll.ScrollTo(e.scroll.X(), e.scroll.Y()+16)
 		shaped.reset()
 		tt.Frame()
 		for text := range *shaped {
@@ -101,17 +101,17 @@ func TestResizeCachesHeightsAtSameWidth(t *testing.T) {
 	shaped, stop := observeShapedTexts()
 	defer stop()
 
-	tt.SetSize(900, 680)
+	tt.Resize(900, 680)
 	if len(*shaped) != 0 {
 		t.Fatalf("a same-width frame shaped %d texts", len(*shaped))
 	}
-	tt.SetSize(900, 900)
+	tt.Resize(900, 900)
 	if len(*shaped) != 0 {
 		t.Fatalf("a height-only resize shaped %d texts", len(*shaped))
 	}
 
 	shaped.reset()
-	tt.SetSize(700, 680)
+	tt.Resize(700, 680)
 	if len(*shaped) == 0 {
 		t.Fatal("a column width change shaped nothing")
 	}
@@ -127,12 +127,12 @@ func TestResizeCachesHeightsAtSameWidth(t *testing.T) {
 		}
 	}
 	shaped.reset()
-	tt.SetSize(700, 680)
+	tt.Resize(700, 680)
 	if len(*shaped) != 0 {
 		t.Fatalf("the frame after a width change shaped %d texts", len(*shaped))
 	}
 	shaped.reset()
-	tt.SetSize(700, 900)
+	tt.Resize(700, 900)
 	if len(*shaped) != 0 {
 		t.Fatalf("a height-only resize at a new width shaped %d texts", len(*shaped))
 	}
@@ -209,7 +209,7 @@ func TestSixScreenNoteStaysExact(t *testing.T) {
 	shaped, stop := observeShapedTexts()
 	defer stop()
 	for i := 0; i < 120; i++ {
-		e.scroll.Y += 16
+		e.scroll.ScrollTo(e.scroll.X(), e.scroll.Y()+16)
 		tt.Frame()
 	}
 	for i, l := range e.leaves {

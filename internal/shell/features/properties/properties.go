@@ -103,21 +103,24 @@ func displayPropertyText(property document.Property) string {
 // The drafts are signals: the retained view makes each field once, and typing
 // must update what the field shows and what Save reads without rebuilding it.
 type state struct {
-	open            bool
-	scroll          *ui.ScrollState
-	indicator       scrollbar.Indicator
-	editingKey      string
-	draft           *ui.Signal[string]
-	editLocation    string
-	addOpen         bool
-	addDraft        AddDraft
-	addKey          *ui.Signal[string]
-	addValue        *ui.Signal[string]
-	addKind         *ui.Signal[doctypes.PropertyKind]
-	hiddenOpen      bool
-	sourceMode      bool
-	sourceDraft     *ui.Signal[string]
-	errorMessage    string
+	open         bool
+	scroll       *ui.ScrollState
+	indicator    scrollbar.Indicator
+	editingKey   string
+	draft        *ui.Signal[string]
+	editLocation string
+	addOpen      bool
+	addDraft     AddDraft
+	addKey       *ui.Signal[string]
+	addValue     *ui.Signal[string]
+	addKind      *ui.Signal[doctypes.PropertyKind]
+	hiddenOpen   bool
+	sourceMode   bool
+	sourceDraft  *ui.Signal[string]
+	errorMessage string
+	// revision changes when the panel's structure does (an edit, the add
+	// form, the source view): the retained panel is made again from it.
+	revision        *ui.Signal[uint64]
 	preferencesPath string
 	preferences     map[string]FieldPreference
 }
@@ -142,6 +145,16 @@ func (s *state) ensure() {
 	if s.scroll == nil {
 		s.scroll = ui.NewScrollState()
 	}
+	if s.revision == nil {
+		s.revision = ui.NewSignal(uint64(0))
+	}
+}
+
+// bump tells the retained panel that its structure changed.
+func (s *state) bump() {
+	if s != nil && s.revision != nil {
+		s.revision.Set(s.revision.Peek() + 1)
+	}
 }
 
 func (s *state) IsOpen() bool       { return s.open }
@@ -163,12 +176,14 @@ func (s *state) BeginEdit(key, location, draft string) {
 	s.ensure()
 	s.editingKey, s.editLocation = key, location
 	s.draft.Set(draft)
+	s.bump()
 }
 
 func (s *state) CancelEdit() {
 	s.ensure()
 	s.editingKey, s.editLocation = "", ""
 	s.draft.Set("")
+	s.bump()
 }
 func (s *state) SetError(message string) { s.errorMessage = message }
 func (s *state) Error() string {
@@ -181,8 +196,9 @@ func (s *state) OpenSource(draft string) {
 	s.ensure()
 	s.sourceMode = true
 	s.sourceDraft.Set(draft)
+	s.bump()
 }
-func (s *state) ReturnToProperties() { s.sourceMode = false }
+func (s *state) ReturnToProperties() { s.sourceMode = false; s.bump() }
 
 func (s *state) Apply(action Action) {
 	s.ensure()
@@ -223,10 +239,16 @@ func (s *state) Apply(action Action) {
 	case ClosePanel:
 		s.Close()
 	}
+	// A draft's change is what the field's own signal carries; every other
+	// action can change what the panel shows.
+	if action.Kind != DraftChanged && action.Kind != AddDraftChanged && action.Kind != SourceDraftChanged {
+		s.bump()
+	}
 }
 
 func (s *state) ClearAddedField() {
 	s.ensure()
+	defer s.bump()
 	s.addDraft = AddDraft{}
 	s.addKey.Set("")
 	s.addValue.Set("")

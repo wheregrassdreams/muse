@@ -28,8 +28,7 @@ func invariantSnapshot() TableSnapshot {
 
 func measuredWidth(t *testing.T, text string, weight int) float32 {
 	t.Helper()
-	// TODO(mygo 1.0): ui.ShapeRichText takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
-	w, _ := ui.ShapeRichText([]ui.Span{{Text: text}}, testFont().ui(weight), 0).Size()
+	w := ui.ShapeRichText([]ui.Span{{Text: text}}, testFont().attrs(weight), 0).Width
 	return w
 }
 
@@ -112,8 +111,8 @@ func TestEachCellIsDrawnOnce(t *testing.T) {
 			// A frame may paint more than once while it settles; this test
 			// asks what one paint emits, so the record starts with each paint.
 			c := ui.Current()
-			drawn = nil
 			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
+				drawn = nil
 				lay.draw(p, ui.Rect{X: 20, Y: 20, W: lay.width * zoom, H: lay.height * zoom}, zoom, c.Theme())
 			})
 		}, 1100, 700)
@@ -254,6 +253,7 @@ func TestOpaquePlateCoversTheTableInBothThemes(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		tt, content, _ := renderTable(t, invariantSnapshot())
 		tt.SetDark(dark)
+		content.touch()
 		tt.Frame()
 		model := content.previewModel()
 		plateRect, plate, ok := model.PlateRect(tableWindowW, tableWindowH)
@@ -334,9 +334,9 @@ func TestSelectionCopyMatchesTheSnapshotGrid(t *testing.T) {
 		startX, startY := runPoint(content, layer.Runs[0], 0)
 		last := layer.Runs[len(layer.Runs)-1]
 		endX, endY := runPoint(content, last, 1.2)
-		tt.Press(startX, startY)
-		tt.Move(endX, endY)
-		tt.Release(endX, endY)
+		tt.PressButton(ui.Point{X: startX, Y: startY}, 0, 1)
+		tt.MoveTo(ui.Point{X: endX, Y: endY})
+		tt.ReleaseButton(ui.Point{X: endX, Y: endY}, 0)
 		tt.Frame()
 		const want = "A\tB\tC\nD\t\t\nG\tH\tI"
 		if got := layer.SelectedText(content.selection); got != want {
@@ -363,9 +363,9 @@ func TestPreviewAtTwiceDeviceScaleKeepsGeometryAndSelection(t *testing.T) {
 	layer := content.Selectable()
 	startX, startY := runPoint(content, layer.Runs[0], 0)
 	endX, endY := runPoint(content, layer.Runs[3], 1.2)
-	tt.Press(startX, startY)
-	tt.Move(endX, endY)
-	tt.Release(endX, endY)
+	tt.PressButton(ui.Point{X: startX, Y: startY}, 0, 1)
+	tt.MoveTo(ui.Point{X: endX, Y: endY})
+	tt.ReleaseButton(ui.Point{X: endX, Y: endY}, 0)
 	tt.Frame()
 	if got, want := layer.SelectedText(content.selection), "A\tB\nC\tD"; got != want {
 		t.Fatalf("2x device scale selected %q, want %q", got, want)

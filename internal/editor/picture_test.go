@@ -91,7 +91,7 @@ func TestAPictureBlockSelectsWhateverItsPixels(t *testing.T) {
 				}
 			}
 			x, y := h.e.elemRect.X+hit.box.X+hit.box.W/2, h.e.elemRect.Y+hit.box.Y+hit.box.H/2
-			h.tt.ClickAt(x, y)
+			h.tt.ClickAt(ui.Point{X: x, Y: y})
 			h.frame()
 			if previewed != "" {
 				t.Fatalf("a press opened the preview %q instead of selecting", previewed)
@@ -105,7 +105,7 @@ func TestAPictureBlockSelectsWhateverItsPixels(t *testing.T) {
 			// toolkit counts it, the editor asks for it.
 			hit = h.e.imageHits[0]
 			x, y = h.e.elemRect.X+hit.box.X+hit.box.W/2, h.e.elemRect.Y+hit.box.Y+hit.box.H/2
-			h.tt.ClickAt(x, y)
+			h.tt.ClickAt(ui.Point{X: x, Y: y})
 			h.frame()
 			if previewed != hit.obj.imagePath {
 				t.Fatalf("double-click opened %q, want %q", previewed, hit.obj.imagePath)
@@ -221,7 +221,7 @@ func TestPictureSourceLineIsEditable(t *testing.T) {
 		t.Fatal("the freed line has no caret geometry")
 	}
 	screen := screenBox(h, r)
-	h.tt.ClickAt(screen.X+1, screen.Y+screen.H/2)
+	h.tt.ClickAt(ui.Point{X: screen.X + 1, Y: screen.Y + screen.H/2})
 	h.frame()
 	if got := h.e.Caret(); got != at {
 		t.Fatalf("a click in the freed line landed at %d, want %d", got, at)
@@ -350,7 +350,7 @@ func TestLongPictureMarkdownScrollsAcrossItsSlot(t *testing.T) {
 		t.Fatal("the freed line has no caret")
 	}
 	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	if !h.e.scrollBlock(ui.InputEvent{Kind: ui.InputScroll, X: leaf.x + 10, Y: leaf.y + 10, DX: 40}) {
+	if !h.e.scrollBlock(ui.ScrollEvent{X: leaf.x + 10, Y: leaf.y + 10, DX: 40}) {
 		t.Fatal("the wheel over the freed line did not scroll it")
 	}
 	h.frame()
@@ -469,7 +469,7 @@ func TestVimEnteringAPictureEditsItsMarkdown(t *testing.T) {
 		t.Fatal("the entered line has no caret geometry")
 	}
 	screen := screenBox(h, r)
-	h.tt.ClickAt(screen.X+1, screen.Y+screen.H/2)
+	h.tt.ClickAt(ui.Point{X: screen.X + 1, Y: screen.Y + screen.H/2})
 	h.frame()
 	if got := h.e.Caret(); got != at {
 		t.Fatalf("a click on Vim's line landed at %d, want %d", got, at)
@@ -506,7 +506,7 @@ func TestBothWaysIntoAPictureRestoreTheSameWay(t *testing.T) {
 		if !ok {
 			h.t.Fatal("the text above the picture has no line")
 		}
-		h.tt.ClickAt(h.e.elemRect.X+h.e.colX+10, h.e.elemRect.Y-h.e.scroll.Y+line.Y+line.H/2)
+		h.tt.ClickAt(ui.Point{X: h.e.elemRect.X + h.e.colX + 10, Y: h.e.elemRect.Y - h.e.scroll.Y() + line.Y + line.H/2})
 		h.frame()
 	}
 	leaveVim := func(h *harness) { sendVim(h, "k") }
@@ -580,7 +580,7 @@ func lineInk(h *harness, l *leaf, off, advance int) (style.Color, bool) {
 	if len(lines) == 0 {
 		return style.Color{}, false
 	}
-	top := h.e.elemRect.Y - h.e.scroll.Y + l.y + l.view.ty + lines[0].Rect.Y
+	top := h.e.elemRect.Y - h.e.scroll.Y() + l.y + l.view.ty + lines[0].Rect.Y
 	bottom := top + lines[0].Rect.H
 	x0 := int(h.e.elemRect.X + r.X)
 	img := h.tt.Image()
@@ -644,7 +644,7 @@ func TestTheEnteredLineIsStyledLikeMarkdown(t *testing.T) {
 	h.frame()
 	r, _ := h.e.caretRect(imageAt + 4)
 	lines := leaf.view.layout.Lines()
-	top := h.e.elemRect.Y - h.e.scroll.Y + leaf.y + leaf.view.ty + lines[0].Rect.Y
+	top := h.e.elemRect.Y - h.e.scroll.Y() + leaf.y + leaf.view.ty + lines[0].Rect.Y
 	got := rgbaAt(h.tt.Image(), int(h.e.elemRect.X+r.X), int(top)+1)
 	wantSel := over(h.e.lk.selection, theme.Slot(false))
 	if !nearColor(got, wantSel, 6) {

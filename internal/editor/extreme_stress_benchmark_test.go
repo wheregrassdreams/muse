@@ -44,7 +44,7 @@ func BenchmarkStressBase64Heavy(b *testing.B) {
 		start := time.Now()
 		t.Frame()
 		first = append(first, time.Since(start))
-		e.scroll.Y = 600
+		e.scroll.ScrollTo(e.scroll.X(), 600)
 		start = time.Now()
 		t.Frame()
 		scroll = append(scroll, time.Since(start))

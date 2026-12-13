@@ -146,6 +146,7 @@ func TestMermaidFitReturnsToHundredPercent(t *testing.T) {
 	tt, content, _ := renderMermaid(t)
 
 	content.view.Zoom, content.view.X, content.view.Y = 2, 30, -20
+	content.touch()
 	tt.Frame()
 
 	if err := tt.Click(i18n.ImageFitWindow()); err != nil {
@@ -183,6 +184,7 @@ func TestMermaidZoomButtonsStepTheReadout(t *testing.T) {
 
 	// The readout is a 100 % shortcut: from 200 % it halves back.
 	content.view.Zoom = 2
+	content.touch()
 	tt.Frame()
 	if err := tt.Click(i18n.ImageResetZoom()); err != nil {
 		t.Fatalf("click readout: %v", err)
@@ -199,18 +201,19 @@ func TestMermaidZoomButtonsStepTheReadout(t *testing.T) {
 func TestMermaidWheelPansAndPinchZoomsAtPointer(t *testing.T) {
 	tt, content, _ := renderMermaid(t)
 
-	tt.Wheel(450, 300, 0, 30)
+	tt.Wheel(ui.Point{X: 450, Y: 300}, 0, 30, true, 0)
 	tt.Frame()
 	if content.view.Zoom != 1 || !nearly(content.view.Y, -30) || content.view.X != 0 {
 		t.Fatalf("a plain wheel left %+v, want a 30 DIP downward pan", content.view)
 	}
 
 	content.view.Reset()
+	content.touch()
 	tt.Frame()
 	before := content.previewModel(mermaidWindowW, mermaidWindowH).Frame(mermaidWindowW, mermaidWindowH)
 	anchorX, anchorY := before.ContentPoint(300, 200)
 
-	tt.Pinch(300, 200, 2)
+	tt.Pinch(ui.Point{X: 300, Y: 200}, 2)
 	tt.Frame()
 	if !nearly(content.view.Zoom, 2) {
 		t.Fatalf("pinch left zoom at %v, want 2", content.view.Zoom)
@@ -221,12 +224,12 @@ func TestMermaidWheelPansAndPinchZoomsAtPointer(t *testing.T) {
 	}
 
 	// The diagram keeps its own 0.25x-4x bounds.
-	tt.Pinch(450, 300, 100)
+	tt.Pinch(ui.Point{X: 450, Y: 300}, 100)
 	tt.Frame()
 	if content.view.Zoom != mermaidMaxZoom {
 		t.Fatalf("zoom ran to %v, want the %v ceiling", content.view.Zoom, mermaidMaxZoom)
 	}
-	tt.Pinch(450, 300, 0.0001)
+	tt.Pinch(ui.Point{X: 450, Y: 300}, 0.0001)
 	tt.Frame()
 	if content.view.Zoom != mermaidMinZoom {
 		t.Fatalf("zoom fell to %v, want the %v floor", content.view.Zoom, mermaidMinZoom)
@@ -255,6 +258,7 @@ func TestMermaidZoomAnchorsFollowTheAction(t *testing.T) {
 	}
 
 	content.view.Reset()
+	content.touch()
 	frame = content.previewModel(mermaidWindowW, mermaidWindowH).Frame(mermaidWindowW, mermaidWindowH)
 	centreX := frame.Canvas.X + frame.Canvas.W/2
 	centreY := frame.Canvas.Y + frame.Canvas.H/2
@@ -273,18 +277,19 @@ func TestMermaidDragPansAndDoubleClickResets(t *testing.T) {
 	tt, content, _ := renderMermaid(t)
 
 	cx, cy := contentCenter(content)
-	tt.Press(cx, cy)
-	tt.Move(cx+40, cy+30)
-	tt.Release(cx+40, cy+30)
+	tt.PressButton(ui.Point{X: cx, Y: cy}, 0, 1)
+	tt.MoveTo(ui.Point{X: cx + 40, Y: cy + 30})
+	tt.ReleaseButton(ui.Point{X: cx + 40, Y: cy + 30}, 0)
 	tt.Frame()
 	if !nearly(content.view.X, 40) || !nearly(content.view.Y, 30) {
 		t.Fatalf("the drag panned to (%v,%v), want (40,30)", content.view.X, content.view.Y)
 	}
 
 	content.view.Zoom, content.view.X, content.view.Y = 2, 30, -20
+	content.touch()
 	tt.Frame()
-	tt.ClickAt(cx, cy)
-	tt.ClickAt(cx, cy)
+	tt.PressButton(ui.Point{X: cx, Y: cy}, 0, 2)
+	tt.ReleaseButton(ui.Point{X: cx, Y: cy}, 0)
 	tt.Frame()
 	if content.view.Zoom != 1 || content.view.X != 0 || content.view.Y != 0 {
 		t.Fatalf("the double click left %+v, want 100 %% centred", content.view)
@@ -297,6 +302,7 @@ func TestMermaidClipKeepsTheToolbarClean(t *testing.T) {
 	tt, content, _ := renderMermaid(t)
 
 	content.view.Y = -2000
+	content.touch()
 	tt.Frame()
 	tt.Frame()
 
@@ -334,7 +340,7 @@ func TestMermaidClosePathsUseTheSharedChrome(t *testing.T) {
 
 	t.Run("backdrop click", func(t *testing.T) {
 		tt, _, controls := renderMermaid(t)
-		tt.ClickAt(10, mermaidWindowH-10)
+		tt.ClickAt(ui.Point{X: 10, Y: mermaidWindowH - 10})
 		tt.Frame()
 		if controls.closeCount != 1 {
 			t.Fatalf("a backdrop click closed the diagram %d times, want once", controls.closeCount)
@@ -372,7 +378,7 @@ func TestMermaidFadesFollowTheFrame(t *testing.T) {
 func TestMermaidCopyFallsBackToTheSource(t *testing.T) {
 	tt, _, _ := renderMermaid(t)
 
-	tt.RightClickAt(450, 300)
+	tt.RightClickAt(ui.Point{X: 450, Y: 300})
 	tt.Frame()
 	if err := tt.ChooseMenuItem(i18n.CommonCopyAction()); err != nil {
 		t.Fatalf("choose copy: %v", err)
@@ -441,12 +447,16 @@ func (a *bitmapAdapter) last() viewer.Action {
 func renderBitmap(t *testing.T) (*ui.Tester, *bitmapAdapter) {
 	t.Helper()
 	adapter := newBitmapAdapter()
+	version := ui.NewSignal(0)
 	tt := ui.NewTester(func() {
-		c := ui.Current()
-		viewer.Render(adapter.vm, func(action viewer.Action) {
-			adapter.apply(action)
-			// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-			c.Invalidate()
+		ui.Dynamic(func() {
+			version.Get()
+			viewer.Render(adapter.vm, func(action viewer.Action) {
+				adapter.apply(action)
+				if !adapter.vm.Dragging {
+					version.Update(func(n int) int { return n + 1 })
+				}
+			})
 		})
 	}, mermaidWindowW, mermaidWindowH)
 	tt.SetDark(false)
@@ -517,13 +527,13 @@ func TestMermaidAndBitmapPreviewShareTheViewerScript(t *testing.T) {
 
 	// Drag inside the content pans by the same delta on both.
 	mcx, mcy := contentCenter(mermaid)
-	mtt.Press(mcx, mcy)
-	mtt.Move(mcx+20, mcy+20)
-	mtt.Release(mcx+20, mcy+20)
+	mtt.PressButton(ui.Point{X: mcx, Y: mcy}, 0, 1)
+	mtt.MoveTo(ui.Point{X: mcx + 20, Y: mcy + 20})
+	mtt.ReleaseButton(ui.Point{X: mcx + 20, Y: mcy + 20}, 0)
 	mtt.Frame()
-	btt.Press(450, 300)
-	btt.Move(470, 320)
-	btt.Release(470, 320)
+	btt.PressButton(ui.Point{X: 450, Y: 300}, 0, 1)
+	btt.MoveTo(ui.Point{X: 470, Y: 320})
+	btt.ReleaseButton(ui.Point{X: 470, Y: 320}, 0)
 	btt.Frame()
 	if !nearly(mermaid.view.X, 20) || !nearly(mermaid.view.Y, 20) {
 		t.Fatalf("Mermaid drag panned to (%v,%v), want (20,20)", mermaid.view.X, mermaid.view.Y)
@@ -551,14 +561,14 @@ func TestMermaidAndBitmapPreviewShareTheViewerScript(t *testing.T) {
 func TestMermaidBackdropDismissalMatchesTheImagePreview(t *testing.T) {
 	t.Run("backdrop click closes both", func(t *testing.T) {
 		btt, bitmap := renderBitmap(t)
-		btt.ClickAt(10, mermaidWindowH-10)
+		btt.ClickAt(ui.Point{X: 10, Y: mermaidWindowH - 10})
 		btt.Frame()
 		if bitmap.closed != 1 {
 			t.Fatalf("the image backdrop closed %d times, want once", bitmap.closed)
 		}
 
 		mtt, _, controls := renderMermaid(t)
-		mtt.ClickAt(10, mermaidWindowH-10)
+		mtt.ClickAt(ui.Point{X: 10, Y: mermaidWindowH - 10})
 		mtt.Frame()
 		if controls.closeCount != 1 {
 			t.Fatalf("the diagram backdrop closed %d times, want once", controls.closeCount)
@@ -567,9 +577,9 @@ func TestMermaidBackdropDismissalMatchesTheImagePreview(t *testing.T) {
 
 	t.Run("backdrop drag pans without closing", func(t *testing.T) {
 		tt, content, controls := renderMermaid(t)
-		tt.Press(10, mermaidWindowH-10)
-		tt.Move(50, mermaidWindowH-50)
-		tt.Release(50, mermaidWindowH-50)
+		tt.PressButton(ui.Point{X: 10, Y: mermaidWindowH - 10}, 0, 1)
+		tt.MoveTo(ui.Point{X: 50, Y: mermaidWindowH - 50})
+		tt.ReleaseButton(ui.Point{X: 50, Y: mermaidWindowH - 50}, 0)
 		tt.Frame()
 		if controls.closeCount != 0 {
 			t.Fatalf("a backdrop drag closed the diagram %d times", controls.closeCount)
@@ -582,12 +592,12 @@ func TestMermaidBackdropDismissalMatchesTheImagePreview(t *testing.T) {
 	t.Run("diagram click and title band stay open", func(t *testing.T) {
 		tt, content, controls := renderMermaid(t)
 		cx, cy := contentCenter(content)
-		tt.ClickAt(cx, cy)
+		tt.ClickAt(ui.Point{X: cx, Y: cy})
 		tt.Frame()
 		if controls.closeCount != 0 {
 			t.Fatalf("a click on the diagram closed it %d times", controls.closeCount)
 		}
-		tt.ClickAt(450, 20)
+		tt.ClickAt(ui.Point{X: 450, Y: 20})
 		tt.Frame()
 		if controls.closeCount != 0 {
 			t.Fatal("a press in the title band closed the diagram")

@@ -30,8 +30,8 @@ func clickFoldChevron(h *harness, heading *leaf) {
 		h.t.Fatalf("heading %q has no fold control", h.e.Source()[heading.lineStart:heading.end])
 	}
 	x += size / 2
-	y += size/2 - h.e.scroll.Y
-	h.tt.ClickAt(x, y)
+	y += size/2 - h.e.scroll.Y()
+	h.tt.ClickAt(ui.Point{X: x, Y: y})
 	h.frame()
 }
 
@@ -154,7 +154,7 @@ func TestFoldChevronOnlyAppearsAndHitsWhileTitleIsHovered(t *testing.T) {
 	if h.e.foldHover != top.lineStart || h.e.foldChevronAt(iconX+size/2, iconY+size/2) != top {
 		t.Fatal("moving into the arrow corridor hid or disconnected the fold control")
 	}
-	if h.e.Caret() != beforeCaret || h.e.Session.Selection().Anchor != beforeAnchor || h.e.scroll != beforeScroll {
+	if h.e.Caret() != beforeCaret || h.e.Session.Selection().Anchor != beforeAnchor || h.e.scroll.Y() != beforeScroll.Y() {
 		t.Fatal("fold hover changed caret, selection, or scroll")
 	}
 	h.e.toggleFold(top)
@@ -187,13 +187,13 @@ func TestFoldHoverAndClickUseDocumentCoordinatesAfterScroll(t *testing.T) {
 	src.WriteString("# Scrolled heading\n\nbody\n\n# End\n\nend")
 	h := newHarness(t, src.String())
 	target := headingAtSource(t, h.e, "# Scrolled heading")
-	h.e.scroll.Y = target.y - 120
+	h.e.scroll.ScrollTo(h.e.scroll.X(), target.y-120)
 	h.frame()
 	target = headingAtSource(t, h.e, "# Scrolled heading")
 	line := target.view.layout.Lines()[0]
 	titleX := target.x + target.view.tx + line.Rect.X + line.Rect.W/2
-	titleScreenY := target.y - h.e.scroll.Y + target.view.ty + line.Rect.Y + line.Rect.H/2
-	h.tt.Move(titleX, titleScreenY)
+	titleScreenY := target.y - h.e.scroll.Y() + target.view.ty + line.Rect.Y + line.Rect.H/2
+	h.tt.MoveTo(ui.Point{X: titleX, Y: titleScreenY})
 	h.frame()
 	if h.e.foldHover != target.lineStart {
 		t.Fatalf("hovering scrolled title set foldHover=%d, want %d", h.e.foldHover, target.lineStart)
@@ -202,13 +202,13 @@ func TestFoldHoverAndClickUseDocumentCoordinatesAfterScroll(t *testing.T) {
 	if !ok {
 		t.Fatal("scrolled heading lost fold geometry")
 	}
-	iconScreenY := iconY - h.e.scroll.Y + size/2
-	h.tt.Move(iconX+size/2, iconScreenY)
+	iconScreenY := iconY - h.e.scroll.Y() + size/2
+	h.tt.MoveTo(ui.Point{X: iconX + size/2, Y: iconScreenY})
 	h.frame()
 	if h.e.foldHover != target.lineStart {
 		t.Fatal("moving to the scrolled arrow corridor cleared the heading hover")
 	}
-	h.tt.ClickAt(iconX+size/2, iconScreenY)
+	h.tt.ClickAt(ui.Point{X: iconX + size/2, Y: iconScreenY})
 	h.frame()
 	if !h.e.isFoldedHeading(target) {
 		t.Fatal("clicking the scrolled arrow did not fold its heading")
@@ -343,7 +343,7 @@ func TestFoldHidesTaskTableAndImageHitTargets(t *testing.T) {
 	if task == nil || table == nil || picture == nil {
 		t.Fatal("fixture did not produce the task, table and image leaves")
 	}
-	taskY := task.y + h.e.lk.size*.8 - h.e.scroll.Y
+	taskY := task.y + h.e.lk.size*.8 - h.e.scroll.Y()
 	taskX := h.e.colX + h.e.lk.size*itemIndent - h.e.lk.size*.9
 	clickFoldChevron(h, top)
 	h.frame()

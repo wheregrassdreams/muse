@@ -47,7 +47,6 @@ func TestResultRowShowsItsThumbnailWhenItHasOne(t *testing.T) {
 		t.Fatalf("the image row is missing; texts=%q", tester.Texts())
 	}
 	centre := pixel(img, int(photo.X-surface.rowPad-surface.slotSize/2), int(photo.Y+photo.H/2))
-	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
 	if want := (s.Color{R: 220, G: 30, B: 30, A: 255}); !nearColor(centre, want, 4) {
 		t.Fatalf("the image row's slot centre = %+v, want the picture %+v", centre, want)
 	}

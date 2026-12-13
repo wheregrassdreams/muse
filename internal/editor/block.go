@@ -454,7 +454,7 @@ func (e *Editor) writeClipboard(data transfer.Data) {
 		e.opts.WriteClipboard(data)
 		return
 	}
-	e.services.WriteClipboardData(data)
+	e.services.SetData(data)
 }
 
 // wholeBlockCopySource is the block's clipboard answer when the selection is
@@ -578,10 +578,11 @@ func (e *Editor) blockMenuChoices(m *ui.Menu, l *leaf) {
 	for _, item := range e.menuItemsFor(caps, l) {
 		switch item.ID {
 		case blockcaps.MenuItemOpen:
-			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-			if m.Item(item.Label).Chosen() && e.opts.OnLink != nil {
-				e.opts.OnLink(e.linkAt(e.Caret()))
-			}
+			m.Item(item.Label).OnClick(func() {
+				if e.opts.OnLink != nil {
+					e.opts.OnLink(e.linkAt(e.Caret()))
+				}
+			})
 		case blockcaps.MenuItemCopy, blockcaps.MenuItemCopyMarkdown, blockcaps.MenuItemCopyPlainText:
 			m.Item(item.Label).OnClick(func() {
 				e.copyBlockFlavour(caps, item.ID)
@@ -1095,9 +1096,8 @@ func (e *Editor) blockGhostView(page ui.Element, px, py float32) {
 	if !ok {
 		return
 	}
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	winW, winH := c.Size()
-	window := ui.Rect{W: winW, H: winH}
+	win := c.Size().Get()
+	window := ui.Rect{W: win.Width, H: win.Height}
 	pol := dragghost.PolicyFor(e.blockGhostKind())
 	carried := dragghost.Carried{Box: box}
 	size := carried.Fit(window, pol)

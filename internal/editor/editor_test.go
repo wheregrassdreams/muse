@@ -13,6 +13,14 @@ import (
 	"time"
 )
 
+var (
+	testSpanColor  style.Color
+	testSpanBool   bool
+	testSpanInt    int
+	testSpanString string
+	testSpanFloat  float32
+)
+
 // shows reports whether the leaf at the caret displays text holding s.
 func (h *harness) shows(s string) bool {
 	h.e.layoutIfNeeded()
@@ -21,6 +29,15 @@ func (h *harness) shows(s string) bool {
 		return false
 	}
 	return strings.Contains(u.view.disp.text, s)
+}
+
+func accessNamed(tt *ui.Tester, name string) (ui.AccessInfo, bool) {
+	for _, a := range tt.AccessAll() {
+		if a.Name == name {
+			return a, true
+		}
+	}
+	return ui.AccessInfo{}, false
 }
 
 func TestInlineMathRevealsAtCaret(t *testing.T) {
@@ -165,7 +182,7 @@ func TestUndoTypingByWords(t *testing.T) {
 func TestClickBelowCodeAtEndMakesParagraph(t *testing.T) {
 	h := newHarness(t, "```\ncode\n```")
 	last := h.e.leaves[len(h.e.leaves)-1]
-	h.tt.ClickAt(h.e.colX+20, last.y+last.h+60)
+	h.tt.ClickAt(ui.Point{X: h.e.colX + 20, Y: last.y + last.h + 60})
 	h.frame()
 	h.typ("after")
 	h.want("```\ncode\n```\nafter")
@@ -270,7 +287,7 @@ func TestArrowsLeaveTheLineEnterOpened(t *testing.T) {
 func TestClickKeepsThePhantomOnlyOnItsLine(t *testing.T) {
 	h := newHarness(t, "```\ncode\n```")
 	last := h.e.leaves[len(h.e.leaves)-1]
-	h.tt.ClickAt(h.e.colX+20, last.y+last.h+60)
+	h.tt.ClickAt(ui.Point{X: h.e.colX + 20, Y: last.y + last.h + 60})
 	h.frame()
 	if h.e.phantom == nil {
 		t.Fatal("a click below the code block opened no line")
@@ -378,7 +395,7 @@ type editorPerfWindow struct{ w, h int }
 func editorPerfTester(e *Editor, win editorPerfWindow) *ui.Tester {
 	return ui.NewTester(func() {
 		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { e.View().Style(style.Grow(1)) })
-	}, win.w, win.h)
+	}, float32(win.w), float32(win.h))
 }
 
 // editorPerfProse builds a text note of paragraphs: one source line each, so
@@ -440,14 +457,14 @@ func BenchmarkEditorLayoutScrollFrames(b *testing.B) {
 			tt.Frame()
 			// Warm the band around the start of the note before measuring.
 			for i := 0; i < 40; i++ {
-				e.scroll.Y += 16
+				e.scroll.ScrollTo(e.scroll.X(), e.scroll.Y()+16)
 				tt.Frame()
 			}
-			e.scroll.Y = 0
+			e.scroll.ScrollTo(e.scroll.X(), 0)
 			tt.Frame()
 			samples := make([]time.Duration, 0, b.N)
 			for i := 0; i < b.N; i++ {
-				e.scroll.Y += 16
+				e.scroll.ScrollTo(e.scroll.X(), e.scroll.Y()+16)
 				c0, _ := cpuTime()
 				tt.Frame()
 				c1, _ := cpuTime()
@@ -475,14 +492,14 @@ func BenchmarkEditorLayoutVirtualScrollFrames(b *testing.B) {
 			tt := editorPerfTester(e, win)
 			tt.Frame()
 			for i := 0; i < 40; i++ {
-				e.scroll.Y += 16
+				e.scroll.ScrollTo(e.scroll.X(), e.scroll.Y()+16)
 				tt.Frame()
 			}
-			e.scroll.Y = 0
+			e.scroll.ScrollTo(e.scroll.X(), 0)
 			tt.Frame()
 			samples := make([]time.Duration, 0, b.N)
 			for i := 0; i < b.N; i++ {
-				e.scroll.Y += 16
+				e.scroll.ScrollTo(e.scroll.X(), e.scroll.Y()+16)
 				c0, _ := cpuTime()
 				tt.Frame()
 				c1, _ := cpuTime()
@@ -514,7 +531,7 @@ func BenchmarkEditorLayoutResize(b *testing.B) {
 			tt.Frame()
 			b.StartTimer()
 			c0, _ := cpuTime()
-			tt.SetSize(700, 680)
+			tt.Resize(700, 680)
 			c1, _ := cpuTime()
 			samples = append(samples, c1-c0)
 		}
@@ -530,9 +547,9 @@ func BenchmarkEditorLayoutResize(b *testing.B) {
 		for i := 0; i < b.N; i++ {
 			c0, _ := cpuTime()
 			if i%2 == 0 {
-				tt.SetSize(1400, 680)
+				tt.Resize(1400, 680)
 			} else {
-				tt.SetSize(900, 680)
+				tt.Resize(900, 680)
 			}
 			c1, _ := cpuTime()
 			samples = append(samples, c1-c0)
@@ -545,15 +562,15 @@ func BenchmarkEditorLayoutResize(b *testing.B) {
 		e := New(editorPerfProse(160), Options{FontSize: 16})
 		tt := editorPerfTester(e, editorPerfWindow{900, 680})
 		tt.Frame()
-		tt.SetSize(700, 680) // learn the second width once
-		tt.SetSize(900, 680)
+		tt.Resize(700, 680) // learn the second width once
+		tt.Resize(900, 680)
 		samples := make([]time.Duration, 0, b.N)
 		for i := 0; i < b.N; i++ {
 			c0, _ := cpuTime()
 			if i%2 == 0 {
-				tt.SetSize(700, 680)
+				tt.Resize(700, 680)
 			} else {
-				tt.SetSize(900, 680)
+				tt.Resize(900, 680)
 			}
 			c1, _ := cpuTime()
 			samples = append(samples, c1-c0)
@@ -569,7 +586,7 @@ func BenchmarkEditorLayoutResize(b *testing.B) {
 		samples := make([]time.Duration, 0, b.N)
 		for i := 0; i < b.N; i++ {
 			c0, _ := cpuTime()
-			tt.SetSize(900, 680)
+			tt.Resize(900, 680)
 			c1, _ := cpuTime()
 			samples = append(samples, c1-c0)
 		}

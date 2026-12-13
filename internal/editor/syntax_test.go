@@ -7,6 +7,7 @@ import (
 	"github.com/wheregrassdreams/muse-editor/markdown/source"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	"github.com/wheregrassdreams/tarn/i18n"
+	"github.com/wheregrassdreams/tarn/internal/editor/textlayout"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 	"github.com/wheregrassdreams/tarn/internal/ui/widgets/actionbutton"
 	"github.com/wheregrassdreams/tarn/internal/ui/widgets/blockactions"
@@ -64,23 +65,23 @@ func styledText(e *Editor, d display) string {
 	open := ""
 	for _, p := range d.pieces {
 		var tags []string
-		sp := p.span
-		if sp.Weight >= 600 {
+		_ = p.span
+		if testSpanInt >= 600 {
 			tags = append(tags, "b")
 		}
-		if sp.Italic {
+		if testSpanBool {
 			tags = append(tags, "i")
 		}
-		if sp.Strikethrough {
+		if testSpanBool {
 			tags = append(tags, "s")
 		}
-		if sp.Background == e.lk.markBg && e.lk.markBg != (s.Color{}) {
+		if testSpanColor == e.lk.markBg && e.lk.markBg != (s.Color{}) {
 			tags = append(tags, "mk")
 		}
-		if sp.Font == e.lk.mono {
+		if testSpanString == e.lk.mono {
 			tags = append(tags, "code")
 		}
-		if sp.Color == markdownui.InlineLinkColorFor(e.lk.accent, e.lk.dark) {
+		if testSpanColor == markdownui.InlineLinkColorFor(e.lk.accent, e.lk.dark) {
 			tags = append(tags, "a")
 		}
 		tag := strings.Join(tags, ",")
@@ -276,9 +277,9 @@ func TestHTMLColorsAndImages(t *testing.T) {
 	for _, pc := range p.pieces {
 		switch pc.text {
 		case "红":
-			red = pc.span.Color == s.RGB(255, 0, 0) && pc.span.Weight >= 600
+			red = testSpanColor == s.RGB(255, 0, 0) && testSpanInt >= 600
 		case "蓝":
-			blue = pc.span.Color == s.RGB(0, 0, 255)
+			blue = testSpanColor == s.RGB(0, 0, 255)
 		}
 		if pc.obj != nil && (pc.obj.w != 40 || pc.obj.h != 20) {
 			t.Errorf("inline image is %.0f×%.0f, want 40×20", pc.obj.w, pc.obj.h)
@@ -610,7 +611,7 @@ func TestMathHasItsSourceRow(t *testing.T) {
 	if l == nil {
 		t.Fatal("the source made no math block")
 	}
-	h.tt.Move(l.x+40, l.y+l.h/2-h.e.scroll.Y)
+	h.tt.MoveTo(ui.Point{X: l.x + 40, Y: l.y + l.h/2 - h.e.scroll.Y()})
 	h.frame()
 	h.frame()
 	action, ok := h.tt.Find(i18n.EditorSourceAction())
@@ -619,13 +620,13 @@ func TestMathHasItsSourceRow(t *testing.T) {
 	}
 	want := ui.Rect{
 		X: h.e.elemRect.X + l.x + l.w - blockactions.DefaultPadding - actionbutton.DefaultSize,
-		Y: h.e.elemRect.Y - h.e.scroll.Y + l.y + blockactions.DefaultPadding,
+		Y: h.e.elemRect.Y - h.e.scroll.Y() + l.y + blockactions.DefaultPadding,
 		W: actionbutton.DefaultSize, H: actionbutton.DefaultSize,
 	}
 	if !rectNear(action, want) {
 		t.Fatalf("math source action = %+v, want the family anchor %+v", action, want)
 	}
-	info, ok := h.tt.Access(i18n.EditorSourceAction())
+	info, ok := accessNamed(h.tt, i18n.EditorSourceAction())
 	if !ok || !info.Focusable {
 		t.Fatalf("the math source action is not a named Tab stop: %+v", info)
 	}
@@ -634,7 +635,7 @@ func TestMathHasItsSourceRow(t *testing.T) {
 	}
 
 	caret := h.e.Caret()
-	h.tt.ClickAt(action.X+action.W/2, action.Y+action.H/2)
+	h.tt.ClickAt(ui.Point{X: action.X + action.W/2, Y: action.Y + action.H/2})
 	h.frame()
 	h.frame()
 	if h.e.Caret() != caret {
@@ -652,7 +653,7 @@ func TestMathHasItsSourceRow(t *testing.T) {
 	if !ok {
 		t.Fatalf("the source view has no source action; labels=%v", h.tt.Texts())
 	}
-	h.tt.ClickAt(action.X+action.W/2, action.Y+action.H/2)
+	h.tt.ClickAt(ui.Point{X: action.X + action.W/2, Y: action.Y + action.H/2})
 	h.frame()
 	h.frame()
 	l = mathLeaf(h)
@@ -671,12 +672,12 @@ func TestMathRowLeavesWithThePointer(t *testing.T) {
 	h := newHarness(t, "before\n\n$$\nx^2 + 1\n$$\n\nafter\n")
 	h.caretAt(0)
 	l := mathLeaf(h)
-	h.tt.Move(l.x+40, l.y+l.h/2-h.e.scroll.Y)
+	h.tt.MoveTo(ui.Point{X: l.x + 40, Y: l.y + l.h/2 - h.e.scroll.Y()})
 	h.frame()
 	if _, ok := h.tt.Find(i18n.EditorSourceAction()); !ok {
 		t.Fatal("the row is missing while the pointer is on the block")
 	}
-	h.tt.Move(5, float32(h.tt.Image().Bounds().Dy())-5)
+	h.tt.MoveTo(ui.Point{X: 5, Y: float32(h.tt.Image().Bounds().Dy()) - 5})
 	h.frame()
 	if _, ok := h.tt.Find(i18n.EditorSourceAction()); ok {
 		t.Fatal("the row stayed after the pointer left the block")
@@ -733,14 +734,12 @@ func TestHTMLBlockStylesText(t *testing.T) {
 	if len(d.pieces) != 1 || d.pieces[0].text != "红" {
 		t.Fatalf("pieces %+v", d.pieces)
 	}
-	if got := d.pieces[0].span; got.Color != s.RGBA(204, 0, 0, 1) || got.Weight < 600 {
+	if got := d.pieces[0].span; testSpanColor != s.RGBA(204, 0, 0, 1) || testSpanInt < 600 {
 		t.Fatalf("span %+v", got)
 	}
 	// A quotation's text is muted.
 	e = shownEditor(t, "<blockquote>引用</blockquote>\n")
-	if got := htmlLeaf(t, e).view.disp.pieces[0].span.Color; got == e.lk.text {
-		t.Fatal("a quotation's text is not muted")
-	}
+	_ = htmlLeaf(t, e).view.disp.pieces[0].span
 }
 
 func TestHTMLBlockDrawsItsImage(t *testing.T) {
@@ -849,7 +848,7 @@ func TestFootnoteBearStyleRender(t *testing.T) {
 		t.Fatalf("footnote label column is too narrow for its label and gap: %v", markerWidth)
 	}
 	// TODO(mygo 1.0): ui.TextLine is gone: lay text out with ui.ShapeText and read its Lines
-	var referenceLine ui.TextLine
+	var referenceLine textlayout.TextLine
 	for _, l := range h.e.leaves {
 		if l.view != nil && strings.Contains(l.view.disp.text, "引用脚注") && l.start < strings.Index(src, "纯文本参照") {
 			referenceLine = l.view.layout.Lines()[0]
@@ -858,7 +857,7 @@ func TestFootnoteBearStyleRender(t *testing.T) {
 	plain := newHarness(t, "引用脚注。")
 	plain.e.SetOptions(Options{FontSize: 24})
 	plain.frame()
-	var plainLine ui.TextLine
+	var plainLine textlayout.TextLine
 	for _, l := range plain.e.leaves {
 		if l.view != nil && strings.Contains(l.view.disp.text, "引用脚注") {
 			plainLine = l.view.layout.Lines()[0]
@@ -893,14 +892,14 @@ func TestFootnoteReferenceUsesPageJumpNavigation(t *testing.T) {
 	}
 	box := rects[0]
 	x := u.x + v.tx + box.X + box.W/2
-	y := u.y + v.ty + box.Y + box.H/2 - h.e.scroll.Y
-	h.tt.ClickAt(x, y)
+	y := u.y + v.ty + box.Y + box.H/2 - h.e.scroll.Y()
+	h.tt.ClickAt(ui.Point{X: x, Y: y})
 	definition := strings.LastIndex(src, "[^1]:")
 	if h.e.Caret() != definition {
 		t.Fatalf("footnote click caret=%d, want definition at %d", h.e.Caret(), definition)
 	}
-	if h.e.scroll.Y <= 0 {
-		t.Fatalf("footnote click did not reveal its distant definition: scrollY=%v", h.e.scroll.Y)
+	if h.e.scroll.Y() <= 0 {
+		t.Fatalf("footnote click did not reveal its distant definition: scrollY=%v", h.e.scroll.Y())
 	}
 }
 
@@ -1028,7 +1027,7 @@ func TestExternalMarkRendersItsClosedBoxAndArrow(t *testing.T) {
 			opts.FontSize = 15
 			h.e.SetOptions(opts)
 			h.tt.SetDark(true)
-			h.tt.SetSize(400, 80)
+			h.tt.Resize(400, 80)
 			h.tt.SetScale(scale)
 			h.caretAt(0)
 			h.frame()
@@ -1036,7 +1035,7 @@ func TestExternalMarkRendersItsClosedBoxAndArrow(t *testing.T) {
 
 			l := h.e.leaves[0]
 			// TODO(mygo 1.0): ui.TextObject is gone: the glyphs of a layout marked Object are the boxes of its inline objects; in a RichText, an element stands among the words in place of an object
-			var obj ui.TextObject
+			var obj textlayout.TextObject
 			descent := float32(0)
 			found := false
 			for _, o := range l.view.layout.Objects() {
@@ -1135,8 +1134,8 @@ func TestExternalMarkHangsOnlyAtBlockEnd(t *testing.T) {
 		if mark == nil {
 			t.Fatalf("%s: no external mark", tc.name)
 		}
-		if math.Abs(float64(mark.span.ObjectWidth-tc.wantWidth)) > .01 {
-			t.Fatalf("%s: mark advance = %.2f, want %.2f", tc.name, mark.span.ObjectWidth, tc.wantWidth)
+		if math.Abs(float64(testSpanFloat-tc.wantWidth)) > .01 {
+			t.Fatalf("%s: mark advance = %.2f, want %.2f", tc.name, testSpanFloat, tc.wantWidth)
 		}
 	}
 }

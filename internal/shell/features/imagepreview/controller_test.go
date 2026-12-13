@@ -107,7 +107,7 @@ func TestControllerRenderUsesInjectedLabelAndCopyCallback(t *testing.T) {
 	if want := markdownui.MissingImageMessage("test: diagram.png"); !tester.HasText(want) {
 		t.Fatalf("missing-image label = %q; expected %q", tester.Texts(), want)
 	}
-	tester.RightClickAt(450, 300)
+	tester.RightClickAt(ui.Point{X: 450, Y: 300})
 	tester.Frame()
 	if err := tester.ChooseMenuItem(i18n.CommonCopyAction()); err != nil {
 		t.Fatalf("choose copy image action: %v", err)

@@ -234,8 +234,8 @@ func TestPageJumpUsesAnimationOnlyForLongEnabledNavigation(t *testing.T) {
 	if h.e.scroll.Scrolling() {
 		t.Fatal("default-off page jump should be immediate")
 	}
-	if h.e.scroll.Y <= 0 {
-		t.Fatalf("instant page jump did not move scroll: %v", h.e.scroll.Y)
+	if h.e.scroll.Y() <= 0 {
+		t.Fatalf("instant page jump did not move scroll: %v", h.e.scroll.Y())
 	}
 	animated := newHarness(t, src)
 	opts := h.e.Options()
@@ -247,12 +247,12 @@ func TestPageJumpUsesAnimationOnlyForLongEnabledNavigation(t *testing.T) {
 		t.Fatal("enabled long page jump should use ScrollState animation")
 	}
 	animated.tt.Advance(100 * time.Millisecond)
-	if animated.e.scroll.Y <= 0 {
-		t.Fatalf("ScrollState did not advance during the animation: y=%v pending=%v", animated.e.scroll.Y, animated.tt.FramePending())
+	if animated.e.scroll.Y() <= 0 {
+		t.Fatalf("ScrollState did not advance during the animation: y=%v pending=%v", animated.e.scroll.Y(), animated.tt.FrameRequested())
 	}
 	animated.tt.Advance(time.Second)
-	if animated.e.scroll.Scrolling() || animated.e.scroll.Y <= 0 {
-		t.Fatalf("page jump did not settle: y=%v scrolling=%v", animated.e.scroll.Y, animated.e.scroll.Scrolling())
+	if animated.e.scroll.Scrolling() || animated.e.scroll.Y() <= 0 {
+		t.Fatalf("page jump did not settle: y=%v scrolling=%v", animated.e.scroll.Y(), animated.e.scroll.Scrolling())
 	}
 }
 
@@ -291,7 +291,7 @@ func TestEditorScrollCaretLinePlacements(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s placement lost caret geometry", tc.name)
 		}
-		screenY := r.Y - h.e.scroll.Y
+		screenY := r.Y - h.e.scroll.Y()
 		switch tc.placement {
 		case input.CaretLineTop:
 			if screenY > 2 {

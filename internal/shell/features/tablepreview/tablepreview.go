@@ -212,6 +212,10 @@ type Content struct {
 	controls hosting.Controls
 	onClose  func()
 	closed   bool
+	// version drives a ui.Dynamic rebuild after an action changes the plain
+	// Go view state: v1 has no c.Invalidate, so the adapter tells its own
+	// binding that the model it builds from moved.
+	version *ui.Signal[int]
 }
 
 // NewContent copies snapshot and lays it out once in font. The preview is
@@ -225,6 +229,7 @@ func NewContent(snapshot TableSnapshot, font Font, onClose func()) *Content {
 		subtitle: fmt.Sprintf("%d × %d", snapshot.Rows(), snapshot.Columns()),
 		view:     viewport.NewTransform(),
 		onClose:  onClose,
+		version:  ui.NewSignal(0),
 	}
 }
 
@@ -238,14 +243,31 @@ func (s *Content) Render() {
 	if s == nil || s.closed || s.layout == nil {
 		return
 	}
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	winW, winH := c.Size()
-	if winW <= 0 || winH <= 0 {
-		winW, winH = 1200, 800
-	}
-	viewer.Render(s.previewModel(), func(action viewer.Action) {
-		s.apply(action, winW, winH)
+	// The window size and the adapter's version are readers in v1: the
+	// viewer is rebuilt when the window resizes or an action moves the
+	// plain Go view state, in place of the removed c.Invalidate.
+	size := c.Size()
+	ui.Dynamic(func() {
+		s.version.Get()
+		if s.closed || s.layout == nil {
+			return
+		}
+		winW, winH := size.Get().Width, size.Get().Height
+		if winW <= 0 || winH <= 0 {
+			winW, winH = 1200, 800
+		}
+		viewer.Render(s.previewModel(), func(action viewer.Action) {
+			s.apply(action, winW, winH)
+		})
 	})
+}
+
+// touch asks the view to build again after an action changed the adapter's
+// state.
+func (s *Content) touch() {
+	if s.version != nil {
+		s.version.Update(func(n int) int { return n + 1 })
+	}
 }
 
 // previewModel is the shared viewer's state for one frame. Tables fit the
@@ -304,13 +326,13 @@ func (s *Content) Plate(ui.Rect) (viewer.Plate, bool) {
 
 // apply maps the shared viewer's typed actions onto the adapter's state.
 func (s *Content) apply(action viewer.Action, winW, winH float32) {
-	c := ui.Current()
 	if s == nil || s.closed {
 		return
 	}
 	if s.selection.Apply(action) {
-		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-		c.Invalidate()
+		if !s.selection.Dragging {
+			s.touch()
+		}
 		return
 	}
 	switch action.Kind {
@@ -321,7 +343,9 @@ func (s *Content) apply(action viewer.Action, winW, winH float32) {
 		return
 	case viewer.Copy:
 		if text := s.layout.layer.SelectedText(s.selection); text != "" {
-			c.WriteClipboard(text)
+			if c := ui.Current(); c != nil {
+				c.WriteClipboard(text)
+			}
 		}
 	case viewer.ZoomBy:
 		s.zoomBy(action, winW, winH)
@@ -341,7 +365,13 @@ func (s *Content) apply(action viewer.Action, winW, winH float32) {
 	case viewer.SetBaseZoom:
 		s.baseZoom = action.Scale
 	}
-	c.Invalidate()
+	// Rebuilding mid-gesture would drop the press's pointer capture. The
+	// gesture's own moves already updated the view, so the card is remade
+	// once, on release.
+	if s.view.Dragging {
+		return
+	}
+	s.touch()
 }
 
 // zoomBy scales the view. A pointer-anchored zoom (a pinch or a modified
@@ -383,6 +413,7 @@ func (s *Content) Close() {
 	s.closed = true
 	s.snapshot = TableSnapshot{}
 	s.layout = nil
+	s.touch()
 	s.view.EndDrag()
 	if s.onClose != nil {
 		s.onClose()
@@ -726,16 +757,35 @@ func (f Font) normalized() Font {
 	return f
 }
 
-func (f Font) ui(weight int) ui.Font {
-	return ui.Font{Family: f.Family, Size: f.Size, Weight: weight, LineHeight: f.LineHeight}
+// spanFont is the type of one inline span: the family, size, weight and
+// slant the layout measures and the renderer paints with. Bold reaches the
+// editor's inline weight, italic asks the shaper for an italic (or synthetic
+// oblique) face, code takes the editor's mono family at 0.875 em, and math
+// takes the editor's Georgia fallback.
+type spanFont struct {
+	Family string
+	Size   float32
+	Weight int
+	Italic bool
 }
 
-// spanFont is the font of one inline span: bold reaches the editor's inline
-// weight, italic asks the shaper for an italic (or synthetic oblique) face,
-// code takes the editor's mono family at 0.875 em, and math takes the
-// editor's Georgia fallback.
-func (f Font) spanFont(weight int, style inlineStyle) ui.Font {
-	font := f.ui(weight)
+// attr spells the font as the style attributes ui.ShapeRichText takes.
+func (f spanFont) attr() mygostyle.Attr {
+	return mygostyle.Of(
+		mygostyle.Font(f.Family),
+		mygostyle.FontSize(f.Size),
+		mygostyle.FontWeight(f.Weight),
+		mygostyle.Italic(f.Italic),
+	)
+}
+
+// attrs is the font of a cell at one weight.
+func (f Font) attrs(weight int) mygostyle.Attr {
+	return spanFont{Family: f.Family, Size: f.Size, Weight: weight}.attr()
+}
+
+func (f Font) spanFont(weight int, style inlineStyle) spanFont {
+	font := spanFont{Family: f.Family, Size: f.Size, Weight: weight}
 	if style.bold {
 		font.Weight = max(weight, boldWeight)
 	}
@@ -942,8 +992,9 @@ func (m *measurer) widthStyled(text string, weight int, style inlineStyle) float
 	if w, ok := m.cache[key]; ok {
 		return w
 	}
-	// TODO(mygo 1.0): ui.ShapeRichText takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
-	w, _ := ui.ShapeRichText([]ui.Span{{Text: text}}, font, 0).Size()
+	// The v1 shaper returns a layout whose width and height replace the old
+	// Size(); measurement reads the width alone.
+	w := ui.ShapeRichText([]ui.Span{{Text: text}}, font.attr(), 0).Width
 	m.cache[key] = w
 	return w
 }
@@ -1199,7 +1250,7 @@ func (l *tableLayout) draw(p *ui.Painter, rect ui.Rect, scale float32, pal *ui.T
 		return
 	}
 	dark := pal != nil && pal.Dark
-	body, rule := tableInk(dark)
+	_, rule := tableInk(dark)
 	border := max(cellBorder*scale, 0.75)
 	p.Clip(rect, tableRadius*scale, func() {
 		for i := 1; i < len(l.rowY)-1; i++ {
@@ -1231,20 +1282,15 @@ func (l *tableLayout) draw(p *ui.Painter, rect ui.Rect, scale float32, pal *ui.T
 					if line.draw == "" {
 						continue
 					}
-					font := ui.Font{
-						Family: l.font.Family, Size: l.font.Size * scale,
-						Weight: cell.weight, LineHeight: l.font.LineHeight,
-					}
 					spans := l.lineSpans(cell, line, scale, pal, dark)
 					if len(spans) == 0 {
 						continue
 					}
-					// TODO(mygo 1.0): ui.ShapeRichText takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
-					shaped := ui.ShapeRichText(spans, font, 0)
-					p.TextLayout(shaped,
-						painted.X,
-						painted.Y,
-						body)
+					// Painter.TextLayout is gone: RichText shapes the spans and
+					// paints them with their own colors, backgrounds and
+					// decorations, which is what TextLayout painted from the
+					// old span fields.
+					p.RichText(painted.X, painted.Y, 0, spans...)
 				}
 			})
 		}
@@ -1275,25 +1321,22 @@ func (l *tableLayout) lineSpans(cell tableCell, line cellLine, scale float32, pa
 	spans := make([]ui.Span, 0, len(line.spans))
 	for _, part := range line.spans {
 		style := part.style
-		span := ui.Span{Text: part.text, Style: mygostyle.Of(mygostyle.TextColor(body), mygostyle.FontSize(l.font.Size*scale))}
-		weight := cell.weight
-		if style.bold {
-			weight = max(weight, boldWeight)
+		font := l.font.spanFont(cell.weight, style)
+		look := mygostyle.Of(
+			font.attr(),
+			mygostyle.FontSize(font.Size*scale),
+			mygostyle.TextColor(body),
+		)
+		if style.strike {
+			look = mygostyle.Of(look, mygostyle.Strikethrough(true))
 		}
-		span.Weight = weight
-		span.Italic = style.italic || style.math
-		span.Strikethrough = style.strike
 		switch {
 		case style.code:
-			span.Font = monoFamily
-			span.Size = l.font.Size * codeScale * scale
-			span.Background = codeBackground
-			span.Color = codeInk
-			span.Radius = radius
-		case style.math:
-			span.Font = mathFamily
-		default:
-			span.Font = l.font.Family
+			look = mygostyle.Of(look,
+				mygostyle.Background(codeBackground),
+				mygostyle.TextColor(codeInk),
+				mygostyle.Radius(radius),
+			)
 		}
 		if style.link != "" {
 			if !linkResolved {
@@ -1304,10 +1347,9 @@ func (l *tableLayout) lineSpans(cell tableCell, line cellLine, scale float32, pa
 				linkInk = theme.From(accent, dark).Link
 				linkResolved = true
 			}
-			span.Color = linkInk
-			span.Underline = true
+			look = mygostyle.Of(look, mygostyle.TextColor(linkInk), mygostyle.Underline(true))
 		}
-		spans = append(spans, span)
+		spans = append(spans, ui.Span{Text: part.text, Style: look})
 	}
 	return spans
 }

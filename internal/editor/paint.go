@@ -652,7 +652,7 @@ func (e *Editor) paintDiagram(p *ui.Painter, u *leaf, v *leafView, ox, oy float3
 	}
 	if contentW > box.W && v.diagBarShown {
 		track, thumb := diagramBarRects(box, contentW, off)
-		hot := track.Contains(e.pointerX, e.pointerY)
+		hot := track.Contains(ui.Point{X: e.pointerX, Y: e.pointerY})
 		e.paintDiagramBar(p, track, thumb, hot || e.diagDrag != nil && e.diagDrag.leaf == u)
 	}
 }
@@ -889,8 +889,9 @@ func (e *Editor) paintObjectWithPanel(p *ui.Painter, o *object, r ui.Rect, panel
 		return
 	}
 	if o.footnote {
-		sp := ui.Span{Text: o.alt, Style: mygostyle.Of(mygostyle.FontSize(e.lk.size*0.78), mygostyle.TextColor(e.lk.accent))}
-		ascent := ui.Font{Family: e.lk.font, Size: sp.Size}.Metrics().Ascent
+		size := e.lk.size * 0.78
+		sp := ui.Span{Text: o.alt, Style: mygostyle.Of(mygostyle.FontSize(size), mygostyle.TextColor(e.lk.accent))}
+		ascent := ui.Font{Family: e.lk.font, Size: size}.Metrics().Ascent
 		e.addRenderOverlay(render.Overlay{Kind: render.TextOverlay, Bounds: ui.Rect{X: r.X, Y: r.Y - ascent - e.lk.size*.4}, MaxW: r.W, Text: sp}, true)
 		return
 	}
@@ -930,8 +931,7 @@ func (e *Editor) paintObjectWithPanel(p *ui.Painter, o *object, r ui.Rect, panel
 		sp := ui.Span{Text: label, Style: mygostyle.Of(mygostyle.FontSize(e.lk.size*0.8), mygostyle.TextColor(e.lk.muted))}
 		pad := e.lk.size * 0.8
 		textW := max(r.W-2*pad, 0)
-		// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
-		_, h := p.MeasureText(textW, sp)
+		h := p.ShapeText(sp.Text, sp.Style, textW).Height
 		e.addRenderOverlay(render.Overlay{Kind: render.TextOverlay, Bounds: ui.Rect{X: r.X + pad, Y: r.Y + (r.H-h)/2}, Clip: r, ClipRadius: 6, MaxW: textW, Text: sp}, true)
 		return
 	}
@@ -951,7 +951,7 @@ func (e *Editor) paintObjectWithPanel(p *ui.Painter, o *object, r ui.Rect, panel
 	sp := ui.Span{Text: message, Style: mygostyle.Of(mygostyle.FontSize(e.lk.size*0.8), mygostyle.TextColor(e.lk.muted))}
 	pad := e.lk.size * 0.8
 	textW := max(r.W-2*pad, 0)
-	_, h := p.MeasureText(textW, sp)
+	h := p.ShapeText(sp.Text, sp.Style, textW).Height
 	e.addRenderOverlay(render.Overlay{Kind: render.TextOverlay, Bounds: ui.Rect{X: r.X + pad, Y: r.Y + (r.H-h)/2}, Clip: r, ClipRadius: 6, MaxW: textW, Text: sp}, true)
 }
 
@@ -980,7 +980,7 @@ func (e *Editor) paintMarkers(p *ui.Painter, l *leaf, ox, oy float32) {
 			overlays = append(overlays, e.itemMarkerOverlays(p, c, ox+x0, oy+baseline, w)...)
 		case cFootnote:
 			sp := ui.Span{Text: c.label + ":", Style: mygostyle.Of(mygostyle.FontSize(e.lk.size), mygostyle.TextColor(e.lk.accent))}
-			fm := ui.Font{Family: e.lk.font, Size: sp.Size}.Metrics()
+			fm := ui.Font{Family: e.lk.font, Size: e.lk.size}.Metrics()
 			overlays = append(overlays, render.Overlay{Kind: render.TextOverlay, Bounds: ui.Rect{X: ox + x0, Y: oy + baseline - fm.Ascent}, MaxW: w, Text: sp})
 		}
 	}
@@ -1022,11 +1022,10 @@ func (e *Editor) itemMarkerOverlays(p *ui.Painter, c cont, x, baseline, w float3
 	}
 	sp := ui.Span{Text: text, Style: mygostyle.Of(mygostyle.FontSize(size), mygostyle.TextColor(e.lk.muted))}
 	if c.ordered {
-		sp.Features = "tnum"
+		sp = spanWith(sp, mygostyle.FontFeatures("tnum"))
 	}
 	fm := ui.Font{Family: e.lk.font, Size: size}.Metrics()
-	// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
-	tw, _ := p.MeasureText(0, sp)
+	tw := p.ShapeText(sp.Text, sp.Style, 0).Width
 	return []render.Overlay{{Kind: render.TextOverlay, Bounds: ui.Rect{X: x + w - tw - s*.45, Y: baseline - fm.Ascent}, Text: sp}}
 }
 

@@ -31,8 +31,7 @@ func shapedWidth(t *testing.T, lay *tableLayout, cell tableCell, line cellLine) 
 	// base font from the line's own first span so a headless build without a
 	// shaper (which measures spans at the base font) does not resize code.
 	font := lay.font.spanFont(cell.weight, line.spans[0].style)
-	// TODO(mygo 1.0): ui.ShapeRichText takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
-	w, _ := ui.ShapeRichText(spans, font, 0).Size()
+	w := ui.ShapeRichText(spans, font.attr(), 0).Width
 	return w
 }
 
@@ -92,26 +91,26 @@ func TestInlineStylesReachTheRuns(t *testing.T) {
 			t.Fatalf("column %d renderer paints %q, want %q", col, got, expected.text)
 		}
 		// The drawing layer must consume the style flags, not just the text.
-		u := painted[0]
+		u := s.Resolve(painted[0].Style)
 		switch col {
 		case 0:
-			if u.Weight != boldWeight {
-				t.Fatalf("bold paint weight = %d, want %d", u.Weight, boldWeight)
+			if u.FontWeight() != s.Weight(boldWeight) {
+				t.Fatalf("bold paint weight = %d, want %d", u.FontWeight(), boldWeight)
 			}
 		case 1:
-			if !u.Italic {
+			if !u.Italic() {
 				t.Fatal("italic paint span is not italic")
 			}
 		case 2:
-			if !u.Strikethrough {
+			if !u.Strikethrough() {
 				t.Fatal("strike paint span has no strikethrough")
 			}
 		case 3:
-			if u.Font != monoFamily || u.Background == (s.Color{}) {
+			if u.Font() != monoFamily || u.Background() == (s.Color{}) {
 				t.Fatalf("code paint span = %+v, want mono + background", u)
 			}
 		case 4:
-			if !u.Underline || u.Color != theme.From(s.Color{}, false).Link {
+			if !u.Underline() || u.TextColor() != theme.From(s.Color{}, false).Link {
 				t.Fatalf("link paint span = %+v, want link ink + underline", u)
 			}
 		}
@@ -247,7 +246,7 @@ func TestLinkRendersTextNotMarkers(t *testing.T) {
 	// The URL is carried only for a future tooltip; no tooltip is painted in
 	// a table cell today, so it must not become visible text.
 	painted := lay.lineSpans(first, line, 1, nil, false)
-	if len(painted) != 1 || painted[0].Underline != true {
+	if len(painted) != 1 || s.Resolve(painted[0].Style).Underline() != true {
 		t.Fatalf("link paint spans = %+v, want an underlined label", painted)
 	}
 
@@ -399,8 +398,8 @@ func TestStyledCellsPaintThroughTheRenderer(t *testing.T) {
 		tt := ui.NewTester(func() {
 			// A frame may paint while it settles; ask what one paint emits.
 			c := ui.Current()
-			painted = nil
 			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
+				painted = nil
 				lay.draw(p, ui.Rect{X: 20, Y: 20, W: lay.width, H: lay.height}, 1, c.Theme())
 			})
 		}, 1100, 700)

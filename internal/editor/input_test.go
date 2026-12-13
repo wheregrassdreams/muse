@@ -592,8 +592,8 @@ func TestPointerPlacedHeaderCaretSelectsHeaderAndNextRow(t *testing.T) {
 	if !inside || row != 0 || col != 1 {
 		t.Fatalf("header point mapped to cell (%d,%d), inside=%v", row, col, inside)
 	}
-	h.tt.Press(x, y-h.e.scroll.Y)
-	h.tt.Release(x, y-h.e.scroll.Y)
+	h.tt.Press(ui.Point{X: x, Y: y - h.e.scroll.Y()}, 0)
+	h.tt.Release(ui.Point{X: x, Y: y - h.e.scroll.Y()})
 	_, row, col = cellAt(table, h.e.Caret())
 	if row != 0 || col != 1 {
 		t.Fatalf("pointer placed caret in table cell (%d,%d), want header (0,1), offset=%d", row, col, h.e.Caret())

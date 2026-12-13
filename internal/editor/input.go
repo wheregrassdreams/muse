@@ -23,15 +23,21 @@ type tableCellDragState struct {
 	crossed              bool
 }
 
+const inputPointerMove ui.InputKind = 100
+
 // keyInput maps v1's key event to the editor's key path.
 func (e *Editor) keyInput(ev ui.KeyEvent) bool {
 	return e.input(ui.InputEvent{Kind: ui.InputKeyDown, Key: ev.Key, Physical: ev.Physical, Code: ev.Code, Mods: ev.Mods, Repeat: ev.Repeat})
 }
 
+func pointerFromInput(ev ui.InputEvent) ui.PointerEvent {
+	return ui.PointerEvent{X: ev.X, Y: ev.Y, Button: ev.Button, Clicks: ev.Clicks, Mods: ev.Mods, Pointer: ev.Pointer, Pressure: ev.Pressure}
+}
+
 // pointerInput maps v1's pointer event to the editor's press, drag and release
 // path. Moves of a press carry the button pressing, as the old kind did.
 func (e *Editor) pointerInput(ev ui.PointerEvent) bool {
-	kind := ui.InputPointerMove
+	kind := inputPointerMove
 	switch ev.Kind {
 	case ui.PointerPress:
 		kind = ui.InputPointerDown
@@ -47,7 +53,7 @@ func (e *Editor) pointerInput(ev ui.PointerEvent) bool {
 
 // pointerHover feeds the unpressed pointer to the editor's hover path.
 func (e *Editor) pointerHover(x, y float32) bool {
-	return e.input(ui.InputEvent{Kind: ui.InputPointerMove, X: x, Y: y})
+	return e.input(ui.InputEvent{Kind: inputPointerMove, X: x, Y: y})
 }
 
 // scrollEvent is the v1 wheel and touchpad path: the editor's own scrolling
@@ -138,7 +144,7 @@ func (e *Editor) input(ev ui.InputEvent) bool {
 				return true
 			}
 			e.layoutIfNeeded()
-			if e.scrollbarPointerDown(ev) {
+			if e.scrollbarPointerDown(pointerFromInput(ev)) {
 				return true
 			}
 		}
@@ -157,8 +163,8 @@ func (e *Editor) input(ev ui.InputEvent) bool {
 		handled := e.press(ev)
 		e.updateWikiSuggestions()
 		return handled
-	case ui.InputPointerMove:
-		if e.dragScrollbarThumb(ev) {
+	case inputPointerMove:
+		if e.dragScrollbarThumb(pointerFromInput(ev)) {
 			return true
 		}
 		return e.drag(ev)
@@ -264,7 +270,7 @@ func (e *Editor) press(ev ui.InputEvent) bool {
 	if hit, ok := e.imageAt(x, y); ok {
 		// The image's preview and source actions are block chrome now, built
 		// above the text, so only the resize handle is the text's own hit.
-		if media.GripRect(hit.box, e.lk.size).Contains(x, y) {
+		if media.GripRect(hit.box, e.lk.size).Contains(ui.Point{X: x, Y: y}) {
 			e.imageDrag = &imageResizeDrag{hit: hit, gesture: media.NewImageResizeGesture(x, y, hit.obj.w)}
 			return true
 		}
@@ -578,7 +584,7 @@ func (e *Editor) hover(x, y float32) {
 		// themselves; the picture below them keeps the text's, but its resize
 		// handle says resize and a missing picture says it will open.
 		switch {
-		case media.GripRect(hit.box, e.lk.size).Contains(x, y):
+		case media.GripRect(hit.box, e.lk.size).Contains(ui.Point{X: x, Y: y}):
 			e.cursor = style.CursorResizeNWSE
 		case hit.obj != nil && hit.obj.bmp == nil && e.opts.OnImagePreview != nil:
 			e.cursor = style.CursorPointer
@@ -616,7 +622,7 @@ func (e *Editor) diagramBodyAt(x, y float32) (*leaf, *leafView, bool) {
 	for _, l := range e.leaves {
 		v := l.view
 		if v != nil && v.diagramModel != nil {
-			if box, _ := e.diagramBox(l, v, 0, 0); box.Contains(x, y) {
+			if box, _ := e.diagramBox(l, v, 0, 0); box.Contains(ui.Point{X: x, Y: y}) {
 				return l, v, true
 			}
 		}
@@ -634,7 +640,7 @@ func (e *Editor) diagramBarAt(x, y float32) (*leaf, *leafView, ui.Rect, float32,
 		}
 		box, width := e.diagramBox(l, v, 0, 0)
 		if width > box.W {
-			if track, _ := diagramBarRects(box, width, v.diagX); track.Contains(x, y) {
+			if track, _ := diagramBarRects(box, width, v.diagX); track.Contains(ui.Point{X: x, Y: y}) {
 				return l, v, box, width, true
 			}
 		}
@@ -663,7 +669,7 @@ func (e *Editor) taskBoxAt(x, y float32) (cont, bool) {
 
 func (e *Editor) pressDiagramBar(l *leaf, v *leafView, box ui.Rect, contentW float32, x, y float32) {
 	track, thumb := diagramBarRects(box, contentW, v.diagX)
-	if !thumb.Contains(x, y) {
+	if !thumb.Contains(ui.Point{X: x, Y: y}) {
 		if travel := track.W - thumb.W; travel > 0 {
 			at := min(max((x-track.X-thumb.W/2)/travel, 0), 1)
 			v.diagX = at * (contentW - box.W)

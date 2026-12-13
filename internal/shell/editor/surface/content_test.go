@@ -186,9 +186,17 @@ func TestHostedVimInsertSurvivesACommittedCharacter(t *testing.T) {
 	tester.Frame()
 	content.FocusCommands().Focus()
 	tester.Frame()
-	tester.TypeKey(0, ui.KeyL, "l")
-	tester.TypeKey(0, ui.KeyI, "i")
-	tester.TypeKey(0, ui.KeyX, "X")
+	// A key that types text sends its key and then the committed text: v1's
+	// Tester splits what TypeKey sent as one gesture, as the platform does.
+	typeKey := func(key ui.Key, text string) {
+		tester.Key(0, key)
+		if text != "" {
+			tester.Type(text)
+		}
+	}
+	typeKey(ui.KeyL, "")
+	typeKey(ui.KeyI, "")
+	typeKey(ui.KeyX, "X")
 	// App settings may be reapplied while the hosted pane is invalidated. The
 	// same keymap must not reset Vim's live mode or insert transaction.
 	modal.SetKeymap("vim")

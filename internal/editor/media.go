@@ -211,7 +211,7 @@ func (e *Editor) resizeImageSource(hit imageHit, width float32) {
 func (e *Editor) imageAt(x, y float32) (imageHit, bool) {
 	for i := len(e.imageHits) - 1; i >= 0; i-- {
 		h := e.imageHits[i]
-		if h.box.Contains(x, y) {
+		if h.box.Contains(ui.Point{X: x, Y: y}) {
 			return h, true
 		}
 	}
@@ -252,7 +252,7 @@ func (e *Editor) pictureEnteredChromeHit() (imageHit, bool) {
 		if hit.leaf == nil || !e.pictureEntered(hit.leaf) {
 			continue
 		}
-		if slot, ok := e.pictureEnteredSlot(hit.leaf); ok && slot.Contains(e.pointerX, e.pointerY) {
+		if slot, ok := e.pictureEnteredSlot(hit.leaf); ok && slot.Contains(ui.Point{X: e.pointerX, Y: e.pointerY}) {
 			return hit, true
 		}
 	}

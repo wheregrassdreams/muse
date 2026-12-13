@@ -29,25 +29,25 @@ func anchorProse() string {
 func TestScrollAnchorHoldsBlockThroughLayoutChange(t *testing.T) {
 	h := newHarness(t, anchorProse())
 	h.e.wantReveal = false
-	h.e.scroll.Y = 400
+	h.e.scroll.ScrollTo(h.e.scroll.X(), 400)
 	h.frame()
 	if !h.e.anchor.valid {
-		t.Fatalf("no anchor captured at scroll %v", h.e.scroll.Y)
+		t.Fatalf("no anchor captured at scroll %v", h.e.scroll.Y())
 	}
 	a := h.e.anchor
-	before := h.e.scroll.Y
+	before := h.e.scroll.Y()
 
 	h.e.opts.TopInset += 48
 	h.frame()
 
-	if got, want := h.e.scroll.Y, before+48; math.Abs(float64(got-want)) > 1 {
+	if got, want := h.e.scroll.Y(), before+48; math.Abs(float64(got-want)) > 1 {
 		t.Fatalf("scroll = %v, want %v: the layout change dragged the page instead of being compensated", got, want)
 	}
 	r, place, ok := h.e.anchorRectAt(a.place)
 	if !ok || place != a.place {
 		t.Fatalf("anchored place %d resolved to %d (ok=%v) after a plain layout change", a.place, place, ok)
 	}
-	if screen := r.Y - h.e.scroll.Y; math.Abs(float64(screen-a.screen)) > 1 {
+	if screen := r.Y - h.e.scroll.Y(); math.Abs(float64(screen-a.screen)) > 1 {
 		t.Fatalf("block screen position = %v, was %v: the compensated page did not hold its place", screen, a.screen)
 	}
 }
@@ -59,17 +59,17 @@ func TestScrollAnchorHoldsBlockThroughLayoutChange(t *testing.T) {
 func TestScrollAnchorStandsAsideWhenReaderScrolls(t *testing.T) {
 	h := newHarness(t, anchorProse())
 	h.e.wantReveal = false
-	h.e.scroll.Y = 300
+	h.e.scroll.ScrollTo(h.e.scroll.X(), 300)
 	h.frame()
 	if !h.e.anchor.valid {
-		t.Fatalf("no anchor captured at scroll %v", h.e.scroll.Y)
+		t.Fatalf("no anchor captured at scroll %v", h.e.scroll.Y())
 	}
 
-	h.e.scroll.Y = 700
+	h.e.scroll.ScrollTo(h.e.scroll.X(), 700)
 	h.e.opts.TopInset += 48
 	h.frame()
 
-	if got := h.e.scroll.Y; math.Abs(float64(got-700)) > 1 {
+	if got := h.e.scroll.Y(); math.Abs(float64(got-700)) > 1 {
 		t.Fatalf("scroll = %v, want 700: the anchor compensated a scroll the reader made", got)
 	}
 }
@@ -80,12 +80,12 @@ func TestScrollAnchorStandsAsideWhenReaderScrolls(t *testing.T) {
 func TestScrollAnchorStandsAsideAcrossEdit(t *testing.T) {
 	h := newHarness(t, anchorProse())
 	h.e.wantReveal = false
-	h.e.scroll.Y = 400
+	h.e.scroll.ScrollTo(h.e.scroll.X(), 400)
 	h.frame()
 	if !h.e.anchor.valid {
-		t.Fatalf("no anchor captured at scroll %v", h.e.scroll.Y)
+		t.Fatalf("no anchor captured at scroll %v", h.e.scroll.Y())
 	}
-	scroll := h.e.scroll.Y
+	scroll := h.e.scroll.Y()
 
 	h.e.Replace(0, 0, "x")
 	h.e.settleScrollAnchor()
@@ -93,8 +93,8 @@ func TestScrollAnchorStandsAsideAcrossEdit(t *testing.T) {
 	if h.e.anchor.valid {
 		t.Fatal("the anchor survived an edit; it must not cross a revision")
 	}
-	if h.e.scroll.Y != scroll {
-		t.Fatalf("scroll = %v, was %v: the anchor moved the viewport across an edit", h.e.scroll.Y, scroll)
+	if h.e.scroll.Y() != scroll {
+		t.Fatalf("scroll = %v, was %v: the anchor moved the viewport across an edit", h.e.scroll.Y(), scroll)
 	}
 }
 
@@ -114,12 +114,12 @@ func TestScrollAnchorFallsBackToBlockBeforePrunedLeaf(t *testing.T) {
 	}
 	h := newHarness(t, b.String())
 	h.e.wantReveal = false
-	h.e.scroll.Y = 400
+	h.e.scroll.ScrollTo(h.e.scroll.X(), 400)
 	h.frame()
 
 	a := h.e.anchor
 	if !a.valid {
-		t.Fatalf("no anchor captured at scroll %v", h.e.scroll.Y)
+		t.Fatalf("no anchor captured at scroll %v", h.e.scroll.Y())
 	}
 	heading := h.e.leafAtLineStart(0)
 	if heading == nil || heading.kind != kHeading {
@@ -154,11 +154,11 @@ func TestScrollAnchorFallsBackToBlockBeforePrunedLeaf(t *testing.T) {
 	// The surviving heading stood just above the viewport at the capture; the
 	// fold takes away the section under it, so the page has to rise to keep
 	// that block under the same pixel.
-	if screen := r.Y - h.e.scroll.Y; math.Abs(float64(screen-a.screen)) > 1 {
+	if screen := r.Y - h.e.scroll.Y(); math.Abs(float64(screen-a.screen)) > 1 {
 		t.Fatalf("fallback block screen position = %v, was %v", screen, a.screen)
 	}
-	if h.e.scroll.Y >= a.scroll {
-		t.Fatalf("scroll = %v, was %v: the folded content above the viewport did not move the page up", h.e.scroll.Y, a.scroll)
+	if h.e.scroll.Y() >= a.scroll {
+		t.Fatalf("scroll = %v, was %v: the folded content above the viewport did not move the page up", h.e.scroll.Y(), a.scroll)
 	}
 }
 
@@ -168,10 +168,10 @@ func TestScrollAnchorFallsBackToBlockBeforePrunedLeaf(t *testing.T) {
 func TestScrollAnchorCompensatesOnce(t *testing.T) {
 	h := newHarness(t, anchorProse())
 	h.e.wantReveal = false
-	h.e.scroll.Y = 400
+	h.e.scroll.ScrollTo(h.e.scroll.X(), 400)
 	h.frame()
 	h.e.captureScrollAnchor()
-	base := h.e.scroll.Y
+	base := h.e.scroll.Y()
 
 	// The frame's View normally derives padTop from the options; the settle
 	// runs after it, so moving the page inset directly is the same layout
@@ -180,7 +180,7 @@ func TestScrollAnchorCompensatesOnce(t *testing.T) {
 	h.e.leavesLaid = false
 	h.e.layoutIfNeeded()
 	h.e.settleScrollAnchor()
-	once := h.e.scroll.Y
+	once := h.e.scroll.Y()
 	if want := base + 40; math.Abs(float64(once-want)) > 1 {
 		t.Fatalf("first settle: scroll = %v, want %v", once, want)
 	}
@@ -189,8 +189,8 @@ func TestScrollAnchorCompensatesOnce(t *testing.T) {
 	h.e.leavesLaid = false
 	h.e.layoutIfNeeded()
 	h.e.settleScrollAnchor()
-	if h.e.scroll.Y != once {
-		t.Fatalf("second settle in the same frame moved scroll %v -> %v", once, h.e.scroll.Y)
+	if h.e.scroll.Y() != once {
+		t.Fatalf("second settle in the same frame moved scroll %v -> %v", once, h.e.scroll.Y())
 	}
 }
 
@@ -202,16 +202,16 @@ func TestScrollAnchorCompensatesOnce(t *testing.T) {
 func TestScrollAnchorDoesNotBrakeAnInFlightScroll(t *testing.T) {
 	h := newHarness(t, anchorProse())
 	h.e.wantReveal = false
-	h.e.scroll.Y = 400
+	h.e.scroll.ScrollTo(h.e.scroll.X(), 400)
 	h.frame()
 	a := h.e.anchor
 
 	const step = 0.25
-	h.e.scroll.Y = a.scroll - step
+	h.e.scroll.ScrollTo(h.e.scroll.X(), a.scroll-step)
 	h.e.settleScrollAnchor()
 
-	if want := a.scroll - step; h.e.scroll.Y != want {
-		t.Fatalf("scroll = %v, want %v: the settle wrote back over an in-flight scroll", h.e.scroll.Y, want)
+	if want := a.scroll - step; h.e.scroll.Y() != want {
+		t.Fatalf("scroll = %v, want %v: the settle wrote back over an in-flight scroll", h.e.scroll.Y(), want)
 	}
 }
 
@@ -311,7 +311,7 @@ func TestScrollCompensationSurvivesReveal(t *testing.T) {
 	e.beginScrollFrame()
 
 	const correction = float32(37)
-	e.scroll.Y = 200 // where the anchor left the view
+	e.scroll.ScrollTo(e.scroll.X(), 200) // where the anchor left the view
 	if !e.claimScrollCompensation(correction) {
 		t.Fatal("the anchor could not claim the frame")
 	}
@@ -335,7 +335,7 @@ func TestScrollCompensationSurvivesReveal(t *testing.T) {
 func TestScrollInputClaimsTheComingFrame(t *testing.T) {
 	e := &Editor{frame: 3}
 	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	e.scrollInput(ui.InputEvent{Kind: ui.InputScroll, DY: 12})
+	e.scrollInput(ui.ScrollEvent{DY: 12})
 
 	if got := e.scrollCauseNow(); got != scrollReader {
 		t.Fatalf("cause after a wheel = %d, want scrollReader", got)
@@ -373,21 +373,21 @@ func TestEditorScrollbarOnlyAfterScrolling(t *testing.T) {
 	}, 1000, 700)
 	tt.Frame()
 	tt.Frame()
-	tt.Move(990, 100)
+	tt.MoveTo(ui.Point{X: 990, Y: 100})
 	tt.Frame()
-	if e.scrollIndicator.Visible(now, e.scroll.X, e.scroll.Y) {
+	if e.scrollIndicator.Visible(now, e.scroll.X(), e.scroll.Y()) {
 		t.Fatal("hover showed scrollbar")
 	}
-	tt.Scroll(500, 200, 0, 120)
+	tt.Scroll(ui.Point{X: 500, Y: 200}, 0, 120)
 	tt.Frame()
 	tt.Frame()
-	if e.scroll.Y == 0 || !e.scrollIndicator.Visible(now, e.scroll.X, e.scroll.Y) {
+	if e.scroll.Y() == 0 || !e.scrollIndicator.Visible(now, e.scroll.X(), e.scroll.Y()) {
 		t.Fatal("actual scrolling did not show scrollbar")
 	}
-	tt.Move(990, 200)
+	tt.MoveTo(ui.Point{X: 990, Y: 200})
 	tt.Advance(scrollbar.VisibleFor + time.Second)
 	tt.Frame()
-	if e.scrollIndicator.Visible(now, e.scroll.X, e.scroll.Y) {
+	if e.scrollIndicator.Visible(now, e.scroll.X(), e.scroll.Y()) {
 		t.Fatal("hover kept scrollbar alive")
 	}
 }
@@ -422,10 +422,10 @@ func tableOverlayControlRects(t *testing.T, h *harness, table *leaf) map[string]
 	colRight := tableContentX(table) + table.geom.colX[1]
 	addColumnX := tableContentX(table) + table.geom.w + 4
 	return map[string]ui.Rect{
-		"cell menu":     {X: colRight - 6, Y: table.y + (rowY0+rowY1)/2 - 12 - h.e.scroll.Y, W: 12, H: 24},
-		"row handle":    {X: table.x - 18, Y: table.y + (rowY0+rowY1)/2 - h.e.lk.size*1.15/2 - h.e.scroll.Y, W: 14, H: h.e.lk.size * 1.15},
-		"column handle": {X: (max(table.x, tableContentX(table)+table.geom.colX[0])+min(table.x+tableViewportWidth(table), tableContentX(table)+table.geom.colX[1]))/2 - 10, Y: table.y - 18 - h.e.scroll.Y, W: 20, H: 14},
-		"add row":       {X: table.x + 2, Y: table.y + table.geom.rowY[len(table.geom.rowY)-1] + 10 - h.e.scroll.Y, W: min(table.geom.w, tableViewportWidth(table)), H: 14},
+		"cell menu":     {X: colRight - 6, Y: table.y + (rowY0+rowY1)/2 - 12 - h.e.scroll.Y(), W: 12, H: 24},
+		"row handle":    {X: table.x - 18, Y: table.y + (rowY0+rowY1)/2 - h.e.lk.size*1.15/2 - h.e.scroll.Y(), W: 14, H: h.e.lk.size * 1.15},
+		"column handle": {X: (max(table.x, tableContentX(table)+table.geom.colX[0])+min(table.x+tableViewportWidth(table), tableContentX(table)+table.geom.colX[1]))/2 - 10, Y: table.y - 18 - h.e.scroll.Y(), W: 20, H: 14},
+		"add row":       {X: table.x + 2, Y: table.y + table.geom.rowY[len(table.geom.rowY)-1] + 10 - h.e.scroll.Y(), W: min(table.geom.w, tableViewportWidth(table)), H: 14},
 		"add column":    {X: addColumnX, Y: table.y + 2, W: 14, H: table.geom.rowY[len(table.geom.rowY)-1]},
 		"viewport":      viewport,
 	}
@@ -448,15 +448,15 @@ func TestTableOverlayControlsRouteActualMixedScroll(t *testing.T) {
 				t.Fatalf("invalid %s hit rect: %+v", name, r)
 			}
 			x, y := r.X+r.W/2, r.Y+r.H/2
-			beforeX, beforeY := table.horizontal.Offset, h.e.scroll.Y
+			beforeX, beforeY := table.horizontal.Offset, h.e.scroll.Y()
 			dx := float32(24)
 			if name == "add column" {
 				dx = -24 // its external capsule is exposed at the rightmost edge
 			}
-			h.tt.Scroll(x, y, dx, 12)
+			h.tt.Scroll(ui.Point{X: x, Y: y}, dx, 12)
 			h.frame()
-			if (table.horizontal.Offset-beforeX)*dx <= 0 || h.e.scroll.Y <= beforeY {
-				t.Fatalf("%s did not route mixed touchpad scroll: horizontal %v -> %v, document %v -> %v", name, beforeX, table.horizontal.Offset, beforeY, h.e.scroll.Y)
+			if (table.horizontal.Offset-beforeX)*dx <= 0 || h.e.scroll.Y() <= beforeY {
+				t.Fatalf("%s did not route mixed touchpad scroll: horizontal %v -> %v, document %v -> %v", name, beforeX, table.horizontal.Offset, beforeY, h.e.scroll.Y())
 			}
 		})
 	}
@@ -470,11 +470,11 @@ func TestTableOverlayControlsRouteActualVerticalScroll(t *testing.T) {
 			if r.W <= 0 || r.H <= 0 {
 				t.Fatalf("invalid %s hit rect: %+v", name, r)
 			}
-			before := h.e.scroll.Y
-			h.tt.Scroll(r.X+r.W/2, r.Y+r.H/2, 0, 24)
+			before := h.e.scroll.Y()
+			h.tt.Scroll(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, 0, 24)
 			h.frame()
-			if h.e.scroll.Y <= before {
-				t.Fatalf("%s blocked vertical touchpad scroll: %v -> %v", name, before, h.e.scroll.Y)
+			if h.e.scroll.Y() <= before {
+				t.Fatalf("%s blocked vertical touchpad scroll: %v -> %v", name, before, h.e.scroll.Y())
 			}
 		})
 	}
@@ -483,20 +483,20 @@ func TestTableOverlayControlsRouteActualVerticalScroll(t *testing.T) {
 func TestHorizontalBarHoverDoesNotShowOrExtendIt(t *testing.T) {
 	h, table := scrollControlHarness(t, true)
 	box := blockViewport(table)
-	barY := box.Y + box.H - 4 - h.e.scroll.Y
-	h.tt.Move(box.X+box.W/2, barY)
+	barY := box.Y + box.H - 4 - h.e.scroll.Y()
+	h.tt.MoveTo(ui.Point{X: box.X + box.W/2, Y: barY})
 	h.frame()
 	if table.horizontal.Shown || table.horizontal.Indicator.Visible(time.Now(), table.horizontal.Offset, 0) {
 		t.Fatal("hover showed the horizontal scrollbar without scrolling")
 	}
-	h.tt.Scroll(box.X+box.W/2, box.Y+30-h.e.scroll.Y, 40, 0)
+	h.tt.Scroll(ui.Point{X: box.X + box.W/2, Y: box.Y + 30 - h.e.scroll.Y()}, 40, 0)
 	h.frame()
 	if !table.horizontal.Shown {
 		t.Fatal("actual horizontal scrolling did not show the scrollbar")
 	}
 	until := table.horizontal.Indicator.Remaining(time.Now())
 	track, _ := horizontalBarRects(box, blockContentWidth(table), table.horizontal.Offset)
-	h.tt.Move(track.X+track.W/2, track.Y+1-h.e.scroll.Y)
+	h.tt.MoveTo(ui.Point{X: track.X + track.W/2, Y: track.Y + 1 - h.e.scroll.Y()})
 	h.tt.Advance(scrollbar.VisibleFor + time.Second)
 	h.frame()
 	if table.horizontal.Shown {
@@ -536,7 +536,7 @@ func TestHorizontalThumbDragPreservesSelectionsAndSourceMode(t *testing.T) {
 			}
 			h.frame()
 			table = documentTestTable(t, e)
-			e.scroll.Y = max(table.y-20, 0)
+			e.scroll.ScrollTo(e.scroll.X(), max(table.y-20, 0))
 			h.frame()
 			beforeText := e.SelectedText()
 			beforeAnchor, beforeCaret, beforeMode := e.Session.Selection().Anchor, e.Caret(), e.vimController().Mode()
@@ -554,21 +554,21 @@ func TestHorizontalThumbDragPreservesSelectionsAndSourceMode(t *testing.T) {
 			beforeSource, beforeSourceAt, beforeMarkdown := e.sourceOK, e.sourceAt, e.Source()
 
 			box := blockViewport(table)
-			h.tt.Scroll(box.X+box.W/2, box.Y+30-e.scroll.Y, 40, 0)
+			h.tt.Scroll(ui.Point{X: box.X + box.W/2, Y: box.Y + 30 - e.scroll.Y()}, 40, 0)
 			h.frame()
 			track, thumb := horizontalBarRects(box, blockContentWidth(table), table.horizontal.Offset)
 			if !table.horizontal.Shown || thumb.W <= 0 {
-				t.Fatalf("scroll did not expose a usable horizontal thumb: shown=%v x=%v content=%v viewport=%+v scrollY=%v", table.horizontal.Shown, table.horizontal.Offset, blockContentWidth(table), box, e.scroll.Y)
+				t.Fatalf("scroll did not expose a usable horizontal thumb: shown=%v x=%v content=%v viewport=%+v scrollY=%v", table.horizontal.Shown, table.horizontal.Offset, blockContentWidth(table), box, e.scroll.Y())
 			}
-			x, y := thumb.X+thumb.W/2, thumb.Y+1-e.scroll.Y
-			h.tt.Press(x, y)
+			x, y := thumb.X+thumb.W/2, thumb.Y+1-e.scroll.Y()
+			h.tt.Press(ui.Point{X: x, Y: y}, 0)
 			h.frame()
 			if e.horizontalDrag == nil {
 				t.Fatal("pressing the visible horizontal thumb did not start its drag")
 			}
-			h.tt.Move(track.X+track.W-1, y)
+			h.tt.MoveTo(ui.Point{X: track.X + track.W - 1, Y: y})
 			h.frame()
-			h.tt.Release(track.X+track.W-1, y)
+			h.tt.Release(ui.Point{X: track.X + track.W - 1, Y: y})
 			h.frame()
 			if e.SelectedText() != beforeText || e.Session.Selection().Anchor != beforeAnchor || e.Caret() != beforeCaret || e.vimController().Mode() != beforeMode || !reflect.DeepEqual(e.block, beforeBlock) || !reflect.DeepEqual(e.tableSelection, beforeTable) {
 				t.Fatalf("thumb drag changed %s selection: text=%q anchor=%d caret=%d mode=%q block=%+v table=%+v", mode, e.SelectedText(), e.Session.Selection().Anchor, e.Caret(), e.vimController().Mode(), e.block, e.tableSelection)
@@ -583,7 +583,7 @@ func TestHorizontalThumbDragPreservesSelectionsAndSourceMode(t *testing.T) {
 func dragScrollHarness(t *testing.T) *harness {
 	t.Helper()
 	h := newHarness(t, strings.Repeat("普通正文，用于检查滚动中按下鼠标以及正常拖选。\n\n", 120))
-	h.e.scroll.Y = 1000
+	h.e.scroll.ScrollTo(h.e.scroll.X(), 1000)
 	h.frame()
 	return h
 }
@@ -597,14 +597,14 @@ func TestStationaryPressDuringScrollDoesNotStartEdgeAutoscroll(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			h := dragScrollHarness(t)
 			x := h.e.colX + 100
-			h.tt.Move(x, y)
+			h.tt.MoveTo(ui.Point{X: x, Y: y})
 			h.frame()
-			h.tt.Scroll(x, y, 0, delta)
+			h.tt.Scroll(ui.Point{X: x, Y: y}, 0, delta)
 			h.frame()
-			before := h.e.scroll.Y
-			h.tt.Press(x, y) // no intervening mouse movement
+			before := h.e.scroll.Y()
+			h.tt.Press(ui.Point{X: x, Y: y}, 0) // no intervening mouse movement
 			h.frame()
-			if got := h.e.scroll.Y; math.Abs(float64(got-before)) > .01 {
+			if got := h.e.scroll.Y(); math.Abs(float64(got-before)) > .01 {
 				t.Fatalf("stationary press started phantom autoscroll: before=%v after=%v pointerY=%v", before, got, h.e.pointerY)
 			}
 			caret := h.e.Caret()
@@ -614,22 +614,22 @@ func TestStationaryPressDuringScrollDoesNotStartEdgeAutoscroll(t *testing.T) {
 				if !down {
 					tail = -tail
 				}
-				want := h.e.scroll.Y + tail
-				h.tt.Scroll(x, y, 0, tail)
+				want := h.e.scroll.Y() + tail
+				h.tt.Scroll(ui.Point{X: x, Y: y}, 0, tail)
 				h.frame()
-				if got := h.e.scroll.Y; math.Abs(float64(got-want)) > .01 {
+				if got := h.e.scroll.Y(); math.Abs(float64(got-want)) > .01 {
 					t.Fatalf("residual scroll fed edge autoscroll: got=%v want=%v pointerY=%v", got, want, h.e.pointerY)
 				}
 			}
-			settled := h.e.scroll.Y
+			settled := h.e.scroll.Y()
 			for range 8 {
 				h.tt.Advance(32 * time.Millisecond)
 				h.frame()
 			}
-			if h.e.scroll.Y != settled || h.e.Caret() != caret || h.e.Session.Selection().Anchor != caret {
-				t.Fatalf("holding after scroll settled moved page or selection: scroll=%v want=%v anchor=%d caret=%d wantCaret=%d", h.e.scroll.Y, settled, h.e.Session.Selection().Anchor, h.e.Caret(), caret)
+			if h.e.scroll.Y() != settled || h.e.Caret() != caret || h.e.Session.Selection().Anchor != caret {
+				t.Fatalf("holding after scroll settled moved page or selection: scroll=%v want=%v anchor=%d caret=%d wantCaret=%d", h.e.scroll.Y(), settled, h.e.Session.Selection().Anchor, h.e.Caret(), caret)
 			}
-			h.tt.Release(x, y)
+			h.tt.Release(ui.Point{X: x, Y: y})
 			h.frame()
 		})
 	}
@@ -644,24 +644,24 @@ func TestRealSelectionDragStillAutoscrollsOutsideViewport(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			h := dragScrollHarness(t)
 			x := h.e.colX + 100
-			h.tt.Press(x, 350)
+			h.tt.Press(ui.Point{X: x, Y: 350}, 0)
 			h.frame()
-			anchor, before := h.e.Session.Selection().Anchor, h.e.scroll.Y
-			h.tt.Move(x, edge)
+			anchor, before := h.e.Session.Selection().Anchor, h.e.scroll.Y()
+			h.tt.MoveTo(ui.Point{X: x, Y: edge})
 			h.frame()
 			for range 4 {
 				h.tt.Advance(16 * time.Millisecond)
 				h.frame()
 			}
-			if (down && h.e.scroll.Y <= before) || (!down && h.e.scroll.Y >= before) || h.e.Session.Selection().Anchor != anchor || h.e.Caret() == anchor {
-				t.Fatalf("real edge drag no longer scrolls and extends selection: scroll=%v before=%v anchor=%d caret=%d", h.e.scroll.Y, before, h.e.Session.Selection().Anchor, h.e.Caret())
+			if (down && h.e.scroll.Y() <= before) || (!down && h.e.scroll.Y() >= before) || h.e.Session.Selection().Anchor != anchor || h.e.Caret() == anchor {
+				t.Fatalf("real edge drag no longer scrolls and extends selection: scroll=%v before=%v anchor=%d caret=%d", h.e.scroll.Y(), before, h.e.Session.Selection().Anchor, h.e.Caret())
 			}
-			h.tt.Release(x, edge)
+			h.tt.Release(ui.Point{X: x, Y: edge})
 			h.frame()
-			settled := h.e.scroll.Y
+			settled := h.e.scroll.Y()
 			h.tt.Advance(80 * time.Millisecond)
 			h.frame()
-			if h.e.pointerDrag.active || h.e.scroll.Y != settled {
+			if h.e.pointerDrag.active || h.e.scroll.Y() != settled {
 				t.Fatal("releasing a real drag left autoscroll running")
 			}
 		})
@@ -676,27 +676,27 @@ func TestPressDuringWheelGlideDoesNotFeedSelectionAutoscroll(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			h := dragScrollHarness(t)
-			x, start := h.e.colX+100, h.e.scroll.Y
-			h.tt.Move(x, y)
-			h.tt.Wheel(x, y, 0, delta)
+			x, start := h.e.colX+100, h.e.scroll.Y()
+			h.tt.MoveTo(ui.Point{X: x, Y: y})
+			h.tt.Wheel(ui.Point{X: x, Y: y}, 0, delta, false, 0)
 			h.tt.Advance(30 * time.Millisecond)
 			h.frame()
-			travel := (h.e.scroll.Y - start) / delta
+			travel := (h.e.scroll.Y() - start) / delta
 			if travel <= 0 || travel >= 1 {
 				t.Fatalf("fixture must press while wheel glide is unfinished: fraction=%v", travel)
 			}
-			h.tt.Press(x, y)
+			h.tt.Press(ui.Point{X: x, Y: y}, 0)
 			h.frame()
 			caret := h.e.Caret()
 			for range 30 {
 				h.tt.Advance(16 * time.Millisecond)
 				h.frame()
-				travel = (h.e.scroll.Y - start) / delta
+				travel = (h.e.scroll.Y() - start) / delta
 				if travel < 0 || travel > 1.01 || h.e.Caret() != caret || h.e.Session.Selection().Anchor != caret {
 					t.Fatalf("held mouse fed wheel glide into selection autoscroll: fraction=%v anchor=%d caret=%d wantCaret=%d", travel, h.e.Session.Selection().Anchor, h.e.Caret(), caret)
 				}
 			}
-			h.tt.Release(x, y)
+			h.tt.Release(ui.Point{X: x, Y: y})
 			h.frame()
 		})
 	}
@@ -726,11 +726,11 @@ func TestHorizontalAcceptanceTableMovesAsOneClippedObject(t *testing.T) {
 	if beforeGrid == bg {
 		t.Fatal("grid probe does not exercise a rendered column border")
 	}
-	beforeY, beforeSource := h.e.scroll.Y, h.e.Source()
-	h.tt.Scroll(box.X+24, box.Y+20, 90, 0)
+	beforeY, beforeSource := h.e.scroll.Y(), h.e.Source()
+	h.tt.Scroll(ui.Point{X: box.X + 24, Y: box.Y + 20}, 90, 0)
 	h.frame()
-	if table.horizontal.Offset != 90 || h.e.scroll.Y != beforeY || h.e.Source() != beforeSource {
-		t.Fatalf("horizontal scroll changed source/vertical page position: x=%v y=%v", table.horizontal.Offset, h.e.scroll.Y)
+	if table.horizontal.Offset != 90 || h.e.scroll.Y() != beforeY || h.e.Source() != beforeSource {
+		t.Fatalf("horizontal scroll changed source/vertical page position: x=%v y=%v", table.horizontal.Offset, h.e.scroll.Y())
 	}
 	afterCaret, _ := h.e.caretRect(cell.start)
 	if math.Abs(float64(afterCaret.X-(beforeCaret.X-90))) > .1 {
@@ -786,7 +786,7 @@ func TestHorizontalAcceptanceCodeAndMathShareClippedBlockPolicy(t *testing.T) {
 				if blockContentWidth(l) <= box.W+100 {
 					t.Fatalf("long block was shrunk/wrapped instead of overflowing: kind=%v content=%v viewport=%v", l.kind, blockContentWidth(l), box.W)
 				}
-				h.tt.Scroll(box.X+20, box.Y+box.H/2, 120, 0)
+				h.tt.Scroll(ui.Point{X: box.X + 20, Y: box.Y + box.H/2}, 120, 0)
 				h.frame()
 				if l.horizontal.Offset != 120 || !l.horizontal.Shown {
 					t.Fatalf("block did not scroll independently: kind=%v offset=%v shown=%v", l.kind, l.horizontal.Offset, l.horizontal.Shown)
@@ -800,7 +800,7 @@ func TestHorizontalAcceptanceCodeAndMathShareClippedBlockPolicy(t *testing.T) {
 					}
 				}
 			}
-			if h.e.Source() != src || h.e.scroll.Y != 0 {
+			if h.e.Source() != src || h.e.scroll.Y() != 0 {
 				t.Fatal("block scrolling changed source or moved the page vertically")
 			}
 			saveTableScrollShot(t, h, "horizontal-code-math-"+name)
@@ -847,7 +847,7 @@ func TestHorizontalScrollCoreKeepsIndependentBlockState(t *testing.T) {
 	if !ok {
 		t.Fatal("long code caret has no geometry")
 	}
-	beforeScroll, beforeSource := e.scroll.Y, e.Source()
+	beforeScroll, beforeSource := e.scroll.Y(), e.Source()
 	if !e.setBlockHorizontal(codeLeaf, 120) {
 		t.Fatal("long code did not accept a horizontal offset")
 	}
@@ -873,19 +873,19 @@ func TestHorizontalScrollCoreKeepsIndependentBlockState(t *testing.T) {
 	if got := e.hitTest(cellCaret.X+0.1, cellCaret.Y+cellCaret.H/2); got != cellOffset {
 		t.Fatalf("table cell caret/hit round trip = %d, want %d", got, cellOffset)
 	}
-	if e.scroll.Y != beforeScroll || e.Source() != beforeSource {
-		t.Fatalf("horizontal movement changed source or vertical scroll: scroll=%v sourceChanged=%v", e.scroll.Y, e.Source() != beforeSource)
+	if e.scroll.Y() != beforeScroll || e.Source() != beforeSource {
+		t.Fatalf("horizontal movement changed source or vertical scroll: scroll=%v sourceChanged=%v", e.scroll.Y(), e.Source() != beforeSource)
 	}
-	e.scroll.MaxY, e.scroll.Y = 500, 30
+	e.scroll.ScrollTo(500, 30)
 	beforeX := codeLeaf.horizontal.Offset
 	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	e.scrollBlock(ui.InputEvent{Kind: ui.InputScroll, X: codeLeaf.x + 10, Y: codeLeaf.y + 10, DX: 20})
-	if e.scroll.Y != 30 || codeLeaf.horizontal.Offset == beforeX {
-		t.Fatalf("horizontal-only input changed vertical state or failed horizontally: y=%v x=%v", e.scroll.Y, codeLeaf.horizontal.Offset)
+	e.scrollBlock(ui.ScrollEvent{X: codeLeaf.x + 10, Y: codeLeaf.y + 10, DX: 20})
+	if e.scroll.Y() != 30 || codeLeaf.horizontal.Offset == beforeX {
+		t.Fatalf("horizontal-only input changed vertical state or failed horizontally: y=%v x=%v", e.scroll.Y(), codeLeaf.horizontal.Offset)
 	}
-	e.scrollBlock(ui.InputEvent{Kind: ui.InputScroll, X: codeLeaf.x + 10, Y: codeLeaf.y + 10, DX: 10, DY: 8})
-	if e.scroll.Y != 38 {
-		t.Fatalf("mixed-axis input swallowed vertical movement: y=%v, want 38", e.scroll.Y)
+	e.scrollBlock(ui.ScrollEvent{X: codeLeaf.x + 10, Y: codeLeaf.y + 10, DX: 10, DY: 8})
+	if e.scroll.Y() != 38 {
+		t.Fatalf("mixed-axis input swallowed vertical movement: y=%v, want 38", e.scroll.Y())
 	}
 
 	// Editing the existing table keeps its presentation offset, clamped to
@@ -930,14 +930,14 @@ func TestHorizontalScrollIndicatorTracksActualMovementOnly(t *testing.T) {
 	track, _ := horizontalBarRects(blockViewport(l), blockContentWidth(l), l.horizontal.Offset)
 
 	// Painting and hovering alone do not create a scroll indicator.
-	h.tt.Move(track.X+10, track.Y+1)
+	h.tt.MoveTo(ui.Point{X: track.X + 10, Y: track.Y + 1})
 	h.frame()
 	if l.horizontal.Shown {
 		t.Fatal("hover showed the horizontal bar")
 	}
 
 	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	if !e.scrollBlock(ui.InputEvent{Kind: ui.InputScroll, X: l.x + 10, Y: l.y + 10, DX: 40}) {
+	if !e.scrollBlock(ui.ScrollEvent{X: l.x + 10, Y: l.y + 10, DX: 40}) {
 		t.Fatal("horizontal wheel was not routed to the overflowing block")
 	}
 	h.frame()
@@ -958,7 +958,7 @@ func TestHorizontalScrollIndicatorTracksActualMovementOnly(t *testing.T) {
 		t.Fatal("actual movement to the edge did not show the bar")
 	}
 	beforeEdge := l.horizontal.Offset
-	e.scrollBlock(ui.InputEvent{Kind: ui.InputScroll, X: l.x + 10, Y: l.y + 10, DX: 100})
+	e.scrollBlock(ui.ScrollEvent{X: l.x + 10, Y: l.y + 10, DX: 100})
 	if l.horizontal.Offset != beforeEdge {
 		t.Fatalf("edge scroll changed offset from %v to %v", beforeEdge, l.horizontal.Offset)
 	}
@@ -971,7 +971,7 @@ func TestHorizontalScrollIndicatorTracksActualMovementOnly(t *testing.T) {
 	if l.horizontal.Shown {
 		t.Fatal("edge interaction kept an expired bar visible")
 	}
-	e.scrollBlock(ui.InputEvent{Kind: ui.InputScroll, X: l.x + 10, Y: l.y + 10, DX: 100})
+	e.scrollBlock(ui.ScrollEvent{X: l.x + 10, Y: l.y + 10, DX: 100})
 	h.frame()
 	if l.horizontal.Shown {
 		t.Fatal("ineffective scrolling at the edge revived an expired bar")

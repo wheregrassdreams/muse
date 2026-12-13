@@ -176,9 +176,7 @@ func blockCaretGlyph(d display, at int, fg style.Color) (ui.Span, bool) {
 				}
 				sp := pc.span
 				sp.Text = string(r)
-				sp.Color = fg
-				sp.Background = style.Color{}
-				sp.Radius, sp.PaddingX, sp.PaddingY = 0, 0, 0
+				sp = spanWith(sp, style.TextColor(fg), style.Background(style.Transparent), style.Radius(0), style.Padding(0))
 				return sp, true
 			}
 			off -= n

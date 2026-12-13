@@ -57,7 +57,7 @@ func TestProductionEditorContentTranslatesVimInputThroughSession(t *testing.T) {
 	tester.Type("l")
 	tester.Type("i")
 	tester.Type("X")
-	tester.KeyDown(ui.KeyEscape)
+	tester.KeyPress(0, ui.KeyEscape)
 	tester.Frame()
 	if got, want := value.Session.Source(), "aXbc"; got != want {
 		t.Fatalf("source after Vim input = %q, want %q", got, want)
@@ -209,7 +209,7 @@ func TestProductionHeadingRailOwnsHoverScrollAndJump(t *testing.T) {
 	x := rail.Rect.X + rail.Rect.W/2
 	y := rail.Rect.Y + ys[point]
 	caretBefore := value.Caret()
-	tester.Move(x, y)
+	tester.MoveTo(ui.Point{X: x, Y: y})
 	tester.Frame()
 	if got := content.rail.Snapshot().Hover; got != point {
 		t.Fatalf("hovered heading index = %d, want %d", got, point)
@@ -221,7 +221,7 @@ func TestProductionHeadingRailOwnsHoverScrollAndJump(t *testing.T) {
 	if value.Caret() != caretBefore {
 		t.Fatal("hovering the rail changed the editor caret")
 	}
-	tester.ClickAt(x, y)
+	tester.ClickAt(ui.Point{X: x, Y: y})
 	for i := 0; i < 3; i++ {
 		tester.Frame()
 	}
@@ -671,7 +671,7 @@ func TestTaskToggleByClick(t *testing.T) {
 	l := h.e.leaves[0]
 	x := h.e.colX + h.e.lk.size*itemIndent - h.e.lk.size*0.9
 	y := l.y + h.e.lk.size*0.8
-	h.tt.ClickAt(x, y+0)
+	h.tt.ClickAt(ui.Point{X: x, Y: y + 0})
 	h.frame()
 	h.want("- [x] todo")
 }

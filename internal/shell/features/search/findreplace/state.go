@@ -25,8 +25,20 @@ type Action struct {
 	Index int
 }
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
+// matchRow is one row of the match list. It carries the query it was found
+// with so that a new query remakes the row and the snippet it highlights.
+type matchRow struct {
+	match editfind.Match
+	query string
+}
+
+// matchKey keeps a row across syncs while it is the same occurrence of the
+// same query; a new query gives the row a new key, and so a new highlight.
+type matchKey struct {
+	start int
+	query string
+}
+
 // state belongs to the panel and is scoped to the active document view.
 type state struct {
 	query          string
@@ -37,8 +49,14 @@ type state struct {
 	matchBodyStart int
 	valid          bool
 	selected       int
-	list           ui.ListState
-	scroll         ui.ScrollState
+	// The signals the retained view follows. The fields above stay the one
+	// source the host reads through Snapshot; these mirror them for the
+	// elements, as the view is made once.
+	querySig       *ui.Signal[string]
+	replacementSig *ui.Signal[string]
+	matchesSig     *ui.Signal[[]matchRow]
+	selectedSig    *ui.Signal[int]
+	scroll         *ui.ScrollState
 	indicator      scrollbar.Indicator
 }
 
@@ -52,19 +70,54 @@ type QuerySnapshot struct {
 }
 
 // Handle is the only stateful capability exposed to the composition root.
-// The panel's concrete state and toolkit list/scroll state stay private.
+// The panel's concrete state, its signals and its scroll state stay private.
 type Handle struct{ state *state }
 
-func NewHandle() *Handle { return &Handle{state: &state{selected: -1}} }
+func NewHandle() *Handle { return &Handle{state: newState()} }
+
+func newState() *state {
+	return &state{
+		selected:       -1,
+		querySig:       ui.NewSignal(""),
+		replacementSig: ui.NewSignal(""),
+		matchesSig:     ui.NewSignalFunc[[]matchRow](nil, nil),
+		selectedSig:    ui.NewSignal(-1),
+		scroll:         ui.NewScrollState(),
+	}
+}
 
 func (h *Handle) ensureState() *state {
 	if h == nil {
 		return nil
 	}
 	if h.state == nil {
-		h.state = &state{selected: -1}
+		h.state = newState()
 	}
+	h.state.ensure()
 	return h.state
+}
+
+// ensure makes a zero state usable, as newState makes one. A Handle always
+// goes through newState; this covers a state built as a literal.
+func (s *state) ensure() {
+	if s == nil {
+		return
+	}
+	if s.querySig == nil {
+		s.querySig = ui.NewSignal("")
+	}
+	if s.replacementSig == nil {
+		s.replacementSig = ui.NewSignal("")
+	}
+	if s.matchesSig == nil {
+		s.matchesSig = ui.NewSignalFunc[[]matchRow](nil, nil)
+	}
+	if s.selectedSig == nil {
+		s.selectedSig = ui.NewSignal(s.selected)
+	}
+	if s.scroll == nil {
+		s.scroll = ui.NewScrollState()
+	}
 }
 
 func (h *Handle) Snapshot() QuerySnapshot {
@@ -118,11 +171,11 @@ func (s *state) sync(source string, bodyStart int) bool {
 	if s.selected >= len(s.matches) {
 		s.selected = -1
 	}
-	// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-	s.list = ui.ListState{}
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	s.scroll = ui.ScrollState{}
-	s.indicator = scrollbar.Indicator{}
+	s.publishMatches()
+	s.publishSelection()
+	// A rebuilt projection is a new list: it starts at its first match, as
+	// the toolkit's list and scroll state did before 1.0.
+	s.resetScroll()
 	return true
 }
 
@@ -131,13 +184,13 @@ func (s *state) setQuery(query string) {
 		return
 	}
 	s.query = query
+	if s.querySig != nil {
+		s.querySig.Set(query)
+	}
 	s.selected = -1
+	s.publishSelection()
 	s.valid = false
-	// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-	s.list = ui.ListState{}
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	s.scroll = ui.ScrollState{}
-	s.indicator = scrollbar.Indicator{}
+	s.resetScroll()
 }
 
 // Invalidate forces the next Sync to refresh match ranges and editor
@@ -152,8 +205,12 @@ func (s *state) invalidate() {
 }
 
 func (s *state) setReplacement(text string) {
-	if s != nil {
-		s.replacement = text
+	if s == nil {
+		return
+	}
+	s.replacement = text
+	if s.replacementSig != nil {
+		s.replacementSig.Set(text)
 	}
 }
 
@@ -162,6 +219,39 @@ func (s *state) selectMatch(index int) {
 		return
 	}
 	s.selected = index
+	s.publishSelection()
+}
+
+// publishMatches mirrors the cached projection into the signal the list
+// follows. Rows carry the query, so a new query remakes their snippets.
+func (s *state) publishMatches() {
+	if s == nil || s.matchesSig == nil {
+		return
+	}
+	rows := make([]matchRow, len(s.matches))
+	for i, match := range s.matches {
+		rows[i] = matchRow{match: match, query: s.query}
+	}
+	s.matchesSig.Set(rows)
+}
+
+func (s *state) publishSelection() {
+	if s == nil || s.selectedSig == nil {
+		return
+	}
+	s.selectedSig.Set(s.selected)
+}
+
+// resetScroll puts the match list back at its top and forgets the bar's
+// decay window, as a freshly made list and scroll state did before 1.0.
+func (s *state) resetScroll() {
+	if s == nil {
+		return
+	}
+	s.indicator = scrollbar.Indicator{}
+	if s.scroll != nil {
+		s.scroll.ScrollTo(0, 0)
+	}
 }
 
 func (s *state) apply(action Action) {

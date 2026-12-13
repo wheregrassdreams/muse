@@ -132,7 +132,7 @@ func TestDiagramPreviewExportsNeutralSnapshotWithoutEditingDocument(t *testing.T
 	}
 	h.e.SetOptions(opts)
 	box, _ := h.e.diagramBox(l, l.view, 0, 0)
-	h.tt.RightClickAt(box.X+box.W/2, box.Y+box.H/2)
+	h.tt.RightClickAt(ui.Point{X: box.X + box.W/2, Y: box.Y + box.H/2})
 	h.frame()
 	menu := h.tt.Menu()
 	found := false
@@ -186,10 +186,10 @@ func TestDiagramPreviewIsAVisibleBlockAction(t *testing.T) {
 	if !rectNear(action, ui.Rect{X: mode.X - blockactions.Gap - actionbutton.DefaultSize, Y: mode.Y, W: actionbutton.DefaultSize, H: actionbutton.DefaultSize}) {
 		t.Fatalf("preview action = %+v, want the slot left of the mode chip %+v", action, mode)
 	}
-	if action.Y != h.e.elemRect.Y-h.e.scroll.Y+l.y+blockactions.DefaultPadding {
+	if action.Y != h.e.elemRect.Y-h.e.scroll.Y()+l.y+blockactions.DefaultPadding {
 		t.Fatalf("the row's top = %v, want the block's inset 8", action.Y)
 	}
-	info, ok := h.tt.Access(i18n.EditorDiagramPreviewAction())
+	info, ok := accessNamed(h.tt, i18n.EditorDiagramPreviewAction())
 	if !ok {
 		t.Fatal("the preview mark has no accessible name")
 	}
@@ -199,7 +199,7 @@ func TestDiagramPreviewIsAVisibleBlockAction(t *testing.T) {
 	if info.Description != i18n.EditorDiagramPreviewAction() {
 		t.Fatalf("preview tooltip = %q, want its name", info.Description)
 	}
-	h.tt.ClickAt(action.X+action.W/2, action.Y+action.H/2)
+	h.tt.ClickAt(ui.Point{X: action.X + action.W/2, Y: action.Y + action.H/2})
 	h.frame()
 	if want := strings.TrimSuffix(strings.TrimPrefix(wideDiagram, "```mermaid\n"), "\n```"); gotSource != want {
 		t.Fatalf("preview source = %q, want %q", gotSource, want)
@@ -215,7 +215,7 @@ func TestDiagramPreviewIsAVisibleBlockAction(t *testing.T) {
 	h2.e.SetOptions(opts2)
 	h2.frame()
 	h2.frame()
-	h2.tt.ClickAt(action.X+action.W/2, action.Y-4)
+	h2.tt.ClickAt(ui.Point{X: action.X + action.W/2, Y: action.Y - 4})
 	h2.frame()
 	if got2 != "" {
 		t.Fatalf("a press above the mark opened the preview: %q", got2)
@@ -233,13 +233,13 @@ func TestDiagramScrollsSideways(t *testing.T) {
 		t.Fatalf("diagram starts scrolled: %v", v.diagX)
 	}
 	// A sideways swipe over the diagram scrolls it, not the document.
-	h.tt.Scroll(box.X+30, box.Y+30, 120, 0)
+	h.tt.Scroll(ui.Point{X: box.X + 30, Y: box.Y + 30}, 120, 0)
 	h.frame()
 	if v.diagX <= 0 {
 		t.Fatalf("swipe did not scroll the diagram: %v", v.diagX)
 	}
 	// It stops at the content's end.
-	h.tt.Scroll(box.X+30, box.Y+30, contentW*2, 0)
+	h.tt.Scroll(ui.Point{X: box.X + 30, Y: box.Y + 30}, contentW*2, 0)
 	h.frame()
 	if v.diagX != contentW-box.W {
 		t.Fatalf("diagram scrolled to %v, want %v", v.diagX, contentW-box.W)
@@ -248,7 +248,7 @@ func TestDiagramScrollsSideways(t *testing.T) {
 	// event carries the modifiers the platform reports, which a Tester's
 	// Wheel does not, so the event goes to the editor as it would come.
 	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	h.e.scrollDiagram(ui.InputEvent{Kind: ui.InputScroll, X: box.X + 30, Y: box.Y + 30, DY: -60, Mods: ui.Shift})
+	h.e.scrollDiagram(ui.ScrollEvent{X: box.X + 30, Y: box.Y + 30, DY: -60, Mods: ui.Shift})
 	h.frame()
 	if v.diagX >= contentW-box.W {
 		t.Fatalf("Shift+wheel did not scroll the diagram back: %v", v.diagX)
@@ -258,22 +258,22 @@ func TestDiagramScrollsSideways(t *testing.T) {
 func TestDiagramScrollBarDrags(t *testing.T) {
 	h, l := diagramHarness(t)
 	box0, _ := h.e.diagramBox(l, l.view, 0, 0)
-	h.tt.Scroll(box0.X+30, box0.Y+30, 30, 0)
+	h.tt.Scroll(ui.Point{X: box0.X + 30, Y: box0.Y + 30}, 30, 0)
 	h.frame()
 	v := l.view
 	box, contentW := h.e.diagramBox(l, v, 0, 0)
 	track, thumb := diagramBarRects(box, contentW, v.diagX)
-	if !track.Contains(thumb.X+thumb.W/2, thumb.Y+1) {
+	if !track.Contains(ui.Point{X: thumb.X + thumb.W/2, Y: thumb.Y + 1}) {
 		t.Fatal("the thumb is not on its track")
 	}
-	h.tt.Press(thumb.X+thumb.W/2, thumb.Y+1)
+	h.tt.Press(ui.Point{X: thumb.X + thumb.W/2, Y: thumb.Y + 1}, 0)
 	h.frame()
 	if h.e.diagDrag == nil {
 		t.Fatal("pressing the bar did not start a drag")
 	}
-	h.tt.Move(track.X+track.W-1, track.Y+1)
+	h.tt.MoveTo(ui.Point{X: track.X + track.W - 1, Y: track.Y + 1})
 	h.frame()
-	h.tt.Release(track.X+track.W-1, track.Y+1)
+	h.tt.Release(ui.Point{X: track.X + track.W - 1, Y: track.Y + 1})
 	h.frame()
 	if v.diagX != contentW-box.W {
 		t.Fatalf("dragging the thumb to the end left the diagram at %v, want %v", v.diagX, contentW-box.W)
@@ -313,11 +313,11 @@ func TestDiagramPans(t *testing.T) {
 	caret := h.e.Caret()
 	x, y := box.X+box.W/2, box.Y+box.H/2
 
-	h.tt.Move(x, y)
+	h.tt.MoveTo(ui.Point{X: x, Y: y})
 	if h.e.cursor != s.CursorGrab {
 		t.Fatalf("the pointer over a diagram is %v, want the grab shape", h.e.cursor)
 	}
-	h.tt.Press(x, y)
+	h.tt.Press(ui.Point{X: x, Y: y}, 0)
 	h.frame()
 	if h.e.diagPan == nil {
 		t.Fatal("pressing the diagram did not start a pan")
@@ -325,24 +325,24 @@ func TestDiagramPans(t *testing.T) {
 	if h.e.Caret() != caret {
 		t.Fatal("pressing the diagram moved the caret into its source")
 	}
-	h.tt.Move(x-120, y)
+	h.tt.MoveTo(ui.Point{X: x - 120, Y: y})
 	h.frame()
 	if v.diagX <= 0 {
 		t.Fatalf("dragging left did not pan the diagram: %v", v.diagX)
 	}
 	// Dragging past the start clamps at the first column.
-	h.tt.Move(x+400, y)
+	h.tt.MoveTo(ui.Point{X: x + 400, Y: y})
 	h.frame()
 	if v.diagX != 0 {
 		t.Fatalf("dragging right left the diagram at %v, want its start", v.diagX)
 	}
 	// A little more than the whole content travels puts the end in view.
-	h.tt.Move(x-2*contentW, y)
+	h.tt.MoveTo(ui.Point{X: x - 2*contentW, Y: y})
 	h.frame()
 	if v.diagX != contentW-box.W {
 		t.Fatalf("dragging left left the diagram at %v, want its end %v", v.diagX, contentW-box.W)
 	}
-	h.tt.Release(x-2*contentW, y)
+	h.tt.Release(ui.Point{X: x - 2*contentW, Y: y})
 	h.frame()
 	if h.e.diagPan != nil {
 		t.Fatal("letting go did not end the pan")
@@ -366,11 +366,11 @@ func TestDiagramToggleSource(t *testing.T) {
 	if source.H != actionbutton.DefaultSize {
 		t.Fatalf("mode chip height = %v, want the row's %v", source.H, actionbutton.DefaultSize)
 	}
-	info, ok := h.tt.Access(sourceName)
+	info, ok := accessNamed(h.tt, sourceName)
 	if !ok || !info.Focusable {
 		t.Fatalf("the mode chip is not a named Tab stop: %+v", info)
 	}
-	h.tt.ClickAt(source.X+source.W/2, source.Y+source.H/2)
+	h.tt.ClickAt(ui.Point{X: source.X + source.W/2, Y: source.Y + source.H/2})
 	h.frame()
 	if h.e.Caret() != caret {
 		t.Fatalf("the chip moved the caret from %d to %d", caret, h.e.Caret())
@@ -387,11 +387,11 @@ func TestDiagramToggleSource(t *testing.T) {
 	if !ok {
 		t.Fatalf("the chart chip is missing; labels=%v", h.tt.Texts())
 	}
-	state, ok := h.tt.Access(chartName)
+	state, ok := accessNamed(h.tt, chartName)
 	if !ok || !state.Checked {
 		t.Fatalf("the chart chip does not show the selected state: %+v", state)
 	}
-	h.tt.ClickAt(chart.X+chart.W/2, chart.Y+chart.H/2)
+	h.tt.ClickAt(ui.Point{X: chart.X + chart.W/2, Y: chart.Y + chart.H/2})
 	for i := 0; i < 2; i++ {
 		h.frame()
 	}
@@ -420,7 +420,7 @@ func TestDiagramKeepsItsScroll(t *testing.T) {
 	h, l := diagramHarness(t)
 	v := l.view
 	box, _ := h.e.diagramBox(l, v, 0, 0)
-	h.tt.Scroll(box.X+30, box.Y+30, 90, 0)
+	h.tt.Scroll(ui.Point{X: box.X + 30, Y: box.Y + 30}, 90, 0)
 	h.frame()
 	at := v.diagX
 	if at <= 0 {
@@ -443,17 +443,17 @@ func TestDiagramKeepsItsScroll(t *testing.T) {
 func TestDiagramScrollbarExpiresWhileHovered(t *testing.T) {
 	h, l := diagramHarness(t)
 	box, _ := h.e.diagramBox(l, l.view, 0, 0)
-	h.tt.Move(box.X+10, box.Y+box.H+4)
+	h.tt.MoveTo(ui.Point{X: box.X + 10, Y: box.Y + box.H + 4})
 	h.frame()
 	if l.view.diagBarShown {
 		t.Fatal("hover revealed scrollbar")
 	}
-	h.tt.Scroll(box.X+30, box.Y+30, 30, 0)
+	h.tt.Scroll(ui.Point{X: box.X + 30, Y: box.Y + 30}, 30, 0)
 	h.frame()
 	if !l.view.diagBarShown {
 		t.Fatal("scroll did not reveal scrollbar")
 	}
-	h.tt.Move(box.X+10, box.Y+box.H+4)
+	h.tt.MoveTo(ui.Point{X: box.X + 10, Y: box.Y + box.H + 4})
 	h.tt.Advance(scrollbar.VisibleFor + time.Second)
 	h.frame()
 	if l.view.diagBarShown {
@@ -539,7 +539,7 @@ func TestAnAnimatedGIFBlockIsAPictureBlock(t *testing.T) {
 	// there is still a press on the block: it selects, and the image preview
 	// stays the action row's job.
 	hit.obj.bmp, hit.obj.mediaImage.Bitmap = nil, nil
-	h.tt.ClickAt(h.e.elemRect.X+hit.box.X+hit.box.W/2, h.e.elemRect.Y+hit.box.Y+hit.box.H/2)
+	h.tt.ClickAt(ui.Point{X: h.e.elemRect.X + hit.box.X + hit.box.W/2, Y: h.e.elemRect.Y + hit.box.Y + hit.box.H/2})
 	h.frame()
 	if previewed != "" {
 		t.Fatalf("a press on the GIF block opened the image preview %q instead of selecting it", previewed)
@@ -565,7 +565,7 @@ func TestAnAnimatedGIFBlockIsAPictureBlock(t *testing.T) {
 
 	png, pngAt := pictureBlockHarness(t, 160, 80, VimWalkLines)
 	pngHit := png.e.imageHits[0]
-	png.tt.ClickAt(png.e.elemRect.X+pngHit.box.X+pngHit.box.W/2, png.e.elemRect.Y+pngHit.box.Y+pngHit.box.H/2)
+	png.tt.ClickAt(ui.Point{X: png.e.elemRect.X + pngHit.box.X + pngHit.box.W/2, Y: png.e.elemRect.Y + pngHit.box.Y + pngHit.box.H/2})
 	png.frame()
 	pngSlot, ok := png.e.pictureSlotBox(png.e.leafAt(pngAt))
 	if !ok {
@@ -651,7 +651,7 @@ func TestInlineImageRightClickMenuOffersCopyAndPreview(t *testing.T) {
 		t.Fatal("inline image has no hit box")
 	}
 	box := h.e.imageHits[0].box
-	h.tt.RightClickAt(box.X+box.W/2, box.Y+box.H/2)
+	h.tt.RightClickAt(ui.Point{X: box.X + box.W/2, Y: box.Y + box.H/2})
 	h.frame()
 	menu := h.tt.Menu()
 	wantCopy, wantPreview := false, false
@@ -788,7 +788,7 @@ func TestImageHoverDragCancelCommitAndUndo(t *testing.T) {
 	}
 	base := append([]byte(nil), h.tt.Image().Pix...)
 	hit := h.e.imageHits[0]
-	h.tt.Move(hit.box.X+hit.box.W/2, hit.box.Y+hit.box.H/2)
+	h.tt.MoveTo(ui.Point{X: hit.box.X + hit.box.W/2, Y: hit.box.Y + hit.box.H/2})
 	h.frame()
 	if bytes.Equal(base, h.tt.Image().Pix) {
 		t.Fatal("hover did not draw image preview/source controls")
@@ -812,7 +812,7 @@ func TestImageHoverDragCancelCommitAndUndo(t *testing.T) {
 	startWidth := hit.obj.w
 	h.e.input(ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, X: x, Y: y})
 	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	h.e.input(ui.InputEvent{Kind: ui.InputPointerMove, Button: 0, X: x + 40, Y: y + 20})
+	h.e.input(ui.InputEvent{Kind: inputPointerMove, Button: 0, X: x + 40, Y: y + 20})
 	h.frame()
 	if h.e.Source() != src {
 		t.Fatalf("source changed before pointer release: %q", h.e.Source())
@@ -829,7 +829,7 @@ func TestImageHoverDragCancelCommitAndUndo(t *testing.T) {
 	grip = media.GripRect(hit.box, h.e.lk.size)
 	x, y = grip.X+grip.W/2, grip.Y+grip.H/2
 	h.e.input(ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, X: x, Y: y})
-	h.e.input(ui.InputEvent{Kind: ui.InputPointerMove, Button: 0, X: x + 40, Y: y + 20})
+	h.e.input(ui.InputEvent{Kind: inputPointerMove, Button: 0, X: x + 40, Y: y + 20})
 	h.frame()
 	wantWidth := h.e.imageDrag.gesture.PreviewWidth()
 	h.e.input(ui.InputEvent{Kind: ui.InputPointerUp, Button: 0, X: x + 40, Y: y + 20})
@@ -980,7 +980,7 @@ func TestStandaloneImageAlignmentSurvivesSourceReveal(t *testing.T) {
 			if !ok || collapsed != before {
 				t.Fatalf("source collapse moved image horizontally: before %.1f after %.1f (ok=%v)", before, collapsed, ok)
 			}
-			h.tt.Move(hit.box.X+hit.box.W/2, hit.box.Y+hit.box.H/2)
+			h.tt.MoveTo(ui.Point{X: hit.box.X + hit.box.W/2, Y: hit.box.Y + hit.box.H/2})
 			h.frame()
 			h.shot("standalone-image-controls-" + strings.ReplaceAll(tc.name, " ", "-"))
 		})
@@ -1074,15 +1074,15 @@ func TestVirtualLayoutForMediumImageNoteLoadsImagesOnDemand(t *testing.T) {
 		t.Fatal("first visible image did not create its asset view")
 	}
 	last := imageLeaves[len(imageLeaves)-1]
-	if last.y <= e.scroll.Y+e.viewH {
-		t.Fatalf("last image at y=%v is not below viewport bottom %v", last.y, e.scroll.Y+e.viewH)
+	if last.y <= e.scroll.Y()+e.viewH {
+		t.Fatalf("last image at y=%v is not below viewport bottom %v", last.y, e.scroll.Y()+e.viewH)
 	}
 	if last.view != nil && last.view.hasImageAsset() {
 		t.Fatal("first frame created an asset view for the offscreen last image")
 	}
 
 	lastStart, lastY := last.start, last.y
-	e.scroll.Y = max(e.docH-e.viewH, 0)
+	e.scroll.ScrollTo(e.scroll.X(), max(e.docH-e.viewH, 0))
 	e.layoutIfNeeded()
 	var scrolledLast *leaf
 	for _, l := range e.leaves {
@@ -1093,7 +1093,7 @@ func TestVirtualLayoutForMediumImageNoteLoadsImagesOnDemand(t *testing.T) {
 	}
 	if scrolledLast == nil || scrolledLast.view == nil || !scrolledLast.view.hasImageAsset() {
 		t.Fatalf("scrolling to last image at y=%v (offset %d) did not create its asset view; scroll=%v docH=%v viewport=%v band=[%v,%v] target=%+v",
-			lastY, lastStart, e.scroll.Y, e.docH, e.viewH, e.viewTop, e.viewBottom, scrolledLast)
+			lastY, lastStart, e.scroll.Y(), e.docH, e.viewH, e.viewTop, e.viewBottom, scrolledLast)
 	}
 }
 
@@ -1117,7 +1117,7 @@ func TestVirtualLayoutDropsOffscreenImageViews(t *testing.T) {
 	}
 
 	e.setSessionSelection(len(e.Source()), len(e.Source()))
-	e.scroll.Y = max(e.docH-e.viewH, 0)
+	e.scroll.ScrollTo(e.scroll.X(), max(e.docH-e.viewH, 0))
 	tester.Frame()
 	if first.view != nil && first.view.hasImageAsset() {
 		t.Fatal("offscreen image leaf retained its decoded asset view")
@@ -1135,9 +1135,9 @@ func TestVirtualLayoutDoesNotRetainPrefetchedImageViews(t *testing.T) {
 	}
 
 	e.setSessionSelection(len(e.Source()), len(e.Source()))
-	e.scroll.Y = max(e.docH-e.viewH, 0) / 2
+	e.scroll.ScrollTo(e.scroll.X(), max(e.docH-e.viewH, 0)/2)
 	tester.Frame()
-	viewportTop, viewportBottom := e.scroll.Y, e.scroll.Y+e.viewH
+	viewportTop, viewportBottom := e.scroll.Y(), e.scroll.Y()+e.viewH
 	for i, l := range e.leaves {
 		if l.view == nil || !l.view.hasImageAsset() {
 			continue
@@ -1483,9 +1483,9 @@ func TestInlineMathPreview(t *testing.T) {
 	if !ok || tex != "x^2" {
 		t.Fatalf("active formula = %q, %v", tex, ok)
 	}
-	docH, caret, scroll := h.e.docH, h.e.Caret(), h.e.scroll.Y
+	docH, caret, scroll := h.e.docH, h.e.Caret(), h.e.scroll.Y()
 	h.shot("inline-math-preview")
-	if h.e.docH != docH || h.e.Caret() != caret || h.e.scroll.Y != scroll {
+	if h.e.docH != docH || h.e.Caret() != caret || h.e.scroll.Y() != scroll {
 		t.Fatal("preview changed editor geometry or caret")
 	}
 	h.typ("+1")
@@ -1531,13 +1531,13 @@ func TestInlineMathPreviewStaysVisibleWhenCaretScrollsPastFormulaStart(t *testin
 	if !startOK || !caretOK {
 		t.Fatalf("missing formula/caret geometry: start=%v caret=%v", startOK, caretOK)
 	}
-	startRect.Y += viewport.Y - h.e.scroll.Y
-	caretRect.Y += viewport.Y - h.e.scroll.Y
+	startRect.Y += viewport.Y - h.e.scroll.Y()
+	caretRect.Y += viewport.Y - h.e.scroll.Y()
 	if startRect.Y+startRect.H > viewport.Y {
-		t.Fatalf("fixture did not scroll the formula start out of view: start=%+v viewport=%+v scroll=%v", startRect, viewport, h.e.scroll.Y)
+		t.Fatalf("fixture did not scroll the formula start out of view: start=%+v viewport=%+v scroll=%v", startRect, viewport, h.e.scroll.Y())
 	}
 	if caretRect.Y+caretRect.H <= viewport.Y || caretRect.Y >= viewport.Y+viewport.H {
-		t.Fatalf("caret is not visible in the viewport: caret=%+v viewport=%+v scroll=%v", caretRect, viewport, h.e.scroll.Y)
+		t.Fatalf("caret is not visible in the viewport: caret=%+v viewport=%+v scroll=%v", caretRect, viewport, h.e.scroll.Y())
 	}
 	frame, ok := h.e.InlineMathPreview()
 	if !ok || frame.Anchor != (media.Viewport{X: caretRect.X, Y: caretRect.Y, W: caretRect.W, H: caretRect.H}) {
@@ -1583,7 +1583,7 @@ func requireMathCodeStyle(t *testing.T, h *harness, start, end int) {
 		if z <= start || a >= end {
 			continue
 		}
-		if p.kind != pText || p.span.Font != h.e.lk.mono || p.span.Background.A != 0 {
+		if p.kind != pText || testSpanString != h.e.lk.mono || testSpanColor.A != 0 {
 			t.Fatalf("math source %d..%d lost code style: %+v", a, z, p)
 		}
 		if a != covered {
@@ -1592,16 +1592,16 @@ func requireMathCodeStyle(t *testing.T, h *harness, start, end int) {
 		if got, want := p.text, h.e.Source()[a:z]; got != want {
 			t.Fatalf("math source piece changed source bytes at %d..%d: got %q want %q", a, z, got, want)
 		}
-		if p.span.Color != h.e.lk.codeText {
+		if testSpanColor != h.e.lk.codeText {
 			matched := false
 			for kind := editor.TokenKeyword; kind <= editor.TokenInvalid; kind++ {
-				if p.span.Color == h.e.lk.code.TokenColor(kind) {
+				if testSpanColor == h.e.lk.code.TokenColor(kind) {
 					matched = true
 					break
 				}
 			}
 			if !matched {
-				t.Fatalf("math source has an unrecognized syntax color at %d..%d: %+v", a, z, p.span.Color)
+				t.Fatalf("math source has an unrecognized syntax color at %d..%d: %+v", a, z, testSpanColor)
 			}
 		}
 		if displayStart < 0 {
@@ -1708,7 +1708,7 @@ func TestInlineMathSessionLeavingCollapses(t *testing.T) {
 				h.key(0, ui.KeyDown)
 			case "mouse":
 				next := h.e.leaves[len(h.e.leaves)-1]
-				h.tt.ClickAt(next.x+2, next.y+next.h/2-h.e.scroll.Y)
+				h.tt.ClickAt(ui.Point{X: next.x + 2, Y: next.y + next.h/2 - h.e.scroll.Y()})
 				h.frame()
 			}
 			if h.e.Caret() >= 7 && h.e.Caret() <= 12 {
@@ -1760,7 +1760,7 @@ func TestInlineMathSessionSelectionLeaving(t *testing.T) {
 				if !ok {
 					t.Fatal("no caret rect")
 				}
-				h.tt.ClickAt(r.X, r.Y+r.H/2-h.e.scroll.Y)
+				h.tt.ClickAt(ui.Point{X: r.X, Y: r.Y + r.H/2 - h.e.scroll.Y()})
 				h.frame()
 			}
 			if h.e.Session.Selection().Anchor != h.e.Caret() {
@@ -1774,14 +1774,14 @@ func TestInlineMathSessionSelectionLeaving(t *testing.T) {
 }
 
 func TestInlineMathSessionFocusLoss(t *testing.T) {
-	// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
-	var other ui.Handle
+	// TODO(mygo 1.0): ui.Element is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
+	var other ui.Element
 	h := &harness{t: t, e: New("before $x^2$ after", Options{FontSize: 16})}
 	h.tt = ui.NewTester(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			h.e.View().Style(s.Grow(1))
 			// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-			ui.Box().Style(s.Height(40)).Focusable().Bind(&other)
+			ui.Box().Style(s.Height(40)).Focusable().Ref(&other)
 		})
 	}, 1000, 700)
 	h.frame()
@@ -1902,7 +1902,7 @@ func TestMissingImageFallbackIsFullWidthAndClickable(t *testing.T) {
 		t.Fatalf("fallback click opened %q, want %q", previewed, inline.obj.imagePath)
 	}
 	if dir := os.Getenv("MDEDIT_SHOTS"); dir != "" {
-		h.tt.Move(0, 0)
+		h.tt.MoveTo(ui.Point{X: 0, Y: 0})
 		h.frame()
 		h.shot("missing-images-editor")
 	}
@@ -2030,8 +2030,8 @@ func TestVimVirtualImageRowsTrackRenderedHeightWithoutChangingSourcePosition(t *
 	if last.Y < box.Y+box.H-lineHeight-1 {
 		t.Fatalf("last virtual caret row is not near the image bottom: box=%+v caret=%+v", box, last)
 	}
-	if h.e.scroll.Y <= 0 {
-		t.Fatalf("moving through the tall image did not scroll the viewport with its virtual caret: scrollY=%v last=%+v", h.e.scroll.Y, last)
+	if h.e.scroll.Y() <= 0 {
+		t.Fatalf("moving through the tall image did not scroll the viewport with its virtual caret: scrollY=%v last=%+v", h.e.scroll.Y(), last)
 	}
 	sendVim(h, "j")
 	state, active = h.e.vimImageRowState()

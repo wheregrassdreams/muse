@@ -257,7 +257,7 @@ func (b *builder) dropPiece() {
 	// link's rose, so its glyphs measure the same, and its underline says
 	// what it will be.
 	sp := b.span(istyle{link: true})
-	sp.Color = b.e.lk.link.Alpha(.55)
+	sp = spanWith(sp, style.TextColor(b.e.lk.link.Alpha(.55)))
 	b.add(piece{kind: pDeco, s0: b.drop.at, s1: b.drop.at, text: b.drop.text, span: sp})
 }
 
@@ -294,7 +294,7 @@ func (b *builder) add(p piece) {
 func (b *builder) addCompose(sp ui.Span) {
 	b.composed = true
 	sp.Text = ""
-	sp.Underline = true
+	sp = spanWith(sp, style.Underline(true))
 	sp.ObjectWidth, sp.ObjectHeight, sp.ObjectDescent = 0, 0, 0
 	at := b.composeAt - b.base
 	p := piece{kind: pDeco, s0: at, s1: at, text: b.compose, span: sp}
@@ -885,7 +885,7 @@ func (b *builder) link(ins []syntax.IncrementalInline, i int, st istyle) {
 			mark.w = ExternalMarkGap(b.fontSize)
 		}
 		sp := b.span(inner)
-		sp.Underline, sp.DottedUnderline = false, false
+		sp = spanWith(sp, style.Underline(false), style.DottedUnderline(false))
 		b.deco(in.End, "", sp, mark)
 	}
 	b.pos = in.End
@@ -1096,10 +1096,9 @@ func (b *builder) footnoteRef(in *syntax.IncrementalInline, st istyle) {
 		b.marker(in.Start, in.End, st)
 		return
 	}
-	sp := ui.Span{Text: in.Text, Style: style.Of(style.FontSize(b.fontSize*0.78), style.TextColor(b.e.lk.accent))}
-	font := ui.Font{Family: b.e.lk.font, Size: sp.Size}
-	// TODO(mygo 1.0): ui.ShapeRichTextWith takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
-	w, _ := ui.ShapeRichTextWith([]ui.Span{sp}, font, ui.TextShape{}).Size()
+	size := b.fontSize * 0.78
+	sp := ui.Span{Text: in.Text, Style: style.Of(style.FontSize(size), style.TextColor(b.e.lk.accent))}
+	w := ui.ShapeRichTextWith([]ui.Span{sp}, style.Of(style.Font(b.e.lk.font), style.FontSize(size)), ui.TextShape{}).Width
 	sp.ObjectWidth = w
 	// Reserve horizontal room only. The raised label is painted separately
 	// so it cannot enlarge or shift the paragraph's line box.
