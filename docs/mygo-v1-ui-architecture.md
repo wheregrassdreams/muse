@@ -1143,3 +1143,86 @@ func RenderPage(model PageModel)
 - workbench：`PageSpec` + body 注入，不测 note/image 内容；
 - note/image：只测自己的 body；
 - e2e：note/image 都只有一个 header；body 从 header 下方开始。
+
+## 16. Main content area 的命名：Page / MainArea / Buffer
+
+### 16.1 候选比较
+
+| 名字 | 优点 | 问题 |
+| --- | --- | --- |
+| `Page` | 和 card/header/body/paper 视觉一致；note/image 共用 | 容易和“分页”混淆；overview 不是纸页 |
+| `Buffer` | 开发者熟悉 | 它是**数据**不是视图；`textengine.NewBuffer` 已存在；image/overview 不是 buffer |
+| `Main` | 直观 | 和 `main` 函数/包冲突；单独一个 `Main` 太泛 |
+| `MainArea` | 明确“主内容区域”；不暗示文本 | 稍长，但只用于布局区域 |
+| `Canvas` | 形象 | 和 workbench canvas、editor paint canvas 冲突 |
+| `Content` | 通用 | 和 editor Content 类型、页面 content 语义冲突 |
+| `Surface` | UI 术语 | 和 `ui.Element`/Surface 冲突 |
+
+### 16.2 结论
+
+**两个概念分开：**
+
+```go
+MainArea   // 窗口布局区域：title bar + sidebar 之外的主内容区
+Page       // MainArea 里的页面壳：card/header/metadata/body
+Buffer     // 只表示文本/文档数据，不表示视图
+```
+
+树：
+
+```
+Window
+ ├─ Chrome (title bar / tabs)
+ └─ MainArea
+     ├─ Sidebar(s)
+     └─ Page (PageDocument | PageOverview)
+         ├─ PageHeader
+         ├─ PageMetadata
+         └─ PageBody (note | image | overview)
+```
+
+- `MainArea` 是**几何区域**，只有 rect/insets，不含 header/body；
+- `Page` 是**视觉页面壳**，可以 card 或 flat；
+- `Buffer` 留给 `textengine`/document 数据层，不进入 shell 布局。
+
+### 16.3 为什么不叫 Buffer
+
+- note 有 buffer，image 没有，overview 更没有；
+- buffer 表示可变文本内容，不表示“主内容区”；
+- 已有 `textengine.NewBuffer`，再叫 Buffer 会混淆数据与视图；
+- 如果以后支持多 buffer，buffer 是文档模型，不是窗口区域。
+
+### 16.4 为什么不叫 Main
+
+- Go 里 `main` 是入口语义；
+- `Main` 单独出现无法判断是区域、函数还是包；
+- `MainArea` 明确是布局区域，且能和 `Sidebar` 对称。
+
+### 16.5 重命名
+
+| 现在 | 建议 |
+| --- | --- |
+| `contentPane` / `canvas`（布局区域） | `MainArea` |
+| `RenderCanvas` port | `RenderMainArea` |
+| `renderEditorCanvas` | `renderMainArea` |
+| `pageTopInset` | `mainAreaTop`（如果描述区域）或保留 `pageBodyTop`（如果描述 page body） |
+| `ContentLeading` | `MainAreaLeading`（区域） |
+| `PageLeading` | 保留（page card 的左缘） |
+| `PageSpec` | 保留 |
+| `PageMode` | 保留 |
+| `PageFrame` | 保留 |
+| `Buffer` | 只用于 textengine/document |
+
+### 16.6 边界规则
+
+- `MainArea` 不知道 header/body，只知道自己从哪开始、到哪里结束；
+- `Page` 不知道 sidebar/title bar，只知道自己的 card/frame；
+- `PageBody` 不知道 MainArea/Page，只填满 given rect；
+- `Buffer` 不知道 UI，只被 editor/document 读写。
+
+这样命名后：
+
+- 说“主内容区”时用 `MainArea`；
+- 说“页面壳/卡片/header”时用 `Page`；
+- 说“文本数据”时用 `Buffer`；
+- 三者不会再互相借用名字。
