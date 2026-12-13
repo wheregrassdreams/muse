@@ -35,19 +35,19 @@ func renderMedia(view MediaView, options PageOptions, callbacks MediaCallbacks) 
 	if view.Path == "" {
 		return
 	}
-	frame := pageshell.Frame{
+	frame := pageshell.PageFrame{
 		TopInset:     floatOption(options.TopInset),
 		HeaderHeight: floatOption(options.HeaderHeight),
 		HeaderFloats: options.HeaderFloats != nil && options.HeaderFloats(),
 	}
-	slots := pageshell.Slots{
-		Content: func() { renderMediaPicture(view, callbacks) },
+	slots := pageshell.PageSlots{
+		Body: func() { renderMediaPicture(view, callbacks) },
 	}
 	if options.Metadata != nil {
 		frame.MetadataHeight = floatOption(options.MetadataHeight)
 		slots.Metadata = options.Metadata
 	}
-	pageshell.Render(frame, slots)
+	pageshell.RenderPage(frame, slots)
 }
 
 func floatOption(read func() float32) float32 {

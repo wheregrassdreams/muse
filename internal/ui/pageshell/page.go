@@ -16,9 +16,9 @@ import (
 // of content. A note's title starts here; a picture's content starts here.
 const MetadataGap float32 = 12
 
-// Frame is the page geometry the window supplies. The zero value is a page
-// with no chrome: both TopInset and HeaderHeight are zero.
-type Frame struct {
+// PageFrame is the page geometry the window supplies. The zero value is a page
+// with no header: both TopInset and HeaderHeight are zero.
+type PageFrame struct {
 	// TopInset is where the page's first line starts under the chrome: the
 	// document header's band, or a taller native title bar, one grid step
 	// trimmed. Both pages read it from App.pageTopInset.
@@ -38,7 +38,7 @@ type Frame struct {
 // PageTop is where the page's first line starts. A caller that supplies no
 // inset is assumed to start a full header band under the top, the
 // conservative reading.
-func (f Frame) PageTop() float32 {
+func (f PageFrame) PageTop() float32 {
 	if f.TopInset > 0 {
 		return f.TopInset
 	}
@@ -51,7 +51,7 @@ func (f Frame) PageTop() float32 {
 // ContentTop is where the content starts: the page top, then the metadata row
 // and its gap, less the band an in-flow header has already spent. A floating
 // header has spent nothing, so the content starts a full row below the top.
-func (f Frame) ContentTop() float32 {
+func (f PageFrame) ContentTop() float32 {
 	top := f.PageTop()
 	if f.MetadataHeight > 0 {
 		top += f.MetadataHeight + MetadataGap
@@ -65,18 +65,18 @@ func (f Frame) ContentTop() float32 {
 	return top
 }
 
-// Slots are the four things a page contributes. Chrome and Content are the
+// PageSlots are the four things a page contributes. Header and Body are the
 // page's own; Metadata is the shared line; Sheet is the right-hand surface the
 // window shell mounts beside the page, named here so the frame has one
 // vocabulary rather than a page that happens to know about a pane.
-type Slots struct {
-	Chrome   func()
+type PageSlots struct {
+	Header   func()
 	Metadata func()
-	Content  func()
+	Body     func()
 	Sheet    func()
 }
 
-// Render draws the shared page frame: paper, chrome, top, content, and the
+// RenderPage draws the shared page frame: paper, header, top, body, and the
 // metadata line pinned at the page top on the centred page column.
 //
 // The sheet is deliberately not drawn here. The window shell owns the pane
@@ -84,25 +84,25 @@ type Slots struct {
 // the sheet on the band's floor beside the canvas; a sheet drawn by the page
 // would be a second seam and a second top. The slot is vocabulary, not a
 // second renderer.
-func Render(frame Frame, slots Slots) {
+func RenderPage(frame PageFrame, slots PageSlots) {
 	c := ui.Current()
 	// TODO(mygo 1.0): .Background(appearance.Paper(c.Theme().Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(appearance.Paper(c.Theme().Dark))).Children(func() {
-		if slots.Chrome != nil {
-			slots.Chrome()
+		if slots.Header != nil {
+			slots.Header()
 		}
 		if top := frame.ContentTop(); top > 0 {
 			// TODO(mygo 1.0): .Height(top) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(s.Height(top), s.NoShrink(true)).Key("page-top")
 		}
-		if slots.Content != nil {
-			slots.Content()
+		if slots.Body != nil {
+			slots.Body()
 		}
 		if slots.Metadata != nil {
 			// TODO(mygo 1.0): .Top(frame.PageTop()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .Height(frame.MetadataHeight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Row().Key("page-metadata").Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(frame.PageTop()), s.Height(frame.MetadataHeight), s.Align(s.Center)).Children(func() {
-				MetadataRow(0, 0, func(column ui.Element) {
+				PageMetadata(0, 0, func(column ui.Element) {
 					column.Children(slots.Metadata)
 				})
 			})
@@ -110,7 +110,7 @@ func Render(frame Frame, slots Slots) {
 	})
 }
 
-// MetadataRow draws one row on the page's centred column: the gutter on each
+// PageMetadata draws one row on the page's centred column: the gutter on each
 // side, the column's widest span, and the caller's own content. A caller that
 // owns a different column (the editor's measured one) passes it; a caller that
 // shares the app's page passes zero for the theme's values.
@@ -118,7 +118,7 @@ func Render(frame Frame, slots Slots) {
 // mount receives the inner column before its children are built, so a caller
 // that measures the row (the editor binds its header handle to it) can attach
 // before the row commits.
-func MetadataRow(column, gutter float32, mount func(ui.Element)) ui.Element {
+func PageMetadata(column, gutter float32, mount func(ui.Element)) ui.Element {
 	if column <= 0 {
 		column = appearance.PageColumn
 	}

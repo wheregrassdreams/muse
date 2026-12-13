@@ -914,7 +914,7 @@ func (e *Editor) View() ui.Element {
 					// editor still owns the measured column and the header
 					// handle: the first frame's passes have no width, and a
 					// margin computed there would put the row beside its text.
-					row := pageshell.MetadataRow(e.columnMaxWidth(), e.columnPadX(), func(column ui.Element) {
+					row := pageshell.PageMetadata(e.columnMaxWidth(), e.columnPadX(), func(column ui.Element) {
 						column.Ref(&e.headerHandle).Children(func() { e.opts.Header() })
 					})
 					row.Key("document-header").Style(style.ZIndex(zlayers.Content.Stack()))

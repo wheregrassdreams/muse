@@ -11,27 +11,27 @@ import (
 func TestContentTopIsTheNoteRhythm(t *testing.T) {
 	cases := []struct {
 		name  string
-		frame Frame
+		frame PageFrame
 		want  float32
 	}{
 		{
 			name:  "floating header, metadata row",
-			frame: Frame{TopInset: 40, HeaderHeight: 44, HeaderFloats: true, MetadataHeight: 24},
+			frame: PageFrame{TopInset: 40, HeaderHeight: 44, HeaderFloats: true, MetadataHeight: 24},
 			want:  40 + 24 + MetadataGap,
 		},
 		{
 			name:  "in-flow header, metadata row",
-			frame: Frame{TopInset: 40, HeaderHeight: 44, MetadataHeight: 24},
+			frame: PageFrame{TopInset: 40, HeaderHeight: 44, MetadataHeight: 24},
 			want:  40 + 24 + MetadataGap - 44,
 		},
 		{
 			name:  "no metadata row",
-			frame: Frame{TopInset: 40, HeaderFloats: true},
+			frame: PageFrame{TopInset: 40, HeaderFloats: true},
 			want:  40,
 		},
 		{
 			name:  "no inset falls back to the header band",
-			frame: Frame{HeaderHeight: 44, HeaderFloats: true, MetadataHeight: 24},
+			frame: PageFrame{HeaderHeight: 44, HeaderFloats: true, MetadataHeight: 24},
 			want:  44 + 24 + MetadataGap,
 		},
 	}
