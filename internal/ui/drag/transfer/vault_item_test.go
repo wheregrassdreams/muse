@@ -1,4 +1,4 @@
-package dragdrop
+package transfer
 
 import (
 	"testing"

@@ -8,7 +8,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/shell/features/vaulthome"
 	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
-	"github.com/wheregrassdreams/tarn/internal/ui/drag/dragdrop"
+	"github.com/wheregrassdreams/tarn/internal/ui/drag/transfer"
 	edgefade "github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
@@ -134,7 +134,7 @@ type sidebarState struct {
 	// reach a folder inside a closed one.
 	drop sidebar.DropState
 	// dragItem is the vault item a tree drag carries.
-	dragItem dragdrop.VaultItem
+	dragItem transfer.VaultItem
 	// selectedPath is the vault path the tree and the shell's commands share.
 	selectedPath string
 }

@@ -21,7 +21,7 @@ import (
 
 	"github.com/egoist/mygo"
 	mygoi18n "github.com/egoist/mygo/i18n"
-	"github.com/egoist/mygo/transfer"
+	mygotransfer "github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
@@ -60,7 +60,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/shell/tabsstate"
 	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	commands "github.com/wheregrassdreams/tarn/internal/ui/commands"
-	"github.com/wheregrassdreams/tarn/internal/ui/drag/dragdrop"
+	"github.com/wheregrassdreams/tarn/internal/ui/drag/transfer"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
@@ -2218,7 +2218,7 @@ func (a *App) routeExplorerAction(action explorer.Action) {
 		a.sidebar.dragItem = action.Payload
 		return
 	case explorer.EndDrag:
-		a.sidebar.dragItem = dragdrop.VaultItem{}
+		a.sidebar.dragItem = transfer.VaultItem{}
 		return
 	case explorer.DropEntries:
 		paths := action.ItemIDs
@@ -2313,8 +2313,8 @@ func (a *App) importExplorerFiles(paths []string, destination string) {
 	a.invalidate()
 }
 
-func (a *App) dropExplorerTransfer(drop transfer.Drop, destination string) {
-	b, err := drop.Data.Read(transfer.Format("application/x-tarn-vault-item+json"))
+func (a *App) dropExplorerTransfer(drop mygotransfer.Drop, destination string) {
+	b, err := drop.Data.Read(mygotransfer.Format("application/x-tarn-vault-item+json"))
 	if err != nil {
 		return
 	}
@@ -2341,7 +2341,7 @@ func (a *App) dropExplorerTransfer(drop transfer.Drop, destination string) {
 		a.notice(i18n.FilesReadDropFailed())
 		return
 	}
-	if drop.Operation == transfer.Move {
+	if drop.Operation == mygotransfer.Move {
 		a.moveTreeEntries(paths, destination)
 		return
 	}

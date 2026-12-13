@@ -1,4 +1,4 @@
-package dragdrop
+package transfer
 
 // VaultItem is the typed value transferred when a vault tree item is dragged
 // into another native surface or workspaceui.

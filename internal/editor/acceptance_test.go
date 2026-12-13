@@ -2,14 +2,14 @@ package editor
 
 import (
 	"github.com/egoist/mygo/style"
-	"github.com/egoist/mygo/transfer"
+	mygotransfer "github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/source"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	helix "github.com/wheregrassdreams/muse-editor/text/helix"
 	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
 	"github.com/wheregrassdreams/tarn/internal/editor/feedback"
-	"github.com/wheregrassdreams/tarn/internal/ui/drag/dragdrop"
+	"github.com/wheregrassdreams/tarn/internal/ui/drag/transfer"
 	"github.com/wheregrassdreams/tarn/platform"
 	"image/color"
 	"math"
@@ -229,7 +229,7 @@ func TestPolishAcceptanceVisualSelectionIncludesBothCharacters(t *testing.T) {
 			if !h.e.Copy() {
 				t.Fatal("Visual copy failed")
 			}
-			if b, _ := h.clip.Read(transfer.Text); string(b) != tc.want {
+			if b, _ := h.clip.Read(mygotransfer.Text); string(b) != tc.want {
 				t.Fatalf("Visual copy differs from painted range: got %q want %q", b, tc.want)
 			}
 			h.shot("acceptance-visual-" + tc.name)
@@ -919,7 +919,7 @@ func TestRealHomeMouseWheelRoundTripKeepsImagesAndTextShaped(t *testing.T) {
 func TestDropVaultItemInsertsWikiLinkAtCaret(t *testing.T) {
 	h := newHarness(t, "before after")
 	h.e.setCaret(len("before "), false)
-	h.e.dropVaultItem(dragdrop.VaultItem{Path: "/vault/Notes/Target.md", Name: "Target.md"})
+	h.e.dropVaultItem(transfer.VaultItem{Path: "/vault/Notes/Target.md", Name: "Target.md"})
 	if got, want := h.e.Source(), "before [[Target]]after"; got != want {
 		t.Fatalf("source after vault item drop = %q, want %q", got, want)
 	}
@@ -930,7 +930,7 @@ func TestDropVaultItemInsertsWikiLinkAtCaret(t *testing.T) {
 
 func TestDropVaultItemFallsBackToPathAndEscapesWikiSyntax(t *testing.T) {
 	h := newHarness(t, "")
-	h.e.dropVaultItem(dragdrop.VaultItem{Path: "/vault/A | B].md"})
+	h.e.dropVaultItem(transfer.VaultItem{Path: "/vault/A | B].md"})
 	if got, want := h.e.Source(), "[[A \\| B\\]]]"; got != want {
 		t.Fatalf("source after vault item fallback = %q, want %q", got, want)
 	}
@@ -940,7 +940,7 @@ func TestDropVaultImageUsesVaultRelativeEmbedPath(t *testing.T) {
 	h := newHarness(t, "before after")
 	h.e.opts.AssetRoot = "/vault"
 	h.e.setCaret(len("before "), false)
-	h.e.dropVaultItem(dragdrop.VaultItem{Path: "/vault/Attachments/Diagrams/flow chart.webp", Name: "flow chart.webp"})
+	h.e.dropVaultItem(transfer.VaultItem{Path: "/vault/Attachments/Diagrams/flow chart.webp", Name: "flow chart.webp"})
 	if got, want := h.e.Source(), "before ![[Attachments/Diagrams/flow chart.webp]]after"; got != want {
 		t.Fatalf("image drop = %q, want %q", got, want)
 	}
@@ -950,7 +950,7 @@ func TestDropNonMarkdownFileUsesDocumentRelativeMarkdownLink(t *testing.T) {
 	h := newHarness(t, "")
 	h.e.opts.AssetRoot = "/vault"
 	h.e.opts.BaseDir = "/vault/Notes/Current"
-	h.e.dropVaultItem(dragdrop.VaultItem{Path: "/vault/Attachments/Reference Guide.pdf", Name: "Reference Guide.pdf"})
+	h.e.dropVaultItem(transfer.VaultItem{Path: "/vault/Attachments/Reference Guide.pdf", Name: "Reference Guide.pdf"})
 	if got, want := h.e.Source(), "[Reference Guide.pdf](<../../Attachments/Reference Guide.pdf>)"; got != want {
 		t.Fatalf("non-Markdown file drop = %q, want %q", got, want)
 	}
@@ -959,7 +959,7 @@ func TestDropNonMarkdownFileUsesDocumentRelativeMarkdownLink(t *testing.T) {
 func TestDropMarkdownFileUsesVaultRelativeWikiTarget(t *testing.T) {
 	h := newHarness(t, "")
 	h.e.opts.AssetRoot = "/vault"
-	h.e.dropVaultItem(dragdrop.VaultItem{Path: "/vault/Projects/Atlas/Overview.md", Name: "Overview.md"})
+	h.e.dropVaultItem(transfer.VaultItem{Path: "/vault/Projects/Atlas/Overview.md", Name: "Overview.md"})
 	if got, want := h.e.Source(), "[[Projects/Atlas/Overview]]"; got != want {
 		t.Fatalf("Markdown file drop = %q, want %q", got, want)
 	}
@@ -996,7 +996,7 @@ func TestVaultItemDropIndicatorTracksAndClearsHitBoundary(t *testing.T) {
 		t.Fatal("showing the drop indicator mutated the source")
 	}
 	h.e.setCaret(seen, false)
-	h.e.dropVaultItem(dragdrop.VaultItem{Name: "Target.md"})
+	h.e.dropVaultItem(transfer.VaultItem{Name: "Target.md"})
 	if got, want := h.e.Source(), "first line[[Target]]\nsecond line"; got != want {
 		t.Fatalf("drop inserted at a different boundary: %q, want %q", got, want)
 	}
@@ -1020,7 +1020,7 @@ func TestDropClassifiesFilesWithTheDocumentRegistry(t *testing.T) {
 	for _, tc := range cases {
 		h := newHarness(t, "")
 		h.e.opts.AssetRoot = "/vault"
-		h.e.dropVaultItem(dragdrop.VaultItem{Path: "/vault/" + tc.name, Name: tc.name})
+		h.e.dropVaultItem(transfer.VaultItem{Path: "/vault/" + tc.name, Name: tc.name})
 		if got := h.e.Source(); got != tc.want {
 			t.Errorf("drop %q = %q, want %q", tc.name, got, tc.want)
 		}

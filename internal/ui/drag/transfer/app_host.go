@@ -1,5 +1,5 @@
-// Package dragdrop adapts typed Muse payloads to the native transfer formats.
-package dragdrop
+// Package transfer adapts typed vault payloads to native transfer formats.
+package transfer
 
 import (
 	"encoding/json"

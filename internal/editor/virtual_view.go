@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/style"
-	"github.com/egoist/mygo/transfer"
+	mygotransfer "github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
@@ -23,7 +23,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/editor/feedback"
 	editormenu "github.com/wheregrassdreams/tarn/internal/editor/menu"
 	render "github.com/wheregrassdreams/tarn/internal/editor/render"
-	"github.com/wheregrassdreams/tarn/internal/ui/drag/dragdrop"
+	"github.com/wheregrassdreams/tarn/internal/ui/drag/transfer"
 	"github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	"github.com/wheregrassdreams/tarn/internal/ui/motion"
@@ -36,7 +36,7 @@ import (
 
 // dropVaultItem inserts an Obsidian-style wiki link for a vault item dragged
 // from Muse's tree. Links use the visible name, not an absolute filesystem path.
-func (e *Editor) dropVaultItem(item dragdrop.VaultItem) {
+func (e *Editor) dropVaultItem(item transfer.VaultItem) {
 	path := item.Path
 	if path == "" {
 		path = item.Name
@@ -805,18 +805,18 @@ func (e *Editor) View() ui.Element {
 				// A vault item's drag writes the insertion the preview paints;
 				// the drop reads the same value, so the promise and the write
 				// cannot disagree.
-				el.OnDragMove(func(_ dragdrop.VaultItem, at ui.Point) {
+				el.OnDragMove(func(_ transfer.VaultItem, at ui.Point) {
 					if x, y, inside := el.WindowToLocal(at.X, at.Y); inside {
 						dragInsertOffset = vaultItemInsertionOffset(true, x, y, e.hitTest)
 					}
 				})
-				el.OnDragOver(func(_ dragdrop.VaultItem, in bool) {
+				el.OnDragOver(func(_ transfer.VaultItem, in bool) {
 					vaultOver.Set(in)
 					if in && e.opts.OnVaultItemDragOver != nil {
 						e.opts.OnVaultItemDragOver()
 					}
 				})
-				el.OnDrop(func(item dragdrop.VaultItem, at ui.Point) {
+				el.OnDrop(func(item transfer.VaultItem, at ui.Point) {
 					vaultOver.Set(false)
 					if dragInsertOffset >= 0 {
 						e.setCaret(dragInsertOffset, false)
@@ -1644,7 +1644,7 @@ func (e *Editor) scrollToTarget(target float32) {
 }
 
 // textData returns text as clipboard data.
-func textData(s string) transfer.Data { return transfer.TextData(s) }
+func textData(s string) mygotransfer.Data { return mygotransfer.TextData(s) }
 
 // menu builds the editor context menu using the same command entry points as
 // the toolbar and keyboard bindings.

@@ -9,12 +9,12 @@ package explorer
 import (
 	"time"
 
-	"github.com/egoist/mygo/transfer"
+	mygotransfer "github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/explorer/filetree"
 	"github.com/wheregrassdreams/tarn/internal/ui/commands"
 	"github.com/wheregrassdreams/tarn/internal/ui/commands/keybindings"
-	"github.com/wheregrassdreams/tarn/internal/ui/drag/dragdrop"
+	"github.com/wheregrassdreams/tarn/internal/ui/drag/transfer"
 )
 
 // Controller owns Explorer's per-window transient presentation state. It is
@@ -32,7 +32,7 @@ type RecentItem = filetree.RecentItem
 
 // DragItem is the Explorer-owned semantic payload. Other features adapt it to
 // their own transfer representation at the workbench boundary.
-type DragItem = dragdrop.VaultItem
+type DragItem = transfer.VaultItem
 
 func NewController() *Controller { return &Controller{state: filetree.NewHandle()} }
 
@@ -114,8 +114,8 @@ type Action struct {
 	ItemIDs   []string
 	Payload   DragItem
 	Modifiers ui.Modifiers
-	Offer     transfer.Offer
-	Drop      transfer.Drop
+	Offer     mygotransfer.Offer
+	Drop      mygotransfer.Drop
 	Paths     []string
 	Directory string
 	Bounds    ui.Rect
