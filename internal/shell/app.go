@@ -94,6 +94,7 @@ type App struct {
 	workspaceRev              *ui.Signal[uint64]
 	editorVisible             *ui.Signal[bool]
 	pageOverride              *shellui.PageKind
+	tabsRev                   *ui.Signal[uint64]
 	building                  bool
 	assistantSettingsLocation string
 	newWatcher                func(root string) (applicationvault.WatcherPort, error)
@@ -331,6 +332,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		sidebarRev:    ui.NewSignal(uint64(0)),
 		workspaceRev:  ui.NewSignal(uint64(0)),
 		editorVisible: ui.NewSignal(false),
+		tabsRev:       ui.NewSignal(uint64(0)),
 		agentState:    agentState{events: events.New[applicationagent.WorkspaceMutation]()},
 		sidebar:       sidebarState{scroll: ui.NewScrollState()},
 		panelState: panelState{
@@ -1557,6 +1559,14 @@ func (a *App) invalidate() {
 			windowInvalidate(session.win)
 		}
 	}
+}
+
+// refreshTabs rebuilds only the tab strip after a tab transition.
+func (a *App) refreshTabs() {
+	if a == nil || a.tabsRev == nil {
+		return
+	}
+	a.tabsRev.Update(func(v uint64) uint64 { return v + 1 })
 }
 
 // refreshWorkspace rebuilds the page/editor subtree after a structural

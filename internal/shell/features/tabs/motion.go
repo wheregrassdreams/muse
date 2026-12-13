@@ -148,10 +148,10 @@ func (m *Motion) settle(tabs []Tab, widths []float32, dragging bool) ([]acting, 
 		if w.wasDrawn(tab.ID) {
 			continue
 		}
-		// The tab is new to the strip: it grows from no width, and its label
-		// comes in over the second half of the growth.
-		w.entered[tab.ID] = now
-		shown[i] = acting{width: 0, ink: 0}
+		// A retained view has no per-frame rebuild to advance the grow-in
+		// tween, so a new tab adopts its width on the build that makes it.
+		// (The old immediate view grew it over 160 ms of frames.)
+		shown[i] = acting{width: widths[i], ink: 1}
 	}
 	w.exits = w.advanceExits(now)
 	w.last = append(w.last[:0], tabs...)

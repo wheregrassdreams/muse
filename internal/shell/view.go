@@ -78,9 +78,25 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 			if session == nil {
 				a.panelState.paneRect = pane
 			}
-			a.renderEditorCanvas(pane, page, session)
+			if a.workspaceRev == nil {
+				a.renderEditorCanvas(pane, page, session)
+				return
+			}
+			ui.Dynamic(func() {
+				a.workspaceRev.Get()
+				a.renderEditorCanvas(pane, page, session)
+			})
 		},
-		RenderTabs: func() { a.renderTabsBarFor(session) },
+		RenderTabs: func() {
+			if a.tabsRev == nil {
+				a.renderTabsBarFor(session)
+				return
+			}
+			ui.Dynamic(func() {
+				a.tabsRev.Get()
+				a.renderTabsBarFor(session)
+			})
+		},
 		DrawEditorJoin: func(surface ui.Element, pageInset float32, page s.Color, radius float32) {
 			a.tabs.join.Paint(surface, pageInset, page, radius)
 		},
@@ -750,7 +766,7 @@ func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 		// overview is the only cardless kind, and it still draws the strip on
 		// the editor's line because the flat dressing travels with it.
 		Page:        page,
-		TabsOutside: !a.panelState.tabsInside,
+		TabsOutside: page.Kind == shellui.PageEditor || !a.panelState.tabsInside,
 		Surface:     a.shellSurface(),
 		Window:      a.windowOf(session), HideMouseCursor: a.cursor.hidden,
 		CursorUntil:      a.cursor.until,

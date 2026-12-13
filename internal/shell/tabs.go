@@ -514,6 +514,8 @@ func (a *App) activateTab(tabID workspace.TabID) {
 		return
 	}
 	a.restoreActiveTab()
+	a.refreshWorkspace()
+	a.refreshTabs()
 }
 
 // frameSession is the auxiliary window whose frame is being dispatched for,
