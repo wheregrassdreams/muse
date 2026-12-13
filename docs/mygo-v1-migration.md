@@ -88,3 +88,17 @@ go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.12 migrate-ui -write internal
 2. 把 feature 状态改成 signal，先做 sidebar/tabs/agent 这类纯 UI；
 3. 编辑器 `View` 的每帧绘制改成 `Draw`/reactive；
 4. 最后接 footer/patch（GradedBlur → `Blur`+`Mask`、DropClip → `HitTest`、DragScale 需自研）。
+
+## 6. 编译迁移完成后的 retained 运行时（2026-12-13）
+
+- `go build ./...`、`go vet ./...` 已全绿（`674d105d`/`825109a0`）。
+- e2e 5 条 UI 流程可启动，4 条因 `tree item "周报" missing` 失败：根视图只运行一次，vault 就绪后 sidebar 树没有重建。
+- 试过两种修法，均回滚：
+  1. 根级 `ui.Dynamic` + `refresh` signal：`a.invalidate()` 在构建路径内触发，v1 报 `effects keep waking each other`。
+  2. sidebar-only `ui.Dynamic` + `OnFrame` 轮询 `FilesRevision`：`OnFrame` 在 headless 的 `Tester.Frame()` 下未被调用，树仍为空。
+- 结论：不能靠“整体重建”模拟旧每帧视图；需要逐 feature 的 signal 图，并且状态写入必须发生在 effect 之外。
+- 下一步：先做 sidebar 树的显式信号源（vault session 就绪/目录 catalog 变更回调直接 bump），再推广到 tabs/home。
+
+### 已验证的真实 bug 修复
+
+- `vault/files/DirectoryCatalog` 不再用 `==` 比较 `CatalogSession` 接口（不可比较的 fixture 会 panic），改为按指针身份缓存、值 session 不缓存。
