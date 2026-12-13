@@ -253,7 +253,7 @@ func TestScrollAnchorIndexAt(t *testing.T) {
 // reveal, and a reveal outranks the anchor's compensation. A cause may only
 // claim the frame when nothing more important already has.
 func TestScrollCausePriority(t *testing.T) {
-	e := &Editor{frame: 1}
+	e := &Editor{frame: 1, scroll: ui.NewScrollState()}
 	e.beginScrollFrame()
 
 	if !e.claimScrollCause(scrollCompensate) {
@@ -281,7 +281,7 @@ func TestScrollCausePriority(t *testing.T) {
 // survive beginScrollFrame. The frame after it starts clean, so the claim can
 // never suppress a later reveal.
 func TestScrollCauseReaderClaimCrossesTheInputGap(t *testing.T) {
-	e := &Editor{frame: 5}
+	e := &Editor{frame: 5, scroll: ui.NewScrollState()}
 	e.claimReaderScroll()
 
 	e.frame = 6
@@ -307,7 +307,9 @@ func TestScrollCauseReaderClaimCrossesTheInputGap(t *testing.T) {
 // first, the reveal then writes an absolute position, and the correction is
 // added back on top exactly once.
 func TestScrollCompensationSurvivesReveal(t *testing.T) {
-	e := &Editor{frame: 1}
+	// A document taller than the viewport, so revealTarget's clamp to the
+	// scroll range does not swallow the correction under test.
+	e := &Editor{frame: 1, scroll: ui.NewScrollState(), docH: 1000, viewH: 500}
 	e.beginScrollFrame()
 
 	const correction = float32(37)
@@ -333,7 +335,7 @@ func TestScrollCompensationSurvivesReveal(t *testing.T) {
 // path therefore claims the reader even when scroll.Y did not move here, for
 // the frame that the event is about to build.
 func TestScrollInputClaimsTheComingFrame(t *testing.T) {
-	e := &Editor{frame: 3}
+	e := &Editor{frame: 3, scroll: ui.NewScrollState()}
 	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	e.scrollInput(ui.ScrollEvent{DY: 12})
 
@@ -353,13 +355,71 @@ func TestScrollInputClaimsTheComingFrame(t *testing.T) {
 // TestScrollCompensationClampsAtTheTop: a correction that would put the view
 // above the document's start stops at zero, as the anchor's own write does.
 func TestScrollCompensationClampsAtTheTop(t *testing.T) {
-	e := &Editor{frame: 1}
+	e := &Editor{frame: 1, scroll: ui.NewScrollState()}
 	e.beginScrollFrame()
 	if !e.claimScrollCompensation(-50) {
 		t.Fatal("the anchor could not claim the frame")
 	}
 	if got := e.revealTarget(10); got != 0 {
 		t.Fatalf("revealed to %.1f, want 0 above the document's start", got)
+	}
+}
+
+// TestScrollbarThumbHoldsPlaceWhileContentIsMeasured is the regression for
+// the jittering thumb: an offscreen block that measures itself during a
+// scroll grows the content height, and a thumb placed as a fraction of the
+// live extent moved backwards on frames where the scroll offset did not
+// change. The bar therefore keeps one frozen (view, content) pair for the
+// whole gesture: Y may only move with the offset, and the length stays put.
+func TestScrollbarThumbHoldsPlaceWhileContentIsMeasured(t *testing.T) {
+	var s scrollbarThumbState
+	now := time.Unix(1, 0)
+	const (
+		view   = float32(700)
+		offset = float32(240)
+	)
+	content := float32(12000)
+	s.update(now, 0, view, content, true)
+	if show, _ := s.update(now.Add(16*time.Millisecond), offset, view, content, true); !show {
+		t.Fatal("the bar did not show after the offset moved")
+	}
+
+	bar := func() (float32, float32) {
+		v, c := s.extents(view, content)
+		b := ui.Scrollbar{Box: ui.Rect{H: view}, View: v, Content: c, Offset: offset}
+		return b.Thumb()
+	}
+	wantY, wantH := bar()
+	if wantH <= 0 {
+		t.Fatalf("the bar has no thumb at view=%.0f content=%.0f", view, content)
+	}
+
+	// Each frame measures one more image block, exactly as the 120-image
+	// note did. The offset never moves.
+	for i := 1; i <= 20; i++ {
+		content += 24
+		at := now.Add(time.Duration(16*(i+1)) * time.Millisecond)
+		s.update(at, offset, view, content, true)
+		y, h := bar()
+		if y < wantY-0.5 {
+			t.Fatalf("thumb reversed on frame %d: y=%.2f, was %.2f, while the offset stayed %.0f and the content grew to %.0f", i, y, wantY, offset, content)
+		}
+		if math.Abs(float64(h-wantH)) > 0.5 {
+			t.Fatalf("thumb length changed on frame %d: h=%.2f, was %.2f, while the offset stayed %.0f", i, h, wantH, offset)
+		}
+	}
+
+	// Once the gesture settles, the frozen pair eases to the latest
+	// measurement, so the bar is not permanently stale.
+	at := now.Add(scrollbar.VisibleFor + 40*time.Millisecond)
+	for i := 0; i < 40; i++ {
+		s.update(at.Add(time.Duration(i)*16*time.Millisecond), offset, view, content, true)
+	}
+	if got := s.content; math.Abs(float64(got-content)) > 0.5 {
+		t.Fatalf("settled content extent = %.2f, want %.2f", got, content)
+	}
+	if got := s.view; math.Abs(float64(got-view)) > 0.5 {
+		t.Fatalf("settled view extent = %.2f, want %.2f", got, view)
 	}
 }
 

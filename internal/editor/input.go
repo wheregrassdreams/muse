@@ -252,20 +252,10 @@ func (e *Editor) page(down, extend bool) {
 	g := e.goalX
 	e.setCaretAtPoint(off, y, extend)
 	e.goalX, e.hasGoal = g, true
-	var target float32
 	if down {
-		target = min(e.scroll.Y()+h, e.scroll.MaxY())
+		e.scroll.ScrollTo(e.scroll.X(), min(e.scroll.Y()+h, e.scroll.MaxY()))
 	} else {
-		target = max(e.scroll.Y()-h, 0)
-	}
-	e.scroll.ScrollTo(e.scroll.X(), target)
-	// The page key moved the caret and the viewport by the same h, so the
-	// caret is where it was on screen. The reveal setCaret armed would pull
-	// the page back to its top margin and land the jump short by that
-	// margin; it only matters when the clamp left the caret outside the new
-	// viewport, as it does at the document's ends.
-	if r, ok := e.caretRect(e.Caret()); ok && r.Y >= target && r.Y+r.H <= target+e.viewH {
-		e.wantReveal = false
+		e.scroll.ScrollTo(e.scroll.X(), max(e.scroll.Y()-h, 0))
 	}
 	e.invalidate()
 }
