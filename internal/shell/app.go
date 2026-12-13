@@ -322,6 +322,7 @@ func (a *App) applyDependencies(deps Dependencies, replace bool) {
 func NewWithDependencies(deps Dependencies) *App {
 	a := &App{
 		agentState: agentState{events: events.New[applicationagent.WorkspaceMutation]()},
+		sidebar:    sidebarState{scroll: ui.NewScrollState()},
 		panelState: panelState{
 			panel:        shellui.SurfaceFiles,
 			panelOpen:    true,
@@ -331,7 +332,7 @@ func NewWithDependencies(deps Dependencies) *App {
 			panelW:       156,
 			themeApplied: -1,
 		},
-		home:            homeState{visible: true, cards: make(map[homeCardKey]vaulthome.Card)},
+		home:            homeState{visible: true, cards: make(map[homeCardKey]vaulthome.Card), scroll: ui.NewScrollState()},
 		library:         libraryState{activeCollection: library.IDRecent},
 		previewDocs:     make(map[string]*mdoc.Doc),
 		pendingRestores: make(map[workspace.PaneID]historyRestore),
@@ -342,6 +343,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		documents:       documentPorts{},
 		dialogs:         dialogState{documentDialogs: documentdialogs.NewHandle(), commandPalette: commandpalette.NewController()},
 		surfaces:        surfaceState{imagePanes: make(map[workspace.PaneID]*paneImage)},
+		tabs:            tabsState{scroll: ui.NewScrollState()},
 	}
 	a.applyDependencies(deps, true)
 	// The document facade owns the read-side use cases; App localizes the

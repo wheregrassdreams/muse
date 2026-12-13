@@ -1178,7 +1178,7 @@ func (a *App) renderCollectionHome(pane ui.Rect) {
 		// instead of measuring its own page, which is zero until the first
 		// frame has been laid out.
 		Width: max(pane.W-2*homePageMargin, 0),
-		Mode:  mode, Search: a.home.search, Scroll: &a.home.scroll, ScrollIndicator: &a.home.scrollIndicator,
+		Mode:  mode, Search: a.home.search, Scroll: a.home.scroll, ScrollIndicator: &a.home.scrollIndicator,
 		Grid:              &a.home.grid,
 		ScrollEdge:        a.headerFadeEnabled(),
 		SearchPlaceholder: i18n.CollectionSearchPlaceholder(),
@@ -1216,7 +1216,7 @@ func (a *App) renderCollectionHome(pane ui.Rect) {
 		case vaulthome.SearchChanged:
 			a.home.search = action.Query
 			// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-			a.home.scroll = ui.ScrollState{}
+			a.home.scroll = ui.NewScrollState()
 			a.home.grid = vaulthome.GridState{}
 			a.invalidate()
 		case vaulthome.NewNote:

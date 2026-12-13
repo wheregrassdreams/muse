@@ -41,7 +41,7 @@ func (a *App) renderSidebar() {
 		ShowAI:     a.features.settings != nil && a.features.settings.Runtime().AIEnabled,
 		Width:      a.panelState.panelWidth,
 		Labels:     sidebar.DefaultLabels(),
-		ScrollEdge: a.headerFadeEnabled(), Scroll: &a.sidebar.scroll,
+		ScrollEdge: a.headerFadeEnabled(), Scroll: a.sidebar.scroll,
 		ScrollIndicator:  &a.sidebar.scrollIndicator,
 		ScrollBar:        &a.sidebar.barDrag,
 		TypesCollapsed:   a.sidebar.typesCollapsed,
@@ -564,7 +564,7 @@ func (a *App) selectCollection(id string) {
 	a.home.visible = true
 	a.home.search = ""
 	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	a.home.scroll = ui.ScrollState{}
+	a.home.scroll = ui.NewScrollState()
 	a.home.grid = vaulthome.GridState{}
 	a.invalidate()
 }

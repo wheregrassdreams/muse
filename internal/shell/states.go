@@ -72,7 +72,7 @@ type panelState struct {
 // flight, the pill's press and hover, the join a frame chose, and the preview
 // card with the page snapshots it draws.
 type tabsState struct {
-	scroll ui.ScrollState
+	scroll *ui.ScrollState
 	// drag is the strip's reorder in flight: the tab out of the flow and
 	// the gap where it would land.
 	drag tabsui.DragState
@@ -102,7 +102,7 @@ type homeState struct {
 	visible         bool
 	search          string
 	mode            int
-	scroll          ui.ScrollState
+	scroll          *ui.ScrollState
 	scrollIndicator scrollbar.Indicator
 	grid            vaulthome.GridState
 	cards           map[homeCardKey]vaulthome.Card
@@ -124,7 +124,7 @@ type homeState struct {
 // sidebarState owns the sidebar's scroll and bar press, its folded sections,
 // the tree's drag and drop state, and the vault path the tree has selected.
 type sidebarState struct {
-	scroll ui.ScrollState
+	scroll *ui.ScrollState
 	// scrollIndicator keeps the sidebar's bar on screen only while a real
 	// offset change is recent. The lane in the view reserves the bar's width
 	// whenever the list overflows, so a bar appearing never narrows a row and

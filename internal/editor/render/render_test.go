@@ -309,7 +309,7 @@ func TestResolveInlineStyleAppliesHostPaletteAndSemanticOverrides(t *testing.T) 
 		s.Padding(0, 0),
 		s.BaselineShift(0),
 	)}
-	if got := ResolveInlineStyle(base, InlineStyle{Link: true, LinkInvalid: true}, 16); !reflect.DeepEqual(got, wantInvalid) {
+	if got := ResolveInlineStyle(base, InlineStyle{Link: true, LinkInvalid: true}, 16); !reflect.DeepEqual(s.Resolve(got.Style), s.Resolve(wantInvalid.Style)) {
 		t.Fatalf("invalid link style = %+v, want dotted underline in %+v", got, wantInvalid)
 	}
 	hover := s.Resolve(ResolveInlineStyle(base, InlineStyle{Link: true, LinkInvalid: true, LinkHover: true}, 16).Style)
@@ -321,7 +321,7 @@ func TestResolveInlineStyleAppliesHostPaletteAndSemanticOverrides(t *testing.T) 
 		t.Fatalf("code style = %+v", code)
 	}
 	marker := s.Resolve(ResolveInlineStyle(base, InlineStyle{Code: true, Marker: true, Italic: true, Under: true}, 16).Style)
-	if marker.Font() != base.Font || marker.TextColor() != base.Marker || marker.Italic() || marker.Underline() || marker.Background() != (s.Color{}) {
+	if marker.Font() != base.Font || marker.TextColor() != base.Marker || marker.Italic() || marker.Underline() || marker.Background() != s.Transparent {
 		t.Fatalf("revealed marker style = %+v", marker)
 	}
 	sub := s.Resolve(ResolveInlineStyle(base, InlineStyle{Sub: true}, 16).Style)
@@ -420,15 +420,23 @@ func TestProjectSourceTokensClipsAndFillsGaps(t *testing.T) {
 		{Start: 6, End: 9, Kind: TokenComment},
 		{Start: 10, End: 30, Kind: TokenNumber},
 	}, base, palette)
-	want := []SourceTokenRun{
-		{Start: 0, End: 2, Style: ui.Span{Style: s.Of(s.TextColor(s.RGB(200, 10, 20)), s.FontWeight(700))}},
-		{Start: 2, End: 4, Style: base},
-		{Start: 4, End: 7, Style: ui.Span{Style: s.TextColor(s.RGB(20, 180, 40))}},
-		{Start: 7, End: 10, Style: base},
-		{Start: 10, End: 12, Style: ui.Span{Style: s.Of(s.TextColor(s.Resolve(base.Style).TextColor()), s.Italic(true))}},
+	want := []struct {
+		start, end int
+		style      s.Resolved
+	}{
+		{0, 2, s.Resolve(base.Style, s.TextColor(s.RGB(200, 10, 20)), s.Italic(false), s.FontWeight(700))},
+		{2, 4, s.Resolve(base.Style)},
+		{4, 7, s.Resolve(base.Style, s.TextColor(s.RGB(20, 180, 40)), s.Italic(false))},
+		{7, 10, s.Resolve(base.Style)},
+		{10, 12, s.Resolve(base.Style, s.Italic(true))},
 	}
-	if !reflect.DeepEqual(runs, want) {
-		t.Fatalf("runs = %+v, want %+v", runs, want)
+	if len(runs) != len(want) {
+		t.Fatalf("runs = %+v, want %d", runs, len(want))
+	}
+	for i, expected := range want {
+		if runs[i].Start != expected.start || runs[i].End != expected.end || !reflect.DeepEqual(s.Resolve(runs[i].Style.Style), expected.style) {
+			t.Fatalf("run %d = %+v, want [%d,%d) %+v", i, runs[i], expected.start, expected.end, expected.style)
+		}
 	}
 }
 
