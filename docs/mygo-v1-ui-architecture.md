@@ -1754,3 +1754,142 @@ WorkspaceLayout <- ChromeHost / SidebarHost / PaneHost / OverlayHost
 - **Viewer**：有 pane/tab 的是 `PaneBody`；临时预览是 `OverlayHost`；
 - **Search/Command Palette**：`OverlayHost` 的 floating panel；
 - 需要一次模型重组：`ChromeHost + SidebarHost + PaneHost + OverlayHost + WorkspaceLayout`，而不是把一切塞进 MainArea/Page。
+
+## 21. 普通小弹窗：Popover / Menu / Tooltip / Dialog
+
+### 21.1 先分类，不按“大小”分
+
+“小弹窗”不是一个类型，行为差异很大：
+
+| 类型 | 是否模态 | 是否有 backdrop | 焦点 | 定位 | 例子 |
+| --- | --- | --- | --- | --- | --- |
+| `Tooltip` | 否 | 否 | 不取焦点 | 锚定 | 按钮提示 |
+| `Menu` | 否 | 否 | 取焦点、方向键 | 锚定/鼠标点 | 右键菜单、下拉菜单 |
+| `Popover` | 否 | 否 | 取焦点 | 锚定 | 图标选择、颜色选择、快捷编辑 |
+| `Dialog` | 是 | 是 | 焦点陷阱 | 窗口居中 | 确认、重命名、保存 |
+| `Sheet` | 是 | 可选 | 焦点陷阱 | 窗口边缘 | 设置、详情 |
+| `Toast` | 否 | 否 | 不取焦点 | 窗口角落 | 保存成功/失败 |
+
+判断规则：
+
+- 需要用户确认/阻止继续 → `Dialog`；
+- 依附某个按钮/行、点外面关闭 → `Popover` 或 `Menu`；
+- 只是悬停说明 → `Tooltip`；
+- 从窗口边缘滑出的大面板 → `Sheet`；
+- 自动消失的状态 → `Toast`。
+
+### 21.2 都归 OverlayHost
+
+feature 不自己算坐标、不自己写 z-index、不自己挂 backdrop。
+
+```go
+type OverlayRequest struct {
+    ID        OverlayID
+    Layer     OverlayLayer
+    Placement Placement
+    Modal     bool
+    Backdrop  bool
+    Focus     FocusPolicy
+    Dismiss   DismissPolicy
+    Anchor    *ui.Element
+    Content   func()
+}
+```
+
+`OverlayHost` 负责：
+
+- 定位（锚定/居中/翻转/夹紧）；
+- 层级；
+- backdrop；
+- 焦点进入/返回；
+- Escape/点外关闭；
+- anchor 消失时关闭；
+- 与 title bar 系统控件避让。
+
+### 21.3 Placement
+
+```go
+type Placement struct {
+    Kind   PlacementKind // Anchored | Centered | AtPoint | WindowEdge
+    Anchor *ui.Element
+    Side   Side          // Below | Above | Right | Left
+    Align  Align         // Start | Center | End
+    Offset ui.Point
+    Margin float32
+}
+```
+
+规则：
+
+- `Anchored`：优先 `Below`，下方放不下翻到 `Above`；
+- 水平方向先 `Start`，超出窗口就 shift，最后 clamp；
+- 不覆盖 `SystemHitAreas`（traffic lights / caption buttons）；
+- 不越过 `TitleLayout.Trailing`，菜单从 title bar 打开时从 band 下方开始；
+- `Centered`：在 **window content area** 居中，不是 MainArea 居中；
+- `AtPoint`：右键菜单用，clamp 到窗口内；
+- `WindowEdge`：Sheet 用。
+
+### 21.4 普通小弹窗的默认选择
+
+| 场景 | 类型 |
+| --- | --- |
+| 确认删除/丢弃修改 | `Dialog` |
+| 重命名/保存为/冲突解决 | `Dialog` |
+| 图标选择、颜色选择、字体选择 | `Popover` |
+| 右键菜单、更多菜单 | `Menu` |
+| 按钮/图标说明 | `Tooltip` |
+| 保存成功、同步失败 | `Toast` |
+| 设置、属性详情 | `Sheet`（或 Dialog，按产品） |
+
+不要因为“内容少”就用绝对定位的小盒子；行为由类型决定。
+
+### 21.5 焦点与关闭
+
+- `Tooltip`：不取焦点，不拦截指针；
+- `Menu`：打开时焦点进第一项，方向键移动，Escape 关闭，焦点返回 anchor；
+- `Popover`：焦点进第一个可交互项，点外/Escape 关闭，焦点返回 anchor；
+- `Dialog`：焦点陷阱，Tab 不离开；Escape 关闭（可配置禁止）；关闭后焦点返回打开它的元素；
+- `Sheet`：同 Dialog，但动画从边缘；
+- `Toast`：不取焦点，不阻挡输入，自动消失。
+
+嵌套：
+
+- Menu 可以开在 Dialog 内；
+- Escape 只关最上层；
+- 点外只关最上层非模态；
+- Modal 的 backdrop 阻止下层点击。
+
+### 21.6 层级
+
+```
+Drag ghost
+Popover / Menu / Tooltip
+FloatingPanel (search, quick open, command palette)
+Modal / Sheet
+Toast
+```
+
+- Tooltip 不应盖住 Menu；
+- Menu 打开时，其父 Popover 不关闭，但失去焦点；
+- Modal 打开时，下层 overlay 不接收输入；
+- 所有层级由 OverlayHost 分配，feature 不写数字。
+
+### 21.7 与 title bar / sidebar / pane 的关系
+
+- 小弹窗不参与 Body 布局，不改变 sidebar/pane rect；
+- 锚定到 sidebar 行的 Popover 可以超出 sidebar 边界，但不能被 sidebar 的 `Overflow(Clip)` 裁掉 → 渲染在 OverlayHost；
+- 锚定到 Pane 内元素的 preview 同理；
+- 从 title bar 按钮打开的 Menu 从 band 下方开始，不盖系统控件；
+- 小弹窗不因为 pane split/resize 重建；anchor 消失才关闭。
+
+### 21.8 测试
+
+- 锚定 popover 下方空间不足时翻到上方；
+- 靠近窗口右缘时水平 shift，不越界；
+- 不覆盖 `SystemHitAreas`；
+- Escape 只关最上层；
+- 点外关闭非模态，不关闭模态；
+- Dialog 焦点陷阱，关闭后焦点回 anchor；
+- Tooltip 不取焦点；
+- sidebar/pane resize 时 popover 不重建，除非 anchor 消失；
+- 截图：menu、popover、dialog、toast 各一张。
