@@ -2068,3 +2068,111 @@ framework 只做：
 - 不用 feature 类型污染 framework。
 
 这样 framework 和组件是编译期隔离的，不靠约定。
+
+## 23. 这套做法成熟吗
+
+### 23.1 成熟的部分
+
+| 做法 | 业界对应 | 成熟度 |
+| --- | --- | --- |
+| 布局引擎与组件分离 | VS Code Workbench Parts/Grid、Qt `centralWidget`、GTK `NavigationSplitView` | 成熟 |
+| host 管理布局，组件只画内容 | Dockview 的 Panels/Groups、Golden Layout | 成熟 |
+| slot / asChild 组合 | Radix `Slot`、Vue slots、React children | 成熟 |
+| headless 逻辑与样式分离 | Headless UI、KendoReact unstyled | 成熟 |
+| 依赖倒置 / ports & adapters | 六边形架构 | 成熟 |
+| 逐步替换旧实现 | Strangler Fig | 成熟 |
+
+所以“framework 给 Rect/Reader/Action，组件只实现 View”本身不是新发明，是成熟模式的组合。
+
+### 23.2 不成熟/有风险的部分
+
+**“先冻结完整 framework，再逐个填组件”** 有瀑布风险：
+
+- 没有真实组件压力时，contract 容易抽象过度；
+- fake component 会偏离真实行为；
+- 五个 host 一起冻结，返工成本高；
+- 容易出现新旧两套长期并存；
+- overlay 的 focus/dismiss/placement 细节，只有接真实 search/dialog 才会暴露。
+
+成熟团队更常用：
+
+1. **thin kernel**：只冻结最小 contract；
+2. **vertical slice**：一个 host + 一个真实组件 + 一个 e2e；
+3. **strangler**：旧路径逐步删除；
+4. **contract test**：fake 只用于协议，不替代真实组件；
+5. **ADR**：记录为什么这样分层。
+
+### 23.3 对本项目的建议
+
+不要一次冻结五个 host。改成：
+
+#### Phase 0：最小 contract
+
+只定：
+
+- `Frame { Rect, Width reader }`
+- `TitleSlot { ID, Size, View(rect) }`
+- `OverlayRequest { Placement, Modal, Focus, Dismiss, Content }`
+- `Dispatch(Action)`
+
+不写 `ChromeHost/SidebarHost/PaneHost/OverlayHost` 的完整实现。
+
+#### Phase 1：ChromeHost 垂直切片
+
+- 只做 title band + brand + panel toggle；
+- tabs/sidebar/pane 用 fake；
+- 一条 e2e：panel open/closed 时 brand/toggle 不压 traffic lights；
+- 一条截图。
+
+#### Phase 2：SidebarHost
+
+- 接真实 sidebar tree；
+- 几何断言：展开不重叠、宽度跟随；
+- 旧 `renderSidebar` 删除。
+
+#### Phase 3：PaneHost
+
+- 单 pane 先接 note；
+- 再 image/overview；
+- 最后 split；
+- 旧 `renderEditorCanvas` 删除。
+
+#### Phase 4：OverlayHost
+
+- 先 menu/popover；
+- 再 search/command palette；
+- 再 dialog/sheet；
+- 旧 per-feature 绝对定位删除。
+
+#### Phase 5：Tabs
+
+- tab strip 接 ChromeHost；
+- drag signal 化；
+- 旧 tabs 路径删除。
+
+每个 phase 都有：
+
+- contract test；
+- geometry test；
+- component test；
+- e2e；
+- 删除旧路径。
+
+### 23.4 判断标准
+
+一个 phase 算完成，必须满足：
+
+- framework 没 import 任何 feature；
+- feature 没 import geometry/host；
+- 旧路径已删除；
+- build/vet/e2e 绿；
+- 有几何断言，不只是 label 存在；
+- 截图对比通过。
+
+### 23.5 结论
+
+- **架构方向是成熟的**：layout/host/component/slot/overlay 分离有大量先例。
+- **一次性冻结全部 framework 不是成熟做法**，容易过度设计。
+- 应采用 **thin kernel + vertical slice + strangler**：先冻结最小契约，用一个 host 和真实组件验证，再推广。
+
+这比“先写完五个 host 再填组件”风险低，也更容易在中途调整命名和 contract。
