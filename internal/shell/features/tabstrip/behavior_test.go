@@ -2,6 +2,7 @@ package tabstrip_test
 
 import (
 	"fmt"
+	"image"
 	"testing"
 	"time"
 
@@ -775,6 +776,8 @@ func TestBehaviorReorderAfterDropMovesNeighborsOnce(t *testing.T) {
 	tabs := btTabs(5, 3)
 	tt, strip := btHostWindow(t, tabs, 1000, 72)
 	defer tt.Close()
+	strip.SetHideTooltip(true)
+	tt.Frame()
 	dragged, ok := tt.Find("Note 01")
 	if !ok {
 		t.Fatalf("the dragged pill is missing: %v", tt.Texts())
@@ -881,13 +884,14 @@ func traceX(t *testing.T, tt *ui.Tester, title string) float32 {
 	return r.X
 }
 
-// On release the dropped pill must appear where the gap already stood, not
-// travel there from the place it was lifted. The gap is the promise; the first
-// post-drop frame has to keep it.
-func TestBehaviorDropLandsAtTheGapWithoutSlide(t *testing.T) {
+// On release the dropped pill travels from the ghost's place under the hand to
+// the gap; it must not start at x=0 or jump straight to the target.
+func TestBehaviorDropTravelsFromTheGhostToTheGap(t *testing.T) {
 	tabs := btTabs(5, 4)
 	tt, strip := btHostWindow(t, tabs, 1000, 72)
 	defer tt.Close()
+	strip.SetHideTooltip(true)
+	tt.Frame()
 	dragged, ok := tt.Find("Note 01")
 	if !ok {
 		t.Fatalf("the dragged pill is missing: %v", tt.Texts())
@@ -906,39 +910,38 @@ func TestBehaviorDropLandsAtTheGapWithoutSlide(t *testing.T) {
 	tt.Press(ui.Point{X: dragged.X + dragged.W/2, Y: y}, 0)
 	target := ui.Point{X: neighbor.X + 0.12*neighbor.W + 2, Y: y}
 	tt.MoveTo(target)
+	// Let the frame that carries the hand settle before letting go, as a user
+	// who reaches the target and releases does.
+	tt.Advance(motion.Reorder.Duration * 2)
 	if index, ok := strip.DropIndex(); !ok || index != 3 {
 		t.Fatalf("the drop promises %d ok=%v, want 3", index, ok)
+	}
+	ghost, ok := tt.Find("tab-drag-ghost")
+	if !ok {
+		t.Fatalf("the ghost is missing before the drop: %v", tt.Texts())
 	}
 	gap, ok := tt.Find("tab-drag-gap")
 	if !ok {
 		t.Fatalf("the gap is missing before the drop: %v", tt.Texts())
 	}
-	gapX := gap.X
+	ghostX, gapX := ghost.X, gap.X
 	tt.Release(target)
-	// The release frame is painted before the drop's order reaches the strip;
-	// the first frame after the drop is the one that must already be at the gap.
-	tt.Frame()
 
+	// The release frame still shows the pill in the hand; the next frame starts
+	// the ordinary transition from the ghost's last place, not from x=0 and not
+	// already at the target.
 	first := traceX(t, tt, "Note 01")
-	t.Logf("drop frame: first=%.2f gap=%.2f", first, gapX)
-	if d := first - gapX; d > 3 || d < -3 {
-		t.Fatalf("the dropped pill first appears at %.2f, %.2f DIP from the gap %.2f", first, d, gapX)
+	if d := first - ghostX; d > 5 || d < -5 {
+		t.Fatalf("the dropped pill starts at %.2f, %.2f DIP from the ghost's %.2f", first, d, ghostX)
 	}
-	// It settles there, and the pill to its right does not shake on the way.
 	last := first
 	for frame := 0; frame < 40; frame++ {
 		x := traceX(t, tt, "Note 01")
-		if frame < 4 {
-			t.Logf("sample %d: x=%.2f gap=%.2f", frame, x, gapX)
+		if x < ghostX-5 || x > gapX+5 {
+			t.Fatalf("frame %d: the dropped pill is at %.2f, outside ghost %.2f -> gap %.2f", frame, x, ghostX, gapX)
 		}
-		if d := x - gapX; d > 3 || d < -3 {
-			t.Fatalf("frame %d: the dropped pill left the gap: %.2f, gap %.2f", frame, x, gapX)
-		}
-		if d := x - last; d > 0.01 || d < -0.01 {
-			// Moving away from the gap and back is the slide this guards.
-			if (last-gapX)*(x-gapX) < 0 {
-				t.Fatalf("frame %d: the dropped pill reversed around the gap: %.2f -> %.2f (gap %.2f)", frame, last, x, gapX)
-			}
+		if x < last-0.01 {
+			t.Fatalf("frame %d: the dropped pill reversed toward the ghost: %.2f -> %.2f", frame, last, x)
 		}
 		if got := traceX(t, tt, "Note 05"); got < rightBefore-0.5 || got > rightBefore+0.5 {
 			t.Fatalf("frame %d: the rightmost pill moved from %.2f to %.2f", frame, rightBefore, got)
@@ -948,5 +951,131 @@ func TestBehaviorDropLandsAtTheGapWithoutSlide(t *testing.T) {
 	}
 	if final := traceX(t, tt, "Note 01"); final < gapX-3 || final > gapX+3 {
 		t.Fatalf("the dropped pill settled at %.2f, not at the gap %.2f", final, gapX)
+	}
+}
+
+// btPixelDiff counts the pixels two frames disagree on inside r.
+func btPixelDiff(a, b *image.RGBA, r ui.Rect) int {
+	n := 0
+	for x := int(r.X); x < int(r.X+r.W); x++ {
+		for y := int(r.Y); y < int(r.Y+r.H); y++ {
+			if a.RGBAAt(x, y) != b.RGBAAt(x, y) {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// Moving from the pill's body onto its close slot keeps the pill hovered, its
+// title in the hovered ink and the close visible and clickable; leaving the
+// pill clears all of it.
+func TestBehaviorCloseSlotKeepsPillHover(t *testing.T) {
+	var actions []tabstrip.Action
+	tt, strip := btWindow(btTabs(3, 0), 700, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, &actions)
+	defer tt.Close()
+	pill, ok := tt.Find("Note 02")
+	if !ok {
+		t.Fatalf("the pill is missing: %v", tt.Texts())
+	}
+	closeLabel := i18n.CommonClose() + " Note 02"
+	closeRect, ok := tt.Find(closeLabel)
+	if !ok {
+		t.Fatalf("the close slot is missing: %v", tt.Texts())
+	}
+	title, ok := tt.Find("Note 02")
+	if !ok {
+		t.Fatalf("the title is missing: %v", tt.Texts())
+	}
+	// Find returns the pill button carrying the title, close slot included;
+	// the ink check keeps to the text side of it.
+	ink := ui.Rect{X: title.X + 2, Y: title.Y + 6, W: title.W - 36, H: title.H - 12}
+	rest := tt.Image()
+
+	body := ui.Point{X: pill.X + 20, Y: pill.Y + pill.H/2}
+	tt.MoveTo(body)
+	if info, ok := strip.Hovered(); !ok || info.TabID != "t1" {
+		t.Fatalf("the pill body is not hovered: %+v ok=%v", info, ok)
+	}
+	bodyFrame := tt.Image()
+
+	tt.MoveTo(ui.Point{X: closeRect.X + closeRect.W/2, Y: closeRect.Y + closeRect.H/2})
+	if info, ok := strip.Hovered(); !ok || info.TabID != "t1" {
+		t.Fatalf("moving onto the close slot cleared the pill hover: %+v ok=%v", info, ok)
+	}
+	closeFrame := tt.Image()
+	if n := btPixelDiff(bodyFrame, closeFrame, ink); n != 0 {
+		t.Fatalf("the title repainted %d pixels on the close slot; its hovered ink changed", n)
+	}
+	if n := btPixelDiff(rest, closeFrame, ink); n == 0 {
+		t.Fatal("the title kept its resting ink while the pointer is on the close slot")
+	}
+	if n := btPixelDiff(rest, closeFrame, closeRect); n == 0 {
+		t.Fatal("the close slot stayed hidden while the pointer is on it")
+	}
+
+	at := ui.Point{X: closeRect.X + closeRect.W/2, Y: closeRect.Y + closeRect.H/2}
+	tt.Press(at, 0)
+	tt.Release(at)
+	found := false
+	for _, action := range actions {
+		if action.Kind == tabstrip.Close && action.TabID == "t1" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("clicking the close slot dispatched %+v", actions)
+	}
+
+	tt.MoveTo(ui.Point{X: 600, Y: 60})
+	if info, ok := strip.Hovered(); ok {
+		t.Fatalf("leaving the pill left it hovered: %+v", info)
+	}
+	if n := btPixelDiff(rest, tt.Image(), closeRect); n != 0 {
+		t.Fatalf("the close slot did not return to its hidden paint: %d pixels differ", n)
+	}
+}
+
+// Every part of the pill is a drag source: the title, the leading icon and the
+// padding must carry the tab, not fall through to the bar's window drag.
+func TestBehaviorPillDragsFromEveryHitPoint(t *testing.T) {
+	tt, strip := btWindow(btTabs(3, 0), 900, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, nil)
+	defer tt.Close()
+	strip.SetHideTooltip(true)
+	tt.Frame()
+	pill, ok := tt.Find("Note 02")
+	if !ok {
+		t.Fatalf("the pill is missing: %v", tt.Texts())
+	}
+	y := pill.Y + pill.H/2
+	points := []struct {
+		name string
+		x    float32
+	}{
+		{"center", pill.X + pill.W/2},
+		{"title", pill.X + pill.W*0.62},
+		{"leading icon", pill.X + 20},
+		{"left padding", pill.X + 4},
+	}
+	for _, point := range points {
+		t.Run(point.name, func(t *testing.T) {
+			beforeDrags := tt.WindowDrags()
+			beforeScroll := strip.Scroll().X()
+			tt.Press(ui.Point{X: point.x, Y: y}, 0)
+			tt.MoveTo(ui.Point{X: point.x + 8, Y: y})
+			if !strip.Dragging() {
+				t.Fatalf("press+move at %s did not drag the tab", point.name)
+			}
+			if _, ok := tt.Find("tab-drag-ghost"); !ok {
+				t.Fatalf("press+move at %s showed no drag ghost", point.name)
+			}
+			if got := tt.WindowDrags(); got != beforeDrags {
+				t.Fatalf("press+move at %s dragged the window (%d -> %d)", point.name, beforeDrags, got)
+			}
+			if got := strip.Scroll().X(); got != beforeScroll {
+				t.Fatalf("press+move at %s scrolled the strip (%.2f -> %.2f)", point.name, beforeScroll, got)
+			}
+			tt.Release(ui.Point{X: point.x + 8, Y: y})
+		})
 	}
 }

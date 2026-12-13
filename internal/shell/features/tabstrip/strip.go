@@ -182,10 +182,6 @@ type Strip struct {
 	freeze    *ui.Signal[bool]
 	dropIndex *ui.Signal[int]
 	dragID    *ui.Signal[string]
-	// dropJump names the pill a drop has just put back in the flow. Its row
-	// gets a zero-duration position transition for that frame, so it lands
-	// where the gap promised instead of gliding from where it was lifted.
-	dropJump *ui.Signal[string]
 
 	// press is the held pill's horizontal squeeze, one value for the strip:
 	// only one pointer holds one pill.
@@ -194,6 +190,10 @@ type Strip struct {
 	// are paint-time values, so the ghost follows the hand without laying the
 	// bar out again.
 	ghostX, ghostY *ui.Animated
+	// ghostLocal is the ghost's left edge in the pills row's coordinates: the
+	// held row starts there, so a drop animates from the hand's last place to
+	// the target instead of from the row's old index.
+	ghostLocal *ui.Signal[float32]
 	// drag is the toolkit's report of the press that became a carry. It is
 	// the strip's own memory, not the host's.
 	drag dnd.DragSession
@@ -245,10 +245,10 @@ func New(opts Options) *Strip {
 		dropIndex:   ui.NewSignal(0),
 		gapAt:       ui.NewSignal(-1),
 		dragID:      ui.NewSignal(""),
-		dropJump:    ui.NewSignal(""),
 		press:       ui.NewAnimated(1, motion.Press),
 		ghostX:      ui.NewAnimated(0, motion.Reorder),
 		ghostY:      ui.NewAnimated(0, motion.Reorder),
+		ghostLocal:  ui.NewSignal(float32(0)),
 		gapIndex:    -1,
 		lastDrop:    -1,
 	}

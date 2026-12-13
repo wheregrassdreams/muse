@@ -3,7 +3,6 @@ package tabstrip
 import (
 	"path/filepath"
 	"strings"
-	"time"
 
 	sty "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -279,15 +278,19 @@ func (s *Strip) pillRow(sl slot, style Style, dark bool, tooltipHidden bool) {
 	}
 	row := ui.Box().Style(
 		sty.NoShrink(true),
+		// The held row starts at the ghost's place under the hand, so the drop
+		// travels from where the pill is seen to the gap, not from x=0. Only
+		// the held, absolute row takes the offset; in-flow rows sit at 0.
+		sty.Dynamic(func() sty.Attr {
+			if held() {
+				return sty.Left(s.ghostLocal.Get())
+			}
+			return sty.Left(0)
+		}),
 		ui.Animate(&ui.Transition{Position: true, Animation: motion.Grow}),
 		sty.Enter(sty.Of(sty.Collapse(true))),
 		sty.Exit(sty.Of(sty.Collapse(true))),
 	)
-	// On the drop frame the row's position change is immediate: the gap was
-	// already the place it lands, so it has nowhere to glide from. The
-	// ordinary transition returns once the frame is drawn.
-	row.Style(sty.When(func() bool { return s.dropJump.Get() == id },
-		sty.Of(ui.Animate(&ui.Transition{Position: true}))))
 	// A held pill goes out of the flow but keeps its full pill inside, so the
 	// toolkit's own copy is the picture that follows the hand.
 	row.Style(sty.When(held, sty.Of(
@@ -330,6 +333,13 @@ func (s *Strip) pill(id string, live func() Tab, width float32, style Style, dar
 		sty.Width(width), sty.Height(height), sty.NoShrink(true), sty.Padding(0),
 		sty.Radius(radius[0], radius[1:]...),
 	).Label(func() string { return live().Title })
+	// The pill itself carries the tab, as the old strip did: a press on the
+	// title, the icon or the padding must start a tab drag, not fall through
+	// to the bar's window drag. The transparent handle adds the same source
+	// over the body, so both paths report the same carry.
+	b = b.DragFrom(func() any {
+		return dnd.Carried{Item: carried(), From: dnd.FromTabs}
+	})
 	if !tooltipHidden && !s.dragging.Peek() {
 		b = b.Tooltip(func() string { return pillTooltip(live()) })
 	}
@@ -512,7 +522,9 @@ func (s *Strip) installDrag(bar ui.Element, stripLeft float32, mode Mode) {
 		s.gapIndex, s.hasGap = insert, true
 		s.gapAt.Set(insert)
 		s.dropIndex.Set(insert)
-		s.moveGhost(at, s.gapWidth(tabs, widths, carried.Tab))
+		width := s.gapWidth(tabs, widths, carried.Tab)
+		s.ghostLocal.Set(local - width/2)
+		s.moveGhost(at, width)
 	})
 }
 
@@ -539,10 +551,9 @@ func (s *Strip) installZone(bar ui.Element, dark bool) {
 				s.lastDrop = -1
 				if to >= 0 {
 					// The drop lands in the order the hand promised, without
-					// waiting for the host to apply it. The dropped row's
-					// position transition is off for this frame: the gap was
-					// already its place, so it must not glide there from where
-					// it was picked up.
+					// waiting for the host to apply it. The held row started at
+					// the ghost's place, so its ordinary transition carries it
+					// from the hand to the gap.
 					s.tabs.Set(moveTabTo(s.rows(), carried.Tab, to))
 					s.dragID.Set("")
 					s.setDragShown(false)
@@ -586,6 +597,10 @@ func (s *Strip) beginDrag(id string) {
 	s.dragShown.Set(true)
 	// The first move lands the ghost exactly; this keeps the pickup frame from
 	// showing it at the strip's origin.
+	widths := allocateTabs(tabs, s.ctx)
+	if index < len(widths) {
+		s.ghostLocal.Set(restPlaces(widths)[index])
+	}
 	if h := s.hover.Peek(); h.Valid && h.TabID == id {
 		s.moveGhost(ui.Point{X: h.Rect.X + h.Rect.W/2, Y: h.Rect.Y + h.Rect.H/2}, h.Rect.W)
 	}
@@ -596,20 +611,6 @@ func (s *Strip) beginDrag(id string) {
 func (s *Strip) endDrag() {
 	if s.hasGap {
 		s.lastDrop = s.gapIndex
-		// The release frame is painted before the toolkit's drop callback
-		// runs; turn the dropped row's position transition off now, so the
-		// frame that lays out the new order lands it at the gap instead of
-		// gliding there from where it was lifted.
-		if id := s.dragID.Peek(); id != "" {
-			s.dropJump.Set(id)
-			if c := ui.Current(); c != nil {
-				c.After(16*time.Millisecond, func() {
-					if s.dropJump.Peek() == id {
-						s.dropJump.Set("")
-					}
-				})
-			}
-		}
 	}
 	s.dragging.Set(false)
 	s.dragID.Set("")
