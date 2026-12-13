@@ -9,6 +9,7 @@ import (
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/fonts"
+	"github.com/wheregrassdreams/tarn/internal/shell/contract"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	documentdialogs "github.com/wheregrassdreams/tarn/internal/shell/features/dialogs/document"
 	dialogsui "github.com/wheregrassdreams/tarn/internal/shell/features/dialogs/export"
@@ -17,7 +18,9 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/shell/features/sidebar"
 	tabsui "github.com/wheregrassdreams/tarn/internal/shell/features/tabs"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/vaulthome"
+	"github.com/wheregrassdreams/tarn/internal/shell/layout"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
+	"github.com/wheregrassdreams/tarn/internal/shell/titlebar"
 	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
@@ -87,6 +90,7 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 				a.renderEditorCanvas(pane, page, session)
 			})
 		},
+		RenderChromeSlots: a.renderChromeSlots,
 		RenderTabs: func() {
 			if a.tabsRev == nil {
 				a.renderTabsBarFor(session)
@@ -1410,4 +1414,33 @@ func (a *App) canvasLeft() float32 {
 		left += extra * (1 - openness)
 	}
 	return left
+}
+
+// renderChromeSlots hands the title band's app slots to the framework. The
+// left toggle is a leading slot; it right-aligns inside the zone so the
+// control keeps its place at the sidebar's edge.
+func (a *App) renderChromeSlots(g layout.Output) {
+	icon, tooltip := componenticons.PanelLeftOpen(), i18n.AiSidebarShow()
+	if a.panelState.panelOpen {
+		icon, tooltip = componenticons.PanelLeftClose(), i18n.AiSidebarHide()
+	}
+	slot := contract.Slot{
+		ID:   "panel-toggle",
+		Size: contract.SlotSize{Flex: true},
+		View: func(r ui.Rect) {
+			if r.W <= 0 || r.H <= 0 {
+				return
+			}
+			button := shellui.RenderPanelToggleContent(shellui.PanelToggleContent{
+				Label: i18n.SidebarLabel(), Tooltip: tooltip, Icon: icon,
+				OnClick: func() { a.togglePanel(a.shellSurface()) },
+			})
+			x := r.X + r.W - appearance.ToggleSize - shellui.PanelToggleInset()
+			if x < r.X {
+				x = r.X
+			}
+			button.Style(s.Position(s.Absolute), s.Left(x), s.Top(r.Y+(r.H-appearance.ToggleSize)/2))
+		},
+	}
+	titlebar.RenderSlots(g, []contract.Slot{slot}, nil, nil)
 }

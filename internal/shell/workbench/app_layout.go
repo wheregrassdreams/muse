@@ -72,6 +72,10 @@ func panelToggleInset() float32 {
 	return sidebarRowContentInset() - panelToggleEdgeStep - panelTogglePad
 }
 
+// PanelToggleInset is the gap between the panel edge and the toggle's box.
+// It is exported for the title-band slot that now draws the toggle.
+func PanelToggleInset() float32 { return panelToggleInset() }
+
 // cardContentInset is how far the tab strip's row starts inside the window:
 // CanvasInset 4 + the frame's correction + the card's outline 1. The strip's
 // first pill is at glyphRight + tabsBarLeadingInset, so this pad cancels out of
@@ -463,7 +467,9 @@ func (l *Layout) Render() {
 	if l.ports.RenderChromeSlots != nil {
 		l.ports.RenderChromeSlots(l.chromeLayout(frame, motion))
 	}
-	l.renderPanelToggle(frame, motion, band)
+	if l.ports.RenderChromeSlots == nil {
+		l.renderPanelToggle(frame, motion, band)
+	}
 	l.renderInspectorToggleAtTitleBand(frame, band)
 	if l.ports.RenderOverlays != nil {
 		l.ports.RenderOverlays(pane)
@@ -1516,4 +1522,18 @@ func (l *Layout) chromeLayout(frame Frame, motion *layoutMotion) layout.Output {
 		TabHeight:            TabsHeight, TabGap: 8, CanvasInset: CanvasInset,
 		InspectorOpen: inspector, InspectorToggleWidth: appearance.ToggleSize,
 	})
+}
+
+// PanelToggleContent is the title-band slot's toggle button. The slot owns
+// placement; this function only builds the control and its ink.
+type PanelToggleContent struct {
+	Label   string
+	Tooltip string
+	Icon    *ui.SVG
+	OnClick func()
+}
+
+// RenderPanelToggleContent builds the left sidebar toggle without placing it.
+func RenderPanelToggleContent(o PanelToggleContent) ui.Element {
+	return panelToggleButton("shell-panel-toggle", o.Label, o.Tooltip, o.Icon, o.OnClick, nil)
 }
