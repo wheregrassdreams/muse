@@ -104,6 +104,7 @@ func Compute(in Input) Output {
 	panelEdge := max(in.PanelReveal, leadingSidebar)
 
 	out := Output{
+		WindowW:    windowW,
 		BandHeight: band,
 		MainArea: ui.Rect{
 			X: leadingSidebar,

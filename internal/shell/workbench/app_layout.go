@@ -2,6 +2,8 @@ package shell
 
 import (
 	"math"
+
+	"github.com/wheregrassdreams/tarn/internal/shell/layout"
 	"runtime"
 	"time"
 
@@ -305,9 +307,12 @@ type LayoutPorts struct {
 	InspectorOpen   func() bool
 	ToggleInspector func()
 	RenderOverlays  func(ui.Rect)
-	PanelWidth      func(float32)
-	ObserveInput    func(ui.InputEvent)
-	Dispatch        func(Action)
+	// RenderChromeSlots receives the title-band geometry for this frame.
+	// App passes brand/toggle slots; nil leaves the existing band untouched.
+	RenderChromeSlots func(layout.Output)
+	PanelWidth        func(float32)
+	ObserveInput      func(ui.InputEvent)
+	Dispatch          func(Action)
 }
 
 type Layout struct {
@@ -455,6 +460,9 @@ func (l *Layout) Render() {
 		sheetWidth = l.inspectorSheet(motion, sheetGoal)
 		l.renderCanvas(frame, panelWidth, pane, inspectorProgress(sheetWidth, sheetSpan), band, sheetWidth, sheetSpan)
 	})
+	if l.ports.RenderChromeSlots != nil {
+		l.ports.RenderChromeSlots(l.chromeLayout(frame, motion))
+	}
 	l.renderPanelToggle(frame, motion, band)
 	l.renderInspectorToggleAtTitleBand(frame, band)
 	if l.ports.RenderOverlays != nil {
@@ -663,7 +671,7 @@ func (l *Layout) contentPane(frame Frame) ui.Rect {
 	if c != nil {
 		// The pane is a fallback for the frame the canvas has not been laid
 		// out in yet: the size is read once here, not followed.
-		if size := c.Size().Peek(); size.Width > 0 && size.Height > 0 {
+		if size := c.Size().Get(); size.Width > 0 && size.Height > 0 {
 			width, height = size.Width, size.Height
 		}
 	}
@@ -1486,4 +1494,26 @@ func (l *Layout) resizePointer(frame Frame, ev ui.PointerEvent) {
 			}
 		}
 	}
+}
+
+// chromeLayout is the title-band geometry the framework slots use. It reads
+// the frame and the animated panel/sheet widths, so slots follow a reveal
+// without rebuilding the shell.
+func (l *Layout) chromeLayout(frame Frame, motion *layoutMotion) layout.Output {
+	c := ui.Current()
+	if c == nil || motion == nil {
+		return layout.Output{}
+	}
+	size := c.Size().Get()
+	inspector := l.ports.InspectorOpen != nil && l.ports.InspectorOpen()
+	return layout.Compute(layout.Input{
+		WindowW: size.Width, WindowH: size.Height,
+		Bar: c.TitleBar().Peek(), BandMin: appearance.ChromeBand,
+		PanelOpen: frame.PanelOpen, PanelReveal: motion.panel.Peek(),
+		LeadingSidebarWidth:  motion.panel.Peek(),
+		TrailingSidebarWidth: motion.sheet.Peek(),
+		TabsInside:           !frame.TabsOutside,
+		TabHeight:            TabsHeight, TabGap: 8, CanvasInset: CanvasInset,
+		InspectorOpen: inspector, InspectorToggleWidth: appearance.ToggleSize,
+	})
 }

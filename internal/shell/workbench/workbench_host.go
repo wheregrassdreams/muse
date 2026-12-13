@@ -4,6 +4,8 @@ package shell
 import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"github.com/wheregrassdreams/tarn/internal/shell/layout"
 )
 
 type SurfaceRenderer func()
@@ -30,6 +32,7 @@ type Composition struct {
 	RenderInspector    func()
 	InspectorOpen      func() bool
 	RenderOverlays     func(ui.Rect)
+	RenderChromeSlots  func(layout.Output)
 	PanelWidth         func(float32)
 	ObserveInput       func(ui.InputEvent)
 	Actions            ActionPorts
@@ -57,6 +60,7 @@ func NewWorkbenchHost(composition Composition) *WorkbenchHost {
 		InspectorOpen:      composition.InspectorOpen,
 		ToggleInspector:    composition.Actions.ToggleInspector,
 		RenderOverlays:     composition.RenderOverlays,
+		RenderChromeSlots:  composition.RenderChromeSlots,
 		PanelWidth:         composition.PanelWidth,
 		ObserveInput:       composition.ObserveInput,
 		Dispatch:           host.dispatch,
