@@ -1,0 +1,257 @@
+// Package geometry turns the window's title-bar numbers and the shell's
+// sidebar state into rectangles. It is a pure function of its input: it reads
+// no platform, no ui.Current and no feature state, so every platform and
+// animation frame can be tested with a table.
+//
+// The model follows docs/mygo-v1-ui-architecture.md sections 9-19. The band is
+// split from the outside in: native window controls first, then the app's own
+// slots, then whatever is left for tabs and for dragging the window. Sidebars
+// own the area below the band, and the caller passes their animated widths so
+// a reveal does not have to rebuild anything per frame.
+package geometry
+
+import "github.com/egoist/mygo/ui"
+
+// Input is one window state. Widths that animate (PanelReveal,
+// LeadingSidebarWidth, TrailingSidebarWidth) are the values for this frame,
+// not their targets.
+type Input struct {
+	WindowW, WindowH float32
+	Bar              ui.TitleBar
+
+	// BandMin is the app's chrome band, used when the platform reports no
+	// title-bar height (ordinary title bars and full screen).
+	BandMin float32
+
+	// PanelOpen is the leading sidebar's target state. PanelReveal is its
+	// animated width, 0..target; LeadingSidebarWidth/TrailingSidebarWidth are
+	// the animated widths used below the band.
+	PanelOpen                                 bool
+	PanelReveal                               float32
+	LeadingSidebarWidth, TrailingSidebarWidth float32
+
+	// TabsInside moves the tab strip out of the band and into the main area's
+	// header. False, the default, keeps tabs in the band.
+	TabsInside                     bool
+	TabHeight, TabGap, CanvasInset float32
+
+	// LeadingAppWidth/TrailingAppWidth are the app's own title-band slots
+	// (brand, toggles, menu). They sit inside the native controls.
+	LeadingAppWidth, TrailingAppWidth float32
+
+	// InspectorOpen reserves at least InspectorToggleWidth in the trailing app
+	// slot so the toggle never lands under a caption button.
+	InspectorOpen        bool
+	InspectorToggleWidth float32
+
+	// ToggleInset is the leading pixel of the panel toggle's box after the
+	// panel edge (or the native controls when the panel is closed).
+	ToggleInset float32
+}
+
+// Output is the geometry of one frame. Zero rects mean "not shown".
+type Output struct {
+	// WindowW is the window width the input described: titlebar uses it for
+	// the band instead of inferring it from right-edge rects.
+	WindowW    float32
+	BandHeight float32
+	MainArea   ui.Rect
+
+	// LeadingSystem/TrailingSystem are the native window-control clear zones:
+	// nothing may paint or hit-test in them.
+	LeadingSystem, TrailingSystem ui.Rect
+	// LeadingApp/TrailingApp are the app-visible title-band slots.
+	LeadingApp, TrailingApp ui.Rect
+
+	Tabs        ui.Rect
+	TabsVisible bool
+
+	// Drag is the empty band left after controls, app slots and tabs. It is
+	// returned as disjoint rects so a hit test never has to subtract twice.
+	Drag []ui.Rect
+
+	// ContentLeading is where the main content starts: the leading sidebar's
+	// edge when the panel is open, the native controls' clear zone when it is
+	// closed.
+	ContentLeading float32
+	// Trailing is the total right inset: native controls plus the trailing app
+	// slot.
+	Trailing float32
+
+	// PanelToggleX is the leading edge of the panel toggle's box.
+	PanelToggleX float32
+}
+
+// Compute lays out the title band and the main area below it. It never panics
+// on zero or negative sizes and never returns a negative width or height.
+func Compute(in Input) Output {
+	windowW := max(in.WindowW, 0)
+	windowH := max(in.WindowH, 0)
+
+	band := max(max(in.Bar.Height, in.BandMin), 0)
+
+	// The native controls' occupied space and their actual boxes are separate
+	// numbers; either may be the larger one, and both have to be cleared.
+	systemLeading := clamp(max(in.Bar.Left, in.Bar.ControlsLeft), 0, windowW)
+	systemTrailing := clamp(max(in.Bar.Right, in.Bar.ControlsRight), 0, windowW)
+
+	leadingSidebar := max(in.LeadingSidebarWidth, 0)
+	trailingSidebar := max(in.TrailingSidebarWidth, 0)
+
+	// The panel's leading edge, whichever animated number is further along.
+	// During a reveal the two normally agree; taking the larger one keeps the
+	// band from overwriting the panel if a caller only animates one of them.
+	panelEdge := max(in.PanelReveal, leadingSidebar)
+
+	out := Output{
+		BandHeight: band,
+		MainArea: ui.Rect{
+			X: leadingSidebar,
+			Y: band,
+			W: max(windowW-leadingSidebar-trailingSidebar, 0),
+			H: max(windowH-band, 0),
+		},
+		LeadingSystem:  bandRect(0, systemLeading, band),
+		TrailingSystem: bandRect(windowW-systemTrailing, systemTrailing, band),
+		ContentLeading: systemLeading,
+	}
+
+	if in.PanelOpen {
+		out.ContentLeading = panelEdge
+	}
+
+	out.LeadingApp = bandRect(
+		systemLeading,
+		max(panelEdge-systemLeading, 0),
+		band,
+	)
+	if !in.PanelOpen {
+		out.LeadingApp = bandRect(
+			systemLeading,
+			max(in.LeadingAppWidth, 0),
+			band,
+		)
+	}
+
+	// The inspector toggle lives in the trailing app slot. Reserving it here
+	// keeps tabs and drag regions off the caption buttons as well as the
+	// toggle.
+	trailingAppW := max(in.TrailingAppWidth, 0)
+	if in.InspectorOpen {
+		trailingAppW = max(trailingAppW, max(in.InspectorToggleWidth, 0))
+	}
+	trailingAppW = min(trailingAppW, max(windowW-systemTrailing, 0))
+	out.TrailingApp = bandRect(
+		windowW-systemTrailing-trailingAppW,
+		trailingAppW,
+		band,
+	)
+	out.Trailing = systemTrailing + trailingAppW
+
+	if !in.TabsInside {
+		tabH := max(in.TabHeight, 0)
+		tabRight := max(windowW-out.Trailing, 0)
+
+		var tabX float32
+		if in.PanelOpen {
+			tabX = max(panelEdge, systemLeading) + max(in.TabGap, 0)
+		} else {
+			tabX = systemLeading + max(in.CanvasInset, 0)
+		}
+		// App slots are placed before tabs: a narrow window may leave the
+		// strip no width, but it may never put it under a slot.
+		tabX = max(tabX, out.LeadingApp.X+out.LeadingApp.W)
+
+		out.Tabs = ui.Rect{
+			X: tabX,
+			Y: max((band-tabH)/2, 0),
+			W: max(tabRight-tabX, 0),
+			H: tabH,
+		}
+		out.TabsVisible = true
+	} else {
+		// Tabs are the main area's header now; the band keeps only controls,
+		// app slots and drag space.
+		out.Tabs = ui.Rect{}
+		out.TabsVisible = false
+	}
+
+	if in.PanelOpen {
+		out.PanelToggleX = panelEdge + max(in.ToggleInset, 0)
+	} else {
+		out.PanelToggleX = systemLeading + max(in.ToggleInset, 0)
+	}
+	out.PanelToggleX = max(out.PanelToggleX, 0)
+
+	out.Drag = dragRegions(windowW, band, []ui.Rect{
+		out.LeadingSystem,
+		out.TrailingSystem,
+		out.LeadingApp,
+		out.TrailingApp,
+		out.Tabs,
+	})
+
+	return out
+}
+
+// dragRegions returns the parts of [0,width] x [0,band] that no blocked rect
+// covers. Blocked rects are clipped to the band, merged, and the gaps between
+// them become full-height drag rects. It returns nil when nothing is free.
+func dragRegions(width, band float32, blocked []ui.Rect) []ui.Rect {
+	if width <= 0 || band <= 0 {
+		return nil
+	}
+
+	type interval struct{ x0, x1 float32 }
+	intervals := make([]interval, 0, len(blocked))
+	for _, r := range blocked {
+		if r.W <= 0 || r.H <= 0 {
+			continue
+		}
+		x0 := clamp(r.X, 0, width)
+		x1 := clamp(r.X+r.W, 0, width)
+		if x1 <= x0 {
+			continue
+		}
+		intervals = append(intervals, interval{x0, x1})
+	}
+	if len(intervals) == 0 {
+		return []ui.Rect{{X: 0, Y: 0, W: width, H: band}}
+	}
+
+	// Insertion sort: the list is tiny and already roughly ordered.
+	for i := 1; i < len(intervals); i++ {
+		for j := i; j > 0 && intervals[j].x0 < intervals[j-1].x0; j-- {
+			intervals[j], intervals[j-1] = intervals[j-1], intervals[j]
+		}
+	}
+
+	var drag []ui.Rect
+	cursor := float32(0)
+	for _, iv := range intervals {
+		if iv.x0 > cursor {
+			drag = append(drag, ui.Rect{X: cursor, Y: 0, W: iv.x0 - cursor, H: band})
+		}
+		cursor = max(cursor, iv.x1)
+	}
+	if cursor < width {
+		drag = append(drag, ui.Rect{X: cursor, Y: 0, W: width - cursor, H: band})
+	}
+	return drag
+}
+
+// bandRect returns a rect in the title band, empty when it has no area.
+func bandRect(x, w, band float32) ui.Rect {
+	w = max(w, 0)
+	if w <= 0 || band <= 0 {
+		return ui.Rect{}
+	}
+	return ui.Rect{X: max(x, 0), Y: 0, W: w, H: band}
+}
+
+func clamp(v, lo, hi float32) float32 {
+	if hi < lo {
+		hi = lo
+	}
+	return min(max(v, lo), hi)
+}
