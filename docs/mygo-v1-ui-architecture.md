@@ -2413,3 +2413,101 @@ framework 封装细节的方式不是“提供 helper”，而是：
 - 我们之前把 controller 叫 Host，不够准确；
 - 建议只保留 `OverlayHost`/`WindowHost` 这类真正的宿主；
 - 其余改为 `ChromeController`、`SidebarController`、`SplitController`、`FocusManager`、`ThemeProvider`、`LayerStack`、`Scope`。
+
+## 26. Workbench 的定位，以及和 framework 的冲突
+
+### 26.1 Workbench 应该是什么
+
+`workbench` 是**窗口级 composition host**：
+
+- 知道这个窗口有哪些 feature surface；
+- 把 App 的状态翻译成 `Frame`/readers；
+- 把 feature 的 action 翻译回 App；
+- 组装 Chrome / Sidebar / Panes / Overlays 四个 host；
+- 不决定几何公式、不画 band、不拥有 overlay 层级。
+
+一句话：**workbench 是接线层，不是 layout 引擎。**
+
+### 26.2 它现在实际是什么
+
+当前 `internal/shell/workbench` 同时做了：
+
+| 职责 | 现在 | 目标 |
+| --- | --- | --- |
+| 窗口 frame 快照 | `Frame` | 保留，作为 layout 输入 |
+| panel/sheet 动画 | `layoutMotion` | 移到 SidebarController |
+| title band 几何 | `renderCanvas`/`renderPanelToggle` 里算 | 移到 `layout.Compute` |
+| tab strip 位置 | `stripSpec`/`renderCanvas` | 移到 `layout.Output.Tabs` |
+| canvas inset | `rightInset`/`trafficInset` | 移到 layout |
+| overlay 层级 | 直接 `renderOverlays` | 移到 OverlayStack |
+| feature surface 注册 | `Surfaces` map | 保留 |
+| action 翻译 | `dispatch` | 保留 |
+
+所以它现在确实是**第二套 layout 引擎**，和 framework 冲突。
+
+### 26.3 冲突点
+
+1. **两套 title band 几何**
+   - workbench 的 `band.Row`/`stripSpec`/`renderPanelToggle`；
+   - framework 的 `layout.Compute`/`titlebar`。
+2. **两套 z-index / overlay**
+   - workbench 直接调 `renderOverlays`；
+   - framework 的 `overlay.Stack`。
+3. **两套 tabs 位置**
+   - workbench 的 `TabsOutside`/`trafficInset`；
+   - `layout.Output.Tabs`。
+4. **两套 panel 动画**
+   - workbench `layoutMotion.panel`；
+   - SidebarController 应拥有。
+5. **两套 split**
+   - workbench 的 canvas pane；
+   - `split.Tree`。
+
+### 26.4 解决方向
+
+Workbench 保留：
+
+- `Frame` 快照（改名 `ShellState`/`WorkbenchState`）；
+- feature surface registry；
+- action dispatch；
+- host 组装。
+
+Workbench 移出：
+
+- `layout.Compute` 能算的几何；
+- `titlebar.Render` 能画的 band；
+- `overlay.Stack` 能管的 overlay；
+- `split.Tree` 能算的 pane；
+- `SidebarController` 能管的 panel 动画。
+
+最终：
+
+```go
+type Workbench struct {
+    Chrome   *chrome.Controller
+    Sidebars *SidebarController
+    Panes    *SplitController
+    Overlays *OverlayHost
+    Surfaces map[Surface]SurfaceRenderer
+    Dispatch func(Action)
+}
+```
+
+`workbench.Layout` 这个名字要消失或降级为 `Composer`，避免和 `internal/shell/layout` 包冲突。
+
+### 26.5 迁移顺序
+
+- Phase 1：ChromeController 接管 title band；workbench 删除 band 几何；
+- Phase 2：SidebarController 接管 panel 宽度/动画；workbench 删除 `layoutMotion.panel`；
+- Phase 3：OverlayHost 接管 overlay；workbench 删除 `renderOverlays` 的 z-order；
+- Phase 4：SplitController 接管 canvas pane；workbench 删除 `contentPane` 公式；
+- Phase 5：tabs 接 `layout.Output.Tabs`；workbench 删除 `stripSpec`。
+
+每个 phase 后，workbench 只剩“拿 state → 调 host → 接 action”。
+
+### 26.6 结论
+
+- **workbench 本身不冲突**，它是 composition host；
+- **冲突的是 workbench 里的 `Layout` 实现**，它现在兼任几何引擎；
+- 解决方式不是再建一套 framework，而是把 workbench 的几何、动画、overlay、split 逐步搬走；
+- 最终 workbench 是薄接线层，framework 是唯一的布局/层级/焦点来源。
