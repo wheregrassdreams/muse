@@ -2,7 +2,7 @@
 // editor canvas. It is a pure view: it draws a ViewModel and reports the
 // user's intents as Actions, leaving navigation and document handling to the
 // application shell.
-package tabs
+package tabstrip
 
 import (
 	"path/filepath"

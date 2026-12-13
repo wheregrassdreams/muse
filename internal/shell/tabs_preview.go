@@ -13,7 +13,7 @@ import (
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/internal/editor"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
-	"github.com/wheregrassdreams/tarn/internal/shell/features/tabs"
+	tabs "github.com/wheregrassdreams/tarn/internal/shell/features/tabstrip"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"

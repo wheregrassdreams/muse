@@ -9,7 +9,7 @@ import (
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	imagepageui "github.com/wheregrassdreams/tarn/internal/shell/features/imagepage"
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
-	"github.com/wheregrassdreams/tarn/internal/shell/features/tabs"
+	tabs "github.com/wheregrassdreams/tarn/internal/shell/features/tabstrip"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
 	hostingui "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"

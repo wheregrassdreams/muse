@@ -1,4 +1,4 @@
-package tabs
+package tabstrip
 
 import (
 	"image"

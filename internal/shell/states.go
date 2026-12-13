@@ -4,7 +4,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	library "github.com/wheregrassdreams/tarn/internal/application/library"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/sidebar"
-	tabsui "github.com/wheregrassdreams/tarn/internal/shell/features/tabs"
+	tabsui "github.com/wheregrassdreams/tarn/internal/shell/features/tabstrip"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/vaulthome"
 	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"

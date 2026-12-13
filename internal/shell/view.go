@@ -16,7 +16,7 @@ import (
 	propertypanel "github.com/wheregrassdreams/tarn/internal/shell/features/properties"
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/sidebar"
-	tabsui "github.com/wheregrassdreams/tarn/internal/shell/features/tabs"
+	tabsui "github.com/wheregrassdreams/tarn/internal/shell/features/tabstrip"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/vaulthome"
 	"github.com/wheregrassdreams/tarn/internal/shell/layout"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"

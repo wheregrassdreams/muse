@@ -1,4 +1,4 @@
-package tabs
+package tabstrip
 
 // The reorder trigger sits on the seam between two places, not in a pill's
 // middle: it fires a little past the seam going right and a little short of it
