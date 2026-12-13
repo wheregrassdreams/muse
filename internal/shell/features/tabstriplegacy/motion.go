@@ -1,4 +1,4 @@
-package tabstrip
+package tabstriplegacy
 
 import (
 	"time"
