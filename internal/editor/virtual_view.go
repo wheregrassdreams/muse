@@ -20,7 +20,6 @@ import (
 	"github.com/wheregrassdreams/tarn/i18n"
 	blockcopy "github.com/wheregrassdreams/tarn/internal/copy"
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
-	"github.com/wheregrassdreams/tarn/internal/editor/feedback"
 	editormenu "github.com/wheregrassdreams/tarn/internal/editor/menu"
 	render "github.com/wheregrassdreams/tarn/internal/editor/render"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/transfer"
@@ -239,16 +238,11 @@ func (e *Editor) layoutIfNeeded() {
 	e.syncContentHeight()
 }
 
-// currentContext is ui.Current without the outside-a-window panic: layout can
-// run in a test before a window exists.
-func currentContext() (c *ui.Context) {
-	defer func() { _ = recover() }()
-	return ui.Current()
-}
-
 // syncContentHeight publishes the measured document height to the
-// ScrollView's content. The signal is set after the build that measured it,
-// so a wheel or the layout that follows can use the real scroll range.
+// ScrollView's content. It is a retained signal write, not a timer: a
+// measurement that changed wakes the content column's height binding once,
+// and a frame that measured the same height wakes nothing. The height is
+// max(docH, viewH), so the document is never shorter than the viewport.
 func (e *Editor) syncContentHeight() {
 	if e.contentH == nil {
 		return
@@ -257,11 +251,40 @@ func (e *Editor) syncContentHeight() {
 	if e.contentH.Peek() == h {
 		return
 	}
-	if c := currentContext(); c != nil {
-		c.After(0, func() { e.contentH.Set(h) })
+	e.contentH.Set(h)
+}
+
+// requestRepaint is how a timer changes what the page draws: it bumps the
+// repaint clock, and the effect View keeps follows it and repaints the
+// surface. No timer asks for a frame itself.
+func (e *Editor) requestRepaint() {
+	if e.repaintTick != nil {
+		e.repaintTick.Update(func(v uint64) uint64 { return v + 1 })
+	}
+}
+
+// watchRepaint keeps the one effect that repaints the editor when a timer
+// bumps the repaint clock. It is made with the view it belongs to, so it
+// lasts exactly as long as that view and never remakes it.
+func (e *Editor) watchRepaint() {
+	if e.repaintTick == nil {
 		return
 	}
-	e.contentH.Set(h)
+	last := e.repaintTick.Peek()
+	ui.Effect(func() {
+		if tick := e.repaintTick.Get(); tick != last {
+			last = tick
+			e.invalidate()
+		}
+	})
+}
+
+// markCaretOverlay asks the smooth cursor's overlay to paint again: the
+// caret moved, and only that element's drawing changed.
+func (e *Editor) markCaretOverlay() {
+	if e.caretOverlayTick != nil {
+		e.caretOverlayTick.Update(func(v uint64) uint64 { return v + 1 })
+	}
 }
 
 // setElementWidth derives the centered text column from the width MyGo has
@@ -647,7 +670,10 @@ func (e *Editor) View() ui.Element {
 	if e.railFlash.armed || (!e.railFlash.at.IsZero() && railFlashAlpha(e.frameClock.Sub(e.railFlash.at)) > 0) {
 		motion.Frame(true)
 	}
-	// TODO(mygo 1.0): c.Services is gone: take c := ui.Current() before a goroutine starts and change signals in c.Post
+	// Timers change the repaint clock; this retained effect is what actually
+	// marks the drawing. One per build, owned by it, so no timer ever asks
+	// the window for a frame itself.
+	e.watchRepaint()
 	e.services = c.Clipboard()
 	e.focused = e.handle.Focused()
 	// A grip reports its drag as the content below is built; a frame none
@@ -733,8 +759,17 @@ func (e *Editor) View() ui.Element {
 	h := max(e.docH, e.viewH)
 	showBar := e.scrollIndicator.Visible(c.Now(), e.scroll.X(), e.scroll.Y())
 	if showBar {
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(e.scrollIndicator.Remaining(c.Now()), func() { e.invalidate() })
+		c.After(e.scrollIndicator.Remaining(c.Now()), func() {
+			// The indicator's window closed. That is state the page draws, so
+			// the timer changes it and the repaint effect paints it; the
+			// timer itself never asks for a frame. A reader who scrolled
+			// again has already extended the window, and the bar stays.
+			if e.scrollIndicator.Visible(c.Now(), e.scroll.X(), e.scroll.Y()) {
+				return
+			}
+			e.scrollbarShown = false
+			e.requestRepaint()
+		})
 	}
 	var scrollbarAnimating bool
 	e.scrollbarShown, scrollbarAnimating = e.scrollbarThumb.update(c.Now(), e.scroll.Y(), e.viewH, h, showBar)
@@ -743,7 +778,6 @@ func (e *Editor) View() ui.Element {
 	root.Children(func() {
 		// page is the scrolling viewport: a dropped item lands on the page,
 		// whichever line the pointer happens to be over.
-		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
 		page := ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).Scrollbars(false).TrackScroll(e.scroll).Ref(&e.scrollHandle)
 		sc := page
 		if e.opts.Edge != nil && e.scroll.Y() > 0.5 {
@@ -753,7 +787,9 @@ func (e *Editor) View() ui.Element {
 		var text ui.Element
 		tablePointer := ui.Point{X: -1, Y: -1}
 		sc.Children(func() {
-			// TODO(mygo 1.0): .Height(h) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// The content column's height is the measured document height:
+			// the signal is the source of truth, so a measurement lands
+			// without rebuilding this view.
 			ui.Column().Style(style.Width(style.Fill), style.Height(func() float32 { return e.contentH.Get() }), style.NoShrink(true)).Children(func() {
 				label := e.opts.Label
 				if label == "" {
@@ -774,12 +810,11 @@ func (e *Editor) View() ui.Element {
 				if e.opts.HideMouseCursor {
 					cursor = style.CursorNone
 				}
-				// TODO(mygo 1.0): .Height(h) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Cursor(cursor) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Cursor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-				// TODO(mygo 1.0): HandleTextInput is gone: el.TextInputClient(client), or el.TextClient(tc)
+				// The cursor is a binding below (vault drag over the page
+				// turns it into a copy cursor); keys, text input, pointers
+				// and the wheel are bound as element handlers.
 				vaultOver := ui.NewSignal(false)
-				el := ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(h), style.Cursor(cursor)).Focusable().FocusRing(false).Ref(&e.handle).
+				el := ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(func() float32 { return e.contentH.Get() }), style.Cursor(cursor)).Focusable().FocusRing(false).Ref(&e.handle).
 					Role(ui.RoleTextField).Label(label).
 					TextInputClient(e.imeClient).
 					OnKey(func(ev ui.KeyEvent) bool { return e.keyInput(ev) }).
@@ -837,22 +872,42 @@ func (e *Editor) View() ui.Element {
 				if e.smoothCursorOverlayEnabled() {
 					// Counter the Scroll content transform so this pass stays a
 					// viewport-sized overlay, rather than invalidating the entire
-					// document-height element on each animation frame.
-					// TODO(mygo 1.0): .Top(e.scroll.Y()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .Width(e.elemW) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .Height(e.viewH) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Box().Style(style.Position(style.Absolute), style.Top(func() style.Length { return style.Px(e.scroll.Y()) }), style.Left(0), style.Width(e.elemW), style.Height(e.viewH)).PassThrough(true).Draw(func(p *ui.Painter, bounds ui.Rect) {
+					// document-height element on each animation frame. Its
+					// geometry is bound, not fixed at the build: Top follows the
+					// live scroll, and Width/Height follow the window, so a
+					// resize updates the overlay without this view running
+					// again. A caret move marks this element alone for paint
+					// (caretOverlayTick), never the document surface.
+					size := c.Size()
+					overlay := ui.Box().Style(
+						style.Position(style.Absolute),
+						style.Top(func() style.Length { return style.Px(e.scroll.Y()) }),
+						style.Left(0),
+						style.Width(func() float32 { return max(e.elemW, size.Get().Width) }),
+						style.Height(func() float32 { return max(e.viewH, size.Get().Height) }),
+					).PassThrough(true).Draw(func(p *ui.Painter, bounds ui.Rect) {
 						e.paintMu.Lock()
 						defer e.paintMu.Unlock()
 						e.paintCaretLayer(p, bounds.X, bounds.Y-e.scroll.Y())
 					})
+					e.caretOverlay = overlay
+					lastCaretTick := e.caretOverlayTick.Peek()
+					ui.Effect(func() {
+						if tick := e.caretOverlayTick.Get(); tick != lastCaretTick {
+							lastCaretTick = tick
+							overlay.Repaint()
+						}
+					})
+				} else {
+					e.caretOverlay = ui.Element{}
 				}
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if e.opts.Header != nil {
 					// The header scrolls with the page, one page inset under
 					// the chrome. It keeps its own drawn height, so a header
 					// with nothing to show leaves no gap above the title.
-					// TODO(mygo 1.0): .Height(max(e.opts.TopInset, 0) + pageInset) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TopInset is an option read when the view is made, so
+					// this height is a function of the build's constants.
 					ui.Box().Style(style.Height(max(e.opts.TopInset, 0)+pageInset), style.NoShrink(true))
 					// The row is the page shell's, so the note and the media
 					// page put their metadata on one column and one line. The
@@ -926,16 +981,14 @@ func (e *Editor) View() ui.Element {
 		if _, active := e.vimYankFlashOpacity(c.Now()); active {
 			motion.Frame(true)
 		}
-		if e.focused && !e.smoothCursorOverlayEnabled() {
-			// The caret asks for its next opacity change; its rest clock says
-			// whether that is the end of a solid period or a blink edge.
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(feedback.CaretNextRedraw(e.caretRest(c.Now()), e.opts.CursorFade), func() { e.invalidate() })
-		}
-		if e.elemW <= 0 {
-			// The first frame has no size yet: lay out again at the next.
-			c.After(time.Millisecond, func() { e.invalidate() })
-		}
+		// The caret's blink is a drawing that changes with time, so the
+		// painter schedules its own next paint (paintCaret's RepaintAfter,
+		// in both the document and the smooth overlay paths); no timer here
+		// asks for a frame.
+		//
+		// The first build can also run before the scroll handle has bounds.
+		// preparePaint resolves the column width on the same draw and lays
+		// the page out exactly, so nothing waits for a timer frame either.
 	})
 	// Closing the frame ends a block drag no handle reported, so a released
 	// handle leaves neither the bar nor the block it carried in the editor.
@@ -1305,7 +1358,10 @@ func (e *Editor) advanceVisibleImageAssets() {
 	}
 	visit(e)
 	if nextFrame > 0 {
-		c.After(nextFrame, func() { e.invalidate() })
+		// An animated asset asks for its next frame by changing the repaint
+		// clock; the effect made with this view marks the surface, so the
+		// timer carries state rather than asking for a frame itself.
+		c.After(nextFrame, func() { e.requestRepaint() })
 	}
 }
 

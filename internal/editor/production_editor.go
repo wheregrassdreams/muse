@@ -308,9 +308,10 @@ type dragState struct {
 // The selection's range stays in Session; this value only records provenance.
 type objectSelection struct{ lineStart int }
 
-// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-// TODO(mygo 1.0): ui.Services is gone: take c := ui.Current() before a goroutine starts and change signals in c.Post
+// Editor keeps its element handles with Element.Ref: an Element lasts as
+// long as the element it names. Its scroll position is a *ui.ScrollState,
+// bound with TrackScroll and read through X, Y, MaxX and MaxY; a scroll is
+// state.ScrollTo(x, y), where math.MaxFloat32 is the end.
 type Editor struct {
 	// Session is the single owner of source, revision, selection and undo state.
 	// Presentation caches below derive from its source revision.
@@ -466,9 +467,18 @@ type Editor struct {
 	elemW, viewH float32
 	colX, colW   float32
 	contentH     *ui.Signal[float32]
-	padTop       float32
-	padBottom    float32
-	docH         float32
+	// repaintTick is the clock timers bump when what the page draws changes
+	// (a scrollbar leaving, an asset's next frame). View keeps one effect
+	// that reads it and repaints the surface: a timer changes state, it does
+	// not ask for a frame itself.
+	repaintTick *ui.Signal[uint64]
+	// caretOverlayTick is bumped when the caret's own retained overlay must
+	// paint again, as a caret move does without a rebuild. The smooth
+	// cursor's overlay element keeps an effect that follows it.
+	caretOverlayTick *ui.Signal[uint64]
+	padTop           float32
+	padBottom        float32
+	docH             float32
 	// anchor keeps the block the view shows under the same pixel while the
 	// document above it is measured.
 	anchor scrollAnchor
@@ -497,6 +507,10 @@ type Editor struct {
 	scrollbarShown  bool
 	scrollHandle    ui.Element
 	handle          ui.Element
+	// caretOverlay is the smooth cursor's retained drawing, when it is shown:
+	// a viewport-sized element whose Draw paints only the caret, so a caret
+	// move repaints it alone instead of the whole document surface.
+	caretOverlay ui.Element
 	// focusQuiet asks View for the focus without the reveal ui gives a
 	// Focus since v0.10.0, which would scroll the page back to the caret.
 	focusQuiet bool
@@ -764,7 +778,7 @@ func NewFromSession(session *editormodel.Session, opts Options) *Editor {
 		session = editormodel.NewSession("")
 	}
 	e := &Editor{Session: session, opts: opts, uiScopeID: nextEditorScopeID.Add(1), views: map[viewKey]*leafView{}, current: -1, cursor: style.CursorText, keymapName: "default",
-		hoverBlock: -1, foldHover: -1, rail: navigationrail.NewHandle(), scroll: ui.NewScrollState(), contentH: ui.NewSignal(float32(0))}
+		hoverBlock: -1, foldHover: -1, rail: navigationrail.NewHandle(), scroll: ui.NewScrollState(), contentH: ui.NewSignal(float32(0)), repaintTick: ui.NewSignal(uint64(0)), caretOverlayTick: ui.NewSignal(uint64(0))}
 	e.paintMu.owner = e
 	e.imeClient = ime.NewClient(e, e)
 	e.p = source.New(exts, source.ParserText)

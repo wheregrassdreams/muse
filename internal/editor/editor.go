@@ -209,6 +209,10 @@ func (e *Editor) updateSessionSelection(selection editormodel.Selection) {
 	if old := e.Session.Selection(); old.Anchor != selection.Anchor || old.Head != selection.Head {
 		e.dismissPictureEnteredOutside(selection.Head)
 		e.restartCaretStill(e.vimClock())
+		// The smooth cursor paints in its own retained overlay. A caret move
+		// marks that element for paint; the document surface keeps its last
+		// frame, and the view does not run again.
+		e.markCaretOverlay()
 	}
 	if e.editBatch != nil {
 		_ = e.Session.UpdateTransactionSelection(e.editBatch, selection)

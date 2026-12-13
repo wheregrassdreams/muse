@@ -426,8 +426,9 @@ func inkFor(value color.RGBA, token float32) mygostyle.Color {
 }
 
 func toUI(value color.RGBA) mygostyle.Color {
-	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
-	return mygostyle.Color{R: value.R, G: value.G, B: value.B, A: value.A}
+	// A style.Color literal has no set flag in 1.0 and is ignored by a style
+	// attribute; RGBA keeps the host's alpha as the colour's.
+	return mygostyle.RGBA(value.R, value.G, value.B, float32(value.A)/255)
 }
 
 // tickRect places one tooth. It is right-aligned and centred on its row, so a
@@ -551,13 +552,14 @@ func (m *inkMotion) watch() {
 }
 
 func (m *inkMotion) color() mygostyle.Color {
-	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
-	return mygostyle.Color{
-		R: channel(m.r.Peek()),
-		G: channel(m.g.Peek()),
-		B: channel(m.b.Peek()),
-		A: alphaChannel(m.a.Peek()),
-	}
+	// RGBA makes the set flag a literal cannot: a style.Color literal in 1.0
+	// is ignored by the attribute it is given to.
+	return mygostyle.RGBA(
+		channel(m.r.Peek()),
+		channel(m.g.Peek()),
+		channel(m.b.Peek()),
+		float32(alphaChannel(m.a.Peek()))/255,
+	)
 }
 
 func channel(v float32) uint8 {

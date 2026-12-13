@@ -970,8 +970,12 @@ func (e *Editor) blockDragView() {
 	// Drop is what makes the element ask for the grip's value: the bar follows
 	// the pointer already, and this is only where a release lands.
 	// TODO(mygo 1.0): .Width(e.elemW) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Height(max(e.docH, e.viewH)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	zone := ui.Box().Key(blockDragZoneKey).Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(e.elemW), style.Height(max(e.docH, e.viewH)))
+	zone := ui.Box().Key(blockDragZoneKey).Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(e.elemW), style.Height(func() float32 {
+		if h := e.contentH.Get(); h > 0 {
+			return h
+		}
+		return max(e.docH, e.viewH)
+	}))
 	zone.OnDrop(func(drop blockGripDrag, at ui.Point) {
 		// The release decides: the pointer may have moved since the frame
 		// that drew the bar.

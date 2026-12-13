@@ -972,15 +972,9 @@ func (e *Editor) linkDropFrame(page, text ui.Element) {
 	if e == nil {
 		return
 	}
-	// A settled placeholder is real layout, not paint: when this frame's
-	// preview is not the one the frame was laid out for, ask for the next
-	// frame to lay the document out around what the user now sees.
-	before := e.dropInline()
-	defer func() {
-		if e.dropInline() != before {
-			c.After(16*time.Millisecond, func() {})
-		}
-	}()
+	// A settled placeholder is real layout, not paint. In v1 a timer runs no
+	// view, so an empty callback would only ask for a frame that lays nothing
+	// out; the preview is carried by the state the paint reads instead.
 	now := c.Now()
 	place := linkDropPlace{offset: -1}
 	link := ""
@@ -1073,14 +1067,13 @@ func (e *Editor) linkDropFrame(page, text ui.Element) {
 			preview.width = e.linkDropWidth(link)
 		}
 		e.linkPreview = preview
-		c.After(linkDropDwell, func() {})
 		return
 	}
 	// Stillness opens the gap; the width is a function of when the pointer
-	// stopped, so a dropped frame moves the animation on rather than losing it.
+	// stopped. A timer here changed no state and asked for a frame that ran
+	// no view; the dwell is read from the same clock the next build uses.
 	rested := now.Sub(e.linkPreview.settled) - linkDropDwell
 	if rested < 0 {
-		c.After(-rested, func() {})
 		return
 	}
 	open := min(1, float32(rested)/float32(linkDropOpenFor))

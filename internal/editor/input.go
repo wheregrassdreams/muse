@@ -99,7 +99,8 @@ func (e *Editor) input(ev ui.InputEvent) bool {
 		e.finishInputTransaction()
 		e.invalidate()
 	}()
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
+	// The event kind is the editor's own input model; element handlers
+	// (OnKey, OnPointer, OnScroll, TextInputClient) feed it.
 	switch ev.Kind {
 	case ui.InputKeyDown:
 		key, ok := mygoinputadapter.KeyEvent(ev)

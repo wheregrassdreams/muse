@@ -415,7 +415,6 @@ func lineRagged(tokens []paragraphToken, start, trim int) float32 {
 	return w
 }
 
-// TODO(mygo 1.0): TextLine is gone: lay text out with ui.ShapeText and read its Lines
 // justifiedTokens measures paragraph tokens from an already shaped justified
 // layout. It reports false for anything the layout cannot answer exactly: a
 // token split by a line break, or a space whose natural width no unjustified
