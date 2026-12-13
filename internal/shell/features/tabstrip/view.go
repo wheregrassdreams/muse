@@ -25,6 +25,9 @@ const (
 	Activate Kind = iota + 1
 	Close
 	Move
+	Back
+	Forward
+	New
 )
 
 // Action is one tab intent. Index is the target position for Move.
@@ -36,8 +39,11 @@ type Action struct {
 
 // Model is one frame of the strip.
 type Model struct {
-	Tabs     []Tab
-	Dispatch func(Action)
+	Tabs        []Tab
+	ShowHistory bool
+	CanBack     bool
+	CanForward  bool
+	Dispatch    func(Action)
 }
 
 const (
@@ -54,9 +60,20 @@ func Render(m Model) {
 		s.Gap(gap), s.Align(s.Center), s.Padding(0, 0, 0, 0),
 	)
 	row.Children(func() {
+		if m.ShowHistory {
+			navButton("‹", "后退", m.CanBack, func() { emit(m.Dispatch, Action{Kind: Back}) })
+			navButton("›", "前进", m.CanForward, func() { emit(m.Dispatch, Action{Kind: Forward}) })
+		}
 		for i, tab := range m.Tabs {
 			renderPill(m, tab, i)
 		}
+		plus := ui.ButtonBase().Key("tabstrip-new").Label("新建文档").Tooltip("新建文档").
+			Style(s.Width(32), s.Height(pillH), s.Padding(0), s.Radius(6),
+				s.Hover(s.Background(s.Palette.SurfaceHover)))
+		plus.OnClick(func() { emit(m.Dispatch, Action{Kind: New}) })
+		plus.Children(func() {
+			ui.Text("+").Style(s.FontSize(16), s.TextColor(s.Palette.Text))
+		})
 	})
 }
 
@@ -112,4 +129,22 @@ func emit(dispatch func(Action), action Action) {
 	if dispatch != nil {
 		dispatch(action)
 	}
+}
+
+func navButton(glyph, label string, enabled bool, onClick func()) {
+	b := ui.ButtonBase().Label(label).Tooltip(label).Style(
+		s.Width(28), s.Height(pillH), s.Padding(0), s.Radius(6),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	)
+	if !enabled {
+		b.Style(s.Opacity(0.4))
+	}
+	b.OnClick(func() {
+		if enabled {
+			onClick()
+		}
+	})
+	b.Children(func() {
+		ui.Text(glyph).Style(s.FontSize(16), s.TextColor(s.Palette.Text))
+	})
 }
