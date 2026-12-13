@@ -1893,3 +1893,178 @@ Toast
 - Tooltip 不取焦点；
 - sidebar/pane resize 时 popover 不重建，除非 anchor 消失；
 - 截图：menu、popover、dialog、toast 各一张。
+
+## 22. 先定 framework，再定组件
+
+### 22.1 目标
+
+framework 定完后，新增/修改一个组件不应改 framework；改 framework 也不应改组件实现。
+
+要做到这一点，framework 只能定义：
+
+- 几何类型；
+- host 生命周期；
+- slot / overlay 协议；
+- action 协议；
+- 组件渲染契约。
+
+组件只能定义：
+
+- 自己的视觉内容；
+- 自己的内部状态；
+- 自己的可访问性；
+- 自己的事件到 action 的映射。
+
+组件不定义：
+
+- 自己在哪里；
+- 自己多宽；
+- z-index；
+- 是否 modal；
+- 和谁相邻。
+
+### 22.2 framework 的五个契约
+
+```go
+// 1. 几何：只有 rect / reader
+type Frame struct {
+    Rect  ui.Rect
+    Width ui.Reader[float32]
+}
+
+// 2. 组件：只接收自己的 props
+type Component interface {
+    View()
+}
+
+// 3. Slot：title bar / sidebar 的通用槽位
+type Slot struct {
+    ID   SlotID
+    Size SlotSize
+    View func(ui.Rect)
+}
+
+// 4. Overlay：浮层的通用请求
+type OverlayRequest struct {
+    ID        OverlayID
+    Layer     OverlayLayer
+    Placement Placement
+    Modal     bool
+    Backdrop  bool
+    Focus     FocusPolicy
+    Dismiss   DismissPolicy
+    Anchor    *ui.Element
+    Content   func()
+}
+
+// 5. Action：组件只发意图
+type Action any
+type Dispatch func(Action)
+```
+
+framework 不认识 `Search`、`Brand`、`Inspector`、`Tab`。
+
+### 22.3 组件 props 模板
+
+每个组件有自己的 props，但只含三类：
+
+```go
+type FooProps struct {
+    // 1. 几何
+    Rect  ui.Rect
+    Width ui.Reader[float32]
+
+    // 2. 只读状态
+    Open   ui.Reader[bool]
+    Title  ui.Reader[string]
+
+    // 3. 动作
+    Dispatch Dispatch
+}
+```
+
+组件内部：
+
+- 可以有自己的 signal；
+- 可以按 `Rect.W` 做截断；
+- 可以发 `ToggleFoo` / `OpenFoo`；
+- 不读 `WorkspaceLayout`、`App`、`TitleLayout`。
+
+### 22.4 host 与组件的边界
+
+| host | framework 负责 | 组件负责 |
+| --- | --- | --- |
+| `ChromeHost` | band、slots、tab strip rect、system controls 避让 | brand 内容、toggle 图标、tab pill 内容 |
+| `SidebarHost` | 宽度、open/close、rect | 文件树、搜索、outline、agent 内容 |
+| `PaneHost` | split tree、pane rect、active pane、tabs 归属 | note/image/overview body |
+| `OverlayHost` | 定位、层级、焦点、backdrop、dismiss | search/dialog/popover 的内容 |
+
+- host 不 import 具体组件；
+- 组件不 import host；
+- App/workbench 是唯一同时认识两边的层。
+
+### 22.5 组件只通过 slot/overlay 注册
+
+App 组装时：
+
+```go
+chrome.Slots.Leading = append(chrome.Slots.Leading, TitleSlot{
+    ID: "brand",
+    Size: TitleSlotSize{Flex: true, Min: 80, Max: 220},
+    View: func(r ui.Rect) { brand.View(BrandProps{Rect: r, Dispatch: dispatch}) },
+})
+```
+
+framework 只做：
+
+- 按 `Size` 分配 rect；
+- 调 `View(rect)`；
+- 把 action 交给 App。
+
+它不知道 `brand` 是品牌、按钮还是空白。
+
+### 22.6 framework 先行的实现顺序
+
+1. **冻结 contract**
+   - `Frame`、`Slot`、`OverlayRequest`、`Dispatch`、`Action`；
+   - 写编译期 fake component；
+   - 不改任何现有行为。
+2. **实现 geometry + host 骨架**
+   - 用 fake slot/overlay 渲染空 band/空 sidebar/空 pane/空 overlay；
+   - 只验证 rect、层级、焦点、dismiss。
+3. **逐个接组件**
+   - 先 brand/toggle（最简单）；
+   - 再 tabs；
+   - 再 sidebar 内容；
+   - 再 pane body（note/image/overview）；
+   - 最后 search/dialog/popover。
+4. **删除旧路径**
+   - 每个组件迁移完成后删旧 render 分支；
+   - 不允许新旧两套长期并存。
+
+### 22.7 隔离保证
+
+- 改 `TitleLayout`：只改 geometry + host contract test；slot 组件不变。
+- 改 sidebar 宽度：只改 `SidebarHost`；tree/search 组件不变。
+- 改 split ratio：只改 `PaneHost`；note/image body 不变。
+- 改 overlay 层级：只改 `OverlayHost`；search/dialog 内容不变。
+- 新增组件：实现 props + View + 注册；不改 host/geometry。
+
+### 22.8 测试分层
+
+- **contract test**：fake component 记录收到的 rect/action；验证 host 协议。
+- **geometry test**：纯函数，平台/panel/split/overlay placement。
+- **component test**：固定 props 的渲染/交互，不启动整窗。
+- **composition e2e**：只验证接线，不重复组件细节。
+
+### 22.9 结论
+
+可以先定 framework，再定组件。前提是：
+
+- framework 只给 Rect/Reader/Action；
+- 组件只实现 View；
+- App 只做接线；
+- 每个组件迁移完就删旧路径；
+- 不用 feature 类型污染 framework。
+
+这样 framework 和组件是编译期隔离的，不靠约定。
