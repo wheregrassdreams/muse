@@ -783,9 +783,20 @@ func (a *App) shellSurface() shellui.Surface {
 // window renders the tab its session shows and keeps pane clicks to itself, so
 // it never moves the source window's focus.
 func (a *App) renderWorkspace(session *windowSession) {
-	if a.workspace.host == nil || a.workspace.session == nil {
+	if a.workspaceRev == nil {
+		a.renderWorkspaceNow(session)
 		return
 	}
+	ui.Dynamic(func() {
+		a.workspaceRev.Get()
+		if a.workspace.host == nil || a.workspace.session == nil {
+			return
+		}
+		a.renderWorkspaceNow(session)
+	})
+}
+
+func (a *App) renderWorkspaceNow(session *windowSession) {
 	if session == nil {
 		a.workspace.host.RenderSession(a.workspace.session, a.workspace.state,
 			func(pane workspace.PaneID) { a.workspace.activePane = pane },

@@ -88,8 +88,11 @@ var openDialog = mygo.Dialog.Open
 
 // App is the window's state: everything the view reads and the actions write.
 type App struct {
-	// sidebarRev rebuilds only the sidebar when its model changes.
+	// sidebarRev rebuilds only the sidebar when its model changes; workspaceRev
+	// does the same for the page/editor area.
 	sidebarRev                *ui.Signal[uint64]
+	workspaceRev              *ui.Signal[uint64]
+	building                  bool
 	assistantSettingsLocation string
 	newWatcher                func(root string) (applicationvault.WatcherPort, error)
 	// documents owns the document ports, application service and dispatcher.
@@ -323,9 +326,10 @@ func (a *App) applyDependencies(deps Dependencies, replace bool) {
 // or workspace restoration lifecycle is created.
 func NewWithDependencies(deps Dependencies) *App {
 	a := &App{
-		sidebarRev: ui.NewSignal(uint64(0)),
-		agentState: agentState{events: events.New[applicationagent.WorkspaceMutation]()},
-		sidebar:    sidebarState{scroll: ui.NewScrollState()},
+		sidebarRev:   ui.NewSignal(uint64(0)),
+		workspaceRev: ui.NewSignal(uint64(0)),
+		agentState:   agentState{events: events.New[applicationagent.WorkspaceMutation]()},
+		sidebar:      sidebarState{scroll: ui.NewScrollState()},
 		panelState: panelState{
 			panel:        shellui.SurfaceFiles,
 			panelOpen:    true,
@@ -1547,6 +1551,15 @@ func (a *App) invalidate() {
 			windowInvalidate(session.win)
 		}
 	}
+}
+
+// refreshWorkspace rebuilds the page/editor subtree after a structural
+// transition such as opening or activating a document.
+func (a *App) refreshWorkspace() {
+	if a == nil || a.workspaceRev == nil || a.building {
+		return
+	}
+	a.workspaceRev.Update(func(v uint64) uint64 { return v + 1 })
 }
 
 // refreshSidebar rebuilds only the sidebar's retained subtree after a model

@@ -320,6 +320,7 @@ func (a *App) openNoteInTab(path string) {
 	if a == nil || strings.TrimSpace(path) == "" {
 		return
 	}
+	a.refreshWorkspace()
 	// The tree, search and the overview hand both notes and media to this
 	// transition. An image opens the same way a note does: one durable tab
 	// whose body is the image document.
