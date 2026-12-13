@@ -555,3 +555,110 @@ func TestPanelSizesToItsContent(t *testing.T) {
 		t.Fatalf("measured panel at %v is not centred", r)
 	}
 }
+
+// TestEmptyHostLeavesEscapeToTheWindow: the host registers Escape per entry,
+// so an empty layer cannot swallow the key the window's own shortcut needs.
+func TestEmptyHostLeavesEscapeToTheWindow(t *testing.T) {
+	w := &testWindow{host: overlayhost.New(), panelClicks: map[string]int{}}
+	windowEscapes := 0
+	tt := ui.NewTester(func() {
+		ui.Box().Label("Page").Style(
+			s.Position(s.Absolute),
+			s.Left(0), s.Top(0), s.Right(0), s.Bottom(0),
+		)
+		ui.Shortcut(0, ui.KeyEscape, func() { windowEscapes++ })
+		w.host.Bind()
+	}, windowW, windowH)
+	defer tt.Close()
+	tt.Frame()
+	tt.Key(0, ui.KeyEscape)
+	if windowEscapes != 1 {
+		t.Fatalf("with an empty host the window saw Escape %d times, want 1", windowEscapes)
+	}
+	// With an entry open the host takes it first and the window does not see
+	// it until the stack is empty.
+	w.open(t, overlayhost.Request{
+		ID: "card", Layer: contract.LayerPopover,
+		Placement: contract.Placement{Kind: contract.PlacementAtPoint, Offset: ui.Point{X: 100, Y: 100}},
+		Size:      ui.Size{Width: 120, Height: 80},
+		Dismiss:   contract.DismissPolicy{Escape: true},
+	})
+	tt.Frame()
+	tt.Key(0, ui.KeyEscape)
+	if w.host.Len() != 0 || windowEscapes != 1 {
+		t.Fatalf("host entries=%d window escapes=%d after the first Escape", w.host.Len(), windowEscapes)
+	}
+	tt.Key(0, ui.KeyEscape)
+	if windowEscapes != 2 {
+		t.Fatalf("after the host emptied, the window saw Escape %d times, want 2", windowEscapes)
+	}
+}
+
+// TestClearBackdropTakesThePressAndClosesOnlyWhenAsked: a dialog may keep the
+// old dialog's clear backdrop and cancel on it, without the stack's outside
+// rule closing every modal.
+func TestClearBackdropTakesThePressAndClosesOnlyWhenAsked(t *testing.T) {
+	w, tt := newTestWindow(t)
+	defer tt.Close()
+	w.open(t, overlayhost.Request{
+		ID: "clear", Layer: contract.LayerModal, Modal: true,
+		Placement:       contract.Placement{Kind: contract.PlacementCentered},
+		Size:            ui.Size{Width: 200, Height: 120},
+		BackdropClear:   true,
+		BackdropDismiss: true,
+		Dismiss:         contract.DismissPolicy{Escape: true},
+	})
+	tt.Frame()
+	tt.ClickAt(ui.Point{X: 20, Y: 20})
+	if w.host.Has("clear") {
+		t.Fatal("a clear backdrop that cancels did not close the dialog")
+	}
+	if w.pageClicks != 0 || w.baseClicks != 0 {
+		t.Fatalf("the clear backdrop let the press through: page=%d base=%d", w.pageClicks, w.baseClicks)
+	}
+
+	w.open(t, overlayhost.Request{
+		ID: "still", Layer: contract.LayerModal, Modal: true,
+		Placement:       contract.Placement{Kind: contract.PlacementCentered},
+		Size:            ui.Size{Width: 200, Height: 120},
+		BackdropClear:   true,
+		BackdropDismiss: false,
+		Dismiss:         contract.DismissPolicy{Escape: true},
+	})
+	tt.Frame()
+	tt.ClickAt(ui.Point{X: 20, Y: 20})
+	if !w.host.Has("still") {
+		t.Fatal("a clear backdrop without BackdropDismiss closed the modal")
+	}
+}
+
+// TestCenteredEntryAsksForNoFrames: a dialog that follows the window is laid
+// out by the size signal and closed by its own events, not a frame loop.
+func TestCenteredEntryAsksForNoFrames(t *testing.T) {
+	w, tt := newTestWindow(t)
+	defer tt.Close()
+	w.open(t, overlayhost.Request{
+		ID: "dialog", Layer: contract.LayerModal, Modal: true,
+		Placement: contract.Placement{Kind: contract.PlacementCentered},
+		SizeOf: func(window ui.Size) ui.Size {
+			return ui.Size{Width: window.Width - 120, Height: window.Height - 120}
+		},
+		Dismiss: contract.DismissPolicy{Escape: true},
+	})
+	tt.Frame()
+	if w.host.Following() {
+		t.Fatal("a centered dialog is asking for follow frames")
+	}
+	if got := rectOf(t, tt, "Panel dialog"); got.W != windowW-120 {
+		t.Fatalf("dialog width = %v, want %v", got.W, windowW-120)
+	}
+	tt.Resize(500, 400)
+	tt.Frame()
+	// The resize re-placed the panel through the window's size signal.
+	if got := rectOf(t, tt, "Panel dialog"); got.W != 500-120 {
+		t.Fatalf("after the resize dialog width = %v, want %v", got.W, 500-120)
+	}
+	if w.host.Following() {
+		t.Fatal("the resize started a follow loop on a centered dialog")
+	}
+}

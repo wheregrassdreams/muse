@@ -111,6 +111,14 @@ type Output struct {
 	PanelToggleX float32
 }
 
+// SystemLeading is the room the native controls take at the window's leading
+// edge, clipped to the window: the first step Compute takes, exposed so a
+// caller that keeps the band's slots out of that zone reads the same number
+// instead of recomposing the clamp.
+func SystemLeading(bar ui.TitleBar, windowW float32) float32 {
+	return clamp(max(bar.Left, bar.ControlsLeft), 0, max(windowW, 0))
+}
+
 // Compute lays out the title band and the main area below it. It never panics
 // on zero or negative sizes and never returns a negative width or height.
 func Compute(in Input) Output {
@@ -121,7 +129,7 @@ func Compute(in Input) Output {
 
 	// The native controls' occupied space and their actual boxes are separate
 	// numbers; either may be the larger one, and both have to be cleared.
-	systemLeading := clamp(max(in.Bar.Left, in.Bar.ControlsLeft), 0, windowW)
+	systemLeading := SystemLeading(in.Bar, windowW)
 	systemTrailing := clamp(max(in.Bar.Right, in.Bar.ControlsRight), 0, windowW)
 
 	leadingSidebar := max(in.LeadingSidebarWidth, 0)

@@ -87,9 +87,12 @@ func (a *App) renderTabsBarFor(session *windowSession) {
 	default:
 		bar.SetSurface(theme.Canvas(c.Theme().Dark))
 	}
-	// Window controls drawn by the platform sit outside the strip; the bar
-	// must not pad a second time next to them.
-	bar.SetRightInset(c.TitleBar().Get().Right)
+	// The strip is placed in a box that already ends at layout.Output.Trailing
+	// (the native controls plus the app's own band slot), and the row cases
+	// pass the same inset to the band. The bar keeps no second reserve: adding
+	// the title bar's report here again is the 6 DIP double reserve the band
+	// hand-off removed.
+	bar.SetRightInset(0)
 	// The card and the tooltip are two channels for the same answer, so only
 	// the one the user chose shows: no tip while the card is enabled.
 	bar.SetHideTooltip(a.tabPreviewCardEnabled())

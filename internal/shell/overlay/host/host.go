@@ -56,9 +56,19 @@ type Request struct {
 	// is tracked; an anchor that leaves the window closes the entry when
 	// Dismiss.AnchorLost allows it.
 	Placement contract.Placement
+	// AnchorShift keeps an anchored panel on its requested side when that
+	// side lacks room and slides it along the axis to stay whole, instead of
+	// flipping it to the other side. A tall picker next to a low row wants
+	// this: flipping leaves its list far from the row it edits.
+	AnchorShift bool
 	// Size is the panel's desired size. A zero axis is measured from the
 	// panel's content once, as the panel reaches its first layout.
 	Size ui.Size
+	// SizeOf, when set, is asked for the panel's desired size every time the
+	// host lays an entry out again: a dialog that follows the window rather
+	// than a fixed card. A zero axis falls back to Size and then to the
+	// measured content.
+	SizeOf func(window ui.Size) ui.Size
 	// Avoid lists window areas the panel should not cover, such as the title
 	// band's system controls. overlay.Place dodges them where the window has
 	// room.
@@ -70,6 +80,15 @@ type Request struct {
 	// The backdrop takes the pointer; the panel still takes only its own
 	// rect.
 	Backdrop bool
+	// BackdropClear paints the backdrop without dimming: it still takes the
+	// pointer, so a dialog that wants no dim keeps its rest-of-window
+	// dismissal without darkening the page.
+	BackdropClear bool
+	// BackdropDismiss closes the entry when its backdrop is pressed, even
+	// though the stack forbids an outside press closing a modal. A dialog
+	// that treats its dimmed (or clear) backdrop as its cancel target sets
+	// it; the backdrop still blocks the page below.
+	BackdropDismiss bool
 	// Focus says whether opening moves the focus into the panel, and whether
 	// Tab stays there.
 	Focus contract.FocusPolicy
@@ -144,24 +163,32 @@ func (h *Host) Bind() {
 		return
 	}
 	h.bound = true
-	// One Escape listener for the whole window. MyGo gives an overlay's
-	// element the key wherever the focus is, and the topmost overlay layer
-	// first, so the window's own Escape shortcut runs only after the host
-	// has had the chance to dismiss its top entry.
-	h.root.OverlayShortcut(0, ui.KeyEscape, func() {
-		h.DismissTop(overlay.DismissEscape)
-	})
-	// Placement follows the anchor and the window while an overlay is open.
-	// The loop stops itself when the host has no entries, and Open starts it
-	// again, so an idle window asks for no frames.
+	// Placement follows a moving anchor while an anchored entry is open. A
+	// centered dialog needs no frame: the window's size signal below lays it
+	// out again on a resize, so an idle window asks for no frames.
 	h.loop = ui.OnFrame(func(ui.Frame) bool {
 		h.follow()
-		return !h.closed && h.stack.Len() > 0
+		return !h.closed && h.needsFollow()
+	})
+	// A resize moves every entry, anchored or centered; a signal rather than
+	// a frame loop keeps a static dialog from asking for frames of its own.
+	ui.Watch(h.ctx.Size().Get, func(size, prev ui.Size) {
+		if size == prev || h.closed {
+			return
+		}
+		h.reflow()
 	})
 }
 
 // Bound reports whether Bind opened the window layer.
 func (h *Host) Bound() bool { return h != nil && h.bound && !h.closed }
+
+// Following reports whether the host is asking for frames to track an
+// anchored entry. An idle host, or one holding only centered dialogs, follows
+// nothing.
+func (h *Host) Following() bool {
+	return h != nil && h.loop != nil && h.loop.Running()
+}
 
 // Len returns the number of open entries.
 func (h *Host) Len() int {
@@ -250,11 +277,19 @@ func (h *Host) Open(req Request) error {
 		).PassThrough(true)
 		l.box.Children(func() {
 			if req.Backdrop || req.Modal {
+				dim := s.RGBA(0, 0, 0, 0.40)
+				if req.BackdropClear {
+					dim = s.Transparent
+				}
 				l.backdrop = ui.Box().Key("overlay-backdrop:"+req.ID).Label("overlay-backdrop").Style(
 					s.Position(s.Absolute),
 					s.Left(0), s.Top(0), s.Right(0), s.Bottom(0),
-					s.Background(s.RGBA(0, 0, 0, 0.40)),
+					s.Background(dim),
 				).OnClick(func() {
+					if req.BackdropDismiss {
+						h.dismissBackdrop(req.ID)
+						return
+					}
 					h.dismissID(req.ID, overlay.DismissOutside)
 				})
 			}
@@ -275,6 +310,18 @@ func (h *Host) Open(req Request) error {
 				// The panel holds the focus itself, so Tab goes on into its
 				// content; ReturnFocus brings it back on close.
 				l.panel.TabStop(false)
+			}
+			if req.Dismiss.Escape {
+				// Escape is the host's wherever the focus is, as an
+				// overlay's key: registering it on the entry rather than on
+				// the layer keeps an empty host from swallowing the key the
+				// window's own Escape handling needs. The top-only rule is
+				// DismissTop's; a lower entry cannot close through an upper
+				// one. A stale registration is skipped by MyGo once the
+				// element is gone.
+				l.box.OverlayShortcut(0, ui.KeyEscape, func() {
+					h.DismissTop(overlay.DismissEscape)
+				})
 			}
 			if req.Focus == contract.FocusTrap {
 				// Tab from the last control would leave the panel; this
@@ -303,7 +350,7 @@ func (h *Host) Open(req Request) error {
 	if req.Focus == contract.FocusFirst || req.Focus == contract.FocusTrap {
 		l.panel.Focus()
 	}
-	if h.loop != nil {
+	if h.loop != nil && h.needsFollow() {
 		h.loop.Start()
 	}
 	return nil
@@ -356,6 +403,33 @@ func (h *Host) dismissID(id string, reason overlay.DismissReason) bool {
 	h.stack.Remove(id)
 	h.remove(l, true, true)
 	return true
+}
+
+// dismissBackdrop closes an entry whose backdrop was pressed. A backdrop is
+// the dialog's own cancel target, so it closes even a modal entry; the press
+// still never reaches the page below.
+func (h *Host) dismissBackdrop(id string) {
+	if h == nil || h.closed {
+		return
+	}
+	top, ok := h.stack.Top()
+	if !ok || top.ID != id {
+		return
+	}
+	l := h.entries[id]
+	if l == nil {
+		return
+	}
+	h.stack.Remove(id)
+	h.remove(l, true, true)
+}
+
+// stopWhenEmpty stops the follow loop once the last entry is gone: an empty
+// host asks for no frames.
+func (h *Host) stopWhenEmpty() {
+	if h.loop != nil && h.stack.Len() == 0 {
+		h.loop.Stop()
+	}
 }
 
 // CloseAll closes every entry, top-first, for a window that is going away or
@@ -414,6 +488,7 @@ func (h *Host) remove(l *live, restore, fireOnClose bool) {
 	if fireOnClose && l.req.OnClose != nil {
 		l.req.OnClose()
 	}
+	h.stopWhenEmpty()
 }
 
 // returnTarget is where the focus goes after l closes: the caller's explicit
@@ -428,14 +503,19 @@ func (l *live) returnTarget() *ui.Element {
 	return nil
 }
 
-// measure resolves the panel's size when the request left an axis zero. It
-// measures the content the factory made, before the host pins the panel to a
-// rect.
+// measure resolves the panel's size: SizeOf, when the request supplies one,
+// then the request's own Size, and the content the factory made for any axis
+// still zero. It runs before the host pins the panel to a rect.
 func (h *Host) measure(l *live) {
+	window := h.window()
+	if l.req.SizeOf != nil {
+		if size := l.req.SizeOf(ui.Size{Width: window.W, Height: window.H}); size.Width > 0 || size.Height > 0 {
+			l.size = size
+		}
+	}
 	if l.size.Width > 0 && l.size.Height > 0 {
 		return
 	}
-	window := h.window()
 	w, hgt := l.panel.MeasureWithin(window.W, window.H)
 	if l.size.Width <= 0 {
 		l.size.Width = w
@@ -465,6 +545,9 @@ func (h *Host) place(l *live) {
 		p.Kind = contract.PlacementCentered
 	}
 	rect := overlay.Place(p, anchor, window, l.size, l.req.Avoid)
+	if l.req.AnchorShift {
+		rect = overlay.PlaceShift(p, anchor, window, l.size, l.req.Avoid)
+	}
 	if rect == l.rect {
 		return
 	}
@@ -528,6 +611,46 @@ func (h *Host) follow() {
 				continue
 			}
 		}
+		if l.req.SizeOf != nil {
+			h.measure(l)
+		}
+		h.place(l)
+	}
+}
+
+// needsFollow reports whether a frame would move anything: an anchored entry
+// whose anchor is still tracked. A centered entry is laid out by Open and by
+// the window's resize signal instead.
+func (h *Host) needsFollow() bool {
+	if h == nil || h.closed {
+		return false
+	}
+	for _, e := range h.stack.Entries() {
+		if e.Placement.Kind != contract.PlacementAnchored {
+			continue
+		}
+		l := h.entries[e.ID]
+		if l == nil || l.closing || l.lost {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
+// reflow lays every open entry out again, as a window resize does: sizes from
+// SizeOf, then each panel's rect. It leaves the stack, the z-order and every
+// panel's content untouched.
+func (h *Host) reflow() {
+	if h == nil || h.closed {
+		return
+	}
+	for _, e := range h.stack.Entries() {
+		l := h.entries[e.ID]
+		if l == nil || l.closing {
+			continue
+		}
+		h.measure(l)
 		h.place(l)
 	}
 }

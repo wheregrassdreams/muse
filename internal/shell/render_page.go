@@ -228,28 +228,3 @@ func platformEditorMonoFamily() string {
 		return "JetBrains Mono, Cascadia Mono, DejaVu Sans Mono, monospace"
 	}
 }
-
-// canvasLeft follows the card as the context panel opens and closes, while
-// reserving the traffic-light inset when the panel is folded.
-func (a *App) canvasLeft() float32 {
-	c := ui.Current()
-	if a == nil || a.panelState.flat {
-		return 0
-	}
-	left := float32(canvasPadding)
-	if c == nil {
-		return left
-	}
-	state := a.sidebarState(nil)
-	openness := state.Reveal / max(state.Width, 1)
-	if openness > 1 {
-		openness = 1
-	}
-	if openness < 0 {
-		openness = 0
-	}
-	if extra := c.TitleBar().Get().Left - 56; extra > 0 {
-		left += extra * (1 - openness)
-	}
-	return left
-}

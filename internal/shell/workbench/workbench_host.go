@@ -5,7 +5,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/wheregrassdreams/tarn/internal/shell/layout"
+	chromehost "github.com/wheregrassdreams/tarn/internal/shell/chrome"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
 )
 
@@ -31,8 +31,8 @@ type Composition struct {
 	RenderEditorHeader func()
 	RenderInspector    func()
 	InspectorOpen      func() bool
+	InspectorPlacement func() InspectorTogglePlacement
 	RenderOverlays     func(ui.Rect)
-	RenderChromeSlots  func(layout.Output)
 	// Sidebar configures the window's one sidebar host: the persisted default
 	// and the limits. The workbench sets its change callback.
 	Sidebar      sidebarhost.Config
@@ -60,14 +60,35 @@ func NewWorkbenchHost(composition Composition) *WorkbenchHost {
 		RenderEditorHeader: composition.RenderEditorHeader,
 		RenderInspector:    composition.RenderInspector,
 		InspectorOpen:      composition.InspectorOpen,
+		InspectorPlacement: composition.InspectorPlacement,
 		ToggleInspector:    composition.Actions.ToggleInspector,
 		RenderOverlays:     composition.RenderOverlays,
-		RenderChromeSlots:  composition.RenderChromeSlots,
 		Sidebar:            composition.Sidebar,
 		ObserveInput:       composition.ObserveInput,
 		Dispatch:           host.dispatch,
 	})
 	return host
+}
+
+// SetChrome attaches the window's retained title-band host after the
+// composition was built. The app makes the host over its own readers (they
+// belong to its window), then hands it here: the layout registers the toggles
+// and the tab-strip renderer on it and draws it in place of the old
+// hand-computed band.
+func (h *WorkbenchHost) SetChrome(c *chromehost.Host) {
+	if h == nil || h.layout == nil {
+		return
+	}
+	h.layout.SetChrome(c)
+}
+
+// Chrome is the window's title-band host: its Geometry is the one the band,
+// the toggles and the strip are placed by.
+func (h *WorkbenchHost) Chrome() *chromehost.Host {
+	if h == nil || h.layout == nil {
+		return nil
+	}
+	return h.layout.Chrome()
 }
 
 // TogglePanel flips the leading sidebar. The host owns the state and starts

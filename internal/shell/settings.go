@@ -161,6 +161,24 @@ func (h *Controller) RenderDialog() {
 	h.controller.renderDialog(h.snapshot(), h.Dispatch)
 }
 
+// RenderPanel draws the dialog's surface into the window OverlayHost's panel.
+// The host owns the layer, backdrop, placement, Escape and focus; the feature
+// keeps its page, drag and scroll state, so the two paths draw the same look
+// and differ only in who owns the transient layer.
+func (h *Controller) RenderPanel(panel ui.Element, dispatch func(Action)) {
+	if h == nil || h.controller == nil {
+		return
+	}
+	h.controller.renderPanel(panel, h.snapshot(), dispatch)
+}
+
+// DialogSize is the dialog's desired size for a window. The shell asks the
+// same function when it opens the host entry, so the panel and its drag
+// bounds agree.
+func DialogSize(window ui.Size) ui.Size {
+	return ui.Size{Width: min(820, window.Width-64), Height: min(620, window.Height-64)}
+}
+
 // SidebarPreference reports the persisted leading-sidebar state.
 func (h *Controller) SidebarPreference() (open bool, width float64) {
 	if h == nil || h.ports.Native == nil {
@@ -385,20 +403,17 @@ func (h *controller) renderDialog(model ViewModel, dispatch func(Action)) {
 	h.model = model
 	size := c.Size()
 	sz := size.Peek()
-	panelW := min(820, sz.Width-64)
-	panelH := min(620, sz.Height-64)
-	maxX := (sz.Width-panelW)/2 - 12
-	maxY := (sz.Height-panelH)/2 - 12
+	dialog := DialogSize(sz)
+	maxX := (sz.Width-dialog.Width)/2 - 12
+	maxY := (sz.Height-dialog.Height)/2 - 12
 	bounds := ui.Rect{X: -maxX, Y: -maxY, W: 2 * maxX, H: 2 * maxY}
 	ui.DialogBase(s.openSig, func(backdrop, panel ui.Element) {
 		backdrop.Style(style.Background(style.Transparent))
-		panel.Style(
-			style.Width(func() float32 { return min(820, size.Get().Width-64) }),
-			style.Height(func() float32 { return min(620, size.Get().Height-64) }),
-			style.Radius(14), style.Overflow(style.Clip),
-			style.Background(style.Palette.Surface), style.BorderWidth(1), style.BorderColor(style.Palette.Border),
-			style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 50, Spread: 0, Color: style.RGBA(0, 0, 0, 0.28)}),
-		)
+		surface := append([]style.Attr{
+			style.Width(func() float32 { return DialogSize(size.Get()).Width }),
+			style.Height(func() float32 { return DialogSize(size.Get()).Height }),
+		}, dialogSurface()...)
+		panel.Style(surface...)
 		panel.Draggable(s.drag, ui.DraggableOptions{Bounds: &bounds, Rigid: true})
 		panel.Children(func() {
 			ui.Dynamic(func() {
@@ -411,6 +426,45 @@ func (h *controller) renderDialog(model ViewModel, dispatch func(Action)) {
 			})
 		})
 	})
+}
+
+// renderPanel draws the same surface into a host-owned panel. The host sets
+// the panel's rect, so the look here is only what the panel paints.
+func (h *controller) renderPanel(panel ui.Element, model ViewModel, dispatch func(Action)) {
+	if h == nil || !panel.Valid() {
+		return
+	}
+	s := h.ensureState()
+	if !s.openSig.Peek() {
+		return
+	}
+	h.model = model
+	sz := ui.Current().Size().Peek()
+	dialog := DialogSize(sz)
+	maxX := (sz.Width-dialog.Width)/2 - 12
+	maxY := (sz.Height-dialog.Height)/2 - 12
+	bounds := ui.Rect{X: -maxX, Y: -maxY, W: 2 * maxX, H: 2 * maxY}
+	panel.Style(dialogSurface()...)
+	panel.Draggable(s.drag, ui.DraggableOptions{Bounds: &bounds, Rigid: true})
+	panel.Children(func() {
+		ui.Dynamic(func() {
+			s.rev.Get()
+			body := render(h, h.model, dispatch)
+			// The hosted dialog is its own surface: a wheel its pages cannot
+			// take stops at the panel's edge rather than moving the page.
+			wheelscope.Claim(panel, body, s.scroll)
+		})
+	})
+}
+
+// dialogSurface is the look both dialog paths paint: the host path styles the
+// panel it is given, the DialogBase path its panel, with the same values.
+func dialogSurface() []style.Attr {
+	return []style.Attr{
+		style.Radius(14), style.Overflow(style.Clip),
+		style.Background(style.Palette.Surface), style.BorderWidth(1), style.BorderColor(style.Palette.Border),
+		style.Shadow(style.BoxShadow{X: 0, Y: 18, Blur: 50, Spread: 0, Color: style.RGBA(0, 0, 0, 0.28)}),
+	}
 }
 
 // ---- View model, typed actions, and rendering ----

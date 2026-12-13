@@ -7,6 +7,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/wheregrassdreams/tarn/internal/shell/layout"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
@@ -86,7 +87,7 @@ func TestPanelResizeHandleDoesNotAddCanvasGap(t *testing.T) {
 func TestCollapsedHeaderInsetsTabsNotTheCard(t *testing.T) {
 	layout := NewLayout(LayoutPorts{
 		Sidebar: testSidebar(true, 248),
-		Frame:   func() Frame { return Frame{} },
+		Frame:   func() Frame { return Frame{TabsOutside: true} },
 		RenderTabs: func() {
 			ui.Box().Key("tabs-marker").Label("tabs-marker").Style(s.Width(1), s.Height(1))
 		},
@@ -98,20 +99,41 @@ func TestCollapsedHeaderInsetsTabsNotTheCard(t *testing.T) {
 	tester.SetTitleBar(ui.TitleBar{Left: 100})
 	tester.Frame()
 	openedCard, ok := tester.Find("canvas-marker")
-	if !ok || openedCard.X != 257 {
-		t.Fatalf("open card x = %+v, want 257px", openedCard)
+	if !ok {
+		t.Fatal("the open card did not draw")
 	}
+	openedTabs, ok := tester.Find("tabs-marker")
+	if !ok {
+		t.Fatal("the open strip did not draw")
+	}
+	openedGeom := layout.Chrome().Geometry()
+	if got := openedTabs.X; got != openedGeom.Tabs.X {
+		t.Fatalf("open strip x = %v, want layout's %v", got, openedGeom.Tabs.X)
+	}
+	if want := openedGeom.MainArea.X + PaneSeam/2 + appearance.CardBorderWidth; openedCard.X != want {
+		t.Fatalf("open card x = %v, want its pane column %v", openedCard.X, want)
+	}
+
 	layout.SidebarHost().SetOpen(sidebarhost.Leading, false)
 	tester.Advance(250 * time.Millisecond)
 	tester.Frame()
 	closedCard, cardOK := tester.Find("canvas-marker")
 	closedTabs, tabsOK := tester.Find("tabs-marker")
-	if !cardOK || closedCard.X != 9 {
-		t.Fatalf("closed card x = %+v, want 9px (8px canvas inset + border)", closedCard)
+	if !cardOK || !tabsOK {
+		t.Fatalf("the closed frame lost a surface: card=%v tabs=%v", cardOK, tabsOK)
 	}
-	wantTabs := float32(9 + collapsedHeaderInset())
-	if !tabsOK || closedTabs.X != wantTabs {
-		t.Fatalf("closed tabs x = %+v, want %.0fpx (card inset + collapsed header inset)", closedTabs, wantTabs)
+	closedGeom := layout.Chrome().Geometry()
+	// The strip follows the band, and only the band: its x is layout's Tabs.
+	if got := closedTabs.X; got != closedGeom.Tabs.X {
+		t.Fatalf("closed strip x = %v, want layout's %v", got, closedGeom.Tabs.X)
+	}
+	if closedTabs.X >= openedTabs.X {
+		t.Fatalf("the folded strip did not move left with the band: open %v, closed %v", openedTabs.X, closedTabs.X)
+	}
+	// The card follows its pane column, never the header's inset: the fold
+	// widens the pane, and the card sits on the pane's own seat.
+	if want := closedGeom.MainArea.X + PaneSeam/2 + appearance.CardBorderWidth; closedCard.X != want {
+		t.Fatalf("closed card x = %v, want its pane column %v (the fold moved the card with the header)", closedCard.X, want)
 	}
 }
 
@@ -481,28 +503,35 @@ func TestPanelToggleTravelsBothWays(t *testing.T) {
 		},
 	})
 	tester := ui.NewTester(layout.Render, 1000, 700)
+	tester.SetTitleBar(ui.TitleBar{Left: 66})
 	tester.Frame()
+	openGeom := layout.Chrome().Geometry()
+	wantOpen := panelToggleSlotX(openGeom)
 	openToggle, ok := tester.Find("sidebar")
 	if !ok {
 		t.Fatal("panel toggle is missing")
 	}
-	wantOpen := float32(248) - panelToggleInset() - panelToggleSize
 	if openToggle.X != wantOpen || openToggle.W != panelToggleSize {
 		t.Fatalf("open toggle = %+v, want x=%.0f width=%.0f", openToggle, wantOpen, panelToggleSize)
 	}
+	wantFolded := openGeom.LeadingSystem.X + chromeToggleInset()
+	if wantFolded >= wantOpen {
+		t.Fatalf("layout's two toggle homes are not apart: folded %.0f, open %.0f", wantFolded, wantOpen)
+	}
 	// Fold: the toggle has to be strictly between its two homes while the
-	// panel is moving, then settle on the dock.
+	// panel is moving, then settle on the folded dock.
 	if err := tester.Click("sidebar"); err != nil {
 		t.Fatal(err)
 	}
-	if mid := foldMidX(t, tester, collapsedPanelToggleX, wantOpen); mid <= collapsedPanelToggleX || mid >= wantOpen {
-		t.Fatalf("collapse mid x = %.1f, want strictly between %.0f and %.0f", mid, collapsedPanelToggleX, wantOpen)
+	if mid := foldMidX(t, tester, wantFolded, wantOpen); mid <= wantFolded || mid >= wantOpen {
+		t.Fatalf("collapse mid x = %.1f, want strictly between %.0f and %.0f", mid, wantFolded, wantOpen)
 	}
 	tester.Advance(300 * time.Millisecond)
 	tester.Frame()
+	closedGeom := layout.Chrome().Geometry()
 	closedToggle, ok := tester.Find("sidebar")
-	if !ok || closedToggle.X != collapsedPanelToggleX || closedToggle.W != panelToggleSize {
-		t.Fatalf("closed toggle = %+v, want x=%.0f width=%.0f", closedToggle, collapsedPanelToggleX, panelToggleSize)
+	if !ok || closedToggle.X != panelToggleSlotX(closedGeom) || closedToggle.W != panelToggleSize {
+		t.Fatalf("closed toggle = %+v, want layout's x=%.0f width=%.0f", closedToggle, panelToggleSlotX(closedGeom), panelToggleSize)
 	}
 	if open {
 		t.Fatal("toggle click did not close panel")
@@ -511,22 +540,36 @@ func TestPanelToggleTravelsBothWays(t *testing.T) {
 	if err := tester.Click("sidebar"); err != nil {
 		t.Fatal(err)
 	}
-	if mid := foldMidX(t, tester, collapsedPanelToggleX, wantOpen); mid <= collapsedPanelToggleX || mid >= wantOpen {
-		t.Fatalf("expand mid x = %.1f, want strictly between %.0f and %.0f", mid, collapsedPanelToggleX, wantOpen)
+	if mid := foldMidX(t, tester, wantFolded, wantOpen); mid <= wantFolded || mid >= wantOpen {
+		t.Fatalf("expand mid x = %.1f, want strictly between %.0f and %.0f", mid, wantFolded, wantOpen)
 	}
 	tester.Advance(300 * time.Millisecond)
 	tester.Frame()
 	reopened, ok := tester.Find("sidebar")
-	if !ok || reopened.X != wantOpen {
-		t.Fatalf("reopened toggle = %+v, want x=%.0f", reopened, wantOpen)
+	if !ok || reopened.X != panelToggleSlotX(layout.Chrome().Geometry()) {
+		t.Fatalf("reopened toggle = %+v, want layout's x=%.0f", reopened, panelToggleSlotX(layout.Chrome().Geometry()))
 	}
 	if !open {
 		t.Fatal("toggle click did not open panel")
 	}
 }
 
-// foldMidX advances the fold until the toggle is clear of both endpoints and
-// returns the x it had on the way.
+// panelToggleSlotX is where the band's leading slot draws the panel toggle:
+// the box right-aligns against the zone layout allocated, and never crosses
+// the native controls. It is the slot's one placement rule.
+func panelToggleSlotX(g layout.Output) float32 {
+	if g.LeadingApp.W <= 0 {
+		return 0
+	}
+	inset := chromeToggleInset()
+	x := g.LeadingApp.X + g.LeadingApp.W - panelToggleSize - inset
+	return max(x, g.LeadingApp.X+inset)
+}
+
+// foldMidX advances the fold until the drawn toggle is clear of both
+// endpoints and returns the x it had on the way, checking each frame against
+// the band's own geometry: the control follows the host, not a second
+// animation.
 func foldMidX(t *testing.T, tester *ui.Tester, lo, hi float32) float32 {
 	t.Helper()
 	for i := 0; i < 60; i++ {
@@ -549,73 +592,67 @@ func TestPanelTogglePlacementAndFold(t *testing.T) {
 		full         = float32(248)
 		trafficRight = float32(66)
 	)
-	dock := trafficRight + panelToggleInkGutter - panelTogglePad
-	open := full - panelToggleInset() - panelToggleSize
-	if panelToggleInset() != 4 {
-		t.Fatalf("panelToggleInset() = %.0f, want 4 (14 - (36-16)/2)", panelToggleInset())
+	icon := ui.MustParseSVG([]byte(`<svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 8h12"/></svg>`))
+	layout := NewLayout(LayoutPorts{
+		Sidebar: testSidebar(true, full),
+		Frame: func() Frame {
+			return Frame{PanelToggleLabel: "sidebar", PanelToggleIcon: icon, TabsOutside: true}
+		},
+	})
+	tester := ui.NewTester(layout.Render, 1000, 700)
+	tester.SetTitleBar(ui.TitleBar{Left: trafficRight})
+	tester.Frame()
+
+	// The inset is a function of the rows' column, not a second number: the
+	// glyph's trailing edge, not the box's, lands on sidebarRowContentInset.
+	inset := chromeToggleInset()
+	if want := sidebarRowContentInset() - panelToggleEdgeStep - panelTogglePad; inset != want {
+		t.Fatalf("chromeToggleInset() = %.0f, want %.0f", inset, want)
 	}
-	if sidebarRowContentInset() != 14 {
-		t.Fatalf("sidebarRowContentInset() = %.0f, want 14", sidebarRowContentInset())
+	if sidebarRowContentInset() != appearance.FrameInsets().Right+12 {
+		t.Fatalf("sidebarRowContentInset() = %.0f, want the frame's column %.0f", sidebarRowContentInset(), appearance.FrameInsets().Right+12)
 	}
-	// The gap belongs to the ink, not the box: the glyph's trailing edge has
-	// to land on the sidebar row content's column.
-	glyphRight := open + panelTogglePad + panelToggleGlyph
-	if gap := full - glyphRight; gap != sidebarRowContentInset() {
-		t.Fatalf("open ink gap = %.0f, want %.0f", gap, sidebarRowContentInset())
+	open := layout.Chrome().Geometry()
+	openX := panelToggleSlotX(open)
+	// The open slot right-aligns against the panel's own trailing edge.
+	if openX != full-inset-panelToggleSize {
+		t.Fatalf("open toggle x = %.0f, want %.0f", openX, full-inset-panelToggleSize)
 	}
-	// Expand and collapse are the same path read in opposite directions.
-	directions := []struct {
-		name   string
-		widths [3]float32
-	}{
-		{"expand", [3]float32{0, full / 2, full}},
-		{"collapse", [3]float32{full, full / 2, 0}},
+	glyphRight := openX + panelTogglePad + panelToggleGlyph
+	// The glyph ends panelToggleEdgeStep nearer the divider than the rows'
+	// content column does: the inset takes the box's pad and that step out of
+	// the column.
+	if gap := full - glyphRight; gap != sidebarRowContentInset()-panelToggleEdgeStep {
+		t.Fatalf("open ink gap = %.0f, want %.0f", gap, sidebarRowContentInset()-panelToggleEdgeStep)
 	}
-	for _, direction := range directions {
-		var xs [3]float32
-		for i, width := range direction.widths {
-			xs[i] = panelToggleX(width, full, dock)
-		}
-		t.Logf("%s x: start %.0f, mid %.0f, end %.0f DIP", direction.name, xs[0], xs[1], xs[2])
-		if xs[1] <= min(xs[0], xs[2]) || xs[1] >= max(xs[0], xs[2]) {
-			t.Fatalf("%s mid x %.0f is not strictly between %.0f and %.0f", direction.name, xs[1], xs[0], xs[2])
-		}
-		wantStart, wantEnd := dock, open
-		if direction.name == "collapse" {
-			wantStart, wantEnd = open, dock
-		}
-		if xs[0] != wantStart || xs[2] != wantEnd {
-			t.Fatalf("%s endpoints = %.0f..%.0f, want %.0f..%.0f", direction.name, xs[0], xs[2], wantStart, wantEnd)
-		}
+
+	// Folded, the slot's own zone is the folded dock: the box clears the
+	// traffic lights layout reports and keeps the strip after the glyph.
+	layout.SidebarHost().SetOpen(sidebarhost.Leading, false)
+	tester.Advance(300 * time.Millisecond)
+	tester.Frame()
+	folded := layout.Chrome().Geometry()
+	if folded.LeadingApp.W != ChromeLeadingAppWidth() {
+		t.Fatalf("folded leading zone = %.0f, want the declared %.0f", folded.LeadingApp.W, ChromeLeadingAppWidth())
 	}
-	if open != 208 || dock != 68 {
-		t.Fatalf("toggle homes = %.0f and %.0f, want 68 and 208", dock, open)
+	if ChromeLeadingAppWidth() != panelToggleSize+2*inset {
+		t.Fatalf("ChromeLeadingAppWidth() = %.0f, want box plus both insets %.0f", ChromeLeadingAppWidth(), panelToggleSize+2*inset)
 	}
-	if panelToggleInkGutter != 12 {
-		t.Fatalf("panelToggleInkGutter = %.0f, want ceil4(10) = 12", panelToggleInkGutter)
+	foldedX := panelToggleSlotX(folded)
+	if foldedX != folded.LeadingApp.X+inset {
+		t.Fatalf("folded toggle x = %.0f, want %.0f (zone + inset)", foldedX, folded.LeadingApp.X+inset)
 	}
-	if overlap := trafficRight - dock; overlap > 0 {
-		t.Fatalf("folded box overlaps the lights by %.0f DIP", overlap)
+	if foldedX < trafficRight {
+		t.Fatalf("folded box x = %.0f is under the %.0f DIP lights", foldedX, trafficRight)
 	}
-	glyphLeft := dock + panelTogglePad
-	glyphRight = glyphLeft + panelToggleGlyph
-	if gap := glyphLeft - trafficRight; gap != panelToggleInkGutter {
-		t.Fatalf("folded ink gap to traffic lights = %.0f, want %.0f", gap, panelToggleInkGutter)
+	foldedGlyphRight := foldedX + panelTogglePad + panelToggleGlyph
+	if folded.Tabs.X < foldedGlyphRight {
+		t.Fatalf("the strip starts at %.0f, before the folded glyph's %.0f", folded.Tabs.X, foldedGlyphRight)
 	}
-	if cardContentInset() != 7 || tabsBarLeadingInset != 12 {
-		t.Fatalf("strip chrome = card %.0f + pad %.0f, want 7 + 12", cardContentInset(), tabsBarLeadingInset)
-	}
-	if collapsedHeaderInset() != 87 {
-		t.Fatalf("collapsedHeaderInset() = %.0f, want 87", collapsedHeaderInset())
-	}
-	pillLeft := cardContentInset() + collapsedHeaderInset() + tabsBarLeadingInset
-	if gap := pillLeft - glyphRight; gap != tabsBarLeadingInset {
-		t.Fatalf("pill left to glyph right = %.0f, want %.0f", gap, tabsBarLeadingInset)
-	}
-	t.Logf("folded: lights right %.0f, glyph right %.0f, pill left %.0f, gap %.0f, box/lights %+.0f",
-		trafficRight, glyphRight, pillLeft, pillLeft-glyphRight, trafficRight-dock)
-	if top := appearance.FrameInsets().Top + TabsHeight/2 - panelToggleSize/2; top != 6 {
-		t.Fatalf("toggle top = %.0f, want 6", top)
+	// The toggles and the strip share the band's axis: the 36 DIP block is
+	// centred on the 44 DIP band.
+	if top := (folded.BandHeight - panelToggleSize) / 2; top != 4 {
+		t.Fatalf("toggle top = %.0f, want 4 in the %.0f DIP band", top, folded.BandHeight)
 	}
 }
 

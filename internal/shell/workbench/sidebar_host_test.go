@@ -2,6 +2,7 @@ package shell
 
 import (
 	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -53,7 +54,10 @@ func TestSidebarRevealFollowsTheHostWithoutRebuildingTheView(t *testing.T) {
 		t.Fatalf("reveal settled at %.2f, want the open 264", last)
 	}
 	for _, r := range tt.Remakes()[remakes:] {
-		if r.Cause == ui.RemakeRead {
+		// The band is its own retained subtree: it follows the reveal in
+		// place (chrome/host.go), which is the hand-off's whole point. The
+		// view, the sidebar body and the canvas must not be rebuilt.
+		if r.Cause == ui.RemakeRead && !strings.Contains(r.At, "/chrome/host.go:") {
 			t.Fatalf("the reveal remade the view at %s: %+v", r.At, r)
 		}
 	}

@@ -6,11 +6,8 @@ import (
 	"github.com/egoist/mygo/ui"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/i18n"
-	"github.com/wheregrassdreams/tarn/internal/shell/contract"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	dialogsui "github.com/wheregrassdreams/tarn/internal/shell/features/dialogs/export"
-	"github.com/wheregrassdreams/tarn/internal/shell/layout"
-	"github.com/wheregrassdreams/tarn/internal/shell/titlebar"
 	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
@@ -239,37 +236,4 @@ func (a *App) editorHeader() { a.renderEditorHeader(false) }
 
 func (a *App) headerH() float32 {
 	return editorHeaderH
-}
-
-// renderChromeSlots hands the title band's app slots to the framework. The
-// left toggle is a leading slot; it right-aligns inside the zone so the
-// control keeps its place at the sidebar's edge.
-func (a *App) renderChromeSlots(g layout.Output, session *windowSession) {
-	icon, tooltip := componenticons.PanelLeftOpen(), i18n.AiSidebarShow()
-	if a.sidebarState(session).Open {
-		icon, tooltip = componenticons.PanelLeftClose(), i18n.AiSidebarHide()
-	}
-	slot := contract.Slot{
-		ID:   "panel-toggle",
-		Size: contract.SlotSize{Flex: true},
-		View: func(r ui.Rect) {
-			if r.W <= 0 || r.H <= 0 {
-				return
-			}
-			button := shellui.RenderPanelToggleContent(shellui.PanelToggleContent{
-				Label: i18n.SidebarLabel(), Tooltip: tooltip, Icon: icon,
-				OnClick: func() {
-					if w := a.workbenchFor(session); w != nil {
-						w.TogglePanel()
-					}
-				},
-			})
-			x := r.X + r.W - appearance.ToggleSize - shellui.PanelToggleInset()
-			if x < r.X {
-				x = r.X
-			}
-			button.Style(s.Position(s.Absolute), s.Left(x), s.Top(r.Y+(r.H-appearance.ToggleSize)/2))
-		},
-	}
-	titlebar.RenderSlots(g, []contract.Slot{slot}, nil, nil)
 }

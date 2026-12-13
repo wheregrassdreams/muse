@@ -168,21 +168,20 @@ func TestInspectorToggleOpensAndClosesTheSheet(t *testing.T) {
 // are actually laid out against.
 func TestTitleBandToggleReservesTheStripTrailingEdge(t *testing.T) {
 	const width = 1000
-	placement := InspectorToggleTitleBand
-	layout := NewLayout(LayoutPorts{
-		Sidebar: testSidebar(true, 248),
-		Frame:   func() Frame { return rightToggleFrame(placement) },
-		RenderTabs: func() {
-			ui.Box().Style(s.Width(s.Fill), s.Height(1)).Children(func() {
-				ui.Box().Label("tabs-content-right").Style(s.Position(s.Absolute), s.Right(0), s.Top(0), s.Width(1), s.Height(1))
-			})
-		},
-		RenderCanvas:  func(ui.Rect, PageSurface) {},
-		InspectorOpen: func() bool { return false },
-	})
-	tester := ui.NewTester(layout.Render, float32(width), 700)
-	tester.SetTitleBar(ui.TitleBar{Left: 66})
-	contentRight := func() float32 {
+	measure := func(placement InspectorTogglePlacement) float32 {
+		l := NewLayout(LayoutPorts{
+			Sidebar: testSidebar(true, 248),
+			Frame:   func() Frame { return rightToggleFrame(placement) },
+			RenderTabs: func() {
+				ui.Box().Style(s.Width(s.Fill), s.Height(1)).Children(func() {
+					ui.Box().Label("tabs-content-right").Style(s.Position(s.Absolute), s.Right(0), s.Top(0), s.Width(1), s.Height(1))
+				})
+			},
+			RenderCanvas:  func(ui.Rect, PageSurface) {},
+			InspectorOpen: func() bool { return false },
+		})
+		tester := ui.NewTester(l.Render, width, 700)
+		tester.SetTitleBar(ui.TitleBar{Left: 66})
 		tester.Frame()
 		edge, ok := tester.Find("tabs-content-right")
 		if !ok {
@@ -190,18 +189,18 @@ func TestTitleBandToggleReservesTheStripTrailingEdge(t *testing.T) {
 		}
 		return edge.X + edge.W
 	}
-	reserved := contentRight()
-	placement = InspectorTogglePageHeader
-	plain := contentRight()
-	// The card's outline and trailing inset cancel out of the relative
-	// comparison, so the only difference is the reserve itself.
-	if got := plain - reserved; got != panelToggleSize {
-		t.Fatalf("the title-band placement reserves %.0f DIP, want %.0f", got, panelToggleSize)
+	// The app declares its band slots when it composes the window, so each
+	// placement gets its own layout: the header placement has no band control
+	// and reserves none.
+	reserved := measure(InspectorToggleTitleBand)
+	plain := measure(InspectorTogglePageHeader)
+	if got, want := plain-reserved, ChromeTrailingAppWidth(InspectorToggleTitleBand); got != want {
+		t.Fatalf("the title-band placement reserves %.0f DIP, want the declared %.0f", got, want)
 	}
-	// The header placement keeps the strip's own trailing edge: the window,
-	// less the frame correction, the canvas inset, the card's outline and the
-	// strip's 8 DIP of air.
-	want := float32(width) - (appearance.FrameInsets().Right + appearance.CanvasInset + appearance.CardBorderWidth + 8)
+	// The header placement keeps layout's own trailing edge: the window less
+	// the card's outer insets and the row's own frame correction, with no band
+	// slot reserved.
+	want := float32(width) - (appearance.FrameInsets().Right + appearance.CanvasInset + appearance.CardBorderWidth)
 	if plain != want {
 		t.Fatalf("the strip's content edge = %.0f, want %.0f", plain, want)
 	}
@@ -337,9 +336,12 @@ func TestTheSheetStartsOnTheBandFloor(t *testing.T) {
 	if !ok {
 		t.Fatal("the strip did not draw")
 	}
-	want := float32(width) - appearance.StripTrailingInset(0)
+	// The sheet sits under the band, so it does not narrow the strip: the
+	// strip's box is layout's Tabs rect, which stops at the window's one
+	// trailing inset.
+	want := float32(width) - layout.Chrome().Geometry().Trailing
 	if right := edge.X + edge.W; right != want {
-		t.Fatalf("the strip ends at %.1f, want the window's own edge %.1f: the band spans the sheet", right, want)
+		t.Fatalf("the strip ends at %.1f, want the window's trailing edge %.1f: the band spans the sheet", right, want)
 	}
 }
 

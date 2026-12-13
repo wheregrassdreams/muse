@@ -72,6 +72,36 @@ func Place(p contract.Placement, anchor ui.Rect, window ui.Rect, size ui.Size, a
 	return clampRect(r, window)
 }
 
+// PlaceShift is Place for an anchored panel that keeps the side it asked for:
+// where that side has no room it slides along the axis to stay whole instead
+// of flipping to the other side. A picker next to a row near the window's
+// bottom is the case: flipping it above would leave its list far from the row,
+// while shifting up keeps the two together. Every other placement kind is
+// Place's.
+func PlaceShift(p contract.Placement, anchor ui.Rect, window ui.Rect, size ui.Size, avoid []ui.Rect) ui.Rect {
+	if p.Kind != contract.PlacementAnchored {
+		return Place(p, anchor, window, size, avoid)
+	}
+	size = normalizeSize(size)
+	margin := normalizeMargin(p.Margin)
+	window = normalizeWindow(window)
+	content := inset(window, margin)
+
+	side := p.Side
+	if !validSide(side) {
+		side = contract.SideBelow
+	}
+	align := p.Align
+	if !validAlign(align) {
+		align = contract.AlignStart
+	}
+	r := anchoredRect(anchor, side, align, size, margin, p.Offset)
+	r = clampRect(r, content)
+	r = dodge(r, content, avoid)
+	r = clampRect(r, content)
+	return clampRect(r, window)
+}
+
 // placeAnchored prefers the requested side, flips to the opposite side when
 // the preferred one has no room, aligns on the cross axis and then shifts and
 // clamps into the content rect.

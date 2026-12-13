@@ -5,9 +5,12 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/document"
 	"github.com/wheregrassdreams/tarn/i18n"
+	"github.com/wheregrassdreams/tarn/internal/shell/contract"
 	documentdialogs "github.com/wheregrassdreams/tarn/internal/shell/features/dialogs/document"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/naviconpicker"
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/sidebar"
+	overlayhost "github.com/wheregrassdreams/tarn/internal/shell/overlay/host"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	hostingui "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
@@ -16,6 +19,18 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+)
+
+// The window OverlayHost's entry IDs. They are the replaceable identities of
+// the panels the host owns: opening one again replaces and raises it, and
+// closing it is a single call whatever dismissed it.
+const (
+	settingsOverlayID      = "settings"
+	navIconPickerOverlayID = "nav-icon-picker"
+	// navIconPickerSize is the picker card (336 x 444) inside the popover's
+	// 4 DIP frame, so the hosted panel keeps the rest look.
+	navIconPickerWidth  float32 = 336 + 8
+	navIconPickerHeight float32 = 444 + 8
 )
 
 func (a *App) renderWorkspaceSearch() {
@@ -195,6 +210,16 @@ func (a *App) renderOverlays(pane ui.Rect, session *windowSession) {
 	if a == nil || session != nil {
 		return
 	}
+	// The window's OverlayHost owns the dialogs and pickers that are retained
+	// entries rather than part of this pass. It is bound and reconciled from
+	// a handler, not here: this function runs inside the overlay revision's
+	// Dynamic, and a layer made in that scope would go down with the scope's
+	// next remake. The post also lets the first frame's layers (the document
+	// chrome ladder) exist first, so the host paints above them.
+	a.requestOverlaySync()
+	// The overlay pass is part of the window's build: a refresh asked for
+	// while it runs would remake the scope that is reading it.
+	defer a.beginBuild()()
 	// The overlay pass draws against the frame's own pane: a preview left over
 	// from a note canvas anchors inside the pane that is on screen now.
 	a.panelState.overlayPane = pane
@@ -213,9 +238,6 @@ func (a *App) renderOverlays(pane ui.Rect, session *windowSession) {
 	if a.dialogs.documentDialogs != nil {
 		documentdialogs.Render(a.dialogs.documentDialogs, a.dispatchDocumentAction)
 	}
-	if a.features.settings != nil && a.features.settings.IsOpen() {
-		a.features.settings.RenderDialog()
-	}
 	if a.windowing.windows != nil {
 		a.windowing.windows.Render(workspaceui.MainHost, hostingui.Overlay)
 		a.windowing.windows.Render(workspaceui.MainHost, hostingui.ModalOverlay)
@@ -223,26 +245,244 @@ func (a *App) renderOverlays(pane ui.Rect, session *windowSession) {
 	if a.surfaces.linkPreview != nil {
 		a.surfaces.linkPreview.Render()
 	}
-	a.renderNavIconPicker()
 }
 
-// renderNavIconPicker places the picker beside the tree row it edits. Near the
-// bottom of the window it shifts up to stay whole, rather than flipping to the
-// top edge and leaving its list away from the row.
-func (a *App) renderNavIconPicker() {
-	c := ui.Current()
-	if a == nil || a.surfaces.navIconPicker == nil || !a.surfaces.navIconPicker.IsOpen() || !a.surfaces.navIconAnchor.Valid() {
+// requestOverlaySync queues one handler pass that binds the window's overlay
+// host and reconciles its entries with the features' open state. Many overlay
+// passes can ask for it; only one pass runs, and the flag is cleared by that
+// pass itself.
+func (a *App) requestOverlaySync() {
+	if a == nil || a.overlaySyncQueued || a.overlays == nil {
 		return
 	}
-	bounds := a.surfaces.navIconAnchor.Bounds()
-	height := c.Size().Get().Height
-	const pickerHeight = float32(444)
-	top := bounds.Y + bounds.H + 4
-	if top+pickerHeight > height-4 {
-		top = height - pickerHeight - 4
+	c := ui.Current()
+	if c == nil {
+		return
 	}
-	// TODO(mygo 1.0): .Left(bounds.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Top(top) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	anchor := ui.Box().Key("nav-icon-picker-anchor").Style(s.Position(s.Absolute), s.Left(bounds.X), s.Top(top), s.Width(1), s.Height(1))
-	a.surfaces.navIconPicker.RenderPopover(anchor)
+	a.overlaySyncQueued = true
+	c.Post(a.syncOverlays)
+}
+
+// syncOverlays binds the window layer and opens or closes the entries the
+// features say are open. It runs in a handler: the host's elements and its
+// Escape listener outlive the overlay scope that asked for it.
+func (a *App) syncOverlays() {
+	if a == nil || a.overlays == nil {
+		return
+	}
+	a.overlaySyncQueued = false
+	a.overlays.Bind()
+	a.syncSettingsOverlay()
+	a.syncNavIconPickerOverlay()
+}
+
+// syncSettingsOverlay keeps the settings host entry equal to the feature's
+// open state. Opening replaces nothing while it is already open, and closing
+// a feature that closed itself (a Close button, a preference handler) closes
+// the entry on the same pass.
+func (a *App) syncSettingsOverlay() {
+	if a == nil || a.overlays == nil {
+		return
+	}
+	open := a.features.settings != nil && a.features.settings.IsOpen()
+	if !open {
+		a.overlays.CloseEntry(settingsOverlayID)
+		return
+	}
+	if a.overlays.Has(settingsOverlayID) {
+		return
+	}
+	err := a.overlays.Open(overlayhost.Request{
+		ID:    settingsOverlayID,
+		Layer: contract.LayerModal,
+		// The dialog is a modal layer: it blocks the page, traps Tab and
+		// owns Escape. Its backdrop is clear, as the old dialog's was, and
+		// pressing it cancels, also as it did.
+		Modal:           true,
+		Placement:       contract.Placement{Kind: contract.PlacementCentered},
+		SizeOf:          func(window ui.Size) ui.Size { return DialogSize(window) },
+		BackdropClear:   true,
+		BackdropDismiss: true,
+		Focus:           contract.FocusTrap,
+		Dismiss:         contract.DismissPolicy{Escape: true},
+		OnClose: func() {
+			if a.features.settings != nil {
+				a.features.settings.Close()
+			}
+		},
+		Panel: func(panel ui.Element) {
+			if a.features.settings != nil {
+				a.features.settings.RenderPanel(panel, a.dispatchSettingsAction)
+			}
+		},
+	})
+	if err != nil {
+		// A window whose host is not bound yet asks for the next pass; the
+		// open state stays in the feature, so nothing is lost by retrying.
+		a.requestOverlaySync()
+	}
+}
+
+// dispatchSettingsAction routes the hosted dialog's actions and closes the
+// entry on the same event when the feature closes itself.
+func (a *App) dispatchSettingsAction(action Action) {
+	if a == nil || a.features.settings == nil {
+		return
+	}
+	a.features.settings.Dispatch(action)
+	if action.Kind == Close && a.overlays != nil {
+		a.overlays.CloseEntry(settingsOverlayID)
+	}
+	a.invalidate()
+}
+
+// syncNavIconPickerOverlay opens the picker beside the tree row it edits and
+// closes it when the feature does. A lost row is the host's anchor-lost
+// close; it writes the feature closed through OnClose.
+func (a *App) syncNavIconPickerOverlay() {
+	if a == nil || a.overlays == nil {
+		return
+	}
+	picker := a.surfaces.navIconPicker
+	open := picker != nil && picker.IsOpen() && a.surfaces.navIconAnchor.Valid()
+	if !open {
+		a.overlays.CloseEntry(navIconPickerOverlayID)
+		return
+	}
+	if a.overlays.Has(navIconPickerOverlayID) {
+		return
+	}
+	err := a.overlays.Open(overlayhost.Request{
+		ID:    navIconPickerOverlayID,
+		Layer: contract.LayerPopover,
+		Placement: contract.Placement{
+			Kind:   contract.PlacementAnchored,
+			Anchor: &a.surfaces.navIconAnchor,
+			Side:   contract.SideBelow,
+			Align:  contract.AlignStart,
+			Offset: ui.Point{Y: 4},
+		},
+		// Near the bottom the picker slides up to stay whole rather than
+		// flipping above the row and leaving its list away from it.
+		AnchorShift: true,
+		Size:        ui.Size{Width: navIconPickerWidth, Height: navIconPickerHeight},
+		Focus:       contract.FocusFirst,
+		Dismiss: contract.DismissPolicy{
+			Outside: true, Escape: true, AnchorLost: true,
+		},
+		OnClose: func() {
+			if a.surfaces.navIconPicker != nil {
+				a.surfaces.navIconPicker.Close()
+			}
+		},
+		Panel: func(panel ui.Element) {
+			// The picker card keeps the popover frame it had at rest: a 4 DIP
+			// inset with the same radius, border and shadow.
+			panel.Style(
+				s.Padding(4),
+				s.Radius(8),
+				s.Background(s.Palette.Background),
+				s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+				s.Shadow(s.BoxShadow{X: 0, Y: 6, Blur: 20, Spread: 0, Color: s.RGBA(0, 0, 0, 0.18)}),
+			)
+			a.renderNavIconPickerContent(panel)
+		},
+	})
+	if err != nil {
+		a.requestOverlaySync()
+	}
+}
+
+// renderNavIconPickerContent is the retained picker card. Its own revision
+// follows the query, the asynchronous results and the virtualized list's
+// scroll, so the list remakes without replacing the query field's element.
+func (a *App) renderNavIconPickerContent(panel ui.Element) {
+	c := ui.Current()
+	a.navPickerMu.Lock()
+	a.navPickerPost = c.Post
+	a.navPickerMu.Unlock()
+	panel.Children(func() {
+		ui.Dynamic(func() {
+			revision := a.navPickerRevision()
+			revision.Get()
+			picker := a.surfaces.navIconPicker
+			if picker == nil || !picker.IsOpen() {
+				return
+			}
+			model := picker.Snapshot()
+			naviconpicker.Render(model, a.dispatchNavIconPicker)
+			if model.Scroll == nil {
+				return
+			}
+			offset := model.Scroll.Y()
+			ui.Watch(model.Scroll.Y, func(next, _ float32) {
+				if next == offset {
+					return
+				}
+				// Post rather than remake here: this runs inside the
+				// ScrollView's own gesture, and replacing the element that
+				// is handling the wheel would drop the offset it just set.
+				c.Post(a.bumpNavIconPicker)
+			})
+		})
+	})
+}
+
+// dispatchNavIconPicker routes the picker's typed actions. The query change
+// reaches the card through the picker's Invalidate port, which posts the
+// revision write; choosing, restoring and dismissing close the host entry on
+// the same event.
+func (a *App) dispatchNavIconPicker(action naviconpicker.Action) {
+	if a == nil || a.surfaces.navIconPicker == nil {
+		return
+	}
+	a.surfaces.navIconPicker.Dispatch(action)
+	switch action.Kind {
+	case naviconpicker.Choose, naviconpicker.RestoreDefault, naviconpicker.Close:
+		if a.overlays != nil {
+			a.overlays.CloseEntry(navIconPickerOverlayID)
+		}
+	}
+	a.invalidate()
+}
+
+// navPickerRevision is the picker content's revision signal. It is made in
+// the constructor for real apps; a bare App in a unit test gets one here.
+func (a *App) navPickerRevision() *ui.Signal[uint64] {
+	if a.navPickerRev == nil {
+		a.navPickerRev = ui.NewSignal(uint64(0))
+	}
+	return a.navPickerRev
+}
+
+// bumpNavIconPicker asks the picker card to rebuild its virtualized rows.
+func (a *App) bumpNavIconPicker() {
+	if a == nil {
+		return
+	}
+	a.navPickerRevision().Update(func(v uint64) uint64 { return v + 1 })
+}
+
+// navIconPickerChanged is the picker's Invalidate port. Its search completes
+// on another goroutine, so the revision write and the repaint go through the
+// picker window's Post: rebuilding elements from that goroutine would race
+// the frame's own context stack. Before the card has been built there is no
+// Post yet, and the first build reads the completed snapshot anyway.
+func (a *App) navIconPickerChanged() {
+	if a == nil {
+		return
+	}
+	a.navPickerMu.Lock()
+	post := a.navPickerPost
+	a.navPickerMu.Unlock()
+	if post == nil {
+		a.invalidate()
+		return
+	}
+	post(func() {
+		if a.surfaces.navIconPicker != nil && a.surfaces.navIconPicker.IsOpen() {
+			a.bumpNavIconPicker()
+		}
+		a.invalidate()
+	})
 }

@@ -57,6 +57,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/shell/features/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/vaulthome"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/viewer"
+	overlayhost "github.com/wheregrassdreams/tarn/internal/shell/overlay/host"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
 	"github.com/wheregrassdreams/tarn/internal/shell/tabsstate"
 	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
@@ -95,9 +96,28 @@ type App struct {
 	pageOverride  *shellui.PageKind
 	// strips are the tab bars of the live windows: one retained strip per
 	// window context, with its own scroll, hover, press and drag.
-	strips                    map[*ui.Context]*stripEntry
-	tabsView                  *tabsstate.Projection
-	overlayRev                *ui.Signal[uint64]
+	strips     map[*ui.Context]*stripEntry
+	tabsView   *tabsstate.Projection
+	overlayRev *ui.Signal[uint64]
+	// overlays is the first window's OverlayHost: one retained layer that
+	// owns the stack, backdrop, Escape, focus and placement of its dialogs
+	// and pickers. It is bound from the window's handler context after the
+	// frame's layers are in place, so the overlay scope's own rebuilds
+	// cannot take it down.
+	overlays *overlayhost.Host
+	// overlaySyncQueued says a handler pass is already queued to bind the
+	// host and reconcile its entries with the feature state.
+	overlaySyncQueued bool
+	// navPickerRev is the picker's content revision: its virtualized rows
+	// follow the scroll and the asynchronous results without remaking the
+	// whole overlay layer.
+	navPickerRev *ui.Signal[uint64]
+	// navPickerPost is the picker window's Post, captured while its card is
+	// built: its search completes on another goroutine, and the revision
+	// write must reach the UI thread through the engine rather than rebuild
+	// elements from that goroutine.
+	navPickerPost             func(func())
+	navPickerMu               sync.Mutex
 	building                  bool
 	assistantSettingsLocation string
 	newWatcher                func(root string) (applicationvault.WatcherPort, error)
@@ -336,6 +356,8 @@ func NewWithDependencies(deps Dependencies) *App {
 		workspaceRev:  ui.NewSignal(uint64(0)),
 		editorVisible: ui.NewSignal(true),
 		overlayRev:    ui.NewSignal(uint64(0)),
+		overlays:      overlayhost.New(),
+		navPickerRev:  ui.NewSignal(uint64(0)),
 		agentState:    agentState{events: events.New[applicationagent.WorkspaceMutation]()},
 		sidebar:       sidebarState{scroll: ui.NewScrollState()},
 		panelState: panelState{
@@ -1599,11 +1621,28 @@ func (a *App) invalidate() {
 }
 
 // refreshOverlays rebuilds the modal/overlay layer after it opens or closes.
+// A refresh asked for while the window builds is a no-op: writing the
+// revision would re-run the overlay scope from inside the build that is
+// reading it, which is the self-waking effect MyGo reports.
 func (a *App) refreshOverlays() {
-	if a == nil || a.overlayRev == nil {
+	if a == nil || a.overlayRev == nil || a.building {
 		return
 	}
 	a.overlayRev.Update(func(v uint64) uint64 { return v + 1 })
+}
+
+// beginBuild marks the window's view as building and returns the function
+// that clears it. refresh* must not write their revisions until the build
+// ends: a write re-runs the very scope that is being made. The shell's root
+// view installs the whole-window guard; the overlay pass uses it locally so
+// the rule is exercised even before that hook lands.
+func (a *App) beginBuild() func() {
+	if a == nil {
+		return func() {}
+	}
+	previous := a.building
+	a.building = true
+	return func() { a.building = previous }
 }
 
 // syncTabStrips pushes a tab transition into every live strip. The strips are
@@ -1642,7 +1681,7 @@ func (a *App) refreshWorkspace() {
 // a model change that reaches the sidebar also reaches the page it opens; it
 // is a no-op unless a revision or the recent list moved.
 func (a *App) refreshSidebar() {
-	if a == nil || a.sidebarRev == nil {
+	if a == nil || a.sidebarRev == nil || a.building {
 		return
 	}
 	a.refreshLibrary()
@@ -1678,6 +1717,9 @@ func (a *App) notice(message string) {
 func (a *App) openSettings() {
 	if a != nil && a.features.settings != nil {
 		a.features.settings.OpenAt(AppearancePage)
+		// The overlay scope reads this revision; without it the dialog would
+		// only appear when something else happened to rebuild the pass.
+		a.refreshOverlays()
 		a.invalidate()
 	}
 }
@@ -1995,7 +2037,13 @@ func newAssistantHost(app *App) *agentui.Panel {
 				doc := mdoc.Parse(source)
 				markdownui.BlocksView(doc.Blocks, assistantMarkdownOptions(app, width))
 			},
-			OpenSettings:      func() { app.features.settings.OpenAt(AssistantPage) },
+			OpenSettings: func() {
+				app.features.settings.OpenAt(AssistantPage)
+				// The dialog is a host entry now: its opener must ask the
+				// overlay scope for the pass that mounts it.
+				app.refreshOverlays()
+				app.invalidate()
+			},
 			OpenImageDocument: func(path string) { app.openImageDocument(path, true) },
 			OpenDocument:      app.requestOpen,
 			InsertAtStart:     app.insertAIContentAtStart,
@@ -2299,6 +2347,11 @@ func (a *App) openNavIconPicker(path string) {
 		return
 	}
 	if a.surfaces.navIconPicker.Open(path) {
+		// The row the picker anchors to reports itself as the sidebar builds,
+		// and the sidebar is retained: rebuild it so the anchor exists before
+		// the host is asked to place the panel.
+		a.refreshSidebar()
+		a.refreshOverlays()
 		a.invalidate()
 	}
 }

@@ -656,6 +656,9 @@ func TestNavTreeIconPickerFiltersAndPersistsVaultRelativeChoice(t *testing.T) {
 		}
 		time.Sleep(time.Millisecond)
 	}
+	// The retained, virtualized list commits its boxes on the frames after
+	// the results settle; wait for the row the test clicks to have a box.
+	settlePickerRows(t, tt, "书签")
 	containsBookmark := false
 	for _, icon := range matches {
 		containsBookmark = containsBookmark || icon.ID == "bookmark"
@@ -678,7 +681,7 @@ func TestNavTreeIconPickerFiltersAndPersistsVaultRelativeChoice(t *testing.T) {
 	if err := tt.ChooseMenuItem("更改图标…"); err != nil {
 		t.Fatalf("reopen tree icon picker: %v", err)
 	}
-	tt.Frame()
+	settlePickerRows(t, tt, "恢复默认图标")
 	if err := tt.Click("恢复默认图标"); err != nil {
 		t.Fatalf("reset icon in picker: %v", err)
 	}

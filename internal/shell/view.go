@@ -5,9 +5,9 @@ import (
 	"github.com/wheregrassdreams/tarn/config"
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/fonts"
+	chromehost "github.com/wheregrassdreams/tarn/internal/shell/chrome"
 	propertypanel "github.com/wheregrassdreams/tarn/internal/shell/features/properties"
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
-	"github.com/wheregrassdreams/tarn/internal/shell/layout"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
 	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
@@ -71,13 +71,13 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 				a.renderEditorCanvas(pane, page, session)
 			})
 		},
-		RenderChromeSlots: func(out layout.Output) { a.renderChromeSlots(out, session) },
 		RenderTabs: func() {
 			a.renderTabsBarFor(session)
 		},
 		RenderEditorHeader: func() {},
 		RenderInspector:    func() { a.features.properties.RenderSidebar() },
 		InspectorOpen:      func() bool { return a.features.properties != nil && a.features.properties.IsOpen() },
+		InspectorPlacement: activeInspectorTogglePlacement,
 		RenderOverlays: func(pane ui.Rect) {
 			if a.overlayRev == nil {
 				a.renderOverlays(pane, session)
@@ -105,7 +105,70 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 	if sidebar := host.SidebarHost(); sidebar != nil {
 		sidebar.SetSurface(sidebarhost.Leading, a.shellSurface())
 	}
+	// One retained title band per window: the app owns the readers its window
+	// follows, the workbench owns the slots and the tab strip, and both read
+	// the rects from this host. It replaces the hand-computed band entirely.
+	host.SetChrome(a.newChromeHost(host, session))
 	return host
+}
+
+// newChromeHost builds the window's title-band host over the readers that
+// window follows: its size and title bar, its sidebar host's widths and
+// reveal, and the two app decisions the band reserves room for (which dock
+// the strip is in, and whether the inspector toggle stands in the band).
+func (a *App) newChromeHost(workbench *shellui.WorkbenchHost, session *windowSession) *chromehost.Host {
+	sidebar := workbench.SidebarHost()
+	placement := activeInspectorTogglePlacement()
+	window, bar := shellui.ChromeWindow(), shellui.ChromeBar()
+	return chromehost.New(chromehost.Inputs{
+		Window: window, Bar: bar,
+		PanelOpen:            shellui.ChromePanelOpen(sidebar),
+		PanelReveal:          shellui.ChromePanelReveal(sidebar, window, bar),
+		LeadingSidebarWidth:  shellui.ChromeSidebarWidth(sidebar, sidebarhost.Leading),
+		TrailingSidebarWidth: shellui.ChromeSidebarWidth(sidebar, sidebarhost.Trailing),
+		TabsInside: chromeReader[bool](func() bool {
+			return !a.chromeTabsOutside(session)
+		}),
+		InspectorOpen: chromeReader[bool](func() bool {
+			return activeInspectorTogglePlacement() == shellui.InspectorToggleTitleBand &&
+				a.features.properties != nil && a.features.properties.IsOpen()
+		}),
+		BandMin:              appearance.ChromeBand,
+		TabHeight:            shellui.TabsHeight,
+		TabGap:               8,
+		CanvasInset:          shellui.CanvasInset,
+		LeadingAppWidth:      shellui.ChromeLeadingAppWidth(),
+		TrailingAppWidth:     shellui.ChromeTrailingAppWidth(placement),
+		InspectorToggleWidth: appearance.ToggleSize,
+		ToggleInset:          shellui.ChromeToggleInset(),
+	})
+}
+
+// chromeReader adapts an app function to the band's reader interface. The
+// function is read inside the band's Dynamic, so whatever it reads is tracked
+// there; Peek runs the same function, because the app's state is a plain value
+// rather than a signal.
+type chromeReader[T any] func() T
+
+func (r chromeReader[T]) Get() T {
+	if r == nil {
+		var zero T
+		return zero
+	}
+	return r()
+}
+
+func (r chromeReader[T]) Peek() T { return r.Get() }
+
+// chromeTabsOutside is the band's dock decision for the window being drawn:
+// the same expression workbenchFrame uses, so the band's TabsInside and the
+// canvas's TabsOutside cannot disagree.
+func (a *App) chromeTabsOutside(session *windowSession) bool {
+	page := a.pageSurface(session)
+	if a.pageOverride != nil {
+		page.Kind = *a.pageOverride
+	}
+	return page.Kind == shellui.PageEditor || !a.panelState.tabsInside
 }
 
 // sidebarHostConfig is the window's opening sidebar state: the persisted
@@ -218,9 +281,6 @@ func (a *App) renderWindow(session *windowSession) {
 				a.invalidate()
 			}
 		}
-		if a.surfaces.navIconPicker != nil && a.surfaces.navIconPicker.IsOpen() {
-			a.surfaces.navIconPicker.Close()
-		}
 		if a.features.properties != nil &&
 			(a.features.properties.EditingKey() != "" || a.features.properties.IsSourceMode()) {
 			switch {
@@ -278,6 +338,11 @@ func (a *App) renderWindow(session *windowSession) {
 			a.configureActiveNote(0)
 		}
 	}
+	// The window is building from here to the end of the frame: a refresh
+	// asked for from inside it must not write the revision that would re-run
+	// the scope being made. The guard covers the overlays too, whose scopes
+	// read a revision the build itself sets.
+	defer a.beginBuild()()
 	// The document's chrome layer opens before anything in the window builds,
 	// so every menu, popover and tooltip opened later paints above the whole
 	// zlayers ladder; its own children are ordered by that ladder.

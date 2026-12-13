@@ -87,8 +87,12 @@ func probeFrame(t *testing.T, w, h float32, home, inspector bool) frameProbe {
 		},
 		RenderTabs: func() {
 			// The strip's nearest surface on the top edge is its first block,
-			// the same 36 DIP the pills use.
-			ui.Box().Label("frame-probe-pill").Style(s.Width(2), s.Height(36))
+			// the same 36 DIP the pills use, drawn inside the 44 DIP bar the
+			// real strip builds: the host hands the strip its box, and the bar
+			// centres its pills on the band's axis.
+			ui.Row().Style(s.Width(s.Fill), s.Height(TabsHeight), s.Align(s.Center)).Children(func() {
+				ui.Box().Label("frame-probe-pill").Style(s.Width(2), s.Height(36))
+			})
 		},
 		RenderCanvas: func(_ ui.Rect, _ PageSurface) {
 			ui.Box().Label("frame-probe-canvas-top").Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(1), s.Height(1))

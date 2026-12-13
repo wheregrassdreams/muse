@@ -10,6 +10,31 @@ each should become. It is deliberately not applied yet: `features/tabstrip`,
 `tabs.go`, `tabs_preview.go` and the preview/viewer/palette/imagepage packages
 are owned by other workstreams in this pass.
 
+## Applied in the shell (Batch D)
+
+The first window composes `App.overlays` in `internal/shell/render_overlays.go`.
+The overlay pass runs inside the `overlayRev` Dynamic, so it does not bind the
+layer itself: it asks for one handler pass (`requestOverlaySync`), and that pass
+binds the host and reconciles its entries with the features' open state. A
+layer made in the overlay scope would be disposed by the scope's next remake;
+a handler pass lasts as long as the window.
+
+Two features are host entries now:
+
+| entry | layer | details |
+| --- | --- | --- |
+| settings | `LayerModal` | `FocusTrap`, `BackdropClear` + `BackdropDismiss` (the old dialog's clear backdrop that cancels), `SizeOf` follows the window. The panel is drawn by `settings.RenderPanel`; the drag, scroll and page state stay in the feature. |
+| nav icon picker | `LayerPopover` | `PlacementAnchored` to the tree row with `AnchorShift` (slides up near the bottom rather than flipping above the row), `FocusFirst`, `Dismiss{Outside, Escape, AnchorLost}`. The card keeps the popover frame at rest and rebuilds its virtualized rows from its own revision. |
+
+`requestOverlaySync` is also the one gate that replaced the stale
+`if settings.IsOpen()` / picker checks in the overlay pass. `openSettings`,
+`openNavIconPicker`, `openTypeIconPicker`, the assistant's settings opener and
+`openWorkspaceSearch` all bump `overlayRev`; the host entries themselves are
+opened and closed by the sync pass, not by the revision.
+
+Tab preview and link preview still draw their own layers: `tabs.go` and the
+preview packages are owned by other workstreams in this pass.
+
 ## Per-window ownership
 
 One host per window, created beside the window's other hosts:

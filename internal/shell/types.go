@@ -351,7 +351,10 @@ func (a *App) wireNavIcons(repository vaulticons.NavigationIconRepository) {
 		Repository: repository, Store: store,
 		VaultRoot:    func() string { return a.root },
 		RelativePath: func(path string) (string, bool) { return a.vaultRelativePath(path) },
-		Invalidate:   a.invalidate, Notify: a.notice,
+		// The picker's retained card follows its own revision: a completed
+		// search (often on another goroutine) must remake its virtualized
+		// rows, not merely repaint them.
+		Invalidate: a.navIconPickerChanged, Notify: a.notice,
 	})
 }
 
@@ -426,6 +429,8 @@ func (a *App) openTypeIconPicker(collectionID string) {
 	}
 	if a.surfaces.navIconPicker.OpenItem(collectionID, a.typeShownLabel(collectionID)) {
 		a.renameState.inline = nil
+		a.refreshSidebar()
+		a.refreshOverlays()
 		a.invalidate()
 	}
 }
