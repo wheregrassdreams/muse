@@ -1226,3 +1226,95 @@ Window
 - 说“页面壳/卡片/header”时用 `Page`；
 - 说“文本数据”时用 `Buffer`；
 - 三者不会再互相借用名字。
+
+## 17. Page 是否保留：建议取消 Page，统一为 MainArea
+
+### 17.1 Page 的问题
+
+`Page` 只在 note 的“纸张/卡片”形态下自然：
+
+- image viewer 不是 page，它是内容；
+- overview 是 cardless 主内容，不是 paper page；
+- flat 模式没有 page card；
+- 未来可能有并排 pane、preview、diff，不是 page；
+- `PageMode/PageSpec/PageBody/PageHeader/PageFrame` 一路带着 paper 隐喻，命名负担越来越重；
+- 真正稳定的概念是“窗口主内容区”，不是“页”。
+
+所以 `Page` 不是最佳选择。它应该是 **Card 这种 dress 的名字**，不是主内容容器的名字。
+
+### 17.2 统一为 MainArea
+
+```go
+MainArea
+ ├─ MainHeader
+ ├─ MainMetadata
+ └─ MainBody
+     ├─ note editor
+     ├─ image viewer
+     └─ overview
+```
+
+- `MainArea` 是主内容区，也是唯一的容器；
+- `MainHeader` / `MainBody` 不再叫 PageHeader/PageBody；
+- `MainMode`：`MainDocument` / `MainOverview`；
+- `MainDress`：`MainCard` / `MainFlat`；
+- image 只是 `MainDocument` 的 body；
+- card 只是 `MainDress` 的一种，不再是一个页面类型。
+
+### 17.3 命名表
+
+| 旧 | 新 | 说明 |
+| --- | --- | --- |
+| `Page` | `MainArea` | 主内容容器 |
+| `PageMode` | `MainMode` | `MainDocument` / `MainOverview` |
+| `PageDocument` | `MainDocument` | note/image |
+| `PageOverview` | `MainOverview` | overview |
+| `PageDress` | `MainDress` | `MainCard` / `MainFlat` |
+| `PageSpec` | `MainSpec` | Mode + Dress |
+| `PageFrame` | `MainFrame` | geometry |
+| `PageHeader` | `MainHeader` | header |
+| `PageMetadata` | `MainMetadata` | metadata |
+| `PageBody` | `MainBody` | body |
+| `PageSlots` | `MainSlots` | Header/Body/Metadata |
+| `PageLeading` | `MainLeading` | 主内容左缘 |
+| `pageTopInset` | `mainTop` | 主内容区顶部 |
+| `renderPageBody` | `renderMainBody` | 画 body |
+| `imagepage` | `imagebody` | 只作为 body |
+| `pageshell` | `mainarea`（包名可后定） | 共享 frame |
+
+`MainArea` 的“Area”不是布局区域的重复，而是明确它是主内容容器；`MainFrame` 是它的几何。
+
+### 17.4 包命名
+
+现有 `internal/ui/pageshell` 建议改为 `internal/ui/mainarea`：
+
+```go
+mainarea.Frame
+mainarea.Slots
+mainarea.Render
+mainarea.MetadataRow
+```
+
+- 和 `MainArea` 概念一致；
+- editor/image 都能 import；
+- 不引入 Page 隐喻；
+- 如果不想改包名，至少类型名改成 `MainFrame/MainSlots`，但包名与概念会不一致，不推荐长期保留。
+
+### 17.5 为什么不是 Buffer/Main/Canvas
+
+- `Buffer`：数据层，不是视图；
+- `Main`：Go 入口语义，单用太泛；
+- `MainArea`：明确区域，和 `Sidebar` 对称；
+- `Canvas`：和 workbench canvas/editor paint 冲突。
+
+### 17.6 边界
+
+- `MainArea` 不知道 sidebar/title bar，只知道自己的 frame；
+- `MainHeader` 不知道 note/image；
+- `MainBody` 只填满 given rect；
+- `Buffer` 仍然是 textengine/document 的数据，不进入 UI 命名。
+
+### 17.7 结论
+
+**Page 不是最佳命名；它应该被降级为 `MainDress=Card` 的视觉描述，而不是主内容容器。**  
+主内容统一叫 `MainArea`，下有 `MainHeader/MainMetadata/MainBody`；image/overview 只是 body。
