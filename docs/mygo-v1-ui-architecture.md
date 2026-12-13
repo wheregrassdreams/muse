@@ -1410,3 +1410,158 @@ SidebarFrame / SidebarContent
 - Chrome tab strip design：<https://chromium.googlesource.com/chromium/src/+/main/docs/ui/views/tab_strip.md>
 - Zed workspace/panes：<https://zed.dev/docs/>
 - Obsidian Workspace API（splits/leaves/views）：<https://docs.obsidian.md/Reference/TypeScript+API/Workspace>
+
+## 19. 为什么用 Pane，以及分屏后的层级
+
+### 19.1 Pane 不该表示整个主内容区
+
+后续有分屏时，主内容区会包含 **多个** pane：
+
+```
+MainArea
+ ├─ Pane A
+ └─ Pane B
+```
+
+如果 `MainArea` 本身叫 `Pane`，就会出现：
+
+```
+Pane
+ ├─ Pane A
+ └─ Pane B
+```
+
+同名包含同名，语义立刻坏掉。
+
+所以：
+
+- `MainArea` = 主内容区 / split host；
+- `Pane` = 一个 split leaf；
+- `Split` = 非叶节点，负责方向与比例；
+- 一个 pane 里再有 header/body/tabs。
+
+### 19.2 与现有 workspace.PaneID 对齐
+
+仓库已有：
+
+```go
+workspace.PaneID
+workspace.Tab
+workspace.Split...
+```
+
+UI 层应该复用同一套 `PaneID`，而不是再造一个 `PageID`。这能保证：
+
+- 分屏树、tab、document 的 id 一致；
+- 保存/恢复 workspace 不需要 UI 映射；
+- e2e/命令系统可以直接用 PaneID。
+
+### 19.3 分屏后的组件树
+
+```
+Window
+ ├─ Chrome
+ └─ MainArea                 // split host, 无 header/body
+     └─ SplitLayout
+         ├─ Split (row/column, ratio)
+         │   ├─ Pane A
+         │   └─ Pane B
+         └─ ...
+             Pane         // leaf
+               ├─ PaneHeader
+               ├─ PaneMetadata
+               └─ PaneBody
+                   ├─ note editor
+                   ├─ image viewer
+                   └─ overview
+```
+
+- `MainArea` 只知道 split tree、方向、比例；
+- `Split` 只负责子节点布局；
+- `Pane` 才是内容容器，拥有 header/metadata/body；
+- `PaneBody` 是 note/image/overview；
+- `Pane` 的 id 用 `workspace.PaneID`。
+
+### 19.4 命名修正
+
+| 之前的 Main* | 建议 | 理由 |
+| --- | --- | --- |
+| `MainArea` | 保留 | split host / 主区域 |
+| `MainHeader` | `PaneHeader` | header 属于 pane |
+| `MainMetadata` | `PaneMetadata` | 同上 |
+| `MainBody` | `PaneBody` | 同上 |
+| `MainMode` | `PaneMode` | 每个 pane 独立 Document/Overview |
+| `MainDress` | `PaneDress` | 每个 pane 独立 Card/Flat |
+| `MainFrame` | `PaneFrame` | pane 几何 |
+| `MainSpec` | `PaneSpec` | pane 内容规格 |
+| `MainArea` 的 split 状态 | `SplitLayout` / `SplitTree` | 与 pane 内容分离 |
+
+`MainArea` 仅保留：
+
+```go
+type MainArea struct {
+    Split *SplitTree
+    // 没有 Header/Body/Mode/Dress
+}
+```
+
+### 19.5 单 pane 情况
+
+单 pane 是 split tree 的退化：
+
+```
+MainArea
+ └─ Pane (only leaf)
+```
+
+不引入“single page”特例；所有内容都在 pane 里。这样加第二 pane 时不需要改 Page/Main 类型。
+
+### 19.6 tab strip 与 pane
+
+分屏后 tab strip 有两种可能：
+
+1. **全局 strip 显示 active pane 的 tabs**（当前布局的延伸）；
+2. **每个 pane 自己的 tab row**（VS Code editor groups）。
+
+建议：
+
+- 第一版保留全局 title strip，显示 `ActivePane` 的 tabs；
+- `TabStripModel` 带 `PaneID`，切换 active pane 时整条 strip 切换；
+- 后续若每 pane 都要 tab row，可在 `Pane` 内加 `PaneTabs`，title strip 只保留全局控件；
+- 不论哪种，`TabStripDock` 仍只描述位置，不拥有 tab 数据。
+
+### 19.7 分屏后的 title layout
+
+`TitleLayout` 的 `TabStripLeading/Trailing` 仍由 MainArea 的几何决定，不由某个 pane 决定：
+
+- panel open/closed 决定 leading；
+- system controls 决定 trailing；
+- active pane 只决定“显示哪组 tabs”，不决定 strip 的 x/y。
+
+### 19.8 测试
+
+- 单 pane：PaneHeader/Body 几何正确；
+- 两 pane row/column：每个 Pane 的 frame 不重叠，split ratio 正确；
+- active pane 切换：tab strip 切到对应 pane 的 tabs；
+- pane 关闭：split tree 收缩，剩余 pane 填满；
+- pane id 与 workspace.PaneID 一致；
+- 分屏下 title strip 的 leading/trailing 不随 pane 改变。
+
+### 19.9 结论
+
+**Pane 要用，而且应该在分屏设计里用；但它表示 split leaf，不表示整个主内容区。**
+
+最终层级：
+
+```
+WorkspaceLayout
+  MainArea (split host)
+    SplitTree
+      Pane (workspace.PaneID)
+        PaneHeader / PaneMetadata / PaneBody
+          note | image | overview
+  TitleLayout / TitleSlot / TabStripDock
+  SidebarFrame / SidebarContent
+```
+
+这也意味着之前 `MainHeader/MainBody` 的命名要降级为 `PaneHeader/PaneBody`；`MainArea` 只保留 split host 角色。
