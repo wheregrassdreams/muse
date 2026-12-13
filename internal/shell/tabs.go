@@ -1099,8 +1099,12 @@ func (a *App) renderThinTabs() {
 	}
 	active := state.ActiveTab
 	dirty := active != "" && a.documentSnapshotFor(nil).Dirty
+	if a.tabs.strip == nil {
+		a.tabs.strip = tabstrip.NewState()
+	}
 	model := tabstrip.Model{
 		ShowHistory: a.panelState.flat && a.panelState.tabsInside,
+		State:       a.tabs.strip,
 		CanBack:     false, CanForward: false,
 		Dispatch: func(action tabstrip.Action) {
 			switch action.Kind {

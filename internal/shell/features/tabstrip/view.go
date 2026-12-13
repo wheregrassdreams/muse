@@ -43,7 +43,23 @@ type Model struct {
 	ShowHistory bool
 	CanBack     bool
 	CanForward  bool
+	State       *State
 	Dispatch    func(Action)
+}
+
+// State is the drag in flight. The strip reads it through bindings, so the
+// ghost follows the pointer without rebuilding the row.
+type State struct {
+	Dragging *ui.Signal[string]
+	Pointer  *ui.Signal[ui.Point]
+}
+
+// NewState makes an idle drag state.
+func NewState() *State {
+	return &State{
+		Dragging: ui.NewSignal(""),
+		Pointer:  ui.NewSignal(ui.Point{}),
+	}
 }
 
 const (
@@ -55,25 +71,42 @@ const (
 
 // Render draws the strip. The caller owns the rect; the row fills it.
 func Render(m Model) {
-	row := ui.Row().Style(
-		s.Height(pillH), s.Width(s.Fill), s.NoShrink(true),
-		s.Gap(gap), s.Align(s.Center), s.Padding(0, 0, 0, 0),
-	)
-	row.Children(func() {
-		if m.ShowHistory {
-			navButton("‹", "后退", m.CanBack, func() { emit(m.Dispatch, Action{Kind: Back}) })
-			navButton("›", "前进", m.CanForward, func() { emit(m.Dispatch, Action{Kind: Forward}) })
+	root := ui.Box().Style(s.Width(s.Fill), s.Height(pillH), s.NoShrink(true))
+	root.Children(func() {
+		row := ui.Row().Style(
+			s.Height(pillH), s.Width(s.Fill), s.NoShrink(true),
+			s.Gap(gap), s.Align(s.Center), s.Padding(0, 0, 0, 0),
+		)
+		if m.State != nil {
+			row.OnDragMove(func(carried dnd.Carried, at ui.Point) {
+				if carried.From != dnd.FromTabs || carried.Tab == "" {
+					return
+				}
+				if x, y, ok := row.WindowToLocal(at.X, at.Y); ok {
+					m.State.Dragging.Set(carried.Tab)
+					m.State.Pointer.Set(ui.Point{X: x, Y: y})
+				}
+			})
 		}
-		for i, tab := range m.Tabs {
-			renderPill(m, tab, i)
-		}
-		plus := ui.ButtonBase().Key("tabstrip-new").Label("新建文档").Tooltip("新建文档").
-			Style(s.Width(32), s.Height(pillH), s.Padding(0), s.Radius(6),
-				s.Hover(s.Background(s.Palette.SurfaceHover)))
-		plus.OnClick(func() { emit(m.Dispatch, Action{Kind: New}) })
-		plus.Children(func() {
-			ui.Text("+").Style(s.FontSize(16), s.TextColor(s.Palette.Text))
+		row.Children(func() {
+			if m.ShowHistory {
+				navButton("‹", "后退", m.CanBack, func() { emit(m.Dispatch, Action{Kind: Back}) })
+				navButton("›", "前进", m.CanForward, func() { emit(m.Dispatch, Action{Kind: Forward}) })
+			}
+			for i, tab := range m.Tabs {
+				renderPill(m, tab, i)
+			}
+			plus := ui.ButtonBase().Key("tabstrip-new").Label("新建文档").Tooltip("新建文档").
+				Style(s.Width(32), s.Height(pillH), s.Padding(0), s.Radius(6),
+					s.Hover(s.Background(s.Palette.SurfaceHover)))
+			plus.OnClick(func() { emit(m.Dispatch, Action{Kind: New}) })
+			plus.Children(func() {
+				ui.Text("+").Style(s.FontSize(16), s.TextColor(s.Palette.Text))
+			})
 		})
+		if m.State != nil {
+			renderGhost(m)
+		}
 	})
 }
 
@@ -101,6 +134,11 @@ func renderPill(m Model, tab Tab, index int) {
 	}
 	pill.OnClick(func() { emit(m.Dispatch, Action{Kind: Activate, TabID: tab.ID}) })
 	pill.OnDrop(func(carried dnd.Carried, _ ui.Point) {
+		defer func() {
+			if m.State != nil {
+				m.State.Dragging.Set("")
+			}
+		}()
 		if carried.From == dnd.FromTabs && carried.Tab != "" {
 			emit(m.Dispatch, Action{Kind: Move, TabID: carried.Tab, Index: index})
 		}
@@ -146,5 +184,35 @@ func navButton(glyph, label string, enabled bool, onClick func()) {
 	})
 	b.Children(func() {
 		ui.Text(glyph).Style(s.FontSize(16), s.TextColor(s.Palette.Text))
+	})
+}
+
+// renderGhost draws the pill under the pointer. It sits outside the row, so
+// the strip's own clip and gaps never cut it.
+func renderGhost(m Model) {
+	st := m.State
+	ui.Show(func() bool { return st.Dragging.Get() != "" }, func() {
+		title := ""
+		for _, tab := range m.Tabs {
+			if tab.ID == st.Dragging.Get() {
+				title = tab.Title
+				break
+			}
+		}
+		ui.Box().Key("tabstrip-ghost").Style(
+			s.Position(s.Absolute), s.Width(pillW), s.Height(pillH),
+			s.Radius(8), s.Background(theme.Paper(ui.Current().Theme().Dark)),
+			s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Spread: -6, Color: s.RGBA(0, 0, 0, 0.35)}),
+			s.Left(func() float32 {
+				return st.Pointer.Get().X - pillW/2
+			}),
+			s.Top(func() float32 {
+				return st.Pointer.Get().Y - pillH/2
+			}),
+			s.Padding(0, pillPad, 0, pillPad), s.Align(s.Center),
+		).IgnoreInput(true).Children(func() {
+			ui.Text(title).Style(s.FontSize(13), s.SingleLine(true), s.Ellipsis("…"),
+				s.TextColor(theme.SidebarText(ui.Current().Theme().Dark)))
+		})
 	})
 }
