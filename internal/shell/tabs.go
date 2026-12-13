@@ -803,6 +803,10 @@ func (a *App) imageMediaCallbacks(pane workspace.PaneID, content func() *noteedi
 				if media != nil && !media.State().TooLarge() && !media.State().HasImage() {
 					a.notice(i18n.ImageDecodeError(filepath.Base(media.Path())))
 				}
+				// A repaint alone leaves the retained page on its loading
+				// label: the media body reads the decode state while the
+				// workspace builds, so ask for the revision bump too.
+				a.refreshWorkspace()
 				a.invalidate()
 			})
 		},

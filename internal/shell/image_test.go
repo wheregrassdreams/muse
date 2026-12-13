@@ -1306,6 +1306,13 @@ func TestTheAssistantImageOpenTakesTheSharedMediaTab(t *testing.T) {
 	}
 	a := newFileTreeTestApp(t, dir)
 	a.setWorkspace(dir)
+	// The file-tree harness installs the vault directly, so the workspace
+	// session still has no vault path; closing a tab restores through it and
+	// would drop every tab. Set it the way a real workspace switch does.
+	if _, err := a.workspace.session.SwitchVault(dir, ""); err != nil {
+		t.Fatal(err)
+	}
+	a.workspace.state = a.workspace.session.Snapshot()
 	a.openNoteInTab(note)
 	noteTab := a.workspace.state.ActiveTab
 	tabsBefore := len(a.workspace.state.Tabs)
