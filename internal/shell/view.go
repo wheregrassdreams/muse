@@ -542,7 +542,18 @@ func (a *App) renderWindow(session *windowSession) {
 	// zlayers ladder; its own children are ordered by that ladder.
 	zlayers.Begin()
 	defer zlayers.End()
-	a.workbenchFor(session).Render()
+	renderWorkbench := func(kind shellui.PageKind) {
+		a.pageOverride = &kind
+		a.workbenchFor(session).Render()
+		a.pageOverride = nil
+	}
+	if a.editorVisible == nil {
+		renderWorkbench(a.pageSurface(session).Kind)
+	} else {
+		ui.Show(a.editorVisible,
+			func() { renderWorkbench(shellui.PageEditor) },
+			func() { renderWorkbench(shellui.PageHome) })
+	}
 	// A history restore waits for the target's pane to be laid out; the frame
 	// that did that is the one that can place the caret and scroll. While no
 	// restore is pending this is a single check.
@@ -713,6 +724,9 @@ func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 		return shellui.Frame{}
 	}
 	page := a.pageSurface(session)
+	if a.pageOverride != nil {
+		page.Kind = *a.pageOverride
+	}
 	panelWidth := a.panelState.panelWidth
 	if panelWidth <= 0 {
 		panelWidth = panelWidthCeiling
@@ -832,10 +846,6 @@ func (a *App) renderEditorCanvas(pane ui.Rect, page shellui.PageSurface, session
 	// re-decided here from home.visible and root, which is how the chrome and
 	// the content drifted apart before.
 	if page.Kind == shellui.PageHome {
-		if a.editorVisible != nil {
-			ui.Show(a.editorVisible, func() { a.renderWorkspace(session) }, func() { a.renderCollectionHome(pane) })
-			return
-		}
 		a.renderCollectionHome(pane)
 		return
 	}

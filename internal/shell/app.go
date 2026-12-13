@@ -93,6 +93,7 @@ type App struct {
 	sidebarRev                *ui.Signal[uint64]
 	workspaceRev              *ui.Signal[uint64]
 	editorVisible             *ui.Signal[bool]
+	pageOverride              *shellui.PageKind
 	building                  bool
 	assistantSettingsLocation string
 	newWatcher                func(root string) (applicationvault.WatcherPort, error)
@@ -1285,6 +1286,9 @@ func (a *App) validateTextSource(path string) error {
 // and asks the workspace host to replace the focused pane surface. It is a
 // navigation: the window that shows the document records it in its history.
 func (a *App) requestOpen(path string) {
+	if a != nil && a.editorVisible != nil {
+		a.editorVisible.Set(true)
+	}
 	if a == nil || strings.TrimSpace(path) == "" {
 		return
 	}

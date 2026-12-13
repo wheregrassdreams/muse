@@ -97,12 +97,21 @@ func NewE2EUntitledApp(t testing.TB) *E2EApp {
 	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
 	a := NewWithDependencies(Dependencies{Documents: store, Recovery: store, History: store})
 	a.home.visible = false
+	if a.editorVisible != nil {
+		a.editorVisible.Set(true)
+	}
 	return &E2EApp{App: a}
 }
 
 // NewE2EBareApp builds the app on an empty untitled document without injected
 // repositories, for scenarios that only drive the editor and its features.
-func NewE2EBareApp() *E2EApp { return &E2EApp{App: New()} }
+func NewE2EBareApp() *E2EApp {
+	a := New()
+	if a.editorVisible != nil {
+		a.editorVisible.Set(true)
+	}
+	return &E2EApp{App: a}
+}
 
 // SetWorkspace points the app at root and opens the vault's file tree.
 func (a *E2EApp) SetWorkspace(root string) { a.setWorkspace(root) }
