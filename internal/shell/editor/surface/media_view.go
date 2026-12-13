@@ -2,15 +2,15 @@ package noteeditor
 
 // The media body: a document page whose content is one picture. Zoom, pan and
 // fit belong to the preview overlay, not to the page; a click on the picture
-// hands the close look to that overlay. The page is a document, so it wears
-// the note page's frame and the app's metadata row.
+// hands the close look to that overlay. The page frame, its document header
+// and its metadata row belong to the shell's main area; this file draws only
+// the body.
 
 import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/i18n"
-	"github.com/wheregrassdreams/tarn/internal/ui/mainarea"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
@@ -28,33 +28,16 @@ type MediaView struct {
 // than as a canvas painted edge to edge.
 const contentAir float32 = 24
 
-// renderMedia draws the shared page frame with the picture in its content
-// slot. The metadata slot is the app's closure and is only claimed when the
-// app supplies one, so a page with no row reserves no row.
-func renderMedia(view MediaView, options Options, callbacks MediaCallbacks) {
+// renderMedia draws the picture in the main area's body slot. The shell owns
+// the header, the metadata row and the top inset, so the body starts exactly
+// where the frame put it.
+func renderMedia(view MediaView, callbacks MediaCallbacks) {
 	if view.Path == "" {
 		return
 	}
-	frame := mainarea.MainFrame{
-		TopInset:     floatOption(options.TopInset),
-		HeaderHeight: floatOption(options.HeaderHeight),
-		HeaderFloats: options.HeaderFloats != nil && options.HeaderFloats(),
-	}
-	slots := mainarea.MainSlots{
-		Body: func() { renderMediaPicture(view, callbacks) },
-	}
-	if options.Metadata != nil {
-		frame.MetadataHeight = floatOption(options.MetadataHeight)
-		slots.Metadata = options.Metadata
-	}
-	mainarea.RenderMain(frame, slots)
-}
-
-func floatOption(read func() float32) float32 {
-	if read == nil {
-		return 0
-	}
-	return read()
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		renderMediaPicture(view, callbacks)
+	})
 }
 
 // renderMediaPicture centres the document's picture on the page column,

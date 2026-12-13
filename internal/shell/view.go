@@ -74,7 +74,6 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 		RenderTabs: func() {
 			a.renderTabsBarFor(session)
 		},
-		RenderEditorHeader: func() {},
 		RenderInspector:    func() { a.features.properties.RenderSidebar() },
 		InspectorOpen:      func() bool { return a.features.properties != nil && a.features.properties.IsOpen() },
 		InspectorPlacement: activeInspectorTogglePlacement,

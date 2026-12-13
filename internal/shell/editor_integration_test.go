@@ -366,8 +366,8 @@ func TestEditorOptionsKeepProductionCapabilitiesAndFrameInsets(t *testing.T) {
 	if opts.Placeholder != i18n.DocumentStartWriting() || opts.Label != i18n.DocumentDefaultLabel() || !opts.PreserveTypedLineBreaks {
 		t.Fatalf("editor defaults = placeholder %q label %q preserve-breaks %v", opts.Placeholder, opts.Label, opts.PreserveTypedLineBreaks)
 	}
-	if got := a.noteEditor().PresentationCommands().Settings().TopInset; got != 73 {
-		t.Fatalf("flat editor top inset = %.1f, want current titlebar height 73", got)
+	if got := a.noteEditor().PresentationCommands().Settings().TopInset; got != 0 {
+		t.Fatalf("editor body top inset = %.1f, want 0: the shell main area owns the header", got)
 	}
 	if opts.SaveImage == nil || opts.OnDropFiles == nil || opts.OnVaultItemDragOver == nil {
 		t.Fatalf("production editor callbacks missing: save=%v drop=%v drag-over=%v", opts.SaveImage != nil, opts.OnDropFiles != nil, opts.OnVaultItemDragOver != nil)

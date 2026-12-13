@@ -10,25 +10,18 @@ import (
 	"github.com/wheregrassdreams/tarn/markdown/images"
 )
 
-// Options is the page chrome a document body is mounted in. The note
-// editor and the media body read the same values, so a picture sits on the
-// page a note sits on: the same top inset, the same metadata row on the same
-// column. The app supplies them, which keeps this package independent of the
-// properties feature that draws the row.
+// Options is the page chrome a media body is mounted in. The shell's main area
+// now draws the header, the metadata row and the body top for every content
+// kind; the remaining fields are kept for the app's page options while the
+// media body is composed inside that frame, and the body reads none of them.
 type Options struct {
-	// TopInset is where the page's first line starts under the chrome.
+	// TopInset is where the main area starts under the window chrome. The
+	// shell's frame owns it; the media body does not add a second top.
 	TopInset func() float32
-	// HeaderHeight is the band an in-flow header spends.
-	HeaderHeight func() float32
-	// HeaderFloats says Header draws itself out of flow, so the page reserves
-	// its band as part of the page top.
-	HeaderFloats func() bool
 	// MetadataHeight is the metadata row's height, or zero for a page with no
-	// row. It is the properties feature's MetadataRowHeight; the frame takes
-	// it as a value so this package does not import a feature.
+	// row.
 	MetadataHeight func() float32
-	// Metadata draws the shared metadata line. The app owns the closure, so
-	// this package never learns what the line is made of.
+	// Metadata draws the shared metadata line.
 	Metadata func()
 }
 
@@ -169,7 +162,7 @@ func (c *MediaContent) Render() {
 	if c == nil || c.closed {
 		return
 	}
-	renderMedia(c.state.View(), c.options, c.callbacks)
+	renderMedia(c.state.View(), c.callbacks)
 }
 
 func (c *MediaContent) Close() {

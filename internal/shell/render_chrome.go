@@ -2,16 +2,12 @@ package shell
 
 import (
 	"github.com/egoist/mygo"
-	s "github.com/egoist/mygo/style"
-	"github.com/egoist/mygo/ui"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/i18n"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	dialogsui "github.com/wheregrassdreams/tarn/internal/shell/features/dialogs/export"
 	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
-	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
-	"github.com/wheregrassdreams/tarn/internal/ui/zlayers"
 	"os"
 	"path/filepath"
 	"strings"
@@ -60,10 +56,6 @@ func (a *App) toggleInspector() {
 	a.invalidate()
 }
 
-func (a *App) renderEditorHeader(flat bool) {
-	a.renderEditorHeaderFor(flat, a.windowing.viewing)
-}
-
 // renderEditorHeaderFor draws the document header for the window whose session
 // built it. Header buttons run on input, after the frame that drew them: the
 // captured session keeps Save, Export and Info on that window's document.
@@ -73,45 +65,6 @@ func (a *App) renderEditorHeaderFor(flat bool, session *windowSession) {
 	}
 	noteeditor.RenderHeader(a.editorHeaderModel(flat), func(action noteeditor.HeaderAction) {
 		a.withSession(session, func() { a.dispatchEditorHeader(action) })
-	})
-}
-
-// renderEditorHeaderOverlay floats the document header over the page's top
-// band. The strip is transparent on purpose: the graded blur behind it is the
-// separation, and a fill or a hairline would be a second one laid over the
-// pixels the blur just softened. The header is always there, so the note's
-// location stays readable while the note scrolls under it.
-func (a *App) renderEditorHeaderOverlay(pane ui.Rect) {
-	c := ui.Current()
-	if a == nil || c == nil {
-		return
-	}
-	// The header floats over the page's cut edge, so it is page chrome above
-	// that edge: both are in the window's overlay stack, and the ladder puts
-	// the header one rung above the edge it sits on. It gets a page box of
-	// its own, clipped to the canvas, so the clip is the same one the page
-	// gives its blocks and no block rung can paint over the header.
-	// The editor's own page rect, reported by its draw. The top edge and the
-	// header share this one page box, so the edge cannot paint over the header
-	// and the header cannot land in the tab band; a frame before the draw
-	// falls back to the canvas pane.
-	page := pane
-	if a.panelState.editorEdgeValid {
-		page = a.panelState.editorEdgePage
-	}
-	if page.Y <= 0 {
-		page.Y = titleBand
-	}
-	zlayers.OpenMain(page, appearance.ConcentricRadius(appearance.CardRadius, appearance.CardBorderWidth))
-	defer zlayers.CloseMain()
-	if a.panelState.editorEdgeValid {
-		if edge, ok := a.editorScrollEdge(a.panelState.editorEdgeScroll); ok {
-			zlayers.Build(zlayers.MainScrollEdge, func() { edge.PaintBand(page) })
-		}
-	}
-	zlayers.Build(zlayers.MainHeader, func() {
-		bar := ui.Box().Style(s.Position(s.Absolute), s.Left(page.X), s.Top(page.Y), s.Width(page.W), s.Height(editorHeaderH))
-		bar.Children(func() { a.renderEditorHeader(a.panelState.flat) })
 	})
 }
 
@@ -129,8 +82,9 @@ func (a *App) editorHeaderModel(flat bool) noteeditor.HeaderModel {
 			label = filepath.ToSlash(relative)
 		}
 	}
+	commands := a.noteEditor()
 	mode := ""
-	if commands := a.noteEditor(); commands != nil && commands.ModalCommands() != nil {
+	if commands != nil && commands.ModalCommands() != nil {
 		mode = commands.ModalCommands().ModeLabel()
 	}
 	items := []string{i18n.DocumentPathValue(label)}
@@ -153,6 +107,10 @@ func (a *App) editorHeaderModel(flat bool) noteeditor.HeaderModel {
 		Dirty: snapshot.Dirty, Properties: a.features.properties != nil && a.features.properties.Enabled(),
 		CanExport: path != "" && !a.imageDocumentOpen() && doctypes.IsMarkdownPath(path),
 		InfoItems: items, HasFile: path != "",
+	}
+	if reads, ok := commands.(noteeditor.HeaderReadCommands); ok {
+		live := reads.HeaderReads()
+		model.Reads = &live
 	}
 	if activeInspectorTogglePlacement() == shellui.InspectorTogglePageHeader {
 		model.InspectorToggle = func() {
@@ -227,13 +185,4 @@ func (a *App) dispatchEditorHeader(action noteeditor.HeaderAction) {
 		}
 	}
 	a.invalidate()
-}
-
-// editorHeader is retained as the narrow callback used by hosted image
-// documents. The implementation is the same header rendered by the note
-// canvas, so both content types keep the same controls and dimensions.
-func (a *App) editorHeader() { a.renderEditorHeader(false) }
-
-func (a *App) headerH() float32 {
-	return editorHeaderH
 }

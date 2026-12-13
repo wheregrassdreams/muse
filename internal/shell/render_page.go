@@ -4,9 +4,12 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/config"
+	"github.com/wheregrassdreams/tarn/i18n"
+	propertypanel "github.com/wheregrassdreams/tarn/internal/shell/features/properties"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
 	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
+	"github.com/wheregrassdreams/tarn/internal/ui/mainarea"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"github.com/wheregrassdreams/tarn/workspace"
 	"runtime"
@@ -86,46 +89,89 @@ func (a *App) renderWorkspaceNow(session *windowSession) {
 // renderEditorCanvas draws the canvas content of the window being drawn. pane is
 // the content pane the shell laid the canvas out in; the home grid takes its
 // width from it so it never has to guess a width of its own.
-func (a *App) renderEditorCanvas(pane ui.Rect, page shellui.MainSurface, session *windowSession) {
-	a.panelState.drawn = page
+//
+// Every kind goes through the same main-area frame: the document header is its
+// first in-flow child, then the metadata line, then the body. Note, image and
+// home differ only in the body they hand the frame.
+func (a *App) renderEditorCanvas(pane ui.Rect, surface shellui.MainSurface, session *windowSession) {
+	a.panelState.drawn = surface
 	// The page value is the only answer to "overview or editor?" on this
 	// frame. The overview is drawn when that value says home; it is not
 	// re-decided here from home.visible and root, which is how the chrome and
 	// the content drifted apart before.
-	if page.Kind == shellui.Overview {
-		a.renderCollectionHome(pane)
+	if surface.Kind == shellui.Overview {
+		a.renderMainArea(surface, session, func() { a.renderCollectionHome(pane) })
 		return
 	}
-	// An image tab draws the viewer itself, header included, in whichever
-	// window shows it. The focused-pane viewer belongs to the first window
-	// only, which imageDocumentOpen already accounts for.
+	// The note body receives the top the shell already reserved; the old
+	// in-editor header reserve and the window's in-flow header boxes are gone.
+	if !a.imageDocumentOpen() {
+		a.configureNoteBodyTop()
+	}
+	a.renderMainArea(surface, session, func() { a.renderWorkspace(session) })
+}
+
+// renderMainArea composes the one main-area shell every content kind wears:
+// header first, then the metadata row, then the body. The header and metadata
+// stay the shell's; a body only draws its own content.
+func (a *App) renderMainArea(surface shellui.MainSurface, session *windowSession, body func()) {
+	frame := mainarea.MainFrame{
+		HeaderHeight: editorHeaderH,
+		Canvas:       surface.Kind == shellui.Overview,
+	}
+	slots := mainarea.MainSlots{
+		Header: func() { a.renderEditorHeaderFor(surface.Flat, session) },
+		Body:   body,
+	}
+	if surface.Kind != shellui.Overview {
+		if metadata := a.mainMetadata(); metadata != nil {
+			frame.MetadataHeight = propertypanel.MetadataRowHeight
+			slots.Metadata = metadata
+		}
+	}
+	mainarea.RenderMain(frame, slots)
+}
+
+// mainMetadata is the shared line's content for the surface showing: the
+// properties summary for a note, the picture's type and backlinks for an image.
+// It is a nil function when the document has no row, so the frame reserves no
+// empty band.
+func (a *App) mainMetadata() func() {
+	if a == nil || a.features.properties == nil {
+		return nil
+	}
 	if a.imageDocumentOpen() {
-		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-			ui.Box().Style(s.Width(s.Fill), s.Height(editorHeaderH), s.NoShrink(true)).Children(func() {
-				a.renderEditorHeader(page.Flat)
+		return func() {
+			propertypanel.RenderMetadataLine(propertypanel.ViewModel{
+				DocumentType:  i18n.MediaDocumentType(),
+				BacklinkCount: len(a.backlinkSourcesFor(a.imageDocumentPath())),
+			}, func(action propertypanel.Action) {
+				if action.Kind == propertypanel.OpenBacklinks {
+					a.openLinks()
+				}
 			})
-			a.renderWorkspace(session)
-		})
+		}
+	}
+	if facts := a.features.properties.MainFacts(); facts.Markdown && facts.SummaryRow {
+		return a.features.properties.RenderSummary
+	}
+	return nil
+}
+
+// configureNoteBodyTop puts the note body on the line the main-area frame chose:
+// the header and metadata row have already been spent, so the editor adds no
+// top inset of its own.
+func (a *App) configureNoteBodyTop() {
+	commands := a.noteEditor()
+	if commands == nil || commands.PresentationCommands() == nil {
 		return
 	}
-	a.configureEditorTopInset()
-	if !page.Flat {
-		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-			ui.Box().Style(s.Width(s.Fill), s.Height(editorHeaderH), s.NoShrink(true)).Children(func() {
-				a.renderEditorHeader(false)
-			})
-			a.renderWorkspace(session)
-		})
+	settings := commands.PresentationCommands().Settings()
+	if settings.TopInset == 0 {
 		return
 	}
-	// Flat mode keeps the same page header as the card: the strip is tabs
-	// only, and the header floats over the page in both layouts.
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-		ui.Box().Style(s.Width(s.Fill), s.Height(editorHeaderH), s.NoShrink(true)).Children(func() {
-			a.renderEditorHeader(true)
-		})
-		a.renderWorkspace(session)
-	})
+	settings.TopInset = 0
+	commands.PresentationCommands().Configure(settings)
 }
 
 // editorEdge blurs the page's top where it is cut: the material keeps its own
@@ -152,7 +198,7 @@ func (a *App) editorScrollEdge(scrollY float32) (edgefade.ScrollEdge, bool) {
 		Edges:     edgefade.Edges{Top: true},
 		Treatment: edgefade.Blur,
 		Reach:     edgefade.FadeReach,
-		Header:    editorHeaderH,
+		Header:    0, // the header is in flow: the edge starts at the body's own top
 		ScrollY:   scrollY,
 		// The page paints its own scrollbar inside the strip's box, so the
 		// strip stops short of the bar's right-edge band.

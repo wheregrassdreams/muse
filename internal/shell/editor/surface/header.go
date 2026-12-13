@@ -8,7 +8,6 @@ import (
 	"github.com/wheregrassdreams/tarn/i18n"
 	icons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
-	"github.com/wheregrassdreams/tarn/internal/ui/zlayers"
 )
 
 // chromeInset is the chrome grid's horizontal inset: the tab strip's
@@ -56,6 +55,12 @@ type HeaderModel struct {
 	CanExport     bool
 	InfoItems     []string
 	HasFile       bool
+	// Reads are the live state signals. When set, the state cluster (the
+	// dirty dot, the status and mode text) reads them and updates on a write
+	// to them, without rebuilding the editor body. The plain Mode/Status/
+	// Dirty fields stay as the first frame's fallback and for tests that
+	// mount the row without a document.
+	Reads *HeaderReads
 	// InspectorToggle is the right-hand pane's control when the app chooses
 	// the page-header placement. It is a chrome slot, not a header feature: the
 	// shell owns the 36 DIP geometry, ink and action, and this row only gives
@@ -70,6 +75,13 @@ func RenderHeader(model HeaderModel, dispatch func(HeaderAction)) {
 	if c == nil {
 		return
 	}
+	// The row itself is structural (path, actions, menus); only the state
+	// cluster follows the signals. A typing dirty change reruns that cluster
+	// alone, never the editor body or the header's controls.
+	renderHeaderRow(c, model, dispatch)
+}
+
+func renderHeaderRow(c *ui.Context, model HeaderModel, dispatch func(HeaderAction)) {
 	height := model.HeaderHeight
 	if height <= 0 {
 		// The app's title band, not the native title bar: the traffic lights
@@ -83,11 +95,6 @@ func RenderHeader(model HeaderModel, dispatch func(HeaderAction)) {
 	// deliberately not kept: the controls this row owns are the document's,
 	// and the window's buttons are the shell's business.
 	attrs := []s.Attr{s.Height(height), s.NoShrink(true), s.Padding(0, chromeInset, 0, chromeInset), s.Gap(2), s.Align(s.Center)}
-	if model.Flat {
-		// The flat header floats over the page, so it is taken out of the
-		// flow and spans the window's top edge on the page-chrome layer.
-		attrs = append(attrs, s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.ZIndex(zlayers.MainHeader.Stack()))
-	}
 	row := ui.Row().Style(attrs...).DragWindow()
 	row.Children(func() {
 		dark := c.Theme().Dark
@@ -102,6 +109,11 @@ func RenderHeader(model HeaderModel, dispatch func(HeaderAction)) {
 		// everything the document header is for. The mode, the word count and
 		// the dirty mark are the page's own information, not chrome.
 		ui.Box().Style(s.Width(6), s.NoShrink(true))
+		if model.Reads != nil {
+			ui.Dynamic(func() {
+				headerState(c, model, c.Theme().Dark)
+			})
+		}
 		// The inspector toggle keeps its 36 DIP mirrored box beside the 28 DIP
 		// rank; the row centres both on the same 22 DIP axis, so it joins the
 		// cluster without being scaled down to it.
@@ -174,6 +186,40 @@ func RenderHeader(model HeaderModel, dispatch func(HeaderAction)) {
 		})
 	})
 
+}
+
+// headerState draws the document header's own information: its mode, the
+// transient status line and the unsaved mark. It reads the content's signals,
+// so each write swaps only this cluster.
+func headerState(c *ui.Context, model HeaderModel, dark bool) {
+	reads := model.Reads
+	status, mode, dirty := model.Status, model.Mode, model.Dirty
+	if reads != nil {
+		if reads.Status != nil {
+			status = reads.Status.Get()
+		}
+		if reads.Mode != nil {
+			mode = reads.Mode.Get()
+		}
+		if reads.Dirty != nil {
+			dirty = reads.Dirty.Get()
+		}
+	}
+	if status != "" {
+		ui.Text(status).Key("document-status").Style(
+			s.FontSize(11), s.TextColor(chromeInk(dark)), s.SingleLine(true), s.MaxWidth(260), s.Ellipsis("…"),
+		)
+	}
+	if mode != "" {
+		ui.Text(mode).Key("document-mode").Style(
+			s.FontSize(11), s.TextColor(actionInk(dark)), s.SingleLine(true),
+		)
+	}
+	if dirty {
+		ui.Box().Key("document-dirty-dot").Label(i18n.DocumentUnsaved()).Tooltip(i18n.DocumentUnsaved()).Style(
+			s.Width(6), s.Height(6), s.Radius(3), s.Background(theme.SidebarIconQuiet(dark)),
+		)
+	}
 }
 
 func headerIcon(icon *ui.SVG, label string, enabled bool, tint s.Color, dispatch func(HeaderAction), action HeaderActionKind) {

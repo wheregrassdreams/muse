@@ -242,17 +242,35 @@ type SystemEditCommands interface {
 // content. Composition injects the concrete MyGo component adapter.
 type SurfaceFactory func(*editor.Session, SurfaceOptions) hosting.Content
 
+// HeaderReads is the document header's live state. The signals keep the dirty
+// dot, the mode label and the status text current without rebuilding the body
+// or the header's controls: a write runs only the header's state cluster.
+type HeaderReads struct {
+	Dirty  *ui.Signal[bool]
+	Mode   *ui.Signal[string]
+	Status *ui.Signal[string]
+}
+
+// HeaderReadCommands is the header's read side on a live pane. It is optional
+// so a content that has no document header (an image body, a preview) simply
+// does not implement it.
+type HeaderReadCommands interface {
+	HeaderReads() HeaderReads
+	SetHeaderStatus(string)
+}
+
 type Content struct {
-	paneID    workspace.PaneID
-	crlf      bool
-	dirty     bool
-	session   *editor.Session
-	document  *document.DocumentSession
-	surface   hosting.Content
-	onAction  func(Action)
-	closed    bool
-	closeSent bool
-	mutating  bool
+	paneID      workspace.PaneID
+	crlf        bool
+	dirty       bool
+	session     *editor.Session
+	document    *document.DocumentSession
+	surface     hosting.Content
+	onAction    func(Action)
+	headerReads HeaderReads
+	closed      bool
+	closeSent   bool
+	mutating    bool
 }
 
 // PreviewCommands is the page's read-only preview capability: the tab card
@@ -415,6 +433,7 @@ func (c *Content) Configure(settings PresentationSettings) bool {
 		return false
 	}
 	commands.Configure(settings)
+	c.publishHeader()
 	return true
 }
 
@@ -486,6 +505,7 @@ func NewContent(
 	content := &Content{
 		paneID: paneID, crlf: crlf,
 		session: session, document: doc, onAction: onAction,
+		headerReads: newHeaderReads(),
 	}
 	content.surface = factory(session, SurfaceOptions{OnChange: content.editorChanged, OnClose: content.surfaceClosed})
 	if content.surface == nil {
@@ -497,6 +517,9 @@ func NewContent(
 		doc.Close()
 		return nil, ErrIncompleteSurface
 	}
+	// The header's live state starts from the surface that was just made, not
+	// from a build-time model: the mode label is authoritative from creation.
+	content.publishHeader()
 	// The surface's presentation settings determine which source ranges are
 	// visible. Apply the same source-to-display start mapping on first mount as
 	// on later document opens, once those settings are available.
@@ -562,6 +585,55 @@ func (c *Content) Close() {
 }
 
 func (c *Content) PaneID() workspace.PaneID { return c.paneID }
+
+// newHeaderReads makes a header's live state. A content that has no document
+// still gets one so a header model can be built without a nil check on every
+// field.
+func newHeaderReads() HeaderReads {
+	return HeaderReads{
+		Dirty:  ui.NewSignal(false),
+		Mode:   ui.NewSignal(""),
+		Status: ui.NewSignal(""),
+	}
+}
+
+// HeaderReads returns the header's live state. The signals are made once with
+// the content and written from document events, never from a build.
+func (c *Content) HeaderReads() HeaderReads {
+	if c == nil {
+		return HeaderReads{}
+	}
+	if c.headerReads.Dirty == nil {
+		c.headerReads = newHeaderReads()
+	}
+	return c.headerReads
+}
+
+// SetHeaderStatus publishes a status line to the header. The shell's notice
+// path is the caller; an empty value clears it.
+func (c *Content) SetHeaderStatus(text string) {
+	if c == nil || c.headerReads.Status == nil {
+		return
+	}
+	c.headerReads.Status.Set(text)
+}
+
+// publishHeader writes the state the header follows after a document event.
+// It is called on the same thread as the event, after the body changed, so the
+// header's dot and labels update without remaking the editor.
+func (c *Content) publishHeader() {
+	if c == nil || c.headerReads.Dirty == nil {
+		return
+	}
+	c.headerReads.Dirty.Set(c.dirty)
+	mode := ""
+	if modal := c.ModalCommands(); modal != nil {
+		mode = modal.ModeLabel()
+	}
+	c.headerReads.Mode.Set(mode)
+}
+
+var _ HeaderReadCommands = (*Content)(nil)
 
 func (c *Content) Snapshot() EditorSnapshot {
 	if c == nil || c.session == nil {
@@ -746,6 +818,7 @@ func (c *Content) Open(note document.Record, cursorOffset int) error {
 	}
 	c.mutateSession(func() { c.session.ReplaceSource(source) })
 	c.crlf, c.dirty = crlf, false
+	c.publishHeader()
 	c.document.Open(note.Path, note.Source)
 	cursorOffset = initialVisibleOffset(source, cursorOffset, c.surface)
 	cursorOffset = clampOffset(source, cursorOffset)
@@ -798,6 +871,7 @@ func (c *Content) Relocate(note document.Record) error {
 	c.crlf = crlf
 	c.document.Open(note.Path, note.Source)
 	c.dirty = c.diskSource(current) != note.Source
+	c.publishHeader()
 	if c.dirty {
 		c.document.Changed(time.Now())
 	}
@@ -847,6 +921,7 @@ func (c *Content) CompleteSave(result document.SaveResult) bool {
 		// durable note. Keep the live document dirty so the conflict remains
 		// visible and an explicit resolution is still required.
 		c.dirty = result.Request.Conflict || snapshot.DiskSource != result.Request.Source
+		c.publishHeader()
 	}
 	return current
 }
@@ -878,6 +953,7 @@ func (c *Content) SaveNow(path string, expected document.Revision) (document.Rec
 		c.document.Open(path, snapshot.DiskSource)
 	}
 	c.dirty = false
+	c.publishHeader()
 	return note, nil
 }
 
@@ -925,6 +1001,7 @@ func (c *Content) Rebase(path string, revision document.Revision, source string)
 		return false
 	}
 	c.dirty = c.diskSource(c.session.Source()) != source
+	c.publishHeader()
 	if c.dirty {
 		c.document.Changed(time.Now())
 	}
@@ -977,6 +1054,7 @@ func (c *Content) sourceChanged(metadata bool) {
 		return
 	}
 	c.dirty = true
+	c.publishHeader()
 	if metadata {
 		c.document.MetadataChanged(time.Now())
 	} else {

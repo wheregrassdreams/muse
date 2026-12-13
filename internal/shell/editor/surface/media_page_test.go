@@ -20,6 +20,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/i18n"
+	"github.com/wheregrassdreams/tarn/internal/ui/mainarea"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
@@ -47,7 +48,7 @@ type mediaFrame struct {
 	copies       []string
 }
 
-func newMediaFrame(t *testing.T, view MediaView, floats bool) *mediaFrame {
+func newMediaFrame(t *testing.T, view MediaView) *mediaFrame {
 	t.Helper()
 	f := &mediaFrame{t: t, width: 1000, backlinks: 2}
 	if view.Path == "" {
@@ -60,15 +61,20 @@ func newMediaFrame(t *testing.T, view MediaView, floats bool) *mediaFrame {
 		ui.Dynamic(func() {
 			// The page's paper follows the window theme.
 			ui.Current().Theme()
-			renderMedia(view, Options{
-				TopInset:       func() float32 { return 40 },
-				HeaderHeight:   func() float32 { return 44 },
-				HeaderFloats:   func() bool { return floats },
-				MetadataHeight: func() float32 { return testMetadataRowHeight },
-				Metadata:       f.metadata,
-			}, MediaCallbacks{
-				OnOpenPreview: func(path string) { f.previews = append(f.previews, path) },
-				OnCopy:        func(path string) { f.copies = append(f.copies, path) },
+			mainarea.RenderMain(mainarea.MainFrame{
+				HeaderHeight:   44,
+				MetadataHeight: testMetadataRowHeight,
+			}, mainarea.MainSlots{
+				Header: func() {
+					ui.Box().Style(s.Width(s.Fill), s.Height(44)).Label("document-header")
+				},
+				Metadata: f.metadata,
+				Body: func() {
+					renderMedia(view, MediaCallbacks{
+						OnOpenPreview: func(path string) { f.previews = append(f.previews, path) },
+						OnCopy:        func(path string) { f.copies = append(f.copies, path) },
+					})
+				},
 			})
 		})
 	}, f.width, 700)
@@ -101,7 +107,7 @@ func (f *mediaFrame) find(text string) ui.Rect {
 // row's own centring, starting on the centred page column.
 func TestMediaMetadataLineSitsOnThePagesColumnAndLine(t *testing.T) {
 	for _, dark := range []bool{false, true} {
-		f := newMediaFrame(t, MediaView{}, false)
+		f := newMediaFrame(t, MediaView{})
 		f.tester.SetDark(dark)
 		f.tester.SetScale(2)
 		f.tester.Frame()
@@ -109,7 +115,7 @@ func TestMediaMetadataLineSitsOnThePagesColumnAndLine(t *testing.T) {
 
 		box := f.find(i18n.PropertyBacklinkCount(2))
 		// 40 + (24 - 15.310547)/2, the note row's text top.
-		wantY := float32(44.34473)
+		wantY := float32(48.34473)
 		if math.Abs(float64(box.Y-wantY)) > 0.01 {
 			t.Fatalf("dark=%v: the metadata line starts at y=%.2f, want %.2f (a note's)", dark, box.Y, wantY)
 		}
@@ -123,23 +129,21 @@ func TestMediaMetadataLineSitsOnThePagesColumnAndLine(t *testing.T) {
 	}
 }
 
-// TestMediaPageStartsWhereANoteStarts: the first line is MainTop under the
-// chrome whether the header draws in flow or floats.
+// TestMediaPageStartsWhereANoteStarts: the picture's metadata line starts
+// below the shell's in-flow header, on the note page's column.
 func TestMediaPageStartsWhereANoteStarts(t *testing.T) {
-	want := float32(44.34473) // 40 + (24 - 15.310547)/2, the note row's text top
-	for _, floats := range []bool{false, true} {
-		f := newMediaFrame(t, MediaView{}, floats)
-		got := f.find(i18n.PropertyBacklinkCount(2)).Y
-		if math.Abs(float64(got-want)) > 0.01 {
-			t.Fatalf("floats=%v: the metadata line starts at %.2f, want %.2f (a note's)", floats, got, want)
-		}
+	want := float32(48.34473) // 44 + (24 - 15.310547)/2, the note row's text top
+	f := newMediaFrame(t, MediaView{})
+	got := f.find(i18n.PropertyBacklinkCount(2)).Y
+	if math.Abs(float64(got-want)) > 0.01 {
+		t.Fatalf("the metadata line starts at %.2f, want %.2f (a note's)", got, want)
 	}
 }
 
 // TestMediaBacklinkCountReachesTheApp: the metadata row's control keeps its
 // hit area on the page, and a press on it reaches the app's callback.
 func TestMediaBacklinkCountReachesTheApp(t *testing.T) {
-	f := newMediaFrame(t, MediaView{}, false)
+	f := newMediaFrame(t, MediaView{})
 	f.backlinkHits = 0
 	if err := f.tester.Click(i18n.PropertyBacklinkCount(2)); err != nil {
 		t.Fatal(err)
@@ -153,7 +157,7 @@ func TestMediaBacklinkCountReachesTheApp(t *testing.T) {
 // fullscreen belong to the overlay, so the page has no control labelled with
 // them.
 func TestMediaPageHasNoViewControls(t *testing.T) {
-	f := newMediaFrame(t, MediaView{}, false)
+	f := newMediaFrame(t, MediaView{})
 	for _, label := range []string{
 		i18n.ImageZoomOut(), i18n.ImageZoomIn(),
 		i18n.ImageFitWindow(), i18n.ImagePreviewTitle(),
@@ -172,7 +176,7 @@ func TestMediaPageHasNoViewControls(t *testing.T) {
 // TestClickingThePictureOpensTheOverlay: the page's one view action is the
 // overlay. The rectangle is the picture itself, not a control row.
 func TestClickingThePictureOpensTheOverlay(t *testing.T) {
-	f := newMediaFrame(t, MediaView{}, false)
+	f := newMediaFrame(t, MediaView{})
 	box := f.find(i18n.ImageOpenPreview())
 	if err := f.tester.Click(i18n.ImageOpenPreview()); err != nil {
 		t.Fatal(err)
@@ -188,7 +192,7 @@ func TestClickingThePictureOpensTheOverlay(t *testing.T) {
 // TestCopyingThePictureCopiesAnEmbed: the picture's context menu is the copy
 // the page offers; it hands the path to the app.
 func TestCopyingThePictureCopiesAnEmbed(t *testing.T) {
-	f := newMediaFrame(t, MediaView{}, false)
+	f := newMediaFrame(t, MediaView{})
 	if err := f.tester.RightClick(i18n.ImageOpenPreview()); err != nil {
 		t.Fatal(err)
 	}
@@ -209,7 +213,7 @@ func TestCopyingThePictureCopiesAnEmbed(t *testing.T) {
 // note page's column (1000 − 2×40 gutter, 696 column → x 152..848), not a
 // canvas painted to the pane's edges.
 func TestPictureSitsOnThePageColumn(t *testing.T) {
-	f := newMediaFrame(t, MediaView{}, false)
+	f := newMediaFrame(t, MediaView{})
 	box := f.find(i18n.ImageOpenPreview())
 	left := (f.width-theme.MainColumn)/2 - theme.MainGutter
 	right := left + theme.MainColumn + 2*theme.MainGutter
@@ -226,7 +230,7 @@ func TestPictureSitsOnThePageColumn(t *testing.T) {
 // window's background; the shared shell owns that fill.
 func TestPicturePageIsPaper(t *testing.T) {
 	for _, dark := range []bool{false, true} {
-		f := newMediaFrame(t, MediaView{}, false)
+		f := newMediaFrame(t, MediaView{})
 		f.tester.SetDark(dark)
 		f.tester.Frame()
 		f.tester.Frame()

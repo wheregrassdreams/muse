@@ -710,28 +710,10 @@ func (e *Editor) View() ui.Element {
 		e.setElementWidth(b.W)
 		e.viewH = b.H
 	}
-	// The metadata row draws what its document has: nothing for a note with
-	// no type, backlinks or summary. It reports its drawn height, so the page
-	// rises to the inset instead of reserving an empty row. Until it has
-	// drawn once, HeaderHeight is the estimate: a box only reports the rect
-	// it committed last frame, and the frame that first builds the row has
-	// none, so taking that empty rect would drop the row's height and lift
-	// the page under it by one frame.
-	headerH := float32(0)
-	if e.opts.Header == nil {
-		e.headerLaid = false
-	} else {
-		headerH = max(e.opts.HeaderHeight, 0)
-		if e.headerLaid {
-			if b := e.headerHandle.Bounds(); b.W > 0 || b.H > 0 {
-				headerH = b.H
-			}
-		}
-	}
+	// The shell's main area owns the document header, the metadata row and the
+	// top inset; the body starts exactly where the frame put it. The editor
+	// adds only its own heading rhythm below that.
 	padTop := max(e.opts.TopInset, 0) + mainInset
-	if headerH > 0 {
-		padTop += headerH + metadataToTitle
-	}
 	if e.padTop != padTop {
 		e.leavesLaid = false
 	}
@@ -900,25 +882,6 @@ func (e *Editor) View() ui.Element {
 					})
 				} else {
 					e.caretOverlay = ui.Element{}
-				}
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if e.opts.Header != nil {
-					// The header scrolls with the page, one page inset under
-					// the chrome. It keeps its own drawn height, so a header
-					// with nothing to show leaves no gap above the title.
-					// TopInset is an option read when the view is made, so
-					// this height is a function of the build's constants.
-					ui.Box().Style(style.Height(max(e.opts.TopInset, 0)+mainInset), style.NoShrink(true))
-					// The row is the page shell's, so the note and the media
-					// page put their metadata on one column and one line. The
-					// editor still owns the measured column and the header
-					// handle: the first frame's passes have no width, and a
-					// margin computed there would put the row beside its text.
-					row := mainarea.MainMetadata(e.columnMaxWidth(), e.columnPadX(), func(column ui.Element) {
-						column.Ref(&e.headerHandle).Children(func() { e.opts.Header() })
-					})
-					row.Key("document-header").Style(style.ZIndex(zlayers.Content.Stack()))
-					e.headerLaid = true
 				}
 				// The grip of the block under the pointer, and, while it is
 				// dragged, the page over the block it carries, the bar at the

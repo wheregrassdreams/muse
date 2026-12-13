@@ -264,7 +264,7 @@ func TestMediaPagePaintsTheDecodeStates(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			rendered := MediaView{Path: tc.view.Path, Bitmap: tc.view.Bitmap, Loading: tc.view.Loading, TooLarge: tc.view.TooLarge}
 			tester := ui.NewTester(func() {
-				ui.Dynamic(func() { renderMedia(rendered, Options{}, MediaCallbacks{}) })
+				ui.Dynamic(func() { renderMedia(rendered, MediaCallbacks{}) })
 			}, 1000, 700)
 			tester.Frame()
 			tester.Frame()

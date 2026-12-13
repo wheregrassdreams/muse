@@ -11,34 +11,31 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 	"unicode/utf8"
 )
 
-func TestDocumentHeaderScrollsWithPage(t *testing.T) {
-	e := New(strings.Repeat("body paragraph\n\n", 80), Options{HeaderHeight: 60})
-	// TODO(mygo 1.0): ui.Element is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
-	var h ui.Element
-	var headerY float32
-	opts := e.Options()
-	opts.Header = func() {
-		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-		ui.Text("Page title").Ref(&h)
-		headerY = h.Bounds().Y
-	}
-	e.SetOptions(opts)
+// TestBodyTopHasNoInternalHeaderReserve: the shell's main area owns the
+// document header, so the editor body starts at TopInset alone. A stale Header
+// option must not add a second band above the note.
+func TestBodyTopHasNoInternalHeaderReserve(t *testing.T) {
+	const top float32 = 60
+	e := New(strings.Repeat("body paragraph\n\n", 80), Options{TopInset: top})
 	tt := ui.NewTester(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() { e.View().Style(s.Grow(1)) })
 	}, 800, 600)
 	tt.Frame()
 	tt.Frame()
-	before := headerY
-	tt.Wheel(ui.Point{X: 500, Y: 400}, 0, 180, false, 0)
-	tt.Advance(300 * time.Millisecond)
+	if e.padTop != top {
+		t.Fatalf("padTop = %.1f, want the shell's TopInset %.1f", e.padTop, top)
+	}
+	opts := e.Options()
+	opts.Header = func() { ui.Text("Page title") }
+	opts.HeaderHeight = 60
+	e.SetOptions(opts)
 	tt.Frame()
 	tt.Frame()
-	if e.scroll.Y() <= 0 || headerY >= before-20 {
-		t.Fatalf("header fixed: before=%v after=%v scroll=%v", before, headerY, e.scroll.Y())
+	if e.padTop != top {
+		t.Fatalf("padTop = %.1f after a stale Header option, want only TopInset %.1f", e.padTop, top)
 	}
 }
 
