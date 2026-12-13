@@ -321,6 +321,7 @@ func (a *App) openNoteInTab(path string) {
 		return
 	}
 	a.refreshWorkspace()
+	a.refreshTabs()
 	if a.editorVisible != nil {
 		a.editorVisible.Set(true)
 	}
@@ -605,7 +606,12 @@ func (a *App) closeTab(tabID workspace.TabID) {
 	if a == nil || a.workspace.session == nil {
 		return
 	}
+	defer a.refreshTabs()
 	state := a.workspace.session.Snapshot()
+	println("DBG close", string(tabID), "tabs", len(state.Tabs), "active", string(state.ActiveTab))
+	for _, t := range state.Tabs {
+		println("DBG tab", string(t.ID))
+	}
 	var closed workspace.Tab
 	found := false
 	for _, tab := range state.Tabs {

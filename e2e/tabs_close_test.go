@@ -30,11 +30,14 @@ func TestE2ETabCloseButtonClosesTab(t *testing.T) {
 	if got := app.TabCount(); got != 2 {
 		t.Fatalf("tabs = %d, want 2", got)
 	}
-	if err := tt.Click("关闭 alpha"); err != nil {
+	if err := tt.Click("关闭 beta"); err != nil {
 		t.Fatalf("close click: %v", err)
 	}
 	tt.Frame()
 	if got := app.TabCount(); got != 1 {
 		t.Fatalf("tabs after close = %d, want 1", got)
+	}
+	if got := app.DocumentPath(); got != filepath.Join(dir, "alpha.md") {
+		t.Fatalf("document after close = %q, want alpha", got)
 	}
 }

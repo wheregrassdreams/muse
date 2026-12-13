@@ -46,7 +46,7 @@ func TestE2ETabDragReorders(t *testing.T) {
 	tt.Release(to)
 	tt.Frame()
 	got := app.TabOrder()
-	want := []string{"tab-beta", "tab-gamma", "tab-alpha"}
+	want := []string{"Tab beta", "Tab gamma", "Tab alpha"}
 	if len(got) != len(want) {
 		t.Fatalf("tabs = %v, want %v", got, want)
 	}

@@ -1346,11 +1346,19 @@ func tabView(model ViewModel, tab Tab, width float32, others bool, dark bool, dr
 			}
 			title := ui.Text(tab.Title).Style(s.FontSize(13), s.SingleLine(true), s.Ellipsis("…"), s.Grow(1), s.MinWidth(0), s.TextColor(titleTint))
 			title.OnClick(func() { emit(dispatch, Action{Kind: Activate, TabID: tab.ID}) })
-			title = dnd.Carries(title, carried, "tabs")
-			if drag != nil {
-				drag.Drag.Track(title, carried)
-			}
 			closeButton(tab, dark, hovered, dispatch)
+			// The content row's tail padding sits outside the close slot; the
+			// handle must end before both, or it covers the close button.
+			handle := ui.Box().Style(
+				s.Position(s.Absolute), s.Left(-tabPadX), s.Top(0),
+				s.Right(tabClose+tabPadEndFor()+4), s.Bottom(0),
+				s.Cursor(s.CursorPointer),
+			)
+			handle.OnClick(func() { emit(dispatch, Action{Kind: Activate, TabID: tab.ID}) })
+			handle = dnd.Carries(handle, carried, "tabs")
+			if drag != nil {
+				drag.Drag.Track(handle, carried)
+			}
 		})
 	})
 	if len(hoverAttrs) > 0 {
