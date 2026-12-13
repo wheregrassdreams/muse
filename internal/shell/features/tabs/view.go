@@ -1334,6 +1334,10 @@ func tabView(model ViewModel, tab Tab, width float32, others bool, dark bool, dr
 			}
 			title := ui.Text(tab.Title).Style(s.FontSize(13), s.SingleLine(true), s.Ellipsis("…"), s.Grow(1), s.MinWidth(0), s.TextColor(titleTint))
 			title.OnClick(func() { emit(dispatch, Action{Kind: Activate, TabID: tab.ID}) })
+			title = dnd.Carries(title, carried, "tabs")
+			if drag != nil {
+				drag.Drag.Track(title, carried)
+			}
 			closeButton(tab, dark, hovered, dispatch)
 		})
 	})

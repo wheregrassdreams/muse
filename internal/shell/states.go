@@ -52,6 +52,11 @@ type panelState struct {
 	// preview anchored to a note that has just been replaced by the overview
 	// is placed against it, not against the editor's old insets.
 	overlayPane ui.Rect
+	// editorEdgePage/Scroll are the editor page rect the last draw reported:
+	// the shell draws its top edge and header in that same page box.
+	editorEdgePage   ui.Rect
+	editorEdgeScroll float32
+	editorEdgeValid  bool
 	// panelFitted records that the sidebar took its opening width from the
 	// window's first frame; a later resize leaves the user's width alone.
 	panelFitted bool

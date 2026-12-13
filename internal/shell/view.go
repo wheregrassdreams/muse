@@ -100,7 +100,7 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 		DrawEditorJoin: func(surface ui.Element, pageInset float32, page s.Color, radius float32) {
 			a.tabs.join.Paint(surface, pageInset, page, radius)
 		},
-		RenderEditorHeader: func() { a.renderEditorHeaderFor(true, session) },
+		RenderEditorHeader: func() {},
 		RenderInspector:    func() { a.features.properties.RenderSidebar() },
 		InspectorOpen:      func() bool { return a.features.properties != nil && a.features.properties.IsOpen() },
 		RenderOverlays: func(pane ui.Rect) {
@@ -880,6 +880,9 @@ func (a *App) renderEditorCanvas(pane ui.Rect, page shellui.PageSurface, session
 	// only, which imageDocumentOpen already accounts for.
 	if a.imageDocumentOpen() {
 		a.renderWorkspace(session)
+		if !page.Flat {
+			a.renderEditorHeaderOverlay(pane)
+		}
 		return
 	}
 	a.configureEditorTopInset()
@@ -890,12 +893,12 @@ func (a *App) renderEditorCanvas(pane ui.Rect, page shellui.PageSurface, session
 		a.renderEditorHeaderOverlay(pane)
 		return
 	}
-	// Flat mode has no editor header: history, info and the document menu
-	// move into the tab strip, and the note starts at the top of the paper.
-	// Its top edge still blurs under the band editorEdge paints.
+	// Flat mode keeps the same page header as the card: the strip is tabs
+	// only, and the header floats over the page in both layouts.
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 		a.renderWorkspace(session)
 	})
+	a.renderEditorHeaderOverlay(pane)
 }
 
 // editorEdge blurs the page's top where it is cut: the material keeps its own
@@ -904,11 +907,11 @@ func (a *App) renderEditorCanvas(pane ui.Rect, page shellui.PageSurface, session
 // page's scrollbar is kept by what the strip leaves out rather than by a
 // unioned keep-out mask.
 func (a *App) editorEdge(page ui.Rect, scrollY float32) {
-	edge, ok := a.editorScrollEdge(scrollY)
-	if !ok {
+	if _, ok := a.editorScrollEdge(scrollY); !ok {
+		a.panelState.editorEdgeValid = false
 		return
 	}
-	zlayers.Build(zlayers.PageScrollEdge, func() { edge.PaintBand(page) })
+	a.panelState.editorEdgePage, a.panelState.editorEdgeScroll, a.panelState.editorEdgeValid = page, scrollY, true
 }
 
 // editorScrollEdge is the page's cut-edge treatment, or false when the setting
@@ -980,21 +983,27 @@ func (a *App) renderEditorHeaderOverlay(pane ui.Rect) {
 	// the header one rung above the edge it sits on. It gets a page box of
 	// its own, clipped to the canvas, so the clip is the same one the page
 	// gives its blocks and no block rung can paint over the header.
-	// The canvas pane is the previous frame's, and a first frame reports Y=0
-	// (the window top) with the full window height. The page starts below the
-	// tab band, so the header must not ride the window's top edge.
+	// The editor's own page rect, reported by its draw. The top edge and the
+	// header share this one page box, so the edge cannot paint over the header
+	// and the header cannot land in the tab band; a frame before the draw
+	// falls back to the canvas pane.
 	page := pane
+	if a.panelState.editorEdgeValid {
+		page = a.panelState.editorEdgePage
+	}
 	if page.Y <= 0 {
 		page.Y = titleBand
-		if page.H > page.Y {
-			page.H -= page.Y
-		}
 	}
 	zlayers.OpenPage(page, appearance.ConcentricRadius(appearance.CardRadius, appearance.CardBorderWidth))
 	defer zlayers.ClosePage()
+	if a.panelState.editorEdgeValid {
+		if edge, ok := a.editorScrollEdge(a.panelState.editorEdgeScroll); ok {
+			zlayers.Build(zlayers.PageScrollEdge, func() { edge.PaintBand(page) })
+		}
+	}
 	zlayers.Build(zlayers.PageChrome, func() {
 		bar := ui.Box().Style(s.Position(s.Absolute), s.Left(page.X), s.Top(page.Y), s.Width(page.W), s.Height(editorHeaderH))
-		bar.Children(func() { a.renderEditorHeader(false) })
+		bar.Children(func() { a.renderEditorHeader(a.panelState.flat) })
 	})
 }
 

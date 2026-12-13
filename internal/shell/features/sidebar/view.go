@@ -1210,12 +1210,6 @@ func renderTreeRuns(rows []TreeRow, from, childDepth int, now time.Time, rename 
 		// across the pointer, and the drag-over judgment fires on rows the
 		// hand is not on — the scope lights a folder the drop would never
 		// land in. During the drag the rows take their places at once.
-		dy := float32(0)
-		// A drag suppresses hover in v1: only the element the press began on
-		// hovers, so the rows no longer need a per-frame suppression guard.
-		if reflow != nil {
-			dy = reflow.Slide(now, row.Path, float32(i)*(rowHeight+1))
-		}
 		// An expanded folder's whole visible body — its row and its
 		// descendants — lives in its scope container: one element carrying
 		// the folder as a drop target across everything it shows, so the
@@ -1226,7 +1220,7 @@ func renderTreeRuns(rows []TreeRow, from, childDepth int, now time.Time, rename 
 		if row.Directory && row.Expanded && i+1 < len(rows) && rows[i+1].Depth > row.Depth {
 			folder := row
 			place := treeDropPlace{target: folder.Path, inside: true}
-			box := ui.Box().Style(s.Translate(0, dy), s.Width(s.Fill))
+			box := ui.Column().Style(s.Width(s.Fill))
 			// The box lays out the rows full-width, but its scope paints from
 			// the folder's own indent column (§24p). The clip makes the hit
 			// region that same shape: a pointer in the gutter left of the box
@@ -1305,7 +1299,7 @@ func renderTreeRuns(rows []TreeRow, from, childDepth int, now time.Time, rename 
 			})
 			continue
 		}
-		ui.Box().Style(s.Translate(0, dy)).Children(func() {
+		ui.Column().Children(func() {
 			if rename != nil && rename.Kind == RenameKindTree && rename.ID == row.Path {
 				treeRenameRow(row, rename, labels, dispatch)
 				return
