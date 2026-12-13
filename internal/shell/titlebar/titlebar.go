@@ -2,7 +2,7 @@
 //
 // It knows only geometry and slots: the band, the native-control clear zones,
 // the app slot zones, the tab strip and the drag regions all arrive in a
-// geometry.Output, and every item is a contract.Slot whose View paints inside
+// layout.Output, and every item is a contract.Slot whose View paints inside
 // the rect it is given. The package imports no feature and no editor, and it
 // reads no ui.Current: theme colors and window state stay with the caller,
 // which passes the band color in Model.Background.
@@ -11,7 +11,7 @@
 // window-drag boxes, the leading slots, the trailing slots and finally the tab
 // strip. There is no z-index. Drag boxes are drawn before the slots so that a
 // slot which legitimately overlaps an empty band region still wins the
-// pointer; with geometry.Compute the regions are disjoint anyway.
+// pointer; with layout.Compute the regions are disjoint anyway.
 package titlebar
 
 import (
@@ -20,7 +20,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/shell/contract"
-	"github.com/wheregrassdreams/tarn/internal/shell/geometry"
+	"github.com/wheregrassdreams/tarn/internal/shell/layout"
 )
 
 // Model is one frame of the title band. Geometry owns every rectangle; the
@@ -30,7 +30,7 @@ import (
 // wants the window material to show through can leave it unset; a caller that
 // wants chrome supplies its own color.
 type Model struct {
-	Geometry   geometry.Output
+	Geometry   layout.Output
 	Leading    []contract.Slot
 	Trailing   []contract.Slot
 	Tabs       func(rect ui.Rect)
@@ -222,13 +222,13 @@ func measureSlots(slots []contract.Slot, avail float32) []float32 {
 	return widths
 }
 
-// bandWidth returns the window width the band must span. geometry.Output does
+// bandWidth returns the window width the band must span. layout.Output does
 // not carry the window width, so it is recovered from the band's own right
 // edges: the trailing system zone reaches the edge when it exists, else the
 // trailing app zone does, else the tab strip plus the trailing inset does.
 // With no right-edge rect (tabs are inside, no trailing slots), the drag
 // regions and finally the main area give the best available edge.
-func bandWidth(o geometry.Output) float32 {
+func bandWidth(o layout.Output) float32 {
 	if o.TrailingSystem.W > 0 {
 		return o.TrailingSystem.X + o.TrailingSystem.W
 	}

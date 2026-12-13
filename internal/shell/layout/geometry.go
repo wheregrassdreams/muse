@@ -1,4 +1,4 @@
-// Package geometry turns the window's title-bar numbers and the shell's
+// Package layout turns the window's title-bar numbers and the shell's
 // sidebar state into rectangles. It is a pure function of its input: it reads
 // no platform, no ui.Current and no feature state, so every platform and
 // animation frame can be tested with a table.
@@ -8,7 +8,7 @@
 // slots, then whatever is left for tabs and for dragging the window. Sidebars
 // own the area below the band, and the caller passes their animated widths so
 // a reveal does not have to rebuild anything per frame.
-package geometry
+package layout
 
 import "github.com/egoist/mygo/ui"
 

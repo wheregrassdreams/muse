@@ -1,4 +1,4 @@
-package geometry
+package layout
 
 import (
 	"math"
@@ -359,7 +359,7 @@ func TestComputePanelReveal(t *testing.T) {
 
 		edge := edgeState{out.ContentLeading, out.Tabs.X, out.PanelToggleX, out.LeadingApp.W}
 		if step.reveal > 0 && (edge.content < last.content || edge.tabs < last.tabs || edge.toggle < last.toggle) {
-			t.Errorf("geometry not monotonic at %s: %+v after %+v", step.name, edge, last)
+			t.Errorf("layout not monotonic at %s: %+v after %+v", step.name, edge, last)
 		}
 		last = edge
 	}

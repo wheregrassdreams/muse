@@ -6,7 +6,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/shell/contract"
-	"github.com/wheregrassdreams/tarn/internal/shell/geometry"
+	"github.com/wheregrassdreams/tarn/internal/shell/layout"
 )
 
 const eps = 0.01
@@ -46,8 +46,8 @@ func flexSlot(id contract.SlotID, minWidth, maxWidth float32, rec *recorder) con
 }
 
 // macInput is a macOS hidden-title-bar window: traffic lights on the left.
-func macInput(width, height float32) geometry.Input {
-	return geometry.Input{
+func macInput(width, height float32) layout.Input {
+	return layout.Input{
 		WindowW: width, WindowH: height,
 
 		BandMin: 38,
@@ -63,8 +63,8 @@ func macInput(width, height float32) geometry.Input {
 
 // windowsInput is a Windows/Linux hidden-title-bar window: caption buttons on
 // the right.
-func windowsInput(width, height float32) geometry.Input {
-	return geometry.Input{
+func windowsInput(width, height float32) layout.Input {
+	return layout.Input{
 		WindowW: width, WindowH: height,
 
 		BandMin: 38,
@@ -78,8 +78,8 @@ func windowsInput(width, height float32) geometry.Input {
 	}
 }
 
-func fullscreenInput(width, height float32) geometry.Input {
-	return geometry.Input{
+func fullscreenInput(width, height float32) layout.Input {
+	return layout.Input{
 		WindowW: width, WindowH: height,
 
 		BandMin:         38,
@@ -91,7 +91,7 @@ func fullscreenInput(width, height float32) geometry.Input {
 	}
 }
 
-func narrowInput(width, height float32) geometry.Input {
+func narrowInput(width, height float32) layout.Input {
 	in := macInput(width, height)
 	in.LeadingAppWidth = 140
 	in.TrailingAppWidth = 100
@@ -100,7 +100,7 @@ func narrowInput(width, height float32) geometry.Input {
 
 // tabsInsideInput keeps the tab strip out of the band, which leaves the band's
 // middle as drag space between the app slots.
-func tabsInsideInput(width, height float32) geometry.Input {
+func tabsInsideInput(width, height float32) layout.Input {
 	in := macInput(width, height)
 	in.TabsInside = true
 	in.LeadingAppWidth = 180
@@ -145,7 +145,7 @@ func checkRect(t *testing.T, name string, got, want ui.Rect) {
 func TestRenderSlotsStayInsideTheirZonesAndDoNotOverlap(t *testing.T) {
 	cases := []struct {
 		name string
-		in   geometry.Input
+		in   layout.Input
 	}{
 		{"macOS left", macInput(1200, 800)},
 		{"Windows right", windowsInput(1200, 800)},
@@ -155,7 +155,7 @@ func TestRenderSlotsStayInsideTheirZonesAndDoNotOverlap(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			g := geometry.Compute(tc.in)
+			g := layout.Compute(tc.in)
 			rec := newRecorder()
 			leading, trailing := testSlots(rec)
 			_ = ui.NewTester(func() {
@@ -239,7 +239,7 @@ func TestRenderSlotsStayInsideTheirZonesAndDoNotOverlap(t *testing.T) {
 }
 
 func TestRenderFixedAndFlexWidths(t *testing.T) {
-	g := geometry.Compute(macInput(1200, 800))
+	g := layout.Compute(macInput(1200, 800))
 	rec := newRecorder()
 	leading, trailing := testSlots(rec)
 	_ = ui.NewTester(func() {
@@ -264,7 +264,7 @@ func TestRenderFixedAndFlexWidths(t *testing.T) {
 func TestRenderCallsTabsWithExactRect(t *testing.T) {
 	cases := []struct {
 		name string
-		in   geometry.Input
+		in   layout.Input
 	}{
 		{"macOS left", macInput(1200, 800)},
 		{"Windows right", windowsInput(1200, 800)},
@@ -274,7 +274,7 @@ func TestRenderCallsTabsWithExactRect(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			g := geometry.Compute(tc.in)
+			g := layout.Compute(tc.in)
 			if !g.TabsVisible || g.Tabs.W <= 0 {
 				t.Fatalf("test geometry has no visible tabs: %+v", g.Tabs)
 			}
@@ -293,7 +293,7 @@ func TestRenderCallsTabsWithExactRect(t *testing.T) {
 
 func TestRenderSkipsTabsInsideAndZeroWidth(t *testing.T) {
 	t.Run("tabs inside", func(t *testing.T) {
-		g := geometry.Compute(tabsInsideInput(1000, 700))
+		g := layout.Compute(tabsInsideInput(1000, 700))
 		if g.TabsVisible {
 			t.Fatalf("TabsInside geometry still reports tabs visible")
 		}
@@ -307,7 +307,7 @@ func TestRenderSkipsTabsInsideAndZeroWidth(t *testing.T) {
 	})
 
 	t.Run("zero width", func(t *testing.T) {
-		g := geometry.Output{
+		g := layout.Output{
 			BandHeight:  38,
 			MainArea:    ui.Rect{W: 400, H: 300},
 			LeadingApp:  ui.Rect{W: 400, H: 38},
@@ -327,19 +327,19 @@ func TestRenderSkipsTabsInsideAndZeroWidth(t *testing.T) {
 func TestRenderSystemZonesStayEmpty(t *testing.T) {
 	cases := []struct {
 		name string
-		in   geometry.Input
-		zone func(geometry.Output) []ui.Rect
+		in   layout.Input
+		zone func(layout.Output) []ui.Rect
 	}{
-		{"macOS left", macInput(1200, 800), func(g geometry.Output) []ui.Rect { return []ui.Rect{g.LeadingSystem} }},
-		{"Windows right", windowsInput(1200, 800), func(g geometry.Output) []ui.Rect { return []ui.Rect{g.TrailingSystem} }},
-		{"fullscreen", fullscreenInput(1200, 800), func(g geometry.Output) []ui.Rect {
+		{"macOS left", macInput(1200, 800), func(g layout.Output) []ui.Rect { return []ui.Rect{g.LeadingSystem} }},
+		{"Windows right", windowsInput(1200, 800), func(g layout.Output) []ui.Rect { return []ui.Rect{g.TrailingSystem} }},
+		{"fullscreen", fullscreenInput(1200, 800), func(g layout.Output) []ui.Rect {
 			return []ui.Rect{g.LeadingSystem, g.TrailingSystem}
 		}},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			g := geometry.Compute(tc.in)
+			g := layout.Compute(tc.in)
 			rec := newRecorder()
 			leading, trailing := testSlots(rec)
 			tt := ui.NewTester(func() {
@@ -371,7 +371,7 @@ func TestRenderSystemZonesStayEmpty(t *testing.T) {
 }
 
 func TestRenderDragBoxes(t *testing.T) {
-	g := geometry.Compute(tabsInsideInput(1000, 700))
+	g := layout.Compute(tabsInsideInput(1000, 700))
 	if len(g.Drag) == 0 {
 		t.Fatalf("test geometry has no drag region: %+v", g)
 	}
@@ -438,7 +438,7 @@ func TestRenderDragBoxes(t *testing.T) {
 }
 
 func TestRenderClampsOverflowingSlots(t *testing.T) {
-	g := geometry.Output{
+	g := layout.Output{
 		BandHeight: 40,
 		MainArea:   ui.Rect{W: 100, H: 100},
 		LeadingApp: ui.Rect{X: 0, Y: 0, W: 100, H: 40},
@@ -462,7 +462,7 @@ func TestRenderClampsOverflowingSlots(t *testing.T) {
 func TestRenderSkipsZeroAndNegativeRects(t *testing.T) {
 	t.Run("empty band", func(t *testing.T) {
 		views, tabs := 0, 0
-		g := geometry.Output{
+		g := layout.Output{
 			BandHeight: 0,
 			MainArea:   ui.Rect{W: 400, H: 300},
 			// A non-empty zone must still be ignored: there is no band.
@@ -484,7 +484,7 @@ func TestRenderSkipsZeroAndNegativeRects(t *testing.T) {
 
 	t.Run("empty slot sizes and zones", func(t *testing.T) {
 		rec := newRecorder()
-		g := geometry.Output{
+		g := layout.Output{
 			BandHeight:  40,
 			MainArea:    ui.Rect{W: 400, H: 300},
 			LeadingApp:  ui.Rect{X: 0, Y: 0, W: 100, H: 40},

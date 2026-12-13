@@ -707,7 +707,7 @@ panel closed 时：
 ### 12.1 包边界
 
 ```
-internal/shell/geometry       纯几何：LayoutModel、ComputeChrome、TitleZones
+internal/shell/layout       纯几何：LayoutModel、ComputeChrome、TitleZones
 internal/ui/pageshell         已有的 page frame/slots，复用，不重写
 internal/shell/titlebar       渲染 title band 和 slots，不知道 slot 内容
 internal/shell/page            PageShell 组合：page card + header + body
@@ -886,14 +886,14 @@ internal/shell   -> internal/editor, internal/ui/*
 | 层 | 例子 | 能 import | 不能 import |
 | --- | --- | --- | --- |
 | UI 原语 | `ui/pageshell`, `ui/theme`, `ui/zlayers` | 标准库、mygo、自身常量 | shell、feature、editor |
-| Shell 策略 | `shell/geometry`, `shell/workbench` | UI 原语、feature 的 model | editor 内部？可 |
+| Shell 策略 | `shell/layout`, `shell/workbench` | UI 原语、feature 的 model | editor 内部？可 |
 | Feature | `features/sidebar`, `features/tabs` | UI 原语、自己的 model | geometry、App 全局状态 |
 
 - **UI 原语**没有 App/domain 知识，可被 editor 和 shell 共用；
 - **Shell 策略**知道 panel/page/tabs 的关系，但不画具体 feature；
 - **Feature** 只知道自己那块内容，不知道 window/panel/page 拓扑。
 
-### 13.3 为什么 geometry 单独成包
+### 13.3 为什么 layout 单独成包
 
 候选方案：
 
@@ -906,14 +906,14 @@ internal/shell   -> internal/editor, internal/ui/*
    - 但 panel/tabs/page 是 shell 策略，不是通用 UI 原语；会污染 toolkit。
 3. 每个 feature 自己算：
    - 重复公式，macOS/Windows 分支散落，必然再次不一致。
-4. 单独 `internal/shell/geometry`：
+4. 单独 `internal/shell/layout`：
    - 纯函数、无 `ui.Current`、无 feature import；
    - 可用表驱动测试所有平台/panel 状态；
    - workbench 是唯一调用方，feature 不 import。
 
 选 4。
 
-> 命名用 `geometry` 而不是 `layout`，因为 `workbench` 已有 `Layout` 类型，避免同名概念混淆。
+> 包名用 `layout`；类型叫 `WorkbenchLayout` / `TitleLayout`，避免和 `workbench.Layout` 同名混淆。
 
 ### 13.4 为什么 titlebar 渲染独立
 
@@ -934,24 +934,24 @@ internal/shell   -> internal/editor, internal/ui/*
 App 知道 domain、document、settings、platform，但它不应该知道“tab 从 x=268 开始”。
 
 - App 提供 feature 内容、动作、状态；
-- geometry 输出矩形；
+- layout 输出矩形；
 - titlebar/page/panel/tabs 按矩形渲染；
 - workbench 把三者接起来。
 
-这样改 `LayoutModel` 只影响 geometry 和 workbench，不影响 feature。
+这样改 `LayoutModel` 只影响 layout 和 workbench，不影响 feature。
 
 ### 13.6 最终包名修正
 
-- `internal/shell/layout` → **`internal/shell/geometry`**（纯函数，避免和 workbench.Layout 混淆）
+- `internal/shell/layout` → **`internal/shell/layout`**（纯函数，避免和 workbench.Layout 混淆）
 - `internal/shell/chrome/titlebar` → **`internal/shell/titlebar`**
 - `internal/ui/pageshell` 保持不动，继续作为 note/image 共享 page frame。
 
 ### 13.7 依赖规则（可 CI 检查）
 
-- `internal/shell/geometry` 不得 import `internal/shell/features/*`、`internal/editor`、`internal/shell/app`；
-- `internal/shell/features/*` 不得 import `internal/shell/geometry`、`internal/shell/workbench`；
+- `internal/shell/layout` 不得 import `internal/shell/features/*`、`internal/editor`、`internal/shell/app`；
+- `internal/shell/features/*` 不得 import `internal/shell/layout`、`internal/shell/workbench`；
 - `internal/ui/*` 不得 import `internal/shell/*`；
-- 只有 `internal/shell/workbench` 和 `internal/shell/app` 可以同时依赖 geometry 与 features。
+- 只有 `internal/shell/workbench` 和 `internal/shell/app` 可以同时依赖 layout 与 features。
 
 ## 14. 命名审查与最终命名
 
@@ -959,10 +959,10 @@ App 知道 domain、document、settings、platform，但它不应该知道“tab
 
 1. **方向中性**：布局用 `Leading/Trailing`，不用 `Left/Right`；`Left/Right` 只保留给 mygo 的物理字段。
 2. **枚举优先于布尔**：能有两种以上含义的，不用 bool。
-3. **通用层不放产品词**：`brand` / `caption` / `inspector` 不进入 titlebar/geometry 的通用契约。
+3. **通用层不放产品词**：`brand` / `caption` / `inspector` 不进入 titlebar/layout 的通用契约。
 4. **区分系统与 App**：原生窗口控件是 `System`，App 自己放的是 `Slot`。
 5. **页面不叫 editor**：note 和 image 都是 document content，image 不是 page kind。
-6. **避免 package 名 stutter**：包已经叫 `geometry`，类型不再叫 `Geometry`。
+6. **避免 package 名 stutter**：包已经叫 `layout`，类型不再叫 `Geometry`。
 
 ### 14.1 推荐命名表
 
@@ -2029,7 +2029,7 @@ framework 只做：
    - `Frame`、`Slot`、`OverlayRequest`、`Dispatch`、`Action`；
    - 写编译期 fake component；
    - 不改任何现有行为。
-2. **实现 geometry + host 骨架**
+2. **实现 layout + host 骨架**
    - 用 fake slot/overlay 渲染空 band/空 sidebar/空 pane/空 overlay；
    - 只验证 rect、层级、焦点、dismiss。
 3. **逐个接组件**
@@ -2053,7 +2053,7 @@ framework 只做：
 ### 22.8 测试分层
 
 - **contract test**：fake component 记录收到的 rect/action；验证 host 协议。
-- **geometry test**：纯函数，平台/panel/split/overlay placement。
+- **layout test**：纯函数，平台/panel/split/overlay placement。
 - **component test**：固定 props 的渲染/交互，不启动整窗。
 - **composition e2e**：只验证接线，不重复组件细节。
 
@@ -2153,7 +2153,7 @@ framework 只做：
 每个 phase 都有：
 
 - contract test；
-- geometry test；
+- layout test；
 - component test；
 - e2e；
 - 删除旧路径。
@@ -2163,7 +2163,7 @@ framework 只做：
 一个 phase 算完成，必须满足：
 
 - framework 没 import 任何 feature；
-- feature 没 import geometry/host；
+- feature 没 import layout/host；
 - 旧路径已删除；
 - build/vet/e2e 绿；
 - 有几何断言，不只是 label 存在；
