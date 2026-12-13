@@ -1565,3 +1565,192 @@ WorkspaceLayout
 ```
 
 这也意味着之前 `MainHeader/MainBody` 的命名要降级为 `PaneHeader/PaneBody`；`MainArea` 只保留 split host 角色。
+
+## 20. Window 层模型重组：Sidebar、Pane、Overlay 的归属
+
+### 20.1 先分清三类东西
+
+| 类型 | 是否参与窗口布局 | 例子 |
+| --- | --- | --- |
+| **区（Region）** | 是，占一行/一列 | `LeadingSidebar`、`MainArea`、`TrailingSidebar` |
+| **叶（Leaf）** | 是，在区内部 | `Pane`、`PaneHeader`、`PaneBody` |
+| **浮层（Overlay）** | 否，盖在布局上 | search、command palette、dialog、link preview、image preview、toast、menu |
+
+sidebar 是区，不是 pane；search 是浮层，不是 pane；viewer 要看是 tab 内容还是 preview。
+
+### 20.2 Window 结构
+
+```
+Window
+ ├─ Chrome                 // title bar + tab strip + window controls
+ ├─ Body
+ │   ├─ LeadingSidebar     // 左 sidebar（可折叠）
+ │   ├─ MainArea           // split host
+ │   │   └─ SplitTree
+ │   │       └─ Pane (workspace.PaneID)
+ │   │           ├─ PaneHeader
+ │   │           ├─ PaneMetadata
+ │   │           └─ PaneBody
+ │   └─ TrailingSidebar    // 右 sidebar / inspector
+ └─ OverlayHost            // 全局浮层，覆盖整个 window
+```
+
+- sidebar 是 `Body` 的兄弟，不是 `Pane` 的子节点；
+- `MainArea` 只负责 split tree，不知道 sidebar；
+- `OverlayHost` 在布局之上，不参与 row/column 尺寸；
+- 只有 Chrome 知道 window controls，Body/Overlay 不知道。
+
+### 20.3 Sidebar 放哪
+
+```go
+type SidebarSlot struct {
+    Side    SidebarSide // Leading | Trailing
+    Open    *ui.Signal[bool]
+    Width   *ui.Signal[float32]
+    Surface *ui.Signal[Surface] // files/search/outline/agent
+    Content func()
+}
+```
+
+归属：
+
+- `LeadingSidebar`：文件树、搜索、outline、agent 等，放在 MainArea 左边；
+- `TrailingSidebar`：inspector、属性、右侧 tool，放在 MainArea 右边；
+- 它们属于 `Window.Body`，不属于任何 `Pane`；
+- 关闭时宽度动画到 0，MainArea 扩张；
+- 打开时 MainArea 收缩，但不重建 Pane 内容；
+- 未来分屏时，sidebar 宽度只影响 MainArea 的总宽度，不影响 split 比例。
+
+几何：
+
+```
+Body = Rect{0, chromeH, windowW, windowH-chromeH}
+LeadingSidebar = {0, bodyY, leadingW, bodyH}
+TrailingSidebar = {windowW-trailingW, bodyY, trailingW, bodyH}
+MainArea = {leadingW, bodyY, windowW-leadingW-trailingW, bodyH}
+```
+
+- 宽度从 `WorkspaceLayout` 派生；
+- sidebar 内容只接收 `SidebarFrame{Rect, Width reader}`；
+- 不读 MainArea/Pane。
+
+### 20.4 Viewer 放哪
+
+分两种：
+
+1. **作为 tab 的图片文档**
+   - `PaneBody` 的一种内容；
+   - 有 PaneHeader/metadata；
+   - 参与 split/tab/保存/恢复；
+   - 不是全局 overlay。
+
+2. **预览类 viewer**
+   - link preview、image preview、mermaid/table preview、peek；
+   - 是 `OverlayHost` 的 floating panel；
+   - 可以锚定到 Pane 内元素，但渲染在 window overlay，避免被 pane clip；
+   - 不参与 split/tab/保存。
+
+规则：
+
+- 有 `workspace.PaneID` / tab 的 → PaneBody；
+- 只有临时预览、可 Escape 关闭、不持久化的 → OverlayHost。
+
+### 20.5 Search / Command Palette 放哪
+
+它们是**全局 floating panel**，不是 sidebar，也不是 pane：
+
+```go
+type OverlayKind uint8
+const (
+    OverlayPopover OverlayKind = iota
+    OverlayFloatingPanel
+    OverlayModal
+    OverlayToast
+)
+```
+
+- `OverlayHost` 全窗口覆盖，`Position Absolute`，默认 `PassThrough`，只有具体 panel 接收输入；
+- search 的 panel 居中/顶部浮动，带 backdrop（modal）或轻遮罩；
+- focus/escape/backdrop 由 OverlayHost 统一管理；
+- 不塞进 MainArea，所以分屏、sidebar 开关、pane resize 都不会移动/裁剪它；
+- 需要锚定的 preview 记录 anchor element，overlay 打开后用 anchor.Bounds 定位。
+
+层级（从低到高）：
+
+```
+1. Drag ghost
+2. Popover / context menu / tooltip
+3. Floating panel (search, quick open, command palette)
+4. Modal (settings, save dialog, conflict)
+5. Toast
+```
+
+具体数值由 `OverlayHost` 统一，不让 feature 自己写 z-index。
+
+### 20.6 模型重组：四个 host + 一个 layout
+
+```go
+type WindowModel struct {
+    Chrome   *ChromeHost
+    Sidebars *SidebarHost
+    Panes    *PaneHost
+    Overlays *OverlayHost
+    Layout   *WorkspaceLayout // 纯几何
+}
+```
+
+职责：
+
+| host | 拥有 |
+| --- | --- |
+| `ChromeHost` | title layout、tab strip、window controls 避让 |
+| `SidebarHost` | leading/trailing sidebar 的 open/width/surface |
+| `PaneHost` | split tree、active pane、pane tabs、pane content |
+| `OverlayHost` | overlay stack、modal focus、escape、backdrop、anchor |
+| `WorkspaceLayout` | 只算 rect，不拥有 UI 状态 |
+
+依赖方向：
+
+```
+WorkspaceLayout <- ChromeHost / SidebarHost / PaneHost / OverlayHost
+        ^                    |
+        |                    v
+       App  ------------ actions
+```
+
+- layout 不知道 host 的内容；
+- host 不互相 import；
+- 只有 App/workbench 组装；
+- feature 只实现自己的 `View`。
+
+### 20.7 为什么不是“把 sidebar 放进 MainArea”
+
+- 分屏后 MainArea 是 split tree，sidebar 不是 pane；
+- sidebar 宽度影响整个 MainArea，不影响单个 pane 比例；
+- sidebar 在分屏之间共享，不随 active pane 切换；
+- 放进 Pane 会导致每个 pane 复制 sidebar、焦点/滚动状态分裂。
+
+### 20.8 为什么 search 不放进 Pane
+
+- search 是全局的，结果可跨 pane/vault；
+- 分屏时只应有一个 search；
+- pane resize/split 不应裁剪 search；
+- 打开/关闭不应重建 pane；
+- 它是 overlay，生命周期由 OverlayHost 管。
+
+### 20.9 测试
+
+- sidebar 宽度变化：MainArea rect 变，Pane 内容不重建；
+- 分屏：sidebar 仍只有一个，宽度不影响 split ratio；
+- search 打开：盖住 sidebar/main/pane，不改变布局 rect；
+- pane resize：search 位置不变（除非它的 anchor 变化）；
+- overlay 层级：modal > floating > popover > drag；
+- 关闭 sidebar：MainArea 扩张，overlay 不动；
+- pane 关闭：split tree 收缩，sidebar/overlay 不动。
+
+### 20.10 结论
+
+- **Sidebar**：`Window.Body` 的 leading/trailing 区，不是 Pane；
+- **Viewer**：有 pane/tab 的是 `PaneBody`；临时预览是 `OverlayHost`；
+- **Search/Command Palette**：`OverlayHost` 的 floating panel；
+- 需要一次模型重组：`ChromeHost + SidebarHost + PaneHost + OverlayHost + WorkspaceLayout`，而不是把一切塞进 MainArea/Page。
