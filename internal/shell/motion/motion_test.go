@@ -74,3 +74,20 @@ func TestRectTrackAndInterpolation(t *testing.T) {
 		t.Fatalf("c = %+v", out["c"])
 	}
 }
+
+func TestLayoutInterpolatesRects(t *testing.T) {
+	now := time.Unix(0, 0)
+	from := map[string]ui.Rect{"a": {X: 0, W: 10}, "b": {X: 20, W: 10}}
+	to := map[string]ui.Rect{"a": {X: 10, W: 20}, "c": {X: 40, W: 10}}
+	l := NewLayout(from, to, Spec{Duration: 100 * time.Millisecond, Ease: Linear}, now)
+	got := l.At(now.Add(50*time.Millisecond), false)
+	if got["a"] != (ui.Rect{X: 5, W: 15}) {
+		t.Fatalf("a = %+v", got["a"])
+	}
+	if l.Done(now.Add(50*time.Millisecond), false) {
+		t.Fatal("layout finished early")
+	}
+	if !l.Done(now.Add(100*time.Millisecond), false) {
+		t.Fatal("layout did not finish")
+	}
+}

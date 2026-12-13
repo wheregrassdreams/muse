@@ -185,3 +185,29 @@ func clamp01(v float32) float32 {
 }
 
 func cube(v float32) float32 { return v * v * v }
+
+// Layout is a rect-map transition for list reorder and gap motion. From is
+// the layout before the change, To the target; missing ids collapse to the
+// side that exists.
+type Layout struct {
+	From  map[string]ui.Rect
+	To    map[string]ui.Rect
+	Spec  Spec
+	Start time.Time
+}
+
+// NewLayout starts a rect-map transition at now.
+func NewLayout(from, to map[string]ui.Rect, spec Spec, now time.Time) Layout {
+	return Layout{From: from, To: to, Spec: spec, Start: now}
+}
+
+// At returns the interpolated rects at now.
+func (l Layout) At(now time.Time, reduced bool) map[string]ui.Rect {
+	p := l.Spec.Progress(now.Sub(l.Start), reduced)
+	return InterpolateRects(l.From, l.To, p)
+}
+
+// Done reports whether the layout transition has finished.
+func (l Layout) Done(now time.Time, reduced bool) bool {
+	return l.Spec.Progress(now.Sub(l.Start), reduced) >= 1
+}
