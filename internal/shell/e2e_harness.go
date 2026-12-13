@@ -116,6 +116,12 @@ func NewE2EBareApp() *E2EApp {
 // SetWorkspace points the app at root and opens the vault's file tree.
 func (a *E2EApp) SetWorkspace(root string) { a.setWorkspace(root) }
 
+// HomeVisible reports whether the overview page is showing.
+func (a *E2EApp) HomeVisible() bool { return a.home.visible }
+
+// ActiveCollection reports the collection the overview shows.
+func (a *E2EApp) ActiveCollection() string { return string(a.library.activeCollection) }
+
 // DocumentPath is the path of the document the focused editor shows.
 func (a *E2EApp) DocumentPath() string { return a.documentPath() }
 
