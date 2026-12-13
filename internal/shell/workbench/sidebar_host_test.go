@@ -19,7 +19,7 @@ func TestSidebarRevealFollowsTheHostWithoutRebuildingTheView(t *testing.T) {
 	layout := NewLayout(LayoutPorts{
 		Sidebar: testSidebar(false, 264),
 		Frame:   func() Frame { return Frame{} },
-		RenderCanvas: func(ui.Rect, PageSurface) {
+		RenderCanvas: func(ui.Rect, MainSurface) {
 			ui.Box().Key("canvas-probe").Label("canvas-probe").Style(s.Width(s.Fill), s.Height(s.Fill))
 		},
 	})
@@ -80,7 +80,7 @@ func TestSidebarDividerIsOneTargetInEveryState(t *testing.T) {
 	layout := NewLayout(LayoutPorts{
 		Sidebar:      testSidebar(true, 248),
 		Frame:        func() Frame { return Frame{} },
-		RenderCanvas: func(ui.Rect, PageSurface) {},
+		RenderCanvas: func(ui.Rect, MainSurface) {},
 	})
 	tt := ui.NewTester(layout.Render, 1000, 700)
 	tt.Frame()

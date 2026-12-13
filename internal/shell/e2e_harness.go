@@ -135,9 +135,9 @@ func (a *E2EApp) SetWorkspace(root string) {
 // HomeVisible reports whether the overview page is showing.
 func (a *E2EApp) HomeVisible() bool { return a.home.visible }
 
-// PageKind reports the page branch the last frame drew.
-func (a *E2EApp) PageKind() string {
-	if a.panelState.drawnPage.Kind == shellui.PageHome {
+// Mode reports the page branch the last frame drew.
+func (a *E2EApp) Mode() string {
+	if a.panelState.drawn.Kind == shellui.Overview {
 		return "home"
 	}
 	return "editor"

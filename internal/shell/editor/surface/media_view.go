@@ -31,7 +31,7 @@ const contentAir float32 = 24
 // renderMedia draws the shared page frame with the picture in its content
 // slot. The metadata slot is the app's closure and is only claimed when the
 // app supplies one, so a page with no row reserves no row.
-func renderMedia(view MediaView, options PageOptions, callbacks MediaCallbacks) {
+func renderMedia(view MediaView, options Options, callbacks MediaCallbacks) {
 	if view.Path == "" {
 		return
 	}
@@ -65,9 +65,9 @@ func renderMediaPicture(view MediaView, callbacks MediaCallbacks) {
 	// rather than floating in the middle of the page: a document's content
 	// begins under its metadata line. Only the horizontal air is the page's;
 	// the vertical fit keeps one grid step at the bottom.
-	area := ui.Row().Key("image-document-canvas").Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0), style.Padding(0, theme.PageGutter), style.Justify(style.Center), style.Align(style.Start))
+	area := ui.Row().Key("image-document-canvas").Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0), style.Padding(0, theme.MainGutter), style.Justify(style.Center), style.Align(style.Start))
 	area.Children(func() {
-		column := ui.Row().Style(style.Grow(1), style.MaxWidth(theme.PageColumn), style.Height(style.Fill), style.MinHeight(0), style.Justify(style.Center), style.Align(style.Start))
+		column := ui.Row().Style(style.Grow(1), style.MaxWidth(theme.MainColumn), style.Height(style.Fill), style.MinHeight(0), style.Justify(style.Center), style.Align(style.Start))
 		vw, vh := column.Bounds().W, column.Bounds().H
 		column.Children(func() {
 			if view.Bitmap == nil {
@@ -87,7 +87,7 @@ func renderMediaPicture(view MediaView, callbacks MediaCallbacks) {
 				return
 			}
 			if vw <= 0 || vh <= 0 {
-				vw, vh = theme.PageColumn, 600
+				vw, vh = theme.MainColumn, 600
 			}
 			fit := mediaInitialScale(bw, bh, vw-2*contentAir, vh-contentAir)
 			ui.Image(view.Bitmap).Key("image-document-image").

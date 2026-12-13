@@ -996,6 +996,8 @@ App 知道 domain、document、settings、platform，但它不应该知道“tab
 | `PageLeading` | `ContentLeading` | 同时用于 page/tab，不只 page |
 | `StripLeading` | `TabStripLeading` | 明确对象 |
 
+**2026-12-14 落定**：上表早期的 `PageMode`/`PageDocument`/`PageOverview`/`PageSpec` 没有采用。实际落地的名字是 `workbench.Mode`（值 `Document`/`Overview`）、`workbench.MainSurface`（`Surface` 已被侧栏 surface 占用，不能复用）、`theme.MainColumn`/`theme.MainGutter`、`surface.Options`。
+
 ### 14.2 为什么 `TabStripDock` 比 `TabsInside` 好
 
 `TabsInside=false` 需要读者记住“false 是外面”，非常容易写反；实际已经出现过一次 `TabsOutside/TabsInside` 混淆。
@@ -1095,6 +1097,8 @@ type PageSpec struct {
 - 只有 workbench 决定 spec；
 - body 和 header 由 workbench 按 spec 注入。
 
+**2026-12-14 supersession**：类型名最终定为 `MainSurface`（同包已有侧栏的 `Surface`，直接叫 `Surface` 会冲突）；字段仍是 `Kind Mode` 和 `Flat bool`，`PageSpec`/`PageDress` 提案未采用。小写 helper 最终是 `mainSurface`/`topInset`/`drawn`/`override`。
+
 ### 15.4 Page 相关命名表
 
 | 现在 | 建议 | 理由 |
@@ -1116,6 +1120,8 @@ type PageSpec struct {
 | `imagepage.SurfaceOptions` | `noteeditor.PageOptions` + `MediaCallbacks` | 图片并入 note editor 页 surface：page chrome 选项与 note 共用，media 回调只留开 viewer/复制/加载完成 |
 
 **2026-12-13 supersession**：`imagepage` 一行已被取代——图片 body 并入 note editor 页 surface（`internal/shell/editor/surface` 的 media body：`media.go`/`media_view.go`），`internal/shell/features/imagepage` 删除；原则不变：image 仍是 `PageDocument` 的 body、header 属于 Page。三份预览面（image/table/mermaid）另合并为 `internal/shell/features/viewer`，`internal/ui/preview/viewer` 只留渲染契约（详见 reorg-plan 决策 25）。
+
+**2026-12-14 supersession**：上表 `PageKind`/`PageEditor`/`PageHome` 已落为 `Mode`/`Document`/`Overview`；`PageSurface` 落为 `MainSurface`（`PageSpec` 未采用，`Kind`/`Flat` 字段名不变）；`theme.PageColumn`/`theme.PageGutter` 落为 `MainColumn`/`MainGutter`；`noteeditor.PageOptions` 落为 `noteeditor.Options`。同一批里 `pageSurface`/`pageTopInset`/`drawnPage`/`pageOverride` 落为 `mainSurface`/`topInset`/`drawn`/`override`，`notePageFrame`/`recordNotePage`/`assertNotePageStill` 落为 `noteFrame`/`recordNote`/`assertNoteStill`。
 
 ### 15.5 Page 组件契约
 
@@ -1306,6 +1312,7 @@ mainarea.MainMetadata
 - 不引入 Page 隐喻；
 - 公开名不再保留任何 `Page*`：`MainFrame.MainTop`（`ContentTop` 不变）、`MainSlots` 的 `Header/Metadata/Body/Sheet`、`MetadataGap` 均不变；
 - **2026-12-14 supersession**：此前“包名 `pageshell`、类型 `PageFrame`/`PageSlots`/`RenderPage`/`PageMetadata`”的命名决定作废。包名与类型名一起改为 `Main*`，不保留别名、不再讨论第二个包名；§15.2 的表与本条是同一个决定。
+- **2026-12-14 identifier 收尾**：workbench 的公开名也不再带 Page：`workbench.Mode`（`Document`/`Overview`）、`workbench.MainSurface`、`theme.MainColumn`/`theme.MainGutter`、`noteeditor.Options`。
 
 ### 17.5 为什么不是 Buffer/Main/Canvas
 

@@ -69,9 +69,9 @@ func probeFrame(t *testing.T, w, h float32, home, inspector bool) frameProbe {
 	layout := NewLayout(LayoutPorts{
 		Sidebar: testSidebar(true, 248),
 		Frame: func() Frame {
-			page := PageSurface{}
+			page := MainSurface{}
 			if home {
-				page.Kind = PageHome
+				page.Kind = Overview
 			}
 			return Frame{
 				Page: page, TabsOutside: true,
@@ -94,7 +94,7 @@ func probeFrame(t *testing.T, w, h float32, home, inspector bool) frameProbe {
 				ui.Box().Label("frame-probe-pill").Style(s.Width(2), s.Height(36))
 			})
 		},
-		RenderCanvas: func(_ ui.Rect, _ PageSurface) {
+		RenderCanvas: func(_ ui.Rect, _ MainSurface) {
 			ui.Box().Label("frame-probe-canvas-top").Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(1), s.Height(1))
 			ui.Box().Label("frame-probe-canvas-right").Style(s.Position(s.Absolute), s.Right(0), s.Top(0), s.Width(1), s.Height(1))
 			ui.Box().Label("frame-probe-canvas-bottom").Style(s.Position(s.Absolute), s.Bottom(0), s.Left(0), s.Width(1), s.Height(1))

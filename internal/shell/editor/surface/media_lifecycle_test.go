@@ -47,7 +47,7 @@ func TestMediaContentOpensALocalImage(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	content, hasImage := NewMediaContent(path, nil, platform.NewLocalImageFiles(), PageOptions{}, MediaCallbacks{})
+	content, hasImage := NewMediaContent(path, nil, platform.NewLocalImageFiles(), Options{}, MediaCallbacks{})
 	if !hasImage || content.IsClosed() || !content.state.HasImage() {
 		t.Fatalf("hasImage=%v closed=%v image=%v", hasImage, content.IsClosed(), content.state.HasImage())
 	}
@@ -75,7 +75,7 @@ func TestMediaContentRelocateReopensThePicture(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	content, hasImage := NewMediaContent(first, nil, platform.NewLocalImageFiles(), PageOptions{}, MediaCallbacks{})
+	content, hasImage := NewMediaContent(first, nil, platform.NewLocalImageFiles(), Options{}, MediaCallbacks{})
 	if !hasImage {
 		t.Fatal("the first picture did not open")
 	}
@@ -108,7 +108,7 @@ func TestMediaContentKeepsAnUndecodableImageOpen(t *testing.T) {
 		t.Fatal(err)
 	}
 	loaded := make(chan struct{}, 1)
-	content, _ := NewMediaContent(path, nil, platform.NewLocalImageFiles(), PageOptions{}, MediaCallbacks{
+	content, _ := NewMediaContent(path, nil, platform.NewLocalImageFiles(), Options{}, MediaCallbacks{
 		OnImageLoad: func() {
 			select {
 			case loaded <- struct{}{}:
@@ -142,7 +142,7 @@ func TestMediaContentOpensAnImageAboveTheDocumentPixelLimit(t *testing.T) {
 	if err := os.WriteFile(path, greyPNG(t, 4200, 4000), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	content, hasImage := NewMediaContent(path, nil, platform.NewLocalImageFiles(), PageOptions{}, MediaCallbacks{})
+	content, hasImage := NewMediaContent(path, nil, platform.NewLocalImageFiles(), Options{}, MediaCallbacks{})
 	if !hasImage {
 		t.Fatal("the 16.8 MP image did not open")
 	}
@@ -154,7 +154,7 @@ func TestMediaContentOpensAnImageAboveTheDocumentPixelLimit(t *testing.T) {
 	if bmp == nil {
 		t.Fatal("16.8 MP image decoded to no bitmap")
 	}
-	limit := images.DisplayWidthBucket(imagebitmap.TargetWidth(theme.PageColumn))
+	limit := images.DisplayWidthBucket(imagebitmap.TargetWidth(theme.MainColumn))
 	if w, _ := ui.ImageSize(bmp); w <= 0 || int(w) > limit {
 		t.Fatalf("decoded width = %.0f, want at most the page column's %d device pixels", w, limit)
 	}
@@ -169,7 +169,7 @@ func TestMediaContentReportsATooLargeImage(t *testing.T) {
 		t.Fatal(err)
 	}
 	loaded := make(chan struct{}, 1)
-	content, _ := NewMediaContent(path, nil, platform.NewLocalImageFiles(), PageOptions{}, MediaCallbacks{
+	content, _ := NewMediaContent(path, nil, platform.NewLocalImageFiles(), Options{}, MediaCallbacks{
 		OnImageLoad: func() {
 			select {
 			case loaded <- struct{}{}:
@@ -201,7 +201,7 @@ func TestTheLoadCallbackLeavesLoading(t *testing.T) {
 		t.Fatal(err)
 	}
 	loaded := make(chan struct{}, 1)
-	content, hasImage := NewMediaContent(path, nil, platform.NewLocalImageFiles(), PageOptions{}, MediaCallbacks{
+	content, hasImage := NewMediaContent(path, nil, platform.NewLocalImageFiles(), Options{}, MediaCallbacks{
 		OnImageLoad: func() {
 			select {
 			case loaded <- struct{}{}:
@@ -264,7 +264,7 @@ func TestMediaPagePaintsTheDecodeStates(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			rendered := MediaView{Path: tc.view.Path, Bitmap: tc.view.Bitmap, Loading: tc.view.Loading, TooLarge: tc.view.TooLarge}
 			tester := ui.NewTester(func() {
-				ui.Dynamic(func() { renderMedia(rendered, PageOptions{}, MediaCallbacks{}) })
+				ui.Dynamic(func() { renderMedia(rendered, Options{}, MediaCallbacks{}) })
 			}, 1000, 700)
 			tester.Frame()
 			tester.Frame()

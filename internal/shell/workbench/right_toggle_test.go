@@ -177,7 +177,7 @@ func TestTitleBandToggleReservesTheStripTrailingEdge(t *testing.T) {
 					ui.Box().Label("tabs-content-right").Style(s.Position(s.Absolute), s.Right(0), s.Top(0), s.Width(1), s.Height(1))
 				})
 			},
-			RenderCanvas:  func(ui.Rect, PageSurface) {},
+			RenderCanvas:  func(ui.Rect, MainSurface) {},
 			InspectorOpen: func() bool { return false },
 		})
 		tester := ui.NewTester(l.Render, width, 700)
@@ -218,7 +218,7 @@ func TestInspectorSheetTravelsAndCarriesTheReserve(t *testing.T) {
 		Sidebar:       testSidebar(true, 248),
 		Frame:         func() Frame { return rightToggleFrame(InspectorToggleTitleBand) },
 		InspectorOpen: func() bool { return open },
-		RenderCanvas:  func(ui.Rect, PageSurface) {},
+		RenderCanvas:  func(ui.Rect, MainSurface) {},
 		RenderTabs: func() {
 			ui.Box().Style(s.Width(s.Fill), s.Height(1)).Children(func() {
 				ui.Box().Label("tabs-content-right").Style(s.Position(s.Absolute), s.Right(0), s.Top(0), s.Width(1), s.Height(1))
@@ -307,7 +307,7 @@ func TestTheSheetStartsOnTheBandFloor(t *testing.T) {
 		Sidebar:       testSidebar(true, 248),
 		Frame:         func() Frame { return frame },
 		InspectorOpen: func() bool { return open },
-		RenderCanvas:  func(ui.Rect, PageSurface) {},
+		RenderCanvas:  func(ui.Rect, MainSurface) {},
 		RenderTabs: func() {
 			ui.Box().Style(s.Width(s.Fill), s.Height(1)).Children(func() {
 				ui.Box().Label("tabs-content-right").Style(s.Position(s.Absolute), s.Right(0), s.Top(0), s.Width(1), s.Height(1))
@@ -365,10 +365,10 @@ func TestTheSheetIsDrawnInEveryCanvasStyle(t *testing.T) {
 			layout := NewLayout(LayoutPorts{
 				Sidebar: testSidebar(true, 248),
 				Frame: func() Frame {
-					return Frame{TabsOutside: tc.outside, Page: PageSurface{Flat: tc.flat}}
+					return Frame{TabsOutside: tc.outside, Page: MainSurface{Flat: tc.flat}}
 				},
 				InspectorOpen: func() bool { return open },
-				RenderCanvas:  func(ui.Rect, PageSurface) {},
+				RenderCanvas:  func(ui.Rect, MainSurface) {},
 				RenderInspector: func() {
 					ui.Box().Label("inspector-card").Style(s.Width(340), s.Height(s.Fill))
 				},

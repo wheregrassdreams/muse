@@ -30,7 +30,7 @@ func newChromeBandProbe(t *testing.T, width float32, tabsOutside bool) chromeBan
 		Sidebar: testSidebar(true, 248),
 		Frame: func() Frame {
 			return Frame{
-				Page:                     PageSurface{Kind: PageEditor},
+				Page:                     MainSurface{Kind: Document},
 				TabsOutside:              tabsOutside,
 				Surface:                  SurfaceFiles,
 				PanelToggleLabel:         "sidebar",
@@ -47,7 +47,7 @@ func newChromeBandProbe(t *testing.T, width float32, tabsOutside bool) chromeBan
 			// marker measures exactly the rect the host handed the strip.
 			ui.Box().Key("strip-marker").Label("strip-marker").Style(s.Width(1), s.Height(1))
 		},
-		RenderCanvas: func(ui.Rect, PageSurface) {},
+		RenderCanvas: func(ui.Rect, MainSurface) {},
 	})
 	tester := ui.NewTester(host.Render, width, 700)
 	tester.SetTitleBar(ui.TitleBar{Left: 66})

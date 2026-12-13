@@ -10,12 +10,12 @@ import (
 	"github.com/wheregrassdreams/tarn/markdown/images"
 )
 
-// PageOptions is the page chrome a document body is mounted in. The note
+// Options is the page chrome a document body is mounted in. The note
 // editor and the media body read the same values, so a picture sits on the
 // page a note sits on: the same top inset, the same metadata row on the same
 // column. The app supplies them, which keeps this package independent of the
 // properties feature that draws the row.
-type PageOptions struct {
+type Options struct {
 	// TopInset is where the page's first line starts under the chrome.
 	TopInset func() float32
 	// HeaderHeight is the band an in-flow header spends.
@@ -66,7 +66,7 @@ func (s *MediaState) Open(path string, cache images.CacheStore, files images.Loc
 	if s == nil || path == "" {
 		return
 	}
-	width := imagebitmap.TargetWidth(theme.PageColumn)
+	width := imagebitmap.TargetWidth(theme.MainColumn)
 	asset := markdownui.LoadImageAssetForDisplay(path, "", width, files, cache, nil, onLoad)
 	*s = MediaState{path: path, asset: asset, open: true}
 }
@@ -113,7 +113,7 @@ func (s MediaState) View() MediaView {
 // scroll, no dirty state and no save; the picture is read-only.
 type MediaContent struct {
 	state     MediaState
-	options   PageOptions
+	options   Options
 	callbacks MediaCallbacks
 	controls  hosting.Controls
 	closed    bool
@@ -128,7 +128,7 @@ func NewMediaContent(
 	path string,
 	cache images.CacheStore,
 	files images.LocalFiles,
-	options PageOptions,
+	options Options,
 	callbacks MediaCallbacks,
 ) (*MediaContent, bool) {
 	content := &MediaContent{options: options, callbacks: callbacks, cache: cache, files: files}

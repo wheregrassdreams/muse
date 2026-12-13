@@ -79,7 +79,7 @@ func newInspectorMotionBench(t *testing.T, open *bool, width, height int, tabsOu
 			}
 		},
 		InspectorOpen: func() bool { return *b.open },
-		RenderCanvas: func(_ ui.Rect, _ PageSurface) {
+		RenderCanvas: func(_ ui.Rect, _ MainSurface) {
 			// The editor card's own trailing edge, as the canvas sees it.
 			ui.Box().Label("bench-canvas-edge").Style(s.Position(s.Absolute), s.Right(0), s.Top(0), s.Width(1), s.Height(1))
 		},

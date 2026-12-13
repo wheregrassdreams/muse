@@ -27,7 +27,7 @@ type Composition struct {
 	Surfaces           map[Surface]SurfaceRenderer
 	RenderTabs         func()
 	DrawEditorJoin     func(ui.Element, float32, s.Color, float32)
-	RenderCanvas       func(ui.Rect, PageSurface)
+	RenderCanvas       func(ui.Rect, MainSurface)
 	RenderEditorHeader func()
 	RenderInspector    func()
 	InspectorOpen      func() bool

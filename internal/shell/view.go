@@ -58,7 +58,7 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 		// The canvas is laid out against the content pane the shell hands it,
 		// never against the window: a zero or stale pane would otherwise let
 		// feature content size itself to the whole window.
-		RenderCanvas: func(pane ui.Rect, page shellui.PageSurface) {
+		RenderCanvas: func(pane ui.Rect, page shellui.MainSurface) {
 			if session == nil {
 				a.panelState.paneRect = pane
 			}
@@ -164,11 +164,11 @@ func (r chromeReader[T]) Peek() T { return r.Get() }
 // the same expression workbenchFrame uses, so the band's TabsInside and the
 // canvas's TabsOutside cannot disagree.
 func (a *App) chromeTabsOutside(session *windowSession) bool {
-	page := a.pageSurface(session)
-	if a.pageOverride != nil {
-		page.Kind = *a.pageOverride
+	page := a.mainSurface(session)
+	if a.override != nil {
+		page.Kind = *a.override
 	}
-	return page.Kind == shellui.PageEditor || !a.panelState.tabsInside
+	return page.Kind == shellui.Document || !a.panelState.tabsInside
 }
 
 // sidebarHostConfig is the window's opening sidebar state: the persisted
@@ -348,17 +348,17 @@ func (a *App) renderWindow(session *windowSession) {
 	// zlayers ladder; its own children are ordered by that ladder.
 	zlayers.Begin()
 	defer zlayers.End()
-	renderWorkbench := func(kind shellui.PageKind) {
-		a.pageOverride = &kind
+	renderWorkbench := func(kind shellui.Mode) {
+		a.override = &kind
 		a.workbenchFor(session).Render()
-		a.pageOverride = nil
+		a.override = nil
 	}
 	if a.editorVisible == nil {
-		renderWorkbench(a.pageSurface(session).Kind)
+		renderWorkbench(a.mainSurface(session).Kind)
 	} else {
 		ui.Show(a.editorVisible,
-			func() { renderWorkbench(shellui.PageEditor) },
-			func() { renderWorkbench(shellui.PageHome) })
+			func() { renderWorkbench(shellui.Document) },
+			func() { renderWorkbench(shellui.Overview) })
 	}
 	// A history restore waits for the target's pane to be laid out; the frame
 	// that did that is the one that can place the caret and scroll. While no
@@ -494,9 +494,9 @@ func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 	if a == nil {
 		return shellui.Frame{}
 	}
-	page := a.pageSurface(session)
-	if a.pageOverride != nil {
-		page.Kind = *a.pageOverride
+	page := a.mainSurface(session)
+	if a.override != nil {
+		page.Kind = *a.override
 	}
 	mode, accent := uint8(0), "red"
 	windowBlur, windowOpacity := false, float32(0.7)
@@ -514,7 +514,7 @@ func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 		// overview is the only cardless kind, and it still draws the strip on
 		// the editor's line because the flat dressing travels with it.
 		Page:        page,
-		TabsOutside: page.Kind == shellui.PageEditor || !a.panelState.tabsInside,
+		TabsOutside: page.Kind == shellui.Document || !a.panelState.tabsInside,
 		Surface:     a.shellSurface(),
 		Window:      a.windowOf(session), HideMouseCursor: a.cursor.hidden,
 		CursorUntil:      a.cursor.until,

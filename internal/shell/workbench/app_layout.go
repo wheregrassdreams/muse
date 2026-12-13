@@ -105,33 +105,33 @@ const (
 	SurfaceAgent
 )
 
-// PageKind is what the page area is this frame: an editor's page or the
+// Mode is what the page area is this frame: an editor's page or the
 // collection overview. It is decided once, by the application, from the same
 // state that decides the content, and handed to the shell; the shell only
 // dresses it. There is deliberately no second predicate for the chrome to
 // drift away from: the shell reads Page for the layout, and passes that same
 // value to the canvas renderer, which switches on it instead of re-reading
 // home.visible, root or the image document.
-type PageKind uint8
+type Mode uint8
 
 const (
-	// PageEditor is a page of content a reader can type in or look at: a note,
+	// Document is a page of content a reader can type in or look at: a note,
 	// the untitled blank note a window opens on when no vault exists, and an
 	// image tab. The editor always owns paper; Flat chooses whether that paper
 	// is the floating card or the flat sheet.
-	PageEditor PageKind = iota
-	// PageHome is the collection overview drawn on the window material. It is
+	Document Mode = iota
+	// Overview is the collection overview drawn on the window material. It is
 	// the only cardless kind, and it is chosen only when the overview is the
 	// content: a vault is open, no image document is showing, and the window is
 	// on home.
-	PageHome
+	Overview
 )
 
-// PageSurface is the whole page decision for one frame: its kind, and whether
+// MainSurface is the whole page decision for one frame: its kind, and whether
 // the flat style dresses it. One value is built by the application and read by
 // both the chrome and the content, so they cannot disagree.
-type PageSurface struct {
-	Kind PageKind
+type MainSurface struct {
+	Kind Mode
 	// Flat is a dressing, not a second kind: the page is still an editor's page
 	// (or the overview) and keeps its content; only the paper becomes the
 	// full-bleed flat sheet instead of the floating card.
@@ -139,9 +139,9 @@ type PageSurface struct {
 }
 
 type Frame struct {
-	// Page is the one value the chrome and the content share. See PageSurface:
+	// Page is the one value the chrome and the content share. See MainSurface:
 	// the shell must not derive a canvas kind of its own.
-	Page PageSurface
+	Page MainSurface
 	// TabsOutside draws the tab strip as separate chrome above the editor
 	// instead of keeping it on the editor surface/card.
 	TabsOutside      bool
@@ -214,7 +214,7 @@ type LayoutPorts struct {
 	RenderPanel        func(Surface)
 	RenderTabs         func()
 	DrawEditorJoin     func(ui.Element, float32, style.Color, float32)
-	RenderCanvas       func(ui.Rect, PageSurface)
+	RenderCanvas       func(ui.Rect, MainSurface)
 	RenderEditorHeader func()
 	RenderInspector    func()
 	// InspectorOpen reports whether the optional right-hand pane is showing.
@@ -569,7 +569,7 @@ func (l *Layout) contentPane(frame Frame, out layout.Output) ui.Rect {
 		}
 	}
 	canvas := l.canvas
-	if frame.Page.Kind == PageHome {
+	if frame.Page.Kind == Overview {
 		canvas = l.homeCanvas
 	}
 	var pane ui.Rect
@@ -728,7 +728,7 @@ func (l *Layout) renderCanvas(frame Frame, panelWidth float32, pane ui.Rect, she
 		sheetWidth: sheetWidth, sheetSpan: sheetSpan,
 	}
 	switch {
-	case frame.Page.Kind == PageHome:
+	case frame.Page.Kind == Overview:
 		l.renderHomeCanvas(scaffold)
 	case frame.Page.Flat:
 		l.renderFlatCanvas(scaffold)

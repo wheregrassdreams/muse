@@ -93,7 +93,7 @@ type App struct {
 	sidebarRev    *ui.Signal[uint64]
 	workspaceRev  *ui.Signal[uint64]
 	editorVisible *ui.Signal[bool]
-	pageOverride  *shellui.PageKind
+	override      *shellui.Mode
 	// strips are the tab bars of the live windows: one retained strip per
 	// window context, with its own scroll, hover, press and drag.
 	strips     map[*ui.Context]*stripEntry
@@ -868,7 +868,7 @@ func (a *App) editorOptions() editorui.Options {
 // from the document that happened to be focused.
 func (a *App) editorOptionsFor(path, source string) editorui.Options {
 	options := editorui.Options{
-		MaxWidth: appearance.PageColumn, PadX: appearance.PageGutter,
+		MaxWidth: appearance.MainColumn, PadX: appearance.MainGutter,
 		PageRadius:              appearance.ConcentricRadius(appearance.CardRadius, appearance.CardBorderWidth),
 		PreserveTypedLineBreaks: true,
 		Placeholder:             i18n.DocumentStartWriting(),
@@ -1477,7 +1477,7 @@ func (a *App) configureEditorTopInset() {
 	if commands == nil || commands.PresentationCommands() == nil || c == nil {
 		return
 	}
-	inset := a.pageTopInset()
+	inset := a.topInset()
 	settings := commands.PresentationCommands().Settings()
 	if settings.TopInset == inset {
 		return
@@ -1486,12 +1486,12 @@ func (a *App) configureEditorTopInset() {
 	commands.PresentationCommands().Configure(settings)
 }
 
-// pageTopInset is where a page's first line starts under the chrome: the
+// topInset is where a page's first line starts under the chrome: the
 // header band, or a taller native title bar, one grid step trimmed so the
 // first line can sit a step under a header that floats over a transparent bar.
 // The note editor and the image page both read it here, so their first lines
 // stand on one line.
-func (a *App) pageTopInset() float32 {
+func (a *App) topInset() float32 {
 	c := ui.Current()
 	inset := float32(editorHeaderH)
 	if c != nil {

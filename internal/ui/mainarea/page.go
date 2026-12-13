@@ -21,7 +21,7 @@ const MetadataGap float32 = 12
 type MainFrame struct {
 	// TopInset is where the page's first line starts under the chrome: the
 	// document header's band, or a taller native title bar, one grid step
-	// trimmed. Both pages read it from App.pageTopInset.
+	// trimmed. Both pages read it from App.topInset.
 	TopInset float32
 	// HeaderHeight is the band an in-flow header spends. A floating header
 	// spends nothing here because it paints over the page.
@@ -120,10 +120,10 @@ func RenderMain(frame MainFrame, slots MainSlots) {
 // before the row commits.
 func MainMetadata(column, gutter float32, mount func(ui.Element)) ui.Element {
 	if column <= 0 {
-		column = appearance.PageColumn
+		column = appearance.MainColumn
 	}
 	if gutter <= 0 {
-		gutter = appearance.PageGutter
+		gutter = appearance.MainGutter
 	}
 	row := ui.Row().Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(0, gutter), s.Justify(s.Center), s.Align(s.Center))
 	row.Children(func() {

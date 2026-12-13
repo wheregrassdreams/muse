@@ -1455,7 +1455,7 @@ func TestHistoryReturnsToAnImageTab(t *testing.T) {
 //	                                     147-172 DIP)
 //	link image hover           280 DIP  (app.go linkPreviewPorts)
 //	tab hover preview          285 DIP  (tabPreviewCardWidth)
-//	editor page                696 DIP  (theme.PageColumn)
+//	editor page                696 DIP  (theme.MainColumn)
 //	image document             696 DIP  (the page tier, noteeditor.MediaState.Open)
 //	preview overlay            1432 DIP (window less preview.FitScale's 80)
 //
@@ -1494,8 +1494,8 @@ func TestTheSamePictureConvergesOnTheLadder(t *testing.T) {
 		{name: "home card", dip: cardContent},
 		{name: "link image hover", dip: 280},
 		{name: "tab hover preview", dip: tabPreviewCardWidth(windowDIP)},
-		{name: "editor page", dip: theme.PageColumn},
-		{name: "image document", dip: theme.PageColumn, beforeDIP: theme.PageColumn - 2*24},
+		{name: "editor page", dip: theme.MainColumn},
+		{name: "image document", dip: theme.MainColumn, beforeDIP: theme.MainColumn - 2*24},
 		{name: "preview overlay", dip: windowDIP - 80},
 	}
 
@@ -1543,8 +1543,8 @@ func TestTheSamePictureConvergesOnTheLadder(t *testing.T) {
 	// The pairs that used to differ now share one loader cache entry, keyed by
 	// the bucket: opening the same picture in the editor and its image
 	// document, or hovering it in the tree and in a link, is one decode.
-	pageKey := images.AssetKey{Kind: images.AssetFile, Value: "/vault/photo.jpg", Width: imagebitmap.TargetWidth(theme.PageColumn)}
-	documentKey := images.AssetKey{Kind: images.AssetFile, Value: "/vault/photo.jpg", Width: imagebitmap.TargetWidth(theme.PageColumn)}
+	pageKey := images.AssetKey{Kind: images.AssetFile, Value: "/vault/photo.jpg", Width: imagebitmap.TargetWidth(theme.MainColumn)}
+	documentKey := images.AssetKey{Kind: images.AssetFile, Value: "/vault/photo.jpg", Width: imagebitmap.TargetWidth(theme.MainColumn)}
 	if pageKey != documentKey {
 		t.Fatalf("page key %+v and document key %+v are separate entries", pageKey, documentKey)
 	}

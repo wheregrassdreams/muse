@@ -1157,7 +1157,7 @@ func TestNoVaultEditorIsACard(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			a := pageSurfaceState(t, "no-vault")
-			if got := a.pageSurface(nil); got.Kind != shellui.PageEditor {
+			if got := a.mainSurface(nil); got.Kind != shellui.Document {
 				t.Fatalf("no vault page = %+v, want an editor page", got)
 			}
 			_, img := pageSurfaceRender(t, a, dark)
@@ -1176,7 +1176,7 @@ func TestOverviewCanvasStaysCardless(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			a := pageSurfaceState(t, "vault-collection")
-			if got := a.pageSurface(nil); got.Kind != shellui.PageHome {
+			if got := a.mainSurface(nil); got.Kind != shellui.Overview {
 				t.Fatalf("overview page = %+v, want the home canvas", got)
 			}
 			tt, img := pageSurfaceRender(t, a, dark)
@@ -1199,7 +1199,7 @@ func TestImageOnACollectionKeepsItsCard(t *testing.T) {
 	if !a.imageDocumentOpen() {
 		t.Fatal("the image document closed when the collection was selected")
 	}
-	if got := a.pageSurface(nil); got.Kind != shellui.PageEditor {
+	if got := a.mainSurface(nil); got.Kind != shellui.Document {
 		t.Fatalf("image + collection page = %+v, want an editor page", got)
 	}
 	_, img := pageSurfaceRender(t, a, true)
@@ -1214,17 +1214,17 @@ func TestImageOnACollectionKeepsItsCard(t *testing.T) {
 func TestChromeAndContentAgreeOnEveryPageSurface(t *testing.T) {
 	for _, tc := range []struct {
 		state string
-		kind  shellui.PageKind
+		kind  shellui.Mode
 	}{
-		{"no-vault", shellui.PageEditor},
-		{"vault-no-collection", shellui.PageHome},
-		{"vault-empty-collection", shellui.PageHome},
-		{"vault-collection", shellui.PageHome},
-		{"note-open", shellui.PageEditor},
-		{"image-open", shellui.PageEditor},
-		{"last-tab-closed", shellui.PageHome},
-		{"last-tab-closed-no-vault", shellui.PageEditor},
-		{"image-open-collection", shellui.PageEditor},
+		{"no-vault", shellui.Document},
+		{"vault-no-collection", shellui.Overview},
+		{"vault-empty-collection", shellui.Overview},
+		{"vault-collection", shellui.Overview},
+		{"note-open", shellui.Document},
+		{"image-open", shellui.Document},
+		{"last-tab-closed", shellui.Overview},
+		{"last-tab-closed-no-vault", shellui.Document},
+		{"image-open-collection", shellui.Document},
 	} {
 		tc := tc
 		t.Run(tc.state, func(t *testing.T) {
@@ -1237,10 +1237,10 @@ func TestChromeAndContentAgreeOnEveryPageSurface(t *testing.T) {
 			if frame.Page.Flat {
 				t.Fatalf("chrome page = %+v, want the card style (the fixture is not flat)", frame.Page)
 			}
-			if a.panelState.drawnPage != frame.Page {
-				t.Fatalf("chrome page = %+v, content page = %+v", frame.Page, a.panelState.drawnPage)
+			if a.panelState.drawn != frame.Page {
+				t.Fatalf("chrome page = %+v, content page = %+v", frame.Page, a.panelState.drawn)
 			}
-			if tc.kind == shellui.PageEditor {
+			if tc.kind == shellui.Document {
 				assertPageIsACard(t, a, img)
 			} else {
 				assertPageIsCanvas(t, a, img)
@@ -1319,12 +1319,12 @@ func TestThePageColumnKeepsTheChromeOnOneLine(t *testing.T) {
 func TestFlatIsADressingNotAKind(t *testing.T) {
 	noVault := pageSurfaceState(t, "no-vault")
 	noVault.panelState.flat = true
-	if got := noVault.pageSurface(nil); got.Kind != shellui.PageEditor || !got.Flat {
+	if got := noVault.mainSurface(nil); got.Kind != shellui.Document || !got.Flat {
 		t.Fatalf("flat no-vault page = %+v, want editor + flat", got)
 	}
 	overview := pageSurfaceState(t, "vault-collection")
 	overview.panelState.flat = true
-	if got := overview.pageSurface(nil); got.Kind != shellui.PageHome || !got.Flat {
+	if got := overview.mainSurface(nil); got.Kind != shellui.Overview || !got.Flat {
 		t.Fatalf("flat overview page = %+v, want home + flat", got)
 	}
 }
@@ -1350,19 +1350,19 @@ func notePageBlocks(source string) [][2]any {
 	}
 }
 
-// notePageFrame is what one frame showed: where each block's first line sits
+// noteFrame is what one frame showed: where each block's first line sits
 // in the window and the metadata row's rect, or the zero rect when its probe
 // was absent. Both axes are kept: the page's column is measured late the same
 // way its top is, so a frame can move a block sideways as well as up.
-type notePageFrame struct {
+type noteFrame struct {
 	blocks map[string]ui.Rect
 	row    ui.Rect
 	hasRow bool
 }
 
-func recordNotePage(t *testing.T, a *App, tt *ui.Tester, source, probe string) notePageFrame {
+func recordNote(t *testing.T, a *App, tt *ui.Tester, source, probe string) noteFrame {
 	t.Helper()
-	frame := notePageFrame{blocks: map[string]ui.Rect{}}
+	frame := noteFrame{blocks: map[string]ui.Rect{}}
 	for _, block := range notePageBlocks(source) {
 		name, offset := block[0].(string), block[1].(int)
 		if offset < 0 {
@@ -1378,10 +1378,10 @@ func recordNotePage(t *testing.T, a *App, tt *ui.Tester, source, probe string) n
 	return frame
 }
 
-// assertNotePageStill requires the row's rect and every block's window place
+// assertNoteStill requires the row's rect and every block's window place
 // to be the same in every frame: once a note page has drawn, neither its
 // top nor its column may move.
-func assertNotePageStill(t *testing.T, source string, frames []notePageFrame) {
+func assertNoteStill(t *testing.T, source string, frames []noteFrame) {
 	t.Helper()
 	first := frames[0]
 	for i, later := range frames[1:] {
@@ -1416,10 +1416,10 @@ func TestNotePageFirstFrameShowsItsPropertiesRow(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			a, tt := openFirstFrameNote(t, firstFramePage, flat, true)
-			frames := make([]notePageFrame, 0, 3)
+			frames := make([]noteFrame, 0, 3)
 			for i := 0; i < 3; i++ {
 				tt.Frame()
-				frames = append(frames, recordNotePage(t, a, tt, firstFramePage, summaryProbe))
+				frames = append(frames, recordNote(t, a, tt, firstFramePage, summaryProbe))
 			}
 			if !frames[0].hasRow {
 				t.Fatalf("frame 1 has no properties row; the frame shows %q", tt.Texts())
@@ -1428,7 +1428,7 @@ func TestNotePageFirstFrameShowsItsPropertiesRow(t *testing.T) {
 				t.Logf("frame %d: row=(%v,%v %vx%v) blocks=%v",
 					i+1, frame.row.X, frame.row.Y, frame.row.W, frame.row.H, frame.blocks)
 			}
-			assertNotePageStill(t, firstFramePage, frames)
+			assertNoteStill(t, firstFramePage, frames)
 		})
 	}
 }
@@ -1439,10 +1439,10 @@ func TestNotePageFirstFrameShowsItsPropertiesRow(t *testing.T) {
 func TestNotePageFirstFrameKeepsTheDefaultTypeRow(t *testing.T) {
 	const source = "# Heading One\n\nParagraph one.\n\n## Heading Two\n\nParagraph two.\n"
 	a, tt := openFirstFrameNote(t, source, true, true)
-	frames := make([]notePageFrame, 0, 3)
+	frames := make([]noteFrame, 0, 3)
 	for i := 0; i < 3; i++ {
 		tt.Frame()
-		frames = append(frames, recordNotePage(t, a, tt, source, i18n.PropertyBacklinkCount(1)))
+		frames = append(frames, recordNote(t, a, tt, source, i18n.PropertyBacklinkCount(1)))
 	}
 	if !frames[0].hasRow {
 		t.Fatalf("frame 1 has no properties row; the frame shows %q", tt.Texts())
@@ -1451,7 +1451,7 @@ func TestNotePageFirstFrameKeepsTheDefaultTypeRow(t *testing.T) {
 		t.Logf("frame %d: row=(%v,%v %vx%v) blocks=%v",
 			i+1, frame.row.X, frame.row.Y, frame.row.W, frame.row.H, frame.blocks)
 	}
-	assertNotePageStill(t, source, frames)
+	assertNoteStill(t, source, frames)
 }
 
 // TestNotePageWithBrokenFrontmatterClaimsNoRow: a document whose frontmatter
@@ -1463,10 +1463,10 @@ func TestNotePageWithBrokenFrontmatterClaimsNoRow(t *testing.T) {
 	if facts := a.features.properties.PageFacts(); facts.SummaryRow {
 		t.Fatal("a document with broken frontmatter reports a metadata row")
 	}
-	frames := make([]notePageFrame, 0, 3)
+	frames := make([]noteFrame, 0, 3)
 	for i := 0; i < 3; i++ {
 		tt.Frame()
-		frames = append(frames, recordNotePage(t, a, tt, source, summaryProbe))
+		frames = append(frames, recordNote(t, a, tt, source, summaryProbe))
 	}
 	if frames[0].hasRow {
 		t.Fatalf("frame 1 drew a properties row at %v", frames[0].row)
@@ -1474,7 +1474,7 @@ func TestNotePageWithBrokenFrontmatterClaimsNoRow(t *testing.T) {
 	for i, frame := range frames {
 		t.Logf("frame %d: blocks=%v", i+1, frame.blocks)
 	}
-	assertNotePageStill(t, source, frames)
+	assertNoteStill(t, source, frames)
 }
 
 // openFirstFrameNote settles the window on a vault, then opens one note so the

@@ -12,7 +12,7 @@ import (
 	"runtime"
 )
 
-// pageSurface decides the page area once per frame. The shell reads it to
+// mainSurface decides the page area once per frame. The shell reads it to
 // dress the page and hands the same value to the canvas, which switches on it;
 // no other code may choose a card from home.visible, root or the image
 // document. The overview is the only cardless kind, and it needs a vault to
@@ -20,13 +20,13 @@ import (
 // the page stays an editor page even when a collection click has just set
 // home.visible, which is the state that used to leave the viewer full-bleed on
 // the home canvas.
-func (a *App) pageSurface(session *windowSession) shellui.PageSurface {
+func (a *App) mainSurface(session *windowSession) shellui.MainSurface {
 	if a == nil {
-		return shellui.PageSurface{}
+		return shellui.MainSurface{}
 	}
-	page := shellui.PageSurface{Flat: a.panelState.flat}
+	page := shellui.MainSurface{Flat: a.panelState.flat}
 	if session == nil && a.root != "" && a.home.visible && !a.imageDocumentOpen() {
-		page.Kind = shellui.PageHome
+		page.Kind = shellui.Overview
 	}
 	return page
 }
@@ -86,13 +86,13 @@ func (a *App) renderWorkspaceNow(session *windowSession) {
 // renderEditorCanvas draws the canvas content of the window being drawn. pane is
 // the content pane the shell laid the canvas out in; the home grid takes its
 // width from it so it never has to guess a width of its own.
-func (a *App) renderEditorCanvas(pane ui.Rect, page shellui.PageSurface, session *windowSession) {
-	a.panelState.drawnPage = page
+func (a *App) renderEditorCanvas(pane ui.Rect, page shellui.MainSurface, session *windowSession) {
+	a.panelState.drawn = page
 	// The page value is the only answer to "overview or editor?" on this
 	// frame. The overview is drawn when that value says home; it is not
 	// re-decided here from home.visible and root, which is how the chrome and
 	// the content drifted apart before.
-	if page.Kind == shellui.PageHome {
+	if page.Kind == shellui.Overview {
 		a.renderCollectionHome(pane)
 		return
 	}

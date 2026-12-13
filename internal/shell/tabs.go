@@ -863,9 +863,9 @@ func (a *App) selectImageDocument(path string) {
 // top inset and the note's metadata component on the note's row. The app owns
 // the row's projection, so the editor surface never imports the properties
 // feature.
-func (a *App) imagePageOptions(path func() string) noteeditor.PageOptions {
-	return noteeditor.PageOptions{
-		TopInset:       func() float32 { return a.pageTopInset() },
+func (a *App) imagePageOptions(path func() string) noteeditor.Options {
+	return noteeditor.Options{
+		TopInset:       func() float32 { return a.topInset() },
 		MetadataHeight: func() float32 { return propertypanel.MetadataRowHeight },
 		Metadata: func() {
 			propertypanel.RenderMetadataLine(propertypanel.ViewModel{

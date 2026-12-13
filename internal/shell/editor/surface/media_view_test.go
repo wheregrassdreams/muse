@@ -30,7 +30,7 @@ func TestMediaContentCloseIsIdempotent(t *testing.T) {
 }
 
 func TestMediaContentIgnoresAnEmptyPath(t *testing.T) {
-	content, hasImage := NewMediaContent("", nil, nil, PageOptions{}, MediaCallbacks{})
+	content, hasImage := NewMediaContent("", nil, nil, Options{}, MediaCallbacks{})
 	if hasImage || content.HasImage() || content.Path() != "" {
 		t.Fatalf("an empty path opened a picture: hasImage=%v path=%q", hasImage, content.Path())
 	}

@@ -75,7 +75,7 @@ const ChromeBand float32 = 44
 // read it, and the tab strip keeps the same value as its barPadding, so their
 // first and last controls stand on one vertical line. A page's own chrome (the
 // image page's zoom row) reads it for the controls it puts on that grid; the
-// metadata line it shares with a note reads PageGutter instead.
+// metadata line it shares with a note reads MainGutter instead.
 const ChromeInset float32 = 12
 
 // Chrome controls come in two ranks. The small control is the chrome's icon
@@ -148,15 +148,15 @@ func StripTrailingInset(titleBarRight float32) float32 {
 	return 8
 }
 
-// PageColumn is the widest a page's text column grows, and PageGutter is the
+// MainColumn is the widest a page's text column grows, and MainGutter is the
 // least room the page keeps beside it. A note's metadata line, its title and
 // its body share the column; any other page drawn in the same pane (the image
 // document) centres its metadata line on the same column, so the two pages
 // keep one left edge under the chrome. The editor takes both from here rather
 // than repeating them in its options.
 const (
-	PageColumn float32 = 696
-	PageGutter float32 = 40
+	MainColumn float32 = 696
+	MainGutter float32 = 40
 )
 
 // Chrome surfaces for the redesigned shell. Feature packages use these

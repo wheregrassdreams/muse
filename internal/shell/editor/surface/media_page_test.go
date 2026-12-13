@@ -24,7 +24,7 @@ import (
 )
 
 // testMetadataRowHeight is the properties feature's 24 DIP row. The app hands
-// the value in through PageOptions; this package does not import the feature.
+// the value in through Options; this package does not import the feature.
 const testMetadataRowHeight float32 = 24
 
 // testBitmap is a picture a page can lay out: any opaque bitmap has a size,
@@ -60,7 +60,7 @@ func newMediaFrame(t *testing.T, view MediaView, floats bool) *mediaFrame {
 		ui.Dynamic(func() {
 			// The page's paper follows the window theme.
 			ui.Current().Theme()
-			renderMedia(view, PageOptions{
+			renderMedia(view, Options{
 				TopInset:       func() float32 { return 40 },
 				HeaderHeight:   func() float32 { return 44 },
 				HeaderFloats:   func() bool { return floats },
@@ -113,7 +113,7 @@ func TestMediaMetadataLineSitsOnThePagesColumnAndLine(t *testing.T) {
 		if math.Abs(float64(box.Y-wantY)) > 0.01 {
 			t.Fatalf("dark=%v: the metadata line starts at y=%.2f, want %.2f (a note's)", dark, box.Y, wantY)
 		}
-		wantX := (f.width - theme.PageColumn) / 2
+		wantX := (f.width - theme.MainColumn) / 2
 		if math.Abs(float64(box.X-wantX)) > 0.01 {
 			t.Fatalf("dark=%v: the metadata line starts at x=%.2f, want the page column's %.2f", dark, box.X, wantX)
 		}
@@ -211,8 +211,8 @@ func TestCopyingThePictureCopiesAnEmbed(t *testing.T) {
 func TestPictureSitsOnThePageColumn(t *testing.T) {
 	f := newMediaFrame(t, MediaView{}, false)
 	box := f.find(i18n.ImageOpenPreview())
-	left := (f.width-theme.PageColumn)/2 - theme.PageGutter
-	right := left + theme.PageColumn + 2*theme.PageGutter
+	left := (f.width-theme.MainColumn)/2 - theme.MainGutter
+	right := left + theme.MainColumn + 2*theme.MainGutter
 	if box.X < left || box.X+box.W > right+0.01 {
 		t.Fatalf("the picture spans x %.1f..%.1f, outside the page column %.1f..%.1f",
 			box.X, box.X+box.W, left, right)

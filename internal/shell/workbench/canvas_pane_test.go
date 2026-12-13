@@ -27,13 +27,13 @@ func TestCanvasIsLaidOutAgainstTheContentPane(t *testing.T) {
 			layout := NewLayout(LayoutPorts{
 				Sidebar: testSidebar(tc.open, tc.panel),
 				Frame: func() Frame {
-					page := PageSurface{}
+					page := MainSurface{}
 					if tc.home {
-						page.Kind = PageHome
+						page.Kind = Overview
 					}
 					return Frame{Page: page}
 				},
-				RenderCanvas: func(pane ui.Rect, _ PageSurface) {
+				RenderCanvas: func(pane ui.Rect, _ MainSurface) {
 					canvasRects = append(canvasRects, pane)
 					ui.Box().Key("canvas-probe").Label("canvas-probe").Style(s.Width(s.Fill), s.Height(s.Fill))
 				},
