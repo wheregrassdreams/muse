@@ -1621,10 +1621,16 @@ func (a *App) refreshWorkspace() {
 // refreshSidebar rebuilds only the sidebar's retained subtree after a model
 // change. Call it from callbacks or handlers, never from the sidebar's own
 // build.
+//
+// The library is part of that model: the collection rows count from it, and
+// the overview projects it. Rebuilding it here keeps one trigger for both, so
+// a model change that reaches the sidebar also reaches the page it opens; it
+// is a no-op unless a revision or the recent list moved.
 func (a *App) refreshSidebar() {
 	if a == nil || a.sidebarRev == nil {
 		return
 	}
+	a.refreshLibrary()
 	a.sidebarRev.Update(func(v uint64) uint64 { return v + 1 })
 }
 
@@ -2352,6 +2358,12 @@ func (a *App) applyTreeMoves(moves []vaultfiles.FileMove) {
 	if a == nil {
 		return
 	}
+	// A moved directory needs a full rescan, not the two changed paths a
+	// file move needs: the catalog's incremental update enumerates the
+	// directory but not the children that moved with it, so the tree would
+	// show the folder and hide everything inside until a reset. The watcher
+	// is no help — it reports the moved name, not the subtree beneath it.
+	movedTree := false
 	for _, move := range moves {
 		remap := func(path string) string { return remapMovedPath(path, move) }
 		if a.features.fileTree != nil {
@@ -2373,9 +2385,15 @@ func (a *App) applyTreeMoves(moves []vaultfiles.FileMove) {
 			a.relocateTabDocuments(move)
 		}
 		a.sidebar.selectedPath = selected
+		if info, err := os.Stat(move.Target); err == nil && info.IsDir() {
+			movedTree = true
+		}
 		if a.workspace.vault != nil {
 			_ = a.workspace.vault.Refresh(move.Source, move.Target)
 		}
+	}
+	if movedTree && a.workspace.vault != nil {
+		_ = a.workspace.vault.Refresh()
 	}
 	if a.storage.directoryCatalog != nil {
 		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
@@ -2384,6 +2402,10 @@ func (a *App) applyTreeMoves(moves []vaultfiles.FileMove) {
 	if a.features.fileTree != nil {
 		a.features.fileTree.InvalidateRows()
 	}
+	// A move is a model change the retained sidebar and overview must build
+	// again; a repaint alone would keep the rows the old catalog projected.
+	a.refreshSidebar()
+	a.invalidate()
 }
 
 func remapMovedPath(path string, move vaultfiles.FileMove) string {

@@ -178,6 +178,18 @@ func dragRowToTrash(t *testing.T, tt *ui.Tester, label string) {
 	dragBetween(tt, row, trashTargetRect(t, tt))
 }
 
+// pumpVaultOnFrame drives the vault's result stream while a test frames, as
+// the window's shared tick does: a move records itself through Refresh, and
+// only the applied result carries the revision that makes the retained tree
+// re-read the catalog. A 1.0 view runs once, so a tester's view cannot do this
+// by itself; the loop lasts as long as the tester's window.
+func pumpVaultOnFrame(a *App) {
+	ui.OnFrame(func(ui.Frame) bool {
+		a.pollVault()
+		return true
+	})
+}
+
 // sidebarTester renders only the sidebar, refreshing the vault snapshot each
 // frame as View does: without that the tree would keep reading the revision
 // from before the move and never show its result.
@@ -186,6 +198,7 @@ func sidebarTester(a *App) *ui.Tester {
 		if a.workspace.vault != nil {
 			a.workspace.vaultSnapshot = a.workspace.vault.Snapshot()
 		}
+		pumpVaultOnFrame(a)
 		a.renderSidebar()
 	}, 320, 640)
 	tt.Frame()
@@ -321,6 +334,7 @@ func TestDroppingATabOnTheTrashTrashesItsNote(t *testing.T) {
 		if a.workspace.vault != nil {
 			a.workspace.vaultSnapshot = a.workspace.vault.Snapshot()
 		}
+		pumpVaultOnFrame(a)
 		ui.Column().Children(func() {
 			ui.Row().Style(s.Height(44), s.NoShrink(true)).Children(func() { a.renderTabsBar() })
 			a.renderSidebar()

@@ -341,6 +341,10 @@ func (a *App) toggleSidebarFolder(relative string) {
 		return
 	}
 	a.features.fileTree.SetExpanded(absolute, !a.features.fileTree.IsExpanded(absolute))
+	// The sidebar is retained: a repaint alone does not build the children a
+	// folder just gained or drop the ones it lost. Ask for the build too, as
+	// the drag's spring-open does.
+	a.refreshSidebar()
 	a.invalidate()
 }
 
@@ -574,6 +578,10 @@ func (a *App) selectCollection(id string) {
 	if a == nil || strings.TrimSpace(id) == "" {
 		return
 	}
+	// Selecting is a navigation into the collection's model: rebuild the
+	// library first so a selection made after the vault changed is judged
+	// against the current set, not the one the last frame built.
+	a.refreshLibrary()
 	if _, ok := a.library.snapshot.Collection(id); !ok {
 		return
 	}
