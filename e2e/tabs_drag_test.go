@@ -13,8 +13,9 @@ import (
 
 func TestE2ETabDragReorders(t *testing.T) {
 	dir := t.TempDir()
-	for _, name := range []string{"alpha", "beta", "gamma"} {
-		if err := os.WriteFile(filepath.Join(dir, name+".md"), []byte("# "+name+"\n\nbody\n"), 0o644); err != nil {
+	for _, item := range []struct{ name, title string }{{"alpha", "TabAlpha"}, {"beta", "TabBeta"}, {"gamma", "TabGamma"}} {
+		body := "---\ntitle: " + item.title + "\n---\n\n# " + item.name + "\n\nbody\n"
+		if err := os.WriteFile(filepath.Join(dir, item.name+".md"), []byte(body), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -26,11 +27,11 @@ func TestE2ETabDragReorders(t *testing.T) {
 		app.ClickTreeRow(t, tt, name)
 		tt.Frame()
 	}
-	r, ok := tt.Find("alpha")
+	r, ok := tt.Find("TabAlpha")
 	if !ok {
 		t.Fatal("alpha tab not found")
 	}
-	target, ok := tt.Find("gamma")
+	target, ok := tt.Find("TabGamma")
 	if !ok {
 		t.Fatal("gamma tab not found")
 	}

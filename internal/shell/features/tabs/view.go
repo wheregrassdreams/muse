@@ -1250,6 +1250,18 @@ func tabView(model ViewModel, tab Tab, width float32, others bool, dark bool, dr
 		hoverAttrs = append(hoverAttrs, s.Hover(s.Background(s.Palette.SurfaceHover)))
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: Activate, TabID: tab.ID}) })
+	index := -1
+	for i, candidate := range model.Tabs {
+		if candidate.ID == tab.ID {
+			index = i
+			break
+		}
+	}
+	b.OnDrop(func(carried dnd.Carried, _ ui.Point) {
+		if carried.From == dnd.FromTabs {
+			emit(dispatch, Action{Kind: MoveTab, TabID: carried.Tab, Index: index})
+		}
+	})
 	b.ContextMenu(func(m *ui.Menu) {
 		m.Item(i18n.CommonClose()).OnClick(func() {
 			emit(dispatch, Action{Kind: Close, TabID: tab.ID})

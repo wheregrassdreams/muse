@@ -879,26 +879,32 @@ func (a *App) renderEditorCanvas(pane ui.Rect, page shellui.PageSurface, session
 	// window shows it. The focused-pane viewer belongs to the first window
 	// only, which imageDocumentOpen already accounts for.
 	if a.imageDocumentOpen() {
-		a.renderWorkspace(session)
-		if !page.Flat {
-			a.renderEditorHeaderOverlay(pane)
-		}
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			ui.Box().Style(s.Width(s.Fill), s.Height(editorHeaderH), s.NoShrink(true)).Children(func() {
+				a.renderEditorHeader(page.Flat)
+			})
+			a.renderWorkspace(session)
+		})
 		return
 	}
 	a.configureEditorTopInset()
 	if !page.Flat {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			ui.Box().Style(s.Width(s.Fill), s.Height(editorHeaderH), s.NoShrink(true)).Children(func() {
+				a.renderEditorHeader(false)
+			})
 			a.renderWorkspace(session)
 		})
-		a.renderEditorHeaderOverlay(pane)
 		return
 	}
 	// Flat mode keeps the same page header as the card: the strip is tabs
 	// only, and the header floats over the page in both layouts.
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		ui.Box().Style(s.Width(s.Fill), s.Height(editorHeaderH), s.NoShrink(true)).Children(func() {
+			a.renderEditorHeader(true)
+		})
 		a.renderWorkspace(session)
 	})
-	a.renderEditorHeaderOverlay(pane)
 }
 
 // editorEdge blurs the page's top where it is cut: the material keeps its own
