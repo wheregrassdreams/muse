@@ -971,6 +971,7 @@ func (a *App) renderEditorHeaderFor(flat bool, session *windowSession) {
 // pixels the blur just softened. The header is always there, so the note's
 // location stays readable while the note scrolls under it.
 func (a *App) renderEditorHeaderOverlay(pane ui.Rect) {
+	println("DBG header pane", pane.X, pane.Y, pane.W, pane.H, "flat", a.panelState.flat)
 	c := ui.Current()
 	if a == nil || c == nil {
 		return
