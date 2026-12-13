@@ -434,6 +434,17 @@ func (s *scrollbarThumbState) extents(view, content float32) (float32, float32) 
 // length and its place are computed from the same content, so a block that
 // measures itself during a scroll cannot move the thumb against the offset.
 func (e *Editor) visualScrollbar(box ui.Rect) ui.Scrollbar {
+	return e.visualScrollbarAt(box, e.scroll.Y())
+}
+
+// visualScrollbarAt draws the bar at a scroll offset the caller knows to be
+// the one on screen. Paint passes the live content position it reads from its
+// own bounds: ScrollState is written after present, so on a frame that only
+// repaints (a scrolled child, no rebuild) e.scroll.Y() is one frame behind the
+// content the window shows. Using it here pinned the bar a delta off its place
+// on those frames, and the bar alternated between the two positions while the
+// reader scrolled.
+func (e *Editor) visualScrollbarAt(box ui.Rect, offset float32) ui.Scrollbar {
 	view := box.H
 	maxY := e.scroll.MaxY()
 	if view <= 0 || maxY <= 0 {
@@ -443,7 +454,7 @@ func (e *Editor) visualScrollbar(box ui.Rect) ui.Scrollbar {
 	if shownContent <= shownView {
 		return ui.Scrollbar{Box: box, View: view, Content: view}
 	}
-	offset := min(max(e.scroll.Y(), 0), shownContent-shownView)
+	offset = min(max(offset, 0), shownContent-shownView)
 	return ui.Scrollbar{Box: box, View: shownView, Content: shownContent, Offset: offset}
 }
 

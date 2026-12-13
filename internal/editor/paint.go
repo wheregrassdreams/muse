@@ -56,8 +56,26 @@ func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 	top, bottom := vis.Y-r.Y-40, vis.Y-r.Y+vis.H+40
 	frame, resources := e.buildPageFrame(p, r, top, bottom, r, false)
 	render.Paint(p, frame, resources)
-	if e.scrollbarShown {
-		p.Scrollbar(e.visualScrollbar(ui.Rect{X: r.X, Y: r.Y + e.scroll.Y(), W: r.W, H: e.viewH}), ui.ScrollbarState{Dragging: e.scrollbarThumb.dragging})
+	if e.scrollbarShown && e.viewH > 0 {
+		// The bar is page chrome: it stays on the viewport while the content
+		// scrolls under it. Its box is the viewport View recorded when the
+		// page was laid out, not the draw-time handle or r: a paint pass that
+		// only repaints a scrolled child hands the draw translated bounds,
+		// and the viewport's own origin moves with them. e.viewport is the
+		// same origin in either pass.
+		box := ui.Rect{X: e.viewport.X, Y: e.viewport.Y, W: e.viewport.W, H: e.viewport.H}
+		if box.W <= 0 || box.H <= 0 {
+			box = ui.Rect{X: r.X, Y: r.Y + e.scroll.Y(), W: r.W, H: e.viewH}
+		}
+		// The offset is the live scroll of the pixels being painted. ScrollState
+		// is written after present, so e.scroll.Y() is one frame behind on a
+		// frame that only repaints; the handle and the content moved together,
+		// and their difference is the offset that pass drew at.
+		offset := e.scroll.Y()
+		if view := e.scrollHandle.Bounds(); view.H > 0 && view.Y >= r.Y {
+			offset = view.Y - r.Y
+		}
+		p.Scrollbar(e.visualScrollbarAt(box, offset), ui.ScrollbarState{Dragging: e.scrollbarThumb.dragging})
 	}
 }
 
