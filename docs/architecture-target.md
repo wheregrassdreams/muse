@@ -168,7 +168,12 @@ e2e/
 - workbench 只做窗口组装，不造第二套 layout；详见
   [workbench-roadmap.md](workbench-roadmap.md)。
 - 阶段：W1 band 原语回框架层 → W2 `Layout`→`Composer` 拆文件 → W3 页面几何收口
-  → W4 依赖守卫 → W5 package 身份收尾。
+  → W4 依赖守卫 → W5 package 身份收尾 → W6 复杂度回款。
+
+### P6.9 internal/shell 收敛（2026-12-14）
+- **包级设计已冻结**：[shell-design.md](shell-design.md)。未经用户授权不得修改该文件或偏离
+  目标树；进度见 [shell-migration.md](shell-migration.md)。
+- 本文件 §5 的 `internal/shell` 子树以 `shell-design.md` 为准；两者冲突时以冻结设计为准。
 
 ## 7. 非目标
 

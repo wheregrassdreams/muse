@@ -1,6 +1,8 @@
 # Workbench 收敛 roadmap（2026-12-14）
 
-状态：W1–W6 已完成（2026-12-14）；W6 的可选复杂度度量未做。目标不是“删掉 workbench”，而是把它退成**一个窗口的组装宿主**：
+状态：W1–W6 已完成（2026-12-14）；W6 的可选复杂度度量未做。workbench 之后的
+`internal/shell` 包级收敛见冻结设计 [shell-design.md](shell-design.md)。目标不是“删掉 workbench”，
+而是把它退成**一个窗口的组装宿主**：
 只接线，不造第二套 layout，也不反向依赖 feature。
 
 ## 1. 定位
