@@ -161,3 +161,20 @@ retained 行为与 markdown 图片/滚动。
 - 结果：wheel 测试已能滚到 Wiki embeds 区；剩余失败变为图片位图异步绘制（0 bitmaps），
   以及 virtual height index、inline-code selection。`ui.Current` 在无窗口布局中用
   `currentContext()` 安全包裹，避免 fold 测试 panic。
+
+
+## 11. retained 收敛切片（2026-12-14）
+
+- **workbench inspector**：`Layout.Render` 把 `InspectorOpen` 当 binding 读（`ui.Watch`），
+  不再在视图体里只读一次；打开/关闭的边沿现在能到 `SidebarHost(Trailing)`，sheet 首帧出卡片、
+  关闭后 pane seam 回到窗口 inset。`6afdf795`。
+- **tabs 单一投影**：删除 `workspaceState.state`，tab 读写统一走
+  `tabsstate.Projection` / `App.tabsSnapshot()`；所有 mutation 后 `refreshTabs()`。`f6ca56d6`。
+- **editor retained scroll**：`beginPaintPass` 在 draw 后取真实 viewport 高度与内容平移量，
+  `contentScroll()` 成为布局 band 的唯一滚动来源；指针位置持久化到 `Editor`，图片资产从 draw
+  推进。`b524d425`。
+- 验证：`CGO_ENABLED=0 go build ./...`、`go vet ./internal/shell/... ./internal/editor/...` 绿；
+  workbench 6 个失败清零；tabs 定向 27 个失败与基线逐项一致（无新增）；editor 失败 177 → 173，
+  无新增。
+- 仍未收口：Sidebar surface host、tabs 拖放/动画、sidebar 滚轮/宽度、vaulthome 性能门、
+  editor 拖拽 ghost/grip 命中、textlayout fast lane。

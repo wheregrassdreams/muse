@@ -2,6 +2,12 @@
 
 > 目的：停止“逐症状打补丁”，先把 retained UI 的布局、状态和组件边界设计清楚，再按阶段实现。
 > 当前 `feat/mygo-v1` 的 editor/render 迁移可保留；本文针对 shell / workbench / sidebar / tabs / page 布局层。
+>
+> **实施状态（2026-12-14）**：`ChromeHost` / `OverlayHost` 已接线；`SidebarHost` P1a/P1b
+> 已接管左右侧栏的 open/width/reveal/drag 与 trailing inspector；`MainArea` / pane rect 已落。
+> tabs 已收成单一 `tabsstate.Projection`（`workspaceState.state` 字段删除，写点清零）。
+> **未完成**：Sidebar 的 surface host（`SetSurface(any)` 仍由壳层组装）、workbench 的少量
+> retained 几何、以及 §28 的动画按类别迁移。本文其余部分是设计与边界，不是完成声明。
 
 ## 1. 问题定义
 
@@ -2544,9 +2550,11 @@ type Workbench struct {
 - tabs 组件不读 `a.workspace.state`；
 - 没有任何组件负责“同步 session 和 state”。
 
-### 27.2 当前的问题
+### 27.2 当时的问题（2026-12-14 已修复）
 
-现在有两份状态：
+> 下面是修复前的状态记录，保留作根因说明；修复结果见 §27.6 末尾。
+
+当时有两份状态：
 
 ```go
 a.workspace.session  // 真相
@@ -2635,6 +2643,12 @@ type TabsModel struct {
 3. 删除 `a.workspace.state` 的独立写入，改为 projection 缓存；
 4. tabs.Render 只读 projection；
 5. e2e close/drag 才能稳定。
+
+**2026-12-14 已落地**：`workspaceState.state` 已删除（`a.workspace.state` 的 20 个赋值点、104 个
+引用清零）；`App.tabsSnapshot()` 是唯一读入口（`tabsstate.Projection.Snapshot()`，测试字面量
+回退到 session）；所有 session mutation 后统一 `App.refreshTabs()`，持久化仍取同一快照。
+`Projection.Close/Move` 暂未替换 shell 的“session 调用 + refresh”，因为 `closeTab` 需要
+`CloseTab` 返回的下一 active tab；projection 仍是唯一快照来源。
 
 ### 27.7 结论
 
