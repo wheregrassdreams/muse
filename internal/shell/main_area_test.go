@@ -9,7 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
-	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
+	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
 )
 
 // shellNoteApp is a settled no-vault note: the same main-area shell a vault
@@ -234,7 +234,7 @@ func TestHomeWearsTheSameShellAndSettles(t *testing.T) {
 	for range 6 {
 		tt.Frame()
 	}
-	if a.panelState.drawn.Kind != shellui.Overview {
+	if a.panelState.drawn.Kind != workbench.Overview {
 		t.Fatalf("home drew %+v, want the overview", a.panelState.drawn)
 	}
 	header, ok := tt.Find(i18n.ToolbarBack())

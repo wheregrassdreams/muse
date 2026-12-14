@@ -84,7 +84,7 @@ internal/
     ports/            # 跨用例的窄接口（可选）
   ui/                 # design system（MyGo）
   shell/              # App/窗口/菜单
-    workbench/        # 窗口框架：布局/宿主/结果泵（package shell）
+    workbench/        # 窗口框架：布局/宿主/结果泵（package workbench）
     features/         # sidebar/tabs/... 仅视图
     editor/           # 编辑器视图适配
   editor/             # 文本引擎（逐步从 shell/editor 分离）
@@ -144,7 +144,7 @@ e2e/
 
 ### P6.4 Shell 收口（已完成）
 - `internal/app` 根 → `internal/shell`（package `shell`，含测试与 e2e harness）；
-- `internal/app/shell` → `internal/shell/workbench`（package 名保持 `shell`，import 别名 `shellui`）；
+- `internal/app/shell` → `internal/shell/workbench`（package `workbench`，按包名直接 import）；
 - `internal/app/<feature>` → `internal/shell/features/<feature>`（仅视图）；
 - 根包只保留 App/WindowHost/Menu/Input 适配；
 - 验收：`shell → application` 单向；无 feature 反向 import；UI 截图对比。

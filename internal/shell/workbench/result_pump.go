@@ -1,4 +1,4 @@
-package shell
+package workbench
 
 // ResultPump bounds work performed while draining asynchronous results on the
 // UI thread. The channel producer and result policy stay with its owner.

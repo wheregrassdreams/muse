@@ -1,4 +1,4 @@
-package shell
+package workbench
 
 // The inspector-motion bench: it steps the sheet open and closed one refresh
 // at a time and records, for every frame, where the sheet's leading edge is

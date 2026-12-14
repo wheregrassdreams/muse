@@ -60,7 +60,7 @@ import (
 	overlayhost "github.com/wheregrassdreams/tarn/internal/shell/overlay/host"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
 	"github.com/wheregrassdreams/tarn/internal/shell/tabsstate"
-	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
+	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	commands "github.com/wheregrassdreams/tarn/internal/ui/commands"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/transfer"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
@@ -93,7 +93,7 @@ type App struct {
 	sidebarRev    *ui.Signal[uint64]
 	workspaceRev  *ui.Signal[uint64]
 	editorVisible *ui.Signal[bool]
-	override      *shellui.Mode
+	override      *workbench.Mode
 	// strips are the tab bars of the live windows: one retained strip per
 	// window context, with its own scroll, hover, press and drag.
 	strips     map[*ui.Context]*stripEntry
@@ -693,7 +693,7 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 	a.workspace.host = workspaceui.NewController(workspaceui.Ports{
 		Windows: a.windowing.windows, Host: workspaceui.MainHost, OpenPane: a.openWorkspacePane,
 	})
-	a.workspace.lifecycle = shellui.NewWorkspaceLifecycle(shellui.WorkspaceLifecyclePorts{
+	a.workspace.lifecycle = workbench.NewWorkspaceLifecycle(workbench.WorkspaceLifecyclePorts{
 		Session: session, Restore: a.workspace.host, CurrentDocument: a.documentPath,
 		CloseVault: func() {
 			if a.workspace.vault == nil {
@@ -717,7 +717,7 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 			// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 			a.storage.directoryCatalog.Invalidate()
 			if h := a.sidebarHost(nil); h != nil {
-				h.SelectPanel(shellui.SurfaceFiles)
+				h.SelectPanel(workbench.SurfaceFiles)
 			}
 		},
 		Persist: a.workspaceRestorer.Persist,
@@ -882,8 +882,8 @@ func (a *App) editorOptionsFor(path, source string) editorui.Options {
 		ResolveWikiEmbed:            a.resolveWikiEmbed,
 		ResolveWikiLink:             a.resolveWikiLinkStyle,
 		OnImagePreview:              a.openImagePreview,
-		OutlineInSidebar:            func() bool { return a.panelOpen() && a.shellSurface() == shellui.SurfaceOutline },
-		OpenOutlineInSidebar:        func() { a.selectPanel(shellui.SurfaceOutline) },
+		OutlineInSidebar:            func() bool { return a.panelOpen() && a.shellSurface() == workbench.SurfaceOutline },
+		OpenOutlineInSidebar:        func() { a.selectPanel(workbench.SurfaceOutline) },
 		OnDiagramPreview:            a.openMermaidPreview,
 		OnTablePreview:              a.openTablePreview,
 		OnCopied:                    a.notice,
@@ -1121,7 +1121,7 @@ func (a *App) openWorkspaceSearch() {
 // screen is a view switch, not a collapse: the rail icons and the sidebar's
 // module rows never hide the panel they just selected. The window's host owns
 // open/width; the app only names the surface and asks for it.
-func (a *App) selectPanel(surface shellui.Surface) {
+func (a *App) selectPanel(surface workbench.Surface) {
 	if a == nil {
 		return
 	}
@@ -1129,7 +1129,7 @@ func (a *App) selectPanel(surface shellui.Surface) {
 	if host == nil {
 		return
 	}
-	if current, ok := host.Surface(sidebarhost.Leading).(shellui.Surface); ok && current == surface && a.panelOpen() {
+	if current, ok := host.Surface(sidebarhost.Leading).(workbench.Surface); ok && current == surface && a.panelOpen() {
 		return
 	}
 	host.SelectPanel(surface)
@@ -1138,7 +1138,7 @@ func (a *App) selectPanel(surface shellui.Surface) {
 
 // togglePanel folds the panel away when its module is already showing. It is
 // the one sidebar toggle's behaviour, not the module selectors'.
-func (a *App) togglePanel(surface shellui.Surface) {
+func (a *App) togglePanel(surface workbench.Surface) {
 	if a == nil {
 		return
 	}
@@ -1146,7 +1146,7 @@ func (a *App) togglePanel(surface shellui.Surface) {
 	if host == nil {
 		return
 	}
-	current, _ := host.Surface(sidebarhost.Leading).(shellui.Surface)
+	current, _ := host.Surface(sidebarhost.Leading).(workbench.Surface)
 	if a.panelOpen() && current == surface {
 		host.TogglePanel()
 	} else {
@@ -1860,13 +1860,13 @@ func (a *App) runPaletteCommand(id commandpalette.CommandID) {
 	case commandpalette.WorkspaceNewFolder:
 		a.newFolderIn(a.features.fileTree.CreateTarget(a.root, a.sidebar.selectedPath, a.catalogIsDirectory(a.sidebar.selectedPath)))
 	case commandpalette.PanelFiles:
-		a.togglePanel(shellui.SurfaceFiles)
+		a.togglePanel(workbench.SurfaceFiles)
 	case commandpalette.PanelOutline:
-		a.togglePanel(shellui.SurfaceOutline)
+		a.togglePanel(workbench.SurfaceOutline)
 	case commandpalette.AppSettings:
 		a.openSettings()
 	case commandpalette.PanelAssistant:
-		a.togglePanel(shellui.SurfaceAgent)
+		a.togglePanel(workbench.SurfaceAgent)
 	case commandpalette.UndoTypeRename:
 		a.undoTypeRename()
 	default:
@@ -3167,8 +3167,8 @@ type workspaceState struct {
 	session       *workspace.WorkspaceSession
 	windowService *applicationwindow.Service
 	host          *workspaceui.Controller
-	workbench     *shellui.WorkbenchHost
-	lifecycle     *shellui.WorkspaceLifecycle
+	workbench     *workbench.WorkbenchHost
+	lifecycle     *workbench.WorkspaceLifecycle
 	activePane    workspace.PaneID
 	paneDocuments map[workspace.PaneID]*paneDocument
 }

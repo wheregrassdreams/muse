@@ -7,7 +7,7 @@ import (
 	"github.com/wheregrassdreams/tarn/i18n"
 	propertypanel "github.com/wheregrassdreams/tarn/internal/shell/features/properties"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
-	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
+	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	"github.com/wheregrassdreams/tarn/internal/ui/mainarea"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
@@ -23,13 +23,13 @@ import (
 // the page stays an editor page even when a collection click has just set
 // home.visible, which is the state that used to leave the viewer full-bleed on
 // the home canvas.
-func (a *App) mainSurface(session *windowSession) shellui.MainSurface {
+func (a *App) mainSurface(session *windowSession) workbench.MainSurface {
 	if a == nil {
-		return shellui.MainSurface{}
+		return workbench.MainSurface{}
 	}
-	page := shellui.MainSurface{Flat: a.panelState.flat}
+	page := workbench.MainSurface{Flat: a.panelState.flat}
 	if session == nil && a.root != "" && a.home.visible && !a.imageDocumentOpen() {
-		page.Kind = shellui.Overview
+		page.Kind = workbench.Overview
 	}
 	return page
 }
@@ -93,13 +93,13 @@ func (a *App) renderWorkspaceNow(session *windowSession) {
 // Every kind goes through the same main-area frame: the document header is its
 // first in-flow child, then the metadata line, then the body. Note, image and
 // home differ only in the body they hand the frame.
-func (a *App) renderEditorCanvas(pane ui.Rect, surface shellui.MainSurface, session *windowSession) {
+func (a *App) renderEditorCanvas(pane ui.Rect, surface workbench.MainSurface, session *windowSession) {
 	a.panelState.drawn = surface
 	// The page value is the only answer to "overview or editor?" on this
 	// frame. The overview is drawn when that value says home; it is not
 	// re-decided here from home.visible and root, which is how the chrome and
 	// the content drifted apart before.
-	if surface.Kind == shellui.Overview {
+	if surface.Kind == workbench.Overview {
 		a.renderMainArea(surface, session, func() { a.renderCollectionHome(pane) })
 		return
 	}
@@ -114,16 +114,16 @@ func (a *App) renderEditorCanvas(pane ui.Rect, surface shellui.MainSurface, sess
 // renderMainArea composes the one main-area shell every content kind wears:
 // header first, then the metadata row, then the body. The header and metadata
 // stay the shell's; a body only draws its own content.
-func (a *App) renderMainArea(surface shellui.MainSurface, session *windowSession, body func()) {
+func (a *App) renderMainArea(surface workbench.MainSurface, session *windowSession, body func()) {
 	frame := mainarea.MainFrame{
 		HeaderHeight: editorHeaderH,
-		Canvas:       surface.Kind == shellui.Overview,
+		Canvas:       surface.Kind == workbench.Overview,
 	}
 	slots := mainarea.MainSlots{
 		Header: func() { a.renderEditorHeaderFor(surface.Flat, session) },
 		Body:   body,
 	}
-	if surface.Kind != shellui.Overview {
+	if surface.Kind != workbench.Overview {
 		if metadata := a.mainMetadata(); metadata != nil {
 			frame.MetadataHeight = propertypanel.MetadataRowHeight
 			slots.Metadata = metadata
@@ -222,7 +222,7 @@ func (a *App) editorSurfaceTint() s.Color {
 	// The flat editor surface is its own layer above the window material. Its
 	// treatment stays fixed; WindowOpacity belongs to the window backdrop.
 	c := ui.Current()
-	return shellui.WindowBackground(c.Theme().Dark)
+	return workbench.WindowBackground(c.Theme().Dark)
 }
 
 // editorFontFamily is the face the document is set in. The user's choice, when

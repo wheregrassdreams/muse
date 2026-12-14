@@ -11,7 +11,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/shell/features/dialogs/document"
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
-	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
+	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	"github.com/wheregrassdreams/tarn/platform"
 	"github.com/wheregrassdreams/tarn/search"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
@@ -922,7 +922,7 @@ func TestIndexedWorkspaceSearchAndAliasNavigation(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitDocument(t, tt, func() bool { _, ok := a.workspace.vault.ResolveLink("note.md", "Second#Section"); return ok })
-	a.togglePanel(shellui.SurfaceSearch)
+	a.togglePanel(workbench.SurfaceSearch)
 	a.openWorkspaceSearch()
 	a.features.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "needle-unique-abc"})
 	refreshVaultSearchForTest(t, a, tt)

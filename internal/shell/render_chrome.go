@@ -7,7 +7,7 @@ import (
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	dialogsui "github.com/wheregrassdreams/tarn/internal/shell/features/dialogs/export"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
-	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
+	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"os"
 	"path/filepath"
@@ -19,14 +19,14 @@ import (
 // exploration compares. Changing it moves the control between the window's
 // title band and the document header's right cluster; neither placement needs
 // a different layout calculation, because both read this value.
-const inspectorTogglePlacement = shellui.InspectorToggleTitleBand
+const inspectorTogglePlacement = workbench.InspectorToggleTitleBand
 
 // inspectorTogglePlacementOverride lets the opt-in shot test render both
 // candidates in one run. Production never writes it; a shipped frame reads the
 // constant above.
-var inspectorTogglePlacementOverride *shellui.InspectorTogglePlacement
+var inspectorTogglePlacementOverride *workbench.InspectorTogglePlacement
 
-func activeInspectorTogglePlacement() shellui.InspectorTogglePlacement {
+func activeInspectorTogglePlacement() workbench.InspectorTogglePlacement {
 	if inspectorTogglePlacementOverride != nil {
 		return *inspectorTogglePlacementOverride
 	}
@@ -120,9 +120,9 @@ func (a *App) editorHeaderModel(flat bool) noteeditor.HeaderModel {
 		live := reads.HeaderReads()
 		model.Reads = &live
 	}
-	if activeInspectorTogglePlacement() == shellui.InspectorTogglePageHeader {
+	if activeInspectorTogglePlacement() == workbench.InspectorTogglePageHeader {
 		model.InspectorToggle = func() {
-			shellui.RenderInspectorToggle(shellui.InspectorToggleOptions{
+			workbench.RenderInspectorToggle(workbench.InspectorToggleOptions{
 				Label:   i18n.PropertyPanelLabel(),
 				Hint:    a.inspectorToggleHint(),
 				Icon:    componenticons.PanelRightMark(),
