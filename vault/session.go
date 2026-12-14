@@ -279,6 +279,14 @@ func (s *VaultSession) Refresh(paths ...string) error {
 	if !ready {
 		return ErrSessionNotReady
 	}
+	s.enqueueRefresh(paths)
+	return nil
+}
+
+// enqueueRefresh adds changed-path events to the pending refresh set and wakes
+// the refresh worker. An empty path or an explicit blank path requests a full
+// rescan, superseding incremental work.
+func (s *VaultSession) enqueueRefresh(paths []string) {
 	s.refreshMu.Lock()
 	if len(paths) == 0 {
 		s.rescan = true
@@ -306,7 +314,138 @@ func (s *VaultSession) Refresh(paths ...string) error {
 	case s.refreshJobs <- struct{}{}:
 	default:
 	}
+}
+
+// ApplyMoves folds completed local file moves into the ready catalog at once,
+// so a tree frame immediately after a move projects the new paths instead of
+// waiting for the asynchronous refresh. It also queues targeted refreshes for
+// the old source paths and every moved file: the index, link graph, and search
+// reconcile those paths without a full vault rescan, and the folder's subtree
+// travels with the catalog entry rather than being rebuilt from disk.
+func (s *VaultSession) ApplyMoves(moves []vaultfiles.FileMove) error {
+	if s == nil {
+		return ErrSessionClosed
+	}
+	if !s.beginOperation() {
+		return ErrSessionClosed
+	}
+	defer s.endOperation()
+	s.mu.RLock()
+	closed, ready, catalog := s.closed, s.snapshot.Ready, s.catalog
+	s.mu.RUnlock()
+	if closed {
+		return ErrSessionClosed
+	}
+	if !ready {
+		return ErrSessionNotReady
+	}
+	var refresh []string
+	for _, move := range moves {
+		refresh = append(refresh, applyCatalogMove(s.root, catalog, move)...)
+	}
+	s.mu.Lock()
+	s.snapshot.FilesRevision = filesRevisionOf(catalog)
+	s.mu.Unlock()
+	if len(refresh) > 0 {
+		s.enqueueRefresh(refresh)
+	}
 	return nil
+}
+
+type movedCatalogEntry struct {
+	path      string
+	directory bool
+}
+
+// applyCatalogMove updates the catalog in memory for one completed move and
+// returns the absolute paths the asynchronous refresh must reconcile. The
+// catalog already holds the moved subtree, so enumerating the source entries
+// before removing them lets a folder move carry its children to the new prefix
+// and lets the index/search delete the old paths without walking the vault.
+func applyCatalogMove(root string, catalog CatalogPort, move vaultfiles.FileMove) []string {
+	if catalog == nil {
+		return nil
+	}
+	source := cleanAbs(move.Source)
+	target := cleanAbs(move.Target)
+	if source == target {
+		return nil
+	}
+	root = cleanAbs(root)
+	relSource, sourceInVault := relativeVaultPath(root, source)
+	relTarget, targetInVault := relativeVaultPath(root, target)
+	var entries []movedCatalogEntry
+	if sourceInVault {
+		if entry, ok := catalog.Entry(relSource); ok {
+			entries = append(entries, movedCatalogEntry{path: relSource, directory: entry.Kind == vaultfiles.EntryDirectory})
+			if entry.Kind == vaultfiles.EntryDirectory {
+				var walk func(string)
+				walk = func(directory string) {
+					for _, child := range catalog.Children(directory) {
+						entries = append(entries, movedCatalogEntry{path: child.Path, directory: child.Kind == vaultfiles.EntryDirectory})
+						if child.Kind == vaultfiles.EntryDirectory {
+							walk(child.Path)
+						}
+					}
+				}
+				walk(relSource)
+			}
+		}
+		catalog.Remove(source)
+	}
+	var refresh []string
+	if sourceInVault {
+		if len(entries) == 0 {
+			refresh = append(refresh, source)
+		}
+		for _, entry := range entries {
+			refresh = append(refresh, filepath.Join(root, filepath.FromSlash(entry.path)))
+		}
+	}
+	if !targetInVault {
+		return refresh
+	}
+	if len(entries) > 0 {
+		for _, entry := range entries {
+			suffix := strings.TrimPrefix(entry.path, relSource)
+			newRel := relTarget + suffix
+			targetPath := filepath.Join(root, filepath.FromSlash(newRel))
+			catalog.Update(targetPath)
+			if !entry.directory && !hiddenVaultPath(newRel) {
+				refresh = append(refresh, targetPath)
+			}
+		}
+		return refresh
+	}
+	catalog.Update(target)
+	if entry, ok := catalog.Entry(relTarget); ok && entry.Kind == vaultfiles.EntryRegular && !hiddenVaultPath(relTarget) {
+		refresh = append(refresh, target)
+	}
+	return refresh
+}
+
+func cleanAbs(path string) string {
+	if absolute, err := filepath.Abs(path); err == nil {
+		return filepath.Clean(absolute)
+	}
+	return filepath.Clean(path)
+}
+
+func relativeVaultPath(root, path string) (string, bool) {
+	rel, err := filepath.Rel(root, path)
+	if err != nil || rel == "." || rel == ".." || filepath.IsAbs(rel) || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", false
+	}
+	return filepath.ToSlash(rel), true
+}
+
+func hiddenVaultPath(rel string) bool {
+	for _, part := range strings.Split(rel, "/") {
+		if strings.HasPrefix(part, ".") {
+			return true
+		}
+	}
+	return false
 }
 
 // ApplyActiveDocument updates the in-memory vault and link snapshots from an

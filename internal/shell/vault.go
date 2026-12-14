@@ -164,12 +164,20 @@ func (a *App) applyTreeMoves(moves []vaultfiles.FileMove) {
 		if info, err := os.Stat(move.Target); err == nil && info.IsDir() {
 			movedTree = true
 		}
-		if a.workspace.vault != nil {
-			_ = a.workspace.vault.Refresh(move.Source, move.Target)
-		}
 	}
-	if movedTree && a.workspace.vault != nil {
-		_ = a.workspace.vault.Refresh()
+	if a.workspace.vault != nil {
+		if err := a.workspace.vault.ApplyMoves(moves); err == nil {
+			// The catalog now holds the moved entries; take the matching
+			// snapshot so the sidebar rebuilds against their new revision.
+			a.workspace.vaultSnapshot = a.workspace.vault.Snapshot()
+		} else {
+			for _, move := range moves {
+				_ = a.workspace.vault.Refresh(move.Source, move.Target)
+			}
+			if movedTree {
+				_ = a.workspace.vault.Refresh()
+			}
+		}
 	}
 	if a.storage.directoryCatalog != nil {
 		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
