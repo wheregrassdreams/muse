@@ -43,23 +43,48 @@
 
 ## S5 · feature 合并
 
-- [ ] `settings.go` → `features/settings` + `wire_features.go`（S5b）
+- [x] `settings.go` → `features/settings` + `wire_features.go`（S5b）。`e9fc1cef` / merge `f8664d78`
 - [x] `quickopen` + `commandpalette` → `features/palette`。`9a1c8c19` / merge `5a48c0fb`
 - [x] `search/{workspace,findreplace}` → `features/search`。同上
 - [x] `dialogs/{document,export,files}` → `features/dialogs`。同上
 - [x] `linkpreview` → `linkpeek`。同上
-- [ ] root `types.go`/`states.go`/`sidebar.go`/`document.go` → `app_types.go` + `wire_*.go`（S5b）
+- [x] root `types.go`/`states.go`/`sidebar.go`/`document.go` → `app_types.go` + `wire_*.go`（S5b）。`5b261d1e` / merge `f8664d78`
 - 验收：相关 feature 测试；build/vet；纯移动部分生产净增 ≤ 0
 
 ## S6 · App 瘦身与守卫
 
 - [ ] `app.go` 按窗口/菜单/输入/对话框拆分
 - [ ] root 生产 ≤ 5,000
-- [ ] `scripts/check-shell-packages.sh`（package name = dir、无空目录、目标树之外无包、
-  禁止 `Page*`/`*host`/`*_adapter`）
+- [x] `scripts/check-shell-packages.sh`（package name = dir、无空目录、目标树之外无包、
+  禁止 `Page*`/`*host`/`*_adapter`）。`ac99e3b8` / merge `44f652c9`
 - [x] `check-workbench.sh` → `check-window.sh`（S3 完成，`check-layering.sh` 已调用）
 - [ ] 全部 shell 定向测试 + guard 绿
 - [ ] 更新本文件；**不修改 shell-design.md**
+
+## S6 预算偏差（2026-12-14，待 owner 裁决）
+
+S5b 后 root 生产行数 **11,209**，设计预算是 **≤5,000**，缺口约 **6,200 行**。
+当前分布：
+
+| 文件 | 行数 |
+|---|---:|
+| `app.go` | 3,194 |
+| `wire_features.go` | 1,999 |
+| `app_types.go` | 1,451 |
+| `wire_hosts.go` | 1,007 |
+| `session.go` | 779 |
+| `view.go` | 488 |
+| `render_overlays.go` | 489 |
+| `wire_documents.go` | 372 |
+| 其余 | ~1,430 |
+
+继续压到 5k 需要把 App 私有状态/回调拆成 ports，属于行为/边界重构（S7 级），不是 S6 的
+文件拆分。需 owner 选择：
+- A. 接受修订预算（例如 root ≤10k），S6 只做文件拆分 + 守卫；
+- B. 授权 S7 ports，继续向 5k 收敛；
+- C. 先完成 S6 文件拆分，预算留待后续。
+
+未获授权前不改变冻结设计中的 5k 预算。
 
 ## 排期（V3，相对估算，非承诺）
 
