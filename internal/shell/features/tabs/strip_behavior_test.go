@@ -1,4 +1,4 @@
-package tabstrip_test
+package tabs_test
 
 import (
 	"fmt"
@@ -10,28 +10,28 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/i18n"
-	"github.com/wheregrassdreams/tarn/internal/shell/features/tabstrip"
+	tabsui "github.com/wheregrassdreams/tarn/internal/shell/features/tabs"
 	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 )
 
 // btTabs is n tabs, one active.
-func btTabs(n, active int) []tabstrip.Tab {
-	tabs := make([]tabstrip.Tab, n)
+func btTabs(n, active int) []tabsui.StripTab {
+	tabs := make([]tabsui.StripTab, n)
 	for i := range tabs {
-		tabs[i] = tabstrip.Tab{ID: fmt.Sprintf("t%d", i), Title: fmt.Sprintf("Note %02d", i+1), Active: i == active}
+		tabs[i] = tabsui.StripTab{ID: fmt.Sprintf("t%d", i), Title: fmt.Sprintf("Note %02d", i+1), Active: i == active}
 	}
 	return tabs
 }
 
 // btWindow draws a strip in a tester, width×height, and returns it with the
 // actions it dispatches.
-func btWindow(tabs []tabstrip.Tab, width, height float32, options ui.TesterOptions, mode tabstrip.Mode, style tabstrip.Style, actions *[]tabstrip.Action) (*ui.Tester, *tabstrip.Strip) {
-	var strip *tabstrip.Strip
+func btWindow(tabs []tabsui.StripTab, width, height float32, options ui.TesterOptions, mode tabsui.Mode, style tabsui.Style, actions *[]tabsui.StripAction) (*ui.Tester, *tabsui.Strip) {
+	var strip *tabsui.Strip
 	tt := ui.NewTesterWith(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-			strip = tabstrip.New(tabstrip.Options{
+			strip = tabsui.NewStrip(tabsui.StripOptions{
 				Mode: mode, Style: style,
-				Dispatch: func(action tabstrip.Action) {
+				Dispatch: func(action tabsui.StripAction) {
 					if actions != nil {
 						*actions = append(*actions, action)
 					}
@@ -48,8 +48,8 @@ func btWindow(tabs []tabstrip.Tab, width, height float32, options ui.TesterOptio
 // Every mode and style draws without panic, and the active pill is visibly
 // filled while the others are not.
 func TestBehaviorModesStylesAndActiveFill(t *testing.T) {
-	modes := []tabstrip.Mode{tabstrip.ModeCard, tabstrip.ModeFlat, tabstrip.ModeStrip}
-	styles := []tabstrip.Style{tabstrip.StyleInline, tabstrip.StyleFloating, tabstrip.StyleChrome}
+	modes := []tabsui.Mode{tabsui.ModeCard, tabsui.ModeFlat, tabsui.ModeStrip}
+	styles := []tabsui.Style{tabsui.StyleInline, tabsui.StyleFloating, tabsui.StyleChrome}
 	for _, mode := range modes {
 		for _, style := range styles {
 			t.Run(fmt.Sprint(mode, "/", style), func(t *testing.T) {
@@ -74,9 +74,9 @@ func TestBehaviorModesStylesAndActiveFill(t *testing.T) {
 // arrived, and lands on the width the strip settles at.
 func TestBehaviorTabGrowsInAndLabelFollows(t *testing.T) {
 	tabs := btTabs(3, 0)
-	tt, strip := btWindow(tabs, 900, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, nil)
+	tt, strip := btWindow(tabs, 900, 72, ui.TesterOptions{}, tabsui.ModeCard, tabsui.StyleFloating, nil)
 	defer tt.Close()
-	next := append(append([]tabstrip.Tab{}, tabs...), tabstrip.Tab{ID: "new", Title: "Delta"})
+	next := append(append([]tabsui.StripTab{}, tabs...), tabsui.StripTab{ID: "new", Title: "Delta"})
 	strip.SetTabs(next)
 	tt.Frame()
 	delta, ok := tt.Find("Delta")
@@ -107,7 +107,7 @@ func TestBehaviorTabGrowsInAndLabelFollows(t *testing.T) {
 // Closing a tab collapses it out and pulls the ones after it left.
 func TestBehaviorTabClosesOut(t *testing.T) {
 	tabs := btTabs(3, 0)
-	tt, strip := btWindow(tabs, 900, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, nil)
+	tt, strip := btWindow(tabs, 900, 72, ui.TesterOptions{}, tabsui.ModeCard, tabsui.StyleFloating, nil)
 	defer tt.Close()
 	before, _ := tt.Find("Note 03")
 	strip.SetTabs(tabs[:2])
@@ -125,11 +125,11 @@ func TestBehaviorTabClosesOut(t *testing.T) {
 // A reorder glides rows to their new places and lands on them.
 func TestBehaviorReorderLands(t *testing.T) {
 	tabs := btTabs(4, 0)
-	tt, strip := btWindow(tabs, 900, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, nil)
+	tt, strip := btWindow(tabs, 900, 72, ui.TesterOptions{}, tabsui.ModeCard, tabsui.StyleFloating, nil)
 	defer tt.Close()
 	one, _ := tt.Find("Note 02")
 	four, _ := tt.Find("Note 04")
-	reordered := []tabstrip.Tab{tabs[0], tabs[3], tabs[1], tabs[2]}
+	reordered := []tabsui.StripTab{tabs[0], tabs[3], tabs[1], tabs[2]}
 	strip.SetTabs(reordered)
 	tt.Advance(motion.Reorder.Duration * 2)
 	oneAfter, _ := tt.Find("Note 02")
@@ -145,7 +145,7 @@ func TestBehaviorReorderLands(t *testing.T) {
 // A restored active tab off the end is in view after the first measured
 // frame, and the strip does not then drift.
 func TestBehaviorRestoredTabIsInViewAtOnce(t *testing.T) {
-	tt, strip := btWindow(btTabs(12, 11), 420, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, nil)
+	tt, strip := btWindow(btTabs(12, 11), 420, 72, ui.TesterOptions{}, tabsui.ModeCard, tabsui.StyleFloating, nil)
 	defer tt.Close()
 	if strip.Scroll().MaxX() <= 0 {
 		t.Fatal("the strip does not overflow")
@@ -167,7 +167,7 @@ func TestBehaviorRestoredTabIsInViewAtOnce(t *testing.T) {
 // Activating a tab that is out of view scrolls it in.
 func TestBehaviorActivationReveals(t *testing.T) {
 	tabs := btTabs(12, 0)
-	tt, strip := btWindow(tabs, 420, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, nil)
+	tt, strip := btWindow(tabs, 420, 72, ui.TesterOptions{}, tabsui.ModeCard, tabsui.StyleFloating, nil)
 	defer tt.Close()
 	strip.SetActive("t11")
 	tt.Advance(400 * time.Millisecond)
@@ -182,7 +182,7 @@ func TestBehaviorActivationReveals(t *testing.T) {
 
 // The wheel cancels a reveal and stays where the hand left it.
 func TestBehaviorWheelTakesOver(t *testing.T) {
-	tt, strip := btWindow(btTabs(12, 0), 420, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, nil)
+	tt, strip := btWindow(btTabs(12, 0), 420, 72, ui.TesterOptions{}, tabsui.ModeCard, tabsui.StyleFloating, nil)
 	defer tt.Close()
 	strip.SetActive("t11")
 	tt.Advance(60 * time.Millisecond)
@@ -200,7 +200,7 @@ func TestBehaviorWheelTakesOver(t *testing.T) {
 
 // Reduced motion puts the activated tab in view at once instead of gliding.
 func TestBehaviorReducedMotionJumps(t *testing.T) {
-	tt, strip := btWindow(btTabs(12, 0), 420, 72, ui.TesterOptions{ReduceMotion: true}, tabstrip.ModeCard, tabstrip.StyleFloating, nil)
+	tt, strip := btWindow(btTabs(12, 0), 420, 72, ui.TesterOptions{ReduceMotion: true}, tabsui.ModeCard, tabsui.StyleFloating, nil)
 	defer tt.Close()
 	strip.SetActive("t11")
 	tt.Frame()
@@ -211,7 +211,7 @@ func TestBehaviorReducedMotionJumps(t *testing.T) {
 
 // A held pill squeezes, and a release springs it back and clears the report.
 func TestBehaviorPressSqueezesAndClears(t *testing.T) {
-	tt, strip := btWindow(btTabs(3, 1), 700, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, nil)
+	tt, strip := btWindow(btTabs(3, 1), 700, 72, ui.TesterOptions{}, tabsui.ModeCard, tabsui.StyleFloating, nil)
 	defer tt.Close()
 	pill, ok := tt.Find("Note 02")
 	if !ok {
@@ -247,9 +247,9 @@ func TestBehaviorPressSqueezesAndClears(t *testing.T) {
 // other exactly as it was.
 func TestBehaviorWindowsAreIsolated(t *testing.T) {
 	tabs := btTabs(12, 0)
-	a, sa := btWindow(tabs, 420, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, nil)
+	a, sa := btWindow(tabs, 420, 72, ui.TesterOptions{}, tabsui.ModeCard, tabsui.StyleFloating, nil)
 	defer a.Close()
-	b, sb := btWindow(tabs, 700, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, nil)
+	b, sb := btWindow(tabs, 700, 72, ui.TesterOptions{}, tabsui.ModeCard, tabsui.StyleFloating, nil)
 	defer b.Close()
 	if sa == sb {
 		t.Fatal("two windows share one strip")
@@ -280,8 +280,8 @@ func TestBehaviorWindowsAreIsolated(t *testing.T) {
 
 // Clicking a pill dispatches its activation, and the close slot its close.
 func TestBehaviorPillActions(t *testing.T) {
-	var actions []tabstrip.Action
-	tt, _ := btWindow(btTabs(3, 1), 700, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, &actions)
+	var actions []tabsui.StripAction
+	tt, _ := btWindow(btTabs(3, 1), 700, 72, ui.TesterOptions{}, tabsui.ModeCard, tabsui.StyleFloating, &actions)
 	defer tt.Close()
 	pill, ok := tt.Find("Note 01")
 	if !ok {
@@ -292,7 +292,7 @@ func TestBehaviorPillActions(t *testing.T) {
 	tt.Release(at)
 	found := false
 	for _, action := range actions {
-		if action.Kind == tabstrip.Activate && action.TabID == "t0" {
+		if action.Kind == tabsui.Activate && action.TabID == "t0" {
 			found = true
 		}
 	}
@@ -303,8 +303,8 @@ func TestBehaviorPillActions(t *testing.T) {
 
 // A drag reports the place it would land and dispatches the move on release.
 func TestBehaviorDragReportsGapAndMove(t *testing.T) {
-	var actions []tabstrip.Action
-	tt, strip := btWindow(btTabs(5, 2), 1000, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, &actions)
+	var actions []tabsui.StripAction
+	tt, strip := btWindow(btTabs(5, 2), 1000, 72, ui.TesterOptions{}, tabsui.ModeCard, tabsui.StyleFloating, &actions)
 	defer tt.Close()
 	pill, ok := tt.Find("Note 03")
 	if !ok {
@@ -321,7 +321,7 @@ func TestBehaviorDragReportsGapAndMove(t *testing.T) {
 	tt.Release(ui.Point{X: at.X + 96, Y: at.Y})
 	found := false
 	for _, action := range actions {
-		if action.Kind == tabstrip.MoveTab && action.TabID == "t2" {
+		if action.Kind == tabsui.MoveTab && action.TabID == "t2" {
 			found = true
 		}
 	}
@@ -342,7 +342,7 @@ func btAmong(a, b, tol float32) bool {
 // The drag ghost is a real element over the strip from the first move, and it
 // follows the pointer: two pointer positions give two ghost positions.
 func TestBehaviorDragGhostFollowsPointer(t *testing.T) {
-	tt, strip := btWindow(btTabs(5, 1), 1000, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, nil)
+	tt, strip := btWindow(btTabs(5, 1), 1000, 72, ui.TesterOptions{}, tabsui.ModeCard, tabsui.StyleFloating, nil)
 	defer tt.Close()
 	pill, ok := tt.Find("Note 02")
 	if !ok {
@@ -388,7 +388,7 @@ func TestBehaviorDragGhostFollowsPointer(t *testing.T) {
 // The gap opens at the moved pill's own place from the first small move, while
 // the hand is still over that pill: no leaving it before the strip answers.
 func TestBehaviorDragGapOpensAtOwnIndexAtOnce(t *testing.T) {
-	tt, strip := btWindow(btTabs(5, 1), 1000, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, nil)
+	tt, strip := btWindow(btTabs(5, 1), 1000, 72, ui.TesterOptions{}, tabsui.ModeCard, tabsui.StyleFloating, nil)
 	defer tt.Close()
 	pill, ok := tt.Find("Note 02")
 	if !ok {
@@ -417,7 +417,7 @@ func TestBehaviorDragGapOpensAtOwnIndexAtOnce(t *testing.T) {
 // The place changes at the old strip's seam: a twelfth of the way into the
 // neighbour's near edge going right, and the same travel back going left.
 func TestBehaviorDragSwapAtLegacyEdge(t *testing.T) {
-	tt, strip := btWindow(btTabs(5, 1), 1000, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, nil)
+	tt, strip := btWindow(btTabs(5, 1), 1000, 72, ui.TesterOptions{}, tabsui.ModeCard, tabsui.StyleFloating, nil)
 	defer tt.Close()
 	held, ok := tt.Find("Note 02")
 	if !ok {
@@ -457,8 +457,8 @@ func TestBehaviorDragSwapAtLegacyEdge(t *testing.T) {
 // Letting go lands the pill at the place the gap showed, moves the strip's own
 // order without waiting for the host, and clears the gap and the ghost.
 func TestBehaviorDragReleaseLandsAtShownGap(t *testing.T) {
-	var actions []tabstrip.Action
-	tt, strip := btWindow(btTabs(5, 1), 1000, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, &actions)
+	var actions []tabsui.StripAction
+	tt, strip := btWindow(btTabs(5, 1), 1000, 72, ui.TesterOptions{}, tabsui.ModeCard, tabsui.StyleFloating, &actions)
 	defer tt.Close()
 	held, ok := tt.Find("Note 02")
 	if !ok {
@@ -489,7 +489,7 @@ func TestBehaviorDragReleaseLandsAtShownGap(t *testing.T) {
 	}
 	moved := -1
 	for _, action := range actions {
-		if action.Kind == tabstrip.MoveTab && action.TabID == "t1" {
+		if action.Kind == tabsui.MoveTab && action.TabID == "t1" {
 			moved = action.Index
 		}
 	}
@@ -514,8 +514,8 @@ func TestBehaviorDragReleaseLandsAtShownGap(t *testing.T) {
 // A drop puts the pill where the gap showed, and the strip settles there
 // without jumping back to the old order.
 func TestBehaviorDropLandsAtGap(t *testing.T) {
-	var actions []tabstrip.Action
-	tt, strip := btWindow(btTabs(5, 2), 1000, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, &actions)
+	var actions []tabsui.StripAction
+	tt, strip := btWindow(btTabs(5, 2), 1000, 72, ui.TesterOptions{}, tabsui.ModeCard, tabsui.StyleFloating, &actions)
 	defer tt.Close()
 	pill, ok := tt.Find("Note 03")
 	if !ok {
@@ -541,7 +541,7 @@ func TestBehaviorDropLandsAtGap(t *testing.T) {
 	}
 	index := -1
 	for _, action := range actions {
-		if action.Kind == tabstrip.MoveTab && action.TabID == "t2" {
+		if action.Kind == tabsui.MoveTab && action.TabID == "t2" {
 			index = action.Index
 		}
 	}
@@ -553,15 +553,15 @@ func TestBehaviorDropLandsAtGap(t *testing.T) {
 // btActivationWindow draws a strip whose host applies an activation the way the
 // shell does: choosing a tab makes it active, which projects a new tabs value
 // with another tab's Active mark.
-func btActivationWindow(t *testing.T, tabs []tabstrip.Tab, width, height float32) (*ui.Tester, *tabstrip.Strip) {
+func btActivationWindow(t *testing.T, tabs []tabsui.StripTab, width, height float32) (*ui.Tester, *tabsui.Strip) {
 	t.Helper()
-	var strip *tabstrip.Strip
+	var strip *tabsui.Strip
 	tt := ui.NewTesterWith(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-			strip = tabstrip.New(tabstrip.Options{
-				Mode: tabstrip.ModeCard, Style: tabstrip.StyleFloating,
-				Dispatch: func(action tabstrip.Action) {
-					if action.Kind == tabstrip.Activate {
+			strip = tabsui.NewStrip(tabsui.StripOptions{
+				Mode: tabsui.ModeCard, Style: tabsui.StyleFloating,
+				Dispatch: func(action tabsui.StripAction) {
+					if action.Kind == tabsui.Activate {
 						strip.SetActive(action.TabID)
 					}
 				},
@@ -648,7 +648,7 @@ func TestBehaviorEdgeFadeFollowsOverflow(t *testing.T) {
 	// Chrome fills every pill, so the fade is visible in the paint as well as
 	// in the state: the band's outer pixel is the bar's colour when the edge
 	// is cut, and the pill's own fill when it is not.
-	tt, strip := btWindow(btTabs(12, 0), 420, 72, ui.TesterOptions{}, tabstrip.ModeStrip, tabstrip.StyleChrome, nil)
+	tt, strip := btWindow(btTabs(12, 0), 420, 72, ui.TesterOptions{}, tabsui.ModeStrip, tabsui.StyleChrome, nil)
 	defer tt.Close()
 	tt.Frame()
 	if strip.Scroll().MaxX() <= 0 {
@@ -676,7 +676,7 @@ func TestBehaviorEdgeFadeFollowsOverflow(t *testing.T) {
 		t.Fatalf("the left edge does not fade at the end: %v, want it cut", got)
 	}
 
-	fits, fitting := btWindow(btTabs(3, 0), 900, 72, ui.TesterOptions{}, tabstrip.ModeStrip, tabstrip.StyleChrome, nil)
+	fits, fitting := btWindow(btTabs(3, 0), 900, 72, ui.TesterOptions{}, tabsui.ModeStrip, tabsui.StyleChrome, nil)
 	defer fits.Close()
 	fits.Frame()
 	if left, right := fitting.EdgeFade(); left || right {
@@ -690,7 +690,7 @@ func TestBehaviorEdgeFadeFollowsOverflow(t *testing.T) {
 // A narrow strip can reach its end: the last pill and the plus enter the
 // viewport, and the scroll has a real range.
 func TestBehaviorOverflowReachesLastPillAndPlus(t *testing.T) {
-	tt, strip := btWindow(btTabs(12, 0), 420, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, nil)
+	tt, strip := btWindow(btTabs(12, 0), 420, 72, ui.TesterOptions{}, tabsui.ModeCard, tabsui.StyleFloating, nil)
 	defer tt.Close()
 	maxX := strip.Scroll().MaxX()
 	if maxX <= 0 {
@@ -718,7 +718,7 @@ func TestBehaviorOverflowReachesLastPillAndPlus(t *testing.T) {
 
 // btHostOrder is the strip's own move, so a test's host applies the intent it
 // dispatched rather than the strip's optimistic copy.
-func btHostOrder(tabs []tabstrip.Tab, id string, index int) []tabstrip.Tab {
+func btHostOrder(tabs []tabsui.StripTab, id string, index int) []tabsui.StripTab {
 	from := -1
 	for i, tab := range tabs {
 		if tab.ID == id {
@@ -729,10 +729,10 @@ func btHostOrder(tabs []tabstrip.Tab, id string, index int) []tabstrip.Tab {
 	if from < 0 {
 		return tabs
 	}
-	out := append([]tabstrip.Tab(nil), tabs[:from]...)
+	out := append([]tabsui.StripTab(nil), tabs[:from]...)
 	out = append(out, tabs[from+1:]...)
 	index = max(0, min(index, len(out)))
-	moved := append([]tabstrip.Tab(nil), out[:index]...)
+	moved := append([]tabsui.StripTab(nil), out[:index]...)
 	moved = append(moved, tabs[from])
 	moved = append(moved, out[index:]...)
 	return moved
@@ -741,19 +741,19 @@ func btHostOrder(tabs []tabstrip.Tab, id string, index int) []tabstrip.Tab {
 // btHostWindow is a strip whose host applies a move the way the shell does: a
 // MoveTab intent reorders the host's own tabs and projects them back through
 // SetTabs, after the strip has already shown the optimistic order.
-func btHostWindow(t *testing.T, tabs []tabstrip.Tab, width, height float32) (*ui.Tester, *tabstrip.Strip) {
+func btHostWindow(t *testing.T, tabs []tabsui.StripTab, width, height float32) (*ui.Tester, *tabsui.Strip) {
 	t.Helper()
-	host := append([]tabstrip.Tab(nil), tabs...)
-	var strip *tabstrip.Strip
+	host := append([]tabsui.StripTab(nil), tabs...)
+	var strip *tabsui.Strip
 	tt := ui.NewTesterWith(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-			strip = tabstrip.New(tabstrip.Options{
-				Mode: tabstrip.ModeCard, Style: tabstrip.StyleFloating,
-				Dispatch: func(action tabstrip.Action) {
+			strip = tabsui.NewStrip(tabsui.StripOptions{
+				Mode: tabsui.ModeCard, Style: tabsui.StyleFloating,
+				Dispatch: func(action tabsui.StripAction) {
 					switch action.Kind {
-					case tabstrip.Activate:
+					case tabsui.Activate:
 						strip.SetActive(action.TabID)
-					case tabstrip.MoveTab:
+					case tabsui.MoveTab:
 						host = btHostOrder(host, action.TabID, action.Index)
 						strip.SetTabs(host)
 					}
@@ -971,8 +971,8 @@ func btPixelDiff(a, b *image.RGBA, r ui.Rect) int {
 // title in the hovered ink and the close visible and clickable; leaving the
 // pill clears all of it.
 func TestBehaviorCloseSlotKeepsPillHover(t *testing.T) {
-	var actions []tabstrip.Action
-	tt, strip := btWindow(btTabs(3, 0), 700, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, &actions)
+	var actions []tabsui.StripAction
+	tt, strip := btWindow(btTabs(3, 0), 700, 72, ui.TesterOptions{}, tabsui.ModeCard, tabsui.StyleFloating, &actions)
 	defer tt.Close()
 	pill, ok := tt.Find("Note 02")
 	if !ok {
@@ -1019,7 +1019,7 @@ func TestBehaviorCloseSlotKeepsPillHover(t *testing.T) {
 	tt.Release(at)
 	found := false
 	for _, action := range actions {
-		if action.Kind == tabstrip.Close && action.TabID == "t1" {
+		if action.Kind == tabsui.Close && action.TabID == "t1" {
 			found = true
 		}
 	}
@@ -1039,7 +1039,7 @@ func TestBehaviorCloseSlotKeepsPillHover(t *testing.T) {
 // Every part of the pill is a drag source: the title, the leading icon and the
 // padding must carry the tab, not fall through to the bar's window drag.
 func TestBehaviorPillDragsFromEveryHitPoint(t *testing.T) {
-	tt, strip := btWindow(btTabs(3, 0), 900, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, nil)
+	tt, strip := btWindow(btTabs(3, 0), 900, 72, ui.TesterOptions{}, tabsui.ModeCard, tabsui.StyleFloating, nil)
 	defer tt.Close()
 	strip.SetHideTooltip(true)
 	tt.Frame()
@@ -1088,7 +1088,7 @@ func TestBehaviorPillTooltipClearsWhileDragging(t *testing.T) {
 	for i := range tabs {
 		tabs[i].Path = fmt.Sprintf("/notes/note-%02d.md", i+1)
 	}
-	tt, strip := btWindow(tabs, 900, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, nil)
+	tt, strip := btWindow(tabs, 900, 72, ui.TesterOptions{}, tabsui.ModeCard, tabsui.StyleFloating, nil)
 	defer tt.Close()
 	showsTip := func(tip string) bool {
 		for _, text := range tt.Texts() {
@@ -1146,10 +1146,10 @@ func TestBehaviorPillTooltipClearsWhileDragging(t *testing.T) {
 // btSmallTabs is n tabs with short titles, so three fit a 420-DIP strip with
 // the plus and the drag band. The overflow tests start from a strip at rest
 // with MaxX 0 so that a later SetTabs is what has to grow the range.
-func btSmallTabs(n, active int) []tabstrip.Tab {
-	tabs := make([]tabstrip.Tab, n)
+func btSmallTabs(n, active int) []tabsui.StripTab {
+	tabs := make([]tabsui.StripTab, n)
 	for i := range tabs {
-		tabs[i] = tabstrip.Tab{ID: fmt.Sprintf("s%d", i), Title: fmt.Sprintf("N%d", i+1), Active: i == active}
+		tabs[i] = tabsui.StripTab{ID: fmt.Sprintf("s%d", i), Title: fmt.Sprintf("N%d", i+1), Active: i == active}
 	}
 	return tabs
 }
@@ -1162,7 +1162,7 @@ func btInViewport(r ui.Rect) bool { return r.X >= 0 && r.X+r.W <= 420 }
 // set returns the strip to its start.
 func TestBehaviorScrollRangeGrowsAndClampsWithTabs(t *testing.T) {
 	small := btSmallTabs(3, 0)
-	tt, strip := btWindow(small, 420, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, nil)
+	tt, strip := btWindow(small, 420, 72, ui.TesterOptions{}, tabsui.ModeCard, tabsui.StyleFloating, nil)
 	defer tt.Close()
 	if maxX := strip.Scroll().MaxX(); maxX != 0 {
 		t.Fatalf("three small tabs fit 420 DIP, but MaxX is %.2f", maxX)
@@ -1215,7 +1215,7 @@ func TestBehaviorScrollRangeGrowsAndClampsWithTabs(t *testing.T) {
 // The wheel reaches the overflow added after the first build, all the way to
 // the strip's own end.
 func TestBehaviorWheelReachesOverflowAfterDynamicAdd(t *testing.T) {
-	tt, strip := btWindow(btSmallTabs(3, 0), 420, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, nil)
+	tt, strip := btWindow(btSmallTabs(3, 0), 420, 72, ui.TesterOptions{}, tabsui.ModeCard, tabsui.StyleFloating, nil)
 	defer tt.Close()
 	strip.SetTabs(btTabs(12, 0))
 	tt.Advance(motion.Grow.Duration * 2)
@@ -1243,7 +1243,7 @@ func TestBehaviorWheelReachesOverflowAfterDynamicAdd(t *testing.T) {
 // the user scrolled away brings it back.
 func TestBehaviorAddedActiveTabIsRevealed(t *testing.T) {
 	tabs := btTabs(11, 0)
-	tt, strip := btWindow(tabs, 420, 72, ui.TesterOptions{}, tabstrip.ModeCard, tabstrip.StyleFloating, nil)
+	tt, strip := btWindow(tabs, 420, 72, ui.TesterOptions{}, tabsui.ModeCard, tabsui.StyleFloating, nil)
 	defer tt.Close()
 	if strip.Scroll().MaxX() <= 0 {
 		t.Fatal("an eleven-tab strip in 420 DIP does not overflow")

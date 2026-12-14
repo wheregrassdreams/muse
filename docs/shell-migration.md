@@ -3,7 +3,7 @@
 > 设计源：[shell-design.md](shell-design.md)（FROZEN v3.0，未经用户授权不得修改）。
 > 本文件只记录进度、偏差和遗留项，可以更新；不要在这里改设计。
 
-状态：S2/S3/S5a 完成（2026-12-14）；S4/S5b/S6 待执行。
+状态：S2/S3/S4/S5a 完成（2026-12-14）；S5b/S6 待执行。
 
 ## S1 · 冻结与守卫
 
@@ -34,10 +34,10 @@
 
 ## S4 · tabs 合并
 
-- [ ] root `tabs.go` / `tabs_preview.go` + `tabsstate` + `features/tabstrip` + `features/tabpeek`
-  → `features/tabs/`
-- [ ] root `tabs_adapter.go` 删除；root 只调用 `features/tabs`
-- [ ] projection 唯一快照；mutation 走 session + refresh
+- [x] root `tabs.go` / `tabs_preview.go` + `tabsstate` + `features/tabstrip` + `features/tabpeek`
+  → `features/tabs/`（controller/projection/strip/peek/preview；App 方法留在 root `wire_features.go`）
+- [x] root 无 `tabs.go`/`tabs_preview.go`/`tabs_adapter.go`；root 只调用 `features/tabs`
+- [x] projection 唯一快照；mutation 走 session + refresh
 - 验收：tabs/workbench 定向测试；build/vet；生产净增 ≤ 0
 
 ## S5 · feature 合并

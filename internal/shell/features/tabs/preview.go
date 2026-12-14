@@ -1,4 +1,4 @@
-package tabpeek
+package tabs
 
 import (
 	sty "github.com/egoist/mygo/style"
@@ -7,10 +7,10 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
-// ViewModel is one frame of the card: what it shows, where, and how visible.
+// PeekViewModel is one frame of the card: what it shows, where, and how visible.
 // Controller makes it from its lifecycle; a test can make one directly and
 // render the card against a fake MainSample.
-type ViewModel struct {
+type PeekViewModel struct {
 	Visible bool
 	TabID   string
 	Path    string
@@ -38,11 +38,11 @@ type ViewModel struct {
 	Capture func(*ui.Painter)
 }
 
-// Render draws the card above the page: the dark mat, its hairline, the sheet
+// RenderPeek draws the card above the page: the dark mat, its hairline, the sheet
 // inside, and the shadow. It swallows the pointer and the wheel without acting
 // on them, so a move or a click over the card cannot reach the page
 // underneath; the page snapshot ignores input, so nothing in it activates.
-func Render(vm ViewModel) {
+func RenderPeek(vm PeekViewModel) {
 	if !vm.Visible || vm.At.W <= 0 || vm.At.H <= 0 {
 		return
 	}
@@ -70,7 +70,7 @@ func Render(vm ViewModel) {
 
 // cardStyle is the mount's style and the card's motion, shared by the page and
 // picture cards.
-func cardStyle(vm ViewModel) []sty.Attr {
+func cardStyle(vm PeekViewModel) []sty.Attr {
 	attrs := []sty.Attr{
 		sty.Position(sty.Absolute),
 		sty.Width(vm.At.W), sty.Height(vm.At.H),
@@ -98,7 +98,7 @@ func cardStyle(vm ViewModel) []sty.Attr {
 // mainContent draws the page's snapshot: one image on a hit, one page repaint
 // on a miss. The capture happens here, in paint, and the bitmap below it shows
 // the frame the capture just drew.
-func mainContent(vm ViewModel) {
+func mainContent(vm PeekViewModel) {
 	ui.Box().Key(KeyPage).Style(sty.Width(sty.Fill), sty.Height(sty.Fill)).IgnoreInput(true).
 		Draw(func(p *ui.Painter, r ui.Rect) {
 			if vm.Capture != nil {
@@ -119,7 +119,7 @@ func mainContent(vm ViewModel) {
 // pictureContent draws an image tab's card as the page card's sibling: the
 // same sheet inside the mat, but the sheet is the picture itself, centred and
 // fitted, with its dimensions and format on the band below.
-func pictureContent(vm ViewModel, innerW, innerH float32) {
+func pictureContent(vm PeekViewModel, innerW, innerH float32) {
 	caption := vm.Picture.Caption()
 	band := float32(0)
 	if caption != "" {

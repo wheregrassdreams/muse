@@ -5,6 +5,7 @@ import (
 
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	applicationwindow "github.com/wheregrassdreams/tarn/internal/application/window"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/tabs"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
 	"github.com/wheregrassdreams/tarn/internal/shell/window"
 	"github.com/wheregrassdreams/tarn/workspace"
@@ -347,7 +348,7 @@ func (a *App) captureNavigationPosition() {
 	}
 	// An image document has no caret and no editor position to remember.
 	if a.imageDocumentOpen() {
-		if path := a.imageDocumentPath(); sameDocumentPath(path, current) {
+		if path := a.imageDocumentPath(); tabs.SameDocumentPath(path, current) {
 			history.SetCurrentPosition(0, 0)
 		}
 		return
@@ -356,7 +357,7 @@ func (a *App) captureNavigationPosition() {
 	if commands == nil {
 		return
 	}
-	if !sameDocumentPath(commands.Snapshot().Path, current) {
+	if !tabs.SameDocumentPath(commands.Snapshot().Path, current) {
 		return
 	}
 	place, ok := placeOfCommands(commands)
@@ -436,7 +437,7 @@ func (a *App) applyPendingRestore(session *window.Session) bool {
 		return false
 	}
 	if doctypes.IsImagePath(restore.path) {
-		if a.imageDocumentOpen() && sameDocumentPath(a.imageDocumentPath(), restore.path) {
+		if a.imageDocumentOpen() && tabs.SameDocumentPath(a.imageDocumentPath(), restore.path) {
 			delete(a.pendingRestores, pane)
 			return true
 		}
@@ -444,7 +445,7 @@ func (a *App) applyPendingRestore(session *window.Session) bool {
 		return false
 	}
 	commands := a.noteEditorFor(session)
-	if commands == nil || !sameDocumentPath(commands.Snapshot().Path, restore.path) {
+	if commands == nil || !tabs.SameDocumentPath(commands.Snapshot().Path, restore.path) {
 		a.invalidate()
 		return false
 	}
@@ -724,7 +725,7 @@ func (a *App) capturePlaceForPane(pane workspace.PaneID) (workspace.Position, bo
 	}
 	a.rememberPlaceInCache(place)
 	if history := a.activeHistory(); history != nil {
-		if current, ok := history.CurrentEntry(); ok && sameDocumentPath(current.Path, place.Path) {
+		if current, ok := history.CurrentEntry(); ok && tabs.SameDocumentPath(current.Path, place.Path) {
 			history.SetCurrentPlace(place)
 		}
 	}

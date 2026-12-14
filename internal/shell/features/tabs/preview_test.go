@@ -1,4 +1,4 @@
-package tabpeek
+package tabs
 
 import (
 	"testing"
@@ -12,7 +12,7 @@ import (
 func TestRenderFramesThePageInTheMat(t *testing.T) {
 	at := ui.Rect{X: 20, Y: 20, W: CardWidth, H: CardHeight}
 	sample := sampleFor(267, 212, testInk)
-	vm := ViewModel{Visible: true, At: at, Alpha: 1, Scale: 1, Sample: &sample}
+	vm := PeekViewModel{Visible: true, At: at, Alpha: 1, Scale: 1, Sample: &sample}
 	tt := cardImage(t, vm, 400, 300)
 	img := tt.Image()
 
@@ -47,7 +47,7 @@ func TestRenderFramesThePageInTheMat(t *testing.T) {
 
 func TestRenderPlaceholderWithoutAPage(t *testing.T) {
 	at := ui.Rect{X: 20, Y: 20, W: CardWidth, H: CardHeight}
-	vm := ViewModel{Visible: true, At: at, Alpha: 1, Scale: 1}
+	vm := PeekViewModel{Visible: true, At: at, Alpha: 1, Scale: 1}
 	tt := cardImage(t, vm, 400, 300)
 	img := tt.Image()
 
@@ -76,7 +76,7 @@ func TestRenderPlaceholderWithoutAPage(t *testing.T) {
 func TestRenderIsInert(t *testing.T) {
 	at := ui.Rect{X: 20, Y: 20, W: CardWidth, H: CardHeight}
 	sample := sampleFor(267, 212, testInk)
-	vm := ViewModel{Visible: true, At: at, Alpha: 1, Scale: 1, Sample: &sample}
+	vm := PeekViewModel{Visible: true, At: at, Alpha: 1, Scale: 1, Sample: &sample}
 	scroll := ui.NewScrollState()
 	clicks := 0
 	tt := ui.NewTester(func() {
@@ -90,7 +90,7 @@ func TestRenderIsInert(t *testing.T) {
 			// Beside the card: input still works there.
 			ui.Box().Style(sty.Position(sty.Absolute), sty.Left(450), sty.Top(300), sty.Width(100), sty.Height(40)).
 				OnClick(func() { clicks++ })
-			Render(vm)
+			RenderPeek(vm)
 		})
 	}, 600, 400)
 	tt.Frame()
@@ -132,7 +132,7 @@ func TestRenderPictureCard(t *testing.T) {
 		Path: "photo.jpg", Width: 320, Height: 200,
 		Bitmap: solidCanvas(64, 32, testInk).Bitmap(),
 	}
-	vm := ViewModel{Visible: true, At: at, Alpha: 1, Scale: 1, Picture: picture}
+	vm := PeekViewModel{Visible: true, At: at, Alpha: 1, Scale: 1, Picture: picture}
 	tt := cardImage(t, vm, 400, 300)
 	img := tt.Image()
 

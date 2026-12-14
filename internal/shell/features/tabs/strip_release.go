@@ -1,4 +1,4 @@
-package tabstrip
+package tabs
 
 import "github.com/egoist/mygo/ui"
 
@@ -33,7 +33,7 @@ type ReleaseDecision struct {
 // past the window's edge, so the decision is the same in headless tests as in
 // the running window. A tab without a path can reorder inside but never leaves:
 // there is nothing for another window to open.
-func DecideRelease(tab Tab, at ui.Point, window ui.Rect) ReleaseDecision {
+func DecideRelease(tab StripTab, at ui.Point, window ui.Rect) ReleaseDecision {
 	decision := ReleaseDecision{TabID: tab.ID, Path: tab.Path, At: at}
 	if window.W <= 0 || window.H <= 0 || window.Contains(at) {
 		decision.Kind = ReleaseReorder

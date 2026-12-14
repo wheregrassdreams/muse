@@ -1,7 +1,7 @@
-// Package tabsstate turns the workspace session into the one snapshot the
-// tab UI reads. Components never touch the session: they read Snapshot and
-// dispatch actions; the app calls Close/Move/Refresh here.
-package tabsstate
+// Projection turns the workspace session into the one snapshot the tab UI
+// reads. Components never touch the session: they read Snapshot and dispatch
+// actions; the app calls Close/Move/Refresh here.
+package tabs
 
 import (
 	"sync"

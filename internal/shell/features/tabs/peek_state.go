@@ -1,4 +1,4 @@
-package tabpeek
+package tabs
 
 import (
 	"time"
