@@ -1,7 +1,8 @@
-// Settings: accent labels, the feature host, dialog-local navigation state,
-// the view model with typed actions and rendering, and the native preference
-// adapter. The package overview lives in app.go.
-package shell
+// Package settings owns the preferences feature: the feature host, dialog-local
+// navigation state, the view model with typed actions and rendering, and the
+// native preference adapter. The App supplies current values and routes typed
+// preference requests; it never hands this package its private state.
+package settings
 
 import (
 	"errors"

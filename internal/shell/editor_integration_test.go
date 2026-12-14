@@ -9,6 +9,7 @@ import (
 	inlineui "github.com/wheregrassdreams/tarn/internal/editor/blocks/inline"
 	explorer "github.com/wheregrassdreams/tarn/internal/shell/features/explorer"
 	propertypanel "github.com/wheregrassdreams/tarn/internal/shell/features/properties"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/settings"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
 	"github.com/wheregrassdreams/tarn/platform"
 	vaultfileapp "github.com/wheregrassdreams/tarn/vault/files"
@@ -468,7 +469,7 @@ func TestEditorKeymapSettingsUI(t *testing.T) {
 	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.openSettings()
-	a.features.settings.SetSection(EditorSection)
+	a.features.settings.SetSection(settings.EditorSection)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	if err := tt.Click("按键模式：Vim"); err != nil {
@@ -491,7 +492,7 @@ func TestSourceRevealPreferenceIsInformational(t *testing.T) {
 	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.openSettings()
-	a.features.settings.SetSection(EditorSection)
+	a.features.settings.SetSection(settings.EditorSection)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	if !tt.HasText("源码展开偏好") || !tt.HasText("当前策略暂不支持自定义") {
@@ -552,7 +553,7 @@ func TestSmartTypographySettingsToggle(t *testing.T) {
 	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.openSettings()
-	a.features.settings.SetSection(AppearanceSection)
+	a.features.settings.SetSection(settings.AppearanceSection)
 	a.features.settings.SetScrollOffset(600)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
@@ -578,20 +579,20 @@ func TestSmartTypographySettingsToggle(t *testing.T) {
 func TestVimBlockWalkDefaultsToLinesAndPersists(t *testing.T) {
 	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
-	if got := a.vimBlockWalk(); got != BlockWalkLines ||
-		a.noteEditor().PresentationCommands().Settings().VimBlockWalk != BlockWalkLines {
+	if got := a.vimBlockWalk(); got != settings.BlockWalkLines ||
+		a.noteEditor().PresentationCommands().Settings().VimBlockWalk != settings.BlockWalkLines {
 		t.Fatalf("block walk should default to virtual lines, got app=%q", got)
 	}
-	a.setVimBlockWalk(BlockWalkOneStop)
+	a.setVimBlockWalk(settings.BlockWalkOneStop)
 	b := newConfigTestApp()
-	if b.vimBlockWalk() != BlockWalkOneStop ||
-		b.noteEditor().PresentationCommands().Settings().VimBlockWalk != BlockWalkOneStop {
+	if b.vimBlockWalk() != settings.BlockWalkOneStop ||
+		b.noteEditor().PresentationCommands().Settings().VimBlockWalk != settings.BlockWalkOneStop {
 		t.Fatalf("single-stop block walk was not restored: app=%q editor=%q",
 			b.vimBlockWalk(), b.noteEditor().PresentationCommands().Settings().VimBlockWalk)
 	}
-	b.setVimBlockWalk(BlockWalkLines)
-	if c := newConfigTestApp(); c.vimBlockWalk() != BlockWalkLines ||
-		c.noteEditor().PresentationCommands().Settings().VimBlockWalk != BlockWalkLines {
+	b.setVimBlockWalk(settings.BlockWalkLines)
+	if c := newConfigTestApp(); c.vimBlockWalk() != settings.BlockWalkLines ||
+		c.noteEditor().PresentationCommands().Settings().VimBlockWalk != settings.BlockWalkLines {
 		t.Fatalf("virtual-line block walk was not restored: app=%q", c.vimBlockWalk())
 	}
 }
@@ -617,7 +618,7 @@ func TestHeadingMarkerRevealSettingsToggleThroughEditorPage(t *testing.T) {
 	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.openSettings()
-	a.features.settings.SetSection(EditorSection)
+	a.features.settings.SetSection(settings.EditorSection)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	if err := tt.Click("标题标记按空格展开开关"); err != nil {
@@ -635,13 +636,13 @@ func TestVimBlockWalkSettingsToggle(t *testing.T) {
 	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.openSettings()
-	a.features.settings.SetSection(EditorSection)
+	a.features.settings.SetSection(settings.EditorSection)
 	a.setEditorKeymap("vim")
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	for _, tc := range []struct{ label, want string }{
-		{"单停靠 + 滑动", BlockWalkOneStop},
-		{"虚拟行", BlockWalkLines},
+		{"单停靠 + 滑动", settings.BlockWalkOneStop},
+		{"虚拟行", settings.BlockWalkLines},
 	} {
 		if err := tt.Click(tc.label); err != nil {
 			t.Fatal(err)
@@ -704,7 +705,7 @@ func TestSearchMatchPulseSettingToggleThroughEditorPage(t *testing.T) {
 	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.openSettings()
-	a.features.settings.SetSection(EditorSection)
+	a.features.settings.SetSection(settings.EditorSection)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	if err := tt.Click("搜索命中轻微动效开关"); err != nil {
@@ -743,7 +744,7 @@ func TestVimYankFlashSettingsToggleAndVisibility(t *testing.T) {
 	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.openSettings()
-	a.features.settings.SetSection(EditorSection)
+	a.features.settings.SetSection(settings.EditorSection)
 	standard := ui.NewTester(a.View, 1200, 800)
 	standard.Frame()
 	if standard.HasText("Vim 复制选区闪显") {
@@ -772,7 +773,7 @@ func TestCursorSettingsToggleThroughEditorPage(t *testing.T) {
 	a := newConfigTestApp()
 	a.setEditorKeymap("vim")
 	a.openSettings()
-	a.features.settings.SetSection(EditorSection)
+	a.features.settings.SetSection(settings.EditorSection)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	for _, tc := range []struct {
@@ -843,7 +844,7 @@ func TestEditorSettingsHideModeSpecificRows(t *testing.T) {
 	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.openSettings()
-	a.features.settings.SetSection(EditorSection)
+	a.features.settings.SetSection(settings.EditorSection)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	if tt.HasText("块内导航") || tt.HasText("平滑光标") {

@@ -69,6 +69,7 @@ import (
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 	vaulticonapp "github.com/wheregrassdreams/tarn/vault/iconpreferences"
 
+	"github.com/wheregrassdreams/tarn/internal/shell/features/settings"
 	hostingui "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	vaultfiles "github.com/wheregrassdreams/tarn/vault/files"
 	vaultlinks "github.com/wheregrassdreams/tarn/vault/links"
@@ -557,13 +558,13 @@ func NewWithDependencies(deps Dependencies) *App {
 		Invalidate: a.invalidate,
 		OnError:    func(err error) { a.notice(err.Error()) },
 	})
-	a.features.settings = NewNativeHost(NativePorts{
+	a.features.settings = settings.NewNativeHost(settings.NativePorts{
 		Configuration: deps.Configuration,
 		Assistant:     a.agentState.host,
 		SettingsPath:  deps.AssistantSettingsLocation,
-		ApplyEditor: func(settings Editor) {
+		ApplyEditor: func(editor settings.Editor) {
 			if commands := a.noteEditor(); commands != nil && commands.ModalCommands() != nil {
-				commands.ModalCommands().SetKeymap(settings.Keymap)
+				commands.ModalCommands().SetKeymap(editor.Keymap)
 			}
 			a.configureActiveNote(0)
 			a.invalidate()
@@ -578,7 +579,7 @@ func NewWithDependencies(deps Dependencies) *App {
 			a.configureActiveNote(0)
 			a.invalidate()
 		},
-		ApplyTheme: func(ThemeMode) {
+		ApplyTheme: func(settings.ThemeMode) {
 			a.panelState.themeApplied = -1
 			a.invalidate()
 		},
@@ -1708,7 +1709,7 @@ func (a *App) setHeaderStatus(text string) {
 
 func (a *App) openSettings() {
 	if a != nil && a.features.settings != nil {
-		a.features.settings.OpenAt(AppearanceSection)
+		a.features.settings.OpenAt(settings.AppearanceSection)
 		// The overlay scope reads this revision; without it the dialog would
 		// only appear when something else happened to rebuild the pass.
 		a.refreshOverlays()
@@ -2014,15 +2015,15 @@ func newAssistantHost(app *App) *agentui.Panel {
 	if app == nil {
 		return nil
 	}
-	settings := config.DefaultAssistantSettings()
-	session := applicationagent.NewSession(settings, nil, applicationagent.Capabilities{
+	assistantSettings := config.DefaultAssistantSettings()
+	session := applicationagent.NewSession(assistantSettings, nil, applicationagent.Capabilities{
 		Tools: applicationagent.Executor{Operations: applicationagent.DynamicWorkspaceOperations{
 			Provider: assistantWorkspaceAdapter(app),
 		}},
 		Policy: applicationagent.DefaultToolPolicy{},
 	})
 	return agentui.NewPanel(agentui.PanelOptions{
-		Session: session, Settings: settings,
+		Session: session, Settings: assistantSettings,
 		Ports: agentui.Ports{
 			Icon: func() *ui.SVG { return componenticons.AI() },
 			RenderMarkdown: func(source string, width float32) {
@@ -2030,7 +2031,7 @@ func newAssistantHost(app *App) *agentui.Panel {
 				markdownui.BlocksView(doc.Blocks, assistantMarkdownOptions(app, width))
 			},
 			OpenSettings: func() {
-				app.features.settings.OpenAt(AssistantSection)
+				app.features.settings.OpenAt(settings.AssistantSection)
 				// The dialog is a host entry now: its opener must ask the
 				// overlay scope for the pass that mounts it.
 				app.refreshOverlays()
@@ -3189,5 +3190,5 @@ type featureHosts struct {
 	lastPanelAction commands.ActionID
 	properties      *propertypanel.Controller
 	activeLinks     *applicationvault.ActiveLinkIndex
-	settings        *Controller
+	settings        *settings.Controller
 }

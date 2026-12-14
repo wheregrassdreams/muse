@@ -9,6 +9,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/shell/features/dialogs"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/naviconpicker"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/search"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/settings"
 	"github.com/wheregrassdreams/tarn/internal/shell/overlay"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/shell/window"
@@ -300,7 +301,7 @@ func (a *App) syncSettingsOverlay() {
 		// pressing it cancels, also as it did.
 		Modal:           true,
 		Placement:       contract.Placement{Kind: contract.PlacementCentered},
-		SizeOf:          func(window ui.Size) ui.Size { return DialogSize(window) },
+		SizeOf:          func(window ui.Size) ui.Size { return settings.DialogSize(window) },
 		BackdropClear:   true,
 		BackdropDismiss: true,
 		Focus:           contract.FocusTrap,
@@ -325,12 +326,12 @@ func (a *App) syncSettingsOverlay() {
 
 // dispatchSettingsAction routes the hosted dialog's actions and closes the
 // entry on the same event when the feature closes itself.
-func (a *App) dispatchSettingsAction(action Action) {
+func (a *App) dispatchSettingsAction(action settings.Action) {
 	if a == nil || a.features.settings == nil {
 		return
 	}
 	a.features.settings.Dispatch(action)
-	if action.Kind == Close && a.overlays != nil {
+	if action.Kind == settings.Close && a.overlays != nil {
 		a.overlays.CloseEntry(settingsOverlayID)
 	}
 	a.invalidate()

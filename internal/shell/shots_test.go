@@ -8,6 +8,7 @@ import (
 	agentui "github.com/wheregrassdreams/tarn/internal/shell/features/agent"
 	propertypanel "github.com/wheregrassdreams/tarn/internal/shell/features/properties"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/search"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/settings"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/shell/window"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
@@ -153,7 +154,7 @@ func TestShots(t *testing.T) {
 	// The shots must show the app's configured accent, not the toolkit theme
 	// the tester starts from: drive the same settings action the accent picker
 	// drives, then let the shell's applyTheme derive the palette.
-	a.features.settings.Dispatch(Action{Kind: AccentChanged, AccentID: "purple"})
+	a.features.settings.Dispatch(settings.Action{Kind: settings.AccentChanged, AccentID: "purple"})
 	if got := a.windowFrame(nil).AccentID; got != "purple" {
 		t.Fatalf("shot accent = %q, want the app palette's purple", got)
 	}

@@ -8,6 +8,7 @@ import (
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/application/library"
 	editorui "github.com/wheregrassdreams/tarn/internal/editor"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/settings"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/tabs"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
@@ -994,7 +995,7 @@ func TestTabPreviewCardAndTooltipAreAlternatives(t *testing.T) {
 	}
 
 	// Turning the card off while it is open closes it on the next frame.
-	a.features.settings.Dispatch(Action{Kind: TabPreviewCardChanged, Enabled: false})
+	a.features.settings.Dispatch(settings.Action{Kind: settings.TabPreviewCardChanged, Enabled: false})
 	tt.Frame()
 	if a.tabs.preview.shown || a.tabs.preview.tabID != "" {
 		t.Fatalf("the card survived its setting being turned off: shown=%v tab=%q", a.tabs.preview.shown, a.tabs.preview.tabID)
@@ -1014,7 +1015,7 @@ func TestTabPreviewCardAndTooltipAreAlternatives(t *testing.T) {
 	}
 
 	// Turning it back on brings the card back and takes the tooltip away.
-	a.features.settings.Dispatch(Action{Kind: TabPreviewCardChanged, Enabled: true})
+	a.features.settings.Dispatch(settings.Action{Kind: settings.TabPreviewCardChanged, Enabled: true})
 	tt.Frame() // a live window would be invalidated by the setting
 	tt.Advance(800 * time.Millisecond)
 	if !a.tabs.preview.shown {

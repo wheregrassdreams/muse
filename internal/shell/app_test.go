@@ -8,6 +8,7 @@ import (
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	explorer "github.com/wheregrassdreams/tarn/internal/shell/features/explorer"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/linkpeek"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/settings"
 	commands "github.com/wheregrassdreams/tarn/internal/ui/commands"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	"github.com/wheregrassdreams/tarn/platform"
@@ -271,7 +272,7 @@ func TestSidebarModulesInsetFromWindowEdge(t *testing.T) {
 	}{{"wide", 1200}, {"narrow", 900}} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := New()
-			a.features.settings.Dispatch(Action{Kind: AssistantEnabledChanged, Enabled: true})
+			a.features.settings.Dispatch(settings.Action{Kind: settings.AssistantEnabledChanged, Enabled: true})
 			tt := ui.NewTester(a.View, float32(tc.width), 800)
 			tt.Frame()
 			for _, label := range []string{"搜索笔记库", "AI 助手", "新建文档"} {
@@ -391,7 +392,7 @@ func colorDistance(a, b color.Color) float64 {
 
 func TestRailSelectsModulesAndHeaderCollapses(t *testing.T) {
 	a := New()
-	a.features.settings.Dispatch(Action{Kind: AssistantEnabledChanged, Enabled: true})
+	a.features.settings.Dispatch(settings.Action{Kind: settings.AssistantEnabledChanged, Enabled: true})
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	if !a.panelOpen() {
@@ -722,7 +723,7 @@ func (a *App) applyNativePreferences(config.Preferences) {
 }
 
 func (a *App) setEditorKeymap(keymap string) {
-	a.features.settings.Dispatch(Action{Kind: KeymapChanged, Text: keymap})
+	a.features.settings.Dispatch(settings.Action{Kind: settings.KeymapChanged, Text: keymap})
 	// The settings host persists the choice and asks the editor to adopt it;
 	// tests that continue on the same frame set it on the live modal port too.
 	if commands := a.noteEditor(); commands != nil && commands.ModalCommands() != nil {
@@ -731,46 +732,46 @@ func (a *App) setEditorKeymap(keymap string) {
 }
 
 func (a *App) setSmartTypography(enabled bool) {
-	a.features.settings.Dispatch(Action{Kind: SmartTypographyChanged, Enabled: enabled})
+	a.features.settings.Dispatch(settings.Action{Kind: settings.SmartTypographyChanged, Enabled: enabled})
 }
 
 func (a *App) setVimBlockWalk(walk string) {
-	a.features.settings.Dispatch(Action{Kind: VimBlockWalkChanged, Text: walk})
+	a.features.settings.Dispatch(settings.Action{Kind: settings.VimBlockWalkChanged, Text: walk})
 }
 
 func (a *App) setHeadingMarkerReveal(enabled bool) {
-	a.features.settings.Dispatch(Action{Kind: HeadingMarkerRevealChanged, Enabled: enabled})
+	a.features.settings.Dispatch(settings.Action{Kind: settings.HeadingMarkerRevealChanged, Enabled: enabled})
 }
 
 func (a *App) setCursorFade(enabled bool) {
-	a.features.settings.Dispatch(Action{Kind: CursorFadeChanged, Enabled: enabled})
+	a.features.settings.Dispatch(settings.Action{Kind: settings.CursorFadeChanged, Enabled: enabled})
 }
 
 func (a *App) setSmoothCursor(enabled bool) {
-	a.features.settings.Dispatch(Action{Kind: SmoothCursorChanged, Enabled: enabled})
+	a.features.settings.Dispatch(settings.Action{Kind: settings.SmoothCursorChanged, Enabled: enabled})
 }
 
 func (a *App) setHideMouseCursor(enabled bool) {
-	a.features.settings.Dispatch(Action{Kind: HideMouseCursorChanged, Enabled: enabled})
+	a.features.settings.Dispatch(settings.Action{Kind: settings.HideMouseCursorChanged, Enabled: enabled})
 }
 
 func (a *App) setSearchMatchPulse(enabled bool) {
-	a.features.settings.Dispatch(Action{Kind: SearchMatchPulseChanged, Enabled: enabled})
+	a.features.settings.Dispatch(settings.Action{Kind: settings.SearchMatchPulseChanged, Enabled: enabled})
 }
 
 func (a *App) setVimYankFlash(enabled bool) {
-	a.features.settings.Dispatch(Action{Kind: VimYankFlashChanged, Enabled: enabled})
+	a.features.settings.Dispatch(settings.Action{Kind: settings.VimYankFlashChanged, Enabled: enabled})
 }
 
-func (a *App) setThemeMode(theme ThemeMode) {
-	a.features.settings.Dispatch(Action{Kind: ThemeChanged, Theme: theme})
+func (a *App) setThemeMode(theme settings.ThemeMode) {
+	a.features.settings.Dispatch(settings.Action{Kind: settings.ThemeChanged, Theme: theme})
 }
 
 func (a *App) setAIEnabled(enabled bool) {
-	a.features.settings.Dispatch(Action{Kind: AssistantEnabledChanged, Enabled: enabled})
+	a.features.settings.Dispatch(settings.Action{Kind: settings.AssistantEnabledChanged, Enabled: enabled})
 }
 
-func (a *App) themeMode() ThemeMode {
+func (a *App) themeMode() settings.ThemeMode {
 	return a.features.settings.Runtime().Appearance.Theme
 }
 
@@ -779,13 +780,13 @@ func (a *App) accentID() string {
 }
 
 func (a *App) dark() bool {
-	return a.features.settings.Runtime().Appearance.Theme == ThemeDark
+	return a.features.settings.Runtime().Appearance.Theme == settings.ThemeDark
 }
 
 func (a *App) aiEnabled() bool { return a.features.settings.Runtime().AIEnabled }
 
 func (a *App) setHeaderFade(enabled bool) {
-	a.features.settings.Dispatch(Action{Kind: HeaderFadeChanged, Enabled: enabled})
+	a.features.settings.Dispatch(settings.Action{Kind: settings.HeaderFadeChanged, Enabled: enabled})
 }
 
 func (a *App) headerFade() bool { return a.features.settings.Runtime().Appearance.HeaderFade }
@@ -821,9 +822,9 @@ func (a *App) vimYankFlash() bool {
 }
 
 const (
-	themeSystem = ThemeSystem
-	themeLight  = ThemeLight
-	themeDark   = ThemeDark
+	themeSystem = settings.ThemeSystem
+	themeLight  = settings.ThemeLight
+	themeDark   = settings.ThemeDark
 )
 
 // TestSidebarGesturePersistsOnceAndRestoresAsDefault is the persistence half:
