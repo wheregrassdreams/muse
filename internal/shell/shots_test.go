@@ -528,7 +528,7 @@ func TestRightToggleShots(t *testing.T) {
 		cropMax image.Point
 	}{
 		{"a", workbench.InspectorToggleTitleBand, 1400 - 26, 24, image.Point{1280, 0}, image.Point{1400, 100}},
-		{"b", workbench.InspectorTogglePageHeader, 1400 - 90, 71, image.Point{1260, 40}, image.Point{1400, 110}},
+		{"b", workbench.InspectorToggleMainHeader, 1400 - 90, 71, image.Point{1260, 40}, image.Point{1400, 110}},
 	} {
 		for _, appearance := range []struct {
 			name string

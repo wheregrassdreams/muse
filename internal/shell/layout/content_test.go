@@ -7,15 +7,15 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func pagePane() ui.Rect {
+func contentPane() ui.Rect {
 	return ui.Rect{X: 248, Y: 44, W: 952, H: 756}
 }
 
-// pageBaseInput is the shipped page dress with an inspector column that has a
-// 340-wide card: 4 DIP canvas inset, 8 DIP seam, 1 DIP outline, a 44 DIP page
+// contentBaseInput is the shipped content dress with an inspector column that has a
+// 340-wide card: 4 DIP canvas inset, 8 DIP seam, 1 DIP outline, a 44 DIP content
 // header, and a 2 DIP frame correction on the trailing and bottom edges.
-func pageBaseInput(pane ui.Rect) PageInput {
-	return PageInput{
+func contentBaseInput(pane ui.Rect) ContentInput {
+	return ContentInput{
 		Pane:          pane,
 		Inset:         4,
 		Seam:          DefaultSeam,
@@ -27,221 +27,221 @@ func pageBaseInput(pane ui.Rect) PageInput {
 	}
 }
 
-func TestComputePage(t *testing.T) {
-	pane := pagePane()
+func TestComputeContent(t *testing.T) {
+	pane := contentPane()
 	// An inspector open to 350 DIP takes that much from the pane.
 	openPane := ui.Rect{X: 248, Y: 44, W: 602, H: 756}
-	// Half a reveal: the pane gives up half the column, and the page's
+	// Half a reveal: the pane gives up half the column, and the content's
 	// trailing inset sits halfway between the closed ring and the seam.
 	halfPane := ui.Rect{X: 248, Y: 44, W: 777, H: 756}
 	narrow := ui.Rect{W: 6, H: 20}
 
-	base := pageBaseInput(pane)
-	open := pageBaseInput(openPane)
-	half := pageBaseInput(halfPane)
+	base := contentBaseInput(pane)
+	open := contentBaseInput(openPane)
+	half := contentBaseInput(halfPane)
 
 	tests := []struct {
 		name string
-		in   PageInput
-		want PageOutput
+		in   ContentInput
+		want ContentOutput
 	}{
 		{
 			name: "zero value fills a pane with no chrome",
-			in:   PageInput{Pane: pane},
-			want: PageOutput{
+			in:   ContentInput{Pane: pane},
+			want: ContentOutput{
 				Canvas:            pane,
 				Card:              pane,
-				Page:              pane,
+				Content:           pane,
 				InspectorColumn:   DefaultInspectorCard,
 				InspectorProgress: 0,
-				PageTrailing:      0,
+				ContentTrailing:   0,
 			},
 		},
 		{
 			name: "card tabs in band inspector closed",
 			in:   base,
-			want: PageOutput{
+			want: ContentOutput{
 				Canvas:            ui.Rect{X: 252, Y: 44, W: 942, H: 750},
 				Card:              ui.Rect{X: 252, Y: 44, W: 942, H: 750},
-				Page:              ui.Rect{X: 253, Y: 45, W: 940, H: 748},
+				Content:           ui.Rect{X: 253, Y: 45, W: 940, H: 748},
 				InspectorColumn:   350,
 				InspectorProgress: 0,
-				PageTrailing:      6,
+				ContentTrailing:   6,
 			},
 		},
 		{
-			name: "card tabs in page inspector closed",
-			in: func() PageInput {
+			name: "card tabs in content inspector closed",
+			in: func() ContentInput {
 				in := base
 				in.Flags.TabsInside = true
 				return in
 			}(),
-			want: PageOutput{
+			want: ContentOutput{
 				Canvas:            ui.Rect{X: 252, Y: 48, W: 942, H: 746},
 				Card:              ui.Rect{X: 252, Y: 48, W: 942, H: 746},
 				TabsRow:           ui.Rect{X: 253, Y: 49, W: 940, H: 44},
-				Page:              ui.Rect{X: 253, Y: 93, W: 940, H: 700},
+				Content:           ui.Rect{X: 253, Y: 93, W: 940, H: 700},
 				InspectorColumn:   350,
 				InspectorProgress: 0,
-				PageTrailing:      6,
+				ContentTrailing:   6,
 			},
 		},
 		{
-			name: "card tabs in page inspector open",
-			in: func() PageInput {
+			name: "card tabs in content inspector open",
+			in: func() ContentInput {
 				in := open
 				in.Flags.TabsInside = true
 				in.InspectorReveal = 350
 				return in
 			}(),
-			want: PageOutput{
+			want: ContentOutput{
 				Canvas:            ui.Rect{X: 252, Y: 48, W: 594, H: 746},
 				Card:              ui.Rect{X: 252, Y: 48, W: 594, H: 746},
 				TabsRow:           ui.Rect{X: 253, Y: 49, W: 592, H: 44},
-				Page:              ui.Rect{X: 253, Y: 93, W: 592, H: 700},
+				Content:           ui.Rect{X: 253, Y: 93, W: 592, H: 700},
 				InspectorColumn:   350,
 				InspectorProgress: 1,
-				PageTrailing:      4,
+				ContentTrailing:   4,
 			},
 		},
 		{
 			name: "card tabs in band inspector halfway",
-			in: func() PageInput {
+			in: func() ContentInput {
 				in := half
 				in.InspectorReveal = 175
 				return in
 			}(),
-			want: PageOutput{
+			want: ContentOutput{
 				Canvas:            ui.Rect{X: 252, Y: 44, W: 768, H: 750},
 				Card:              ui.Rect{X: 252, Y: 44, W: 768, H: 750},
-				Page:              ui.Rect{X: 253, Y: 45, W: 766, H: 748},
+				Content:           ui.Rect{X: 253, Y: 45, W: 766, H: 748},
 				InspectorColumn:   350,
 				InspectorProgress: 0.5,
-				PageTrailing:      5,
+				ContentTrailing:   5,
 			},
 		},
 		{
 			name: "flat tabs in band",
-			in: func() PageInput {
+			in: func() ContentInput {
 				in := base
 				in.Flags.Flat = true
 				return in
 			}(),
-			want: PageOutput{
+			want: ContentOutput{
 				Canvas:            pane,
-				Page:              pane,
+				Content:           pane,
 				InspectorColumn:   350,
 				InspectorProgress: 0,
-				PageTrailing:      0,
+				ContentTrailing:   0,
 			},
 		},
 		{
-			name: "flat tabs in page inspector halfway",
-			in: func() PageInput {
+			name: "flat tabs in content inspector halfway",
+			in: func() ContentInput {
 				in := half
 				in.Flags.Flat = true
 				in.Flags.TabsInside = true
 				in.InspectorReveal = 175
 				return in
 			}(),
-			want: PageOutput{
+			want: ContentOutput{
 				Canvas:            ui.Rect{X: 248, Y: 44, W: 775, H: 756},
 				TabsRow:           ui.Rect{X: 248, Y: 44, W: 775, H: 44},
-				Page:              ui.Rect{X: 248, Y: 88, W: 775, H: 712},
+				Content:           ui.Rect{X: 248, Y: 88, W: 775, H: 712},
 				InspectorColumn:   350,
 				InspectorProgress: 0.5,
-				PageTrailing:      2,
+				ContentTrailing:   2,
 			},
 		},
 		{
 			name: "home tabs in band",
-			in: func() PageInput {
+			in: func() ContentInput {
 				in := base
 				in.Flags.Home = true
 				return in
 			}(),
-			want: PageOutput{
+			want: ContentOutput{
 				Canvas:            pane,
-				Page:              pane,
+				Content:           pane,
 				InspectorColumn:   350,
 				InspectorProgress: 0,
-				PageTrailing:      0,
+				ContentTrailing:   0,
 			},
 		},
 		{
-			name: "home tabs in page with card-style strip line",
-			in: func() PageInput {
+			name: "home tabs in content with card-style strip line",
+			in: func() ContentInput {
 				in := base
 				in.Flags.Home = true
 				in.Flags.TabsInside = true
 				return in
 			}(),
-			want: PageOutput{
+			want: ContentOutput{
 				Canvas:            pane,
 				TabsRow:           ui.Rect{X: 248, Y: 49, W: 952, H: 44},
-				Page:              ui.Rect{X: 248, Y: 93, W: 952, H: 707},
+				Content:           ui.Rect{X: 248, Y: 93, W: 952, H: 707},
 				InspectorColumn:   350,
 				InspectorProgress: 0,
-				PageTrailing:      0,
+				ContentTrailing:   0,
 			},
 		},
 		{
-			name: "home tabs in page with flat strip line",
-			in: func() PageInput {
+			name: "home tabs in content with flat strip line",
+			in: func() ContentInput {
 				in := base
 				in.Flags.Home = true
 				in.Flags.Flat = true
 				in.Flags.TabsInside = true
 				return in
 			}(),
-			want: PageOutput{
+			want: ContentOutput{
 				Canvas:            pane,
 				TabsRow:           ui.Rect{X: 248, Y: 44, W: 952, H: 44},
-				Page:              ui.Rect{X: 248, Y: 88, W: 952, H: 712},
+				Content:           ui.Rect{X: 248, Y: 88, W: 952, H: 712},
 				InspectorColumn:   350,
 				InspectorProgress: 0,
-				PageTrailing:      0,
+				ContentTrailing:   0,
 			},
 		},
 		{
-			name: "narrow flat page clips the strip row",
-			in: func() PageInput {
-				in := pageBaseInput(narrow)
+			name: "narrow flat content clips the strip row",
+			in: func() ContentInput {
+				in := contentBaseInput(narrow)
 				in.Flags.Flat = true
 				in.Flags.TabsInside = true
 				return in
 			}(),
-			want: PageOutput{
+			want: ContentOutput{
 				Canvas:            narrow,
 				TabsRow:           narrow,
 				InspectorColumn:   350,
 				InspectorProgress: 0,
-				PageTrailing:      0,
+				ContentTrailing:   0,
 			},
 		},
 		{
 			name: "narrow card leaves no card",
-			in:   pageBaseInput(narrow),
-			want: PageOutput{
+			in:   contentBaseInput(narrow),
+			want: ContentOutput{
 				InspectorColumn:   350,
 				InspectorProgress: 0,
-				PageTrailing:      6,
+				ContentTrailing:   6,
 			},
 		},
 		{
 			name: "zero pane has no rects",
-			in:   pageBaseInput(ui.Rect{}),
-			want: PageOutput{
+			in:   contentBaseInput(ui.Rect{}),
+			want: ContentOutput{
 				InspectorColumn:   350,
 				InspectorProgress: 0,
-				PageTrailing:      6,
+				ContentTrailing:   6,
 			},
 		},
 		{
 			name: "negative numbers clamp to no chrome",
-			in: PageInput{
+			in: ContentInput{
 				Pane:            ui.Rect{W: 100, H: 100},
-				Flags:           PageFlags{Home: true, TabsInside: true},
+				Flags:           ContentFlags{Home: true, TabsInside: true},
 				Inset:           -4,
 				Seam:            -8,
 				Border:          -1,
@@ -251,26 +251,26 @@ func TestComputePage(t *testing.T) {
 				FrameTrailing:   -2,
 				FrameBottom:     -2,
 			},
-			want: PageOutput{
+			want: ContentOutput{
 				Canvas:            ui.Rect{W: 100, H: 100},
-				Page:              ui.Rect{W: 100, H: 100},
+				Content:           ui.Rect{W: 100, H: 100},
 				InspectorColumn:   DefaultInspectorCard,
 				InspectorProgress: 0,
-				PageTrailing:      0,
+				ContentTrailing:   0,
 			},
 		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := ComputePage(tc.in)
+			got := ComputeContent(tc.in)
 			rects := []struct {
 				name      string
 				got, want ui.Rect
 			}{
 				{"Canvas", got.Canvas, tc.want.Canvas},
 				{"Card", got.Card, tc.want.Card},
-				{"Page", got.Page, tc.want.Page},
+				{"Content", got.Content, tc.want.Content},
 				{"TabsRow", got.TabsRow, tc.want.TabsRow},
 			}
 			for _, r := range rects {
@@ -280,16 +280,16 @@ func TestComputePage(t *testing.T) {
 			}
 			near(t, "InspectorColumn", got.InspectorColumn, tc.want.InspectorColumn)
 			near(t, "InspectorProgress", got.InspectorProgress, tc.want.InspectorProgress)
-			near(t, "PageTrailing", got.PageTrailing, tc.want.PageTrailing)
-			checkPageInvariants(t, tc.in, got)
+			near(t, "ContentTrailing", got.ContentTrailing, tc.want.ContentTrailing)
+			checkContentInvariants(t, tc.in, got)
 		})
 	}
 }
 
-// checkPageInvariants holds for every page input, including the degenerate
-// ones: no negative size, every box inside its parent, the strip and the page
+// checkContentInvariants holds for every content input, including the degenerate
+// ones: no negative size, every box inside its parent, the strip and the content
 // never overlap, and the mode's dress never leaves a rect it does not own.
-func checkPageInvariants(t *testing.T, in PageInput, out PageOutput) {
+func checkContentInvariants(t *testing.T, in ContentInput, out ContentOutput) {
 	t.Helper()
 
 	rects := []struct {
@@ -298,7 +298,7 @@ func checkPageInvariants(t *testing.T, in PageInput, out PageOutput) {
 	}{
 		{"Canvas", out.Canvas},
 		{"Card", out.Card},
-		{"Page", out.Page},
+		{"Content", out.Content},
 		{"TabsRow", out.TabsRow},
 	}
 	for _, r := range rects {
@@ -312,11 +312,11 @@ func checkPageInvariants(t *testing.T, in PageInput, out PageOutput) {
 	if out.InspectorProgress < 0 || out.InspectorProgress > 1 {
 		t.Errorf("InspectorProgress = %v, want 0..1", out.InspectorProgress)
 	}
-	if out.PageTrailing < 0 {
-		t.Errorf("PageTrailing = %v, want non-negative", out.PageTrailing)
+	if out.ContentTrailing < 0 {
+		t.Errorf("ContentTrailing = %v, want non-negative", out.ContentTrailing)
 	}
 
-	pane := normalizePagePane(in.Pane)
+	pane := normalizeContentPane(in.Pane)
 	if !pane.Empty() {
 		for _, r := range rects {
 			if !r.r.Empty() && !rectInside(r.r, pane) {
@@ -324,14 +324,14 @@ func checkPageInvariants(t *testing.T, in PageInput, out PageOutput) {
 			}
 		}
 	}
-	if !out.Page.Empty() && !out.Canvas.Empty() && !rectInside(out.Page, out.Canvas) {
-		t.Errorf("Page %+v escapes Canvas %+v", out.Page, out.Canvas)
+	if !out.Content.Empty() && !out.Canvas.Empty() && !rectInside(out.Content, out.Canvas) {
+		t.Errorf("Content %+v escapes Canvas %+v", out.Content, out.Canvas)
 	}
 	if !out.TabsRow.Empty() && !out.Canvas.Empty() && !rectInside(out.TabsRow, out.Canvas) {
 		t.Errorf("TabsRow %+v escapes Canvas %+v", out.TabsRow, out.Canvas)
 	}
-	if positiveOverlap(out.TabsRow, out.Page) {
-		t.Errorf("TabsRow %+v overlaps Page %+v", out.TabsRow, out.Page)
+	if positiveOverlap(out.TabsRow, out.Content) {
+		t.Errorf("TabsRow %+v overlaps Content %+v", out.TabsRow, out.Content)
 	}
 	if !in.Flags.TabsInside && out.TabsRow != (ui.Rect{}) {
 		t.Errorf("TabsRow = %+v with the tabs in the band, want zero", out.TabsRow)
@@ -354,19 +354,19 @@ func rectInside(inner, outer ui.Rect) bool {
 		inner.Y+inner.H <= outer.Y+outer.H+eps
 }
 
-// TestComputePageNeverNegative scans the degenerate pane sizes and dresses,
+// TestComputeContentNeverNegative scans the degenerate pane sizes and dresses,
 // including negative chrome numbers, so every combination keeps the same
 // invariants as the table cases.
-func TestComputePageNeverNegative(t *testing.T) {
+func TestComputeContentNeverNegative(t *testing.T) {
 	panes := []ui.Rect{
 		{},
 		{X: -10, Y: -10, W: -100, H: -100},
 		{X: 0, Y: 0, W: 1, H: 1},
 		{X: 0, Y: 0, W: 6, H: 20},
 		{X: 0, Y: 0, W: 120, H: 40},
-		pagePane(),
+		contentPane(),
 	}
-	flags := []PageFlags{
+	flags := []ContentFlags{
 		{},
 		{TabsInside: true},
 		{Flat: true},
@@ -390,7 +390,7 @@ func TestComputePageNeverNegative(t *testing.T) {
 		for fi, flag := range flags {
 			for ni, n := range numbers {
 				t.Run(fmt.Sprintf("pane%d/flags%d/numbers%d", pi, fi, ni), func(t *testing.T) {
-					in := PageInput{
+					in := ContentInput{
 						Pane:            pane,
 						Flags:           flag,
 						Inset:           n.inset,
@@ -402,7 +402,7 @@ func TestComputePageNeverNegative(t *testing.T) {
 						FrameTrailing:   n.frameTrailing,
 						FrameBottom:     n.frameBottom,
 					}
-					checkPageInvariants(t, in, ComputePage(in))
+					checkContentInvariants(t, in, ComputeContent(in))
 				})
 			}
 		}
@@ -449,14 +449,14 @@ func TestInspectorProgress(t *testing.T) {
 	}
 }
 
-// TestPageInspectorKeepsTheSeam pins the ownership rule at the page layer:
+// TestContentInspectorKeepsTheSeam pins the ownership rule at the content layer:
 // the card gives up half the seam, the trailing column gives the other half,
 // and the inspector's own card keeps the window's inset outside it.
-func TestPageInspectorKeepsTheSeam(t *testing.T) {
-	pane := pagePane()
-	in := pageBaseInput(pane)
+func TestContentInspectorKeepsTheSeam(t *testing.T) {
+	pane := contentPane()
+	in := contentBaseInput(pane)
 	in.InspectorReveal = InspectorColumnWidth(in.InspectorCard, in.Inset, in.Seam, in.FrameTrailing)
-	out := ComputePage(in)
+	out := ComputeContent(in)
 
 	if out.Card.Empty() {
 		t.Fatal("the card was not laid out")
@@ -464,11 +464,11 @@ func TestPageInspectorKeepsTheSeam(t *testing.T) {
 	paneRight := pane.X + pane.W
 	cardRight := out.Card.X + out.Card.W
 	if got, want := paneRight-cardRight, in.Seam/2; !almost(got, want) {
-		t.Errorf("page gave up %v on the trailing edge, want half the seam %v", got, want)
+		t.Errorf("content gave up %v on the trailing edge, want half the seam %v", got, want)
 	}
 
 	// The trailing column starts at the pane's edge; its own card starts half
-	// a seam later, so the seam between the page card and the inspector card
+	// a seam later, so the seam between the content card and the inspector card
 	// is the full PaneSeam.
 	inspectorSheetX := paneRight + in.Seam/2
 	if got, want := inspectorSheetX-cardRight, in.Seam; !almost(got, want) {
@@ -486,9 +486,9 @@ func almost(a, b float32) bool {
 	return d < eps && d > -eps
 }
 
-// TestPageFollowsWindowLayout feeds PaneArea from the window layer into the
-// page layer for the panel and inspector edges the shell actually composes.
-func TestPageFollowsWindowLayout(t *testing.T) {
+// TestContentFollowsWindowLayout feeds PaneArea from the window layer into the
+// content layer for the panel and inspector edges the shell actually composes.
+func TestContentFollowsWindowLayout(t *testing.T) {
 	const inspectorSpan = 350 // seam/2 + 340 card + CanvasInset 4 + frame right 2
 
 	tests := []struct {
@@ -543,36 +543,36 @@ func TestPageFollowsWindowLayout(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			win := Compute(tc.in)
-			pageIn := pageBaseInput(win.PaneArea)
+			contentIn := contentBaseInput(win.PaneArea)
 			if tc.inspector {
-				pageIn.InspectorReveal = inspectorSpan
+				contentIn.InspectorReveal = inspectorSpan
 			}
-			out := ComputePage(pageIn)
+			out := ComputeContent(contentIn)
 
 			if win.PaneArea.Empty() {
 				t.Fatalf("window output has no pane: %+v", win)
 			}
-			if got, want := out.Canvas.X, win.PaneArea.X+pageIn.Seam/2; !almost(got, want) {
+			if got, want := out.Canvas.X, win.PaneArea.X+contentIn.Seam/2; !almost(got, want) {
 				t.Errorf("Canvas.X = %v, want pane + half seam %v", got, want)
 			}
 			cardRight := out.Card.X + out.Card.W
 			paneRight := win.PaneArea.X + win.PaneArea.W
-			if got, want := cardRight, paneRight-out.PageTrailing; !almost(got, want) {
-				t.Errorf("card right = %v, want pane right minus page trailing %v", got, want)
+			if got, want := cardRight, paneRight-out.ContentTrailing; !almost(got, want) {
+				t.Errorf("card right = %v, want pane right minus content trailing %v", got, want)
 			}
 			if tc.inspector {
-				if got, want := out.PageTrailing, pageIn.Seam/2; !almost(got, want) {
-					t.Errorf("open page trailing = %v, want the seam's half %v", got, want)
+				if got, want := out.ContentTrailing, contentIn.Seam/2; !almost(got, want) {
+					t.Errorf("open content trailing = %v, want the seam's half %v", got, want)
 				}
 				// The inspector's sheet starts half a seam past the pane, so
-				// the page card and the sheet keep one full seam between them.
-				sheetX := paneRight + pageIn.Seam/2
-				if got, want := sheetX-cardRight, pageIn.Seam; !almost(got, want) {
+				// the content card and the sheet keep one full seam between them.
+				sheetX := paneRight + contentIn.Seam/2
+				if got, want := sheetX-cardRight, contentIn.Seam; !almost(got, want) {
 					t.Errorf("seam = %v, want %v", got, want)
 				}
 			} else {
-				if got, want := out.PageTrailing, pageIn.Inset+pageIn.FrameTrailing; !almost(got, want) {
-					t.Errorf("closed page trailing = %v, want the window ring %v", got, want)
+				if got, want := out.ContentTrailing, contentIn.Inset+contentIn.FrameTrailing; !almost(got, want) {
+					t.Errorf("closed content trailing = %v, want the window ring %v", got, want)
 				}
 			}
 		})

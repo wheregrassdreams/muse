@@ -193,7 +193,7 @@ func TestTitleBandToggleReservesTheStripTrailingEdge(t *testing.T) {
 	// placement gets its own layout: the header placement has no band control
 	// and reserves none.
 	reserved := measure(InspectorToggleTitleBand)
-	plain := measure(InspectorTogglePageHeader)
+	plain := measure(InspectorToggleMainHeader)
 	if got, want := plain-reserved, ChromeTrailingAppWidth(InspectorToggleTitleBand); got != want {
 		t.Fatalf("the title-band placement reserves %.0f DIP, want the declared %.0f", got, want)
 	}
@@ -301,7 +301,7 @@ func TestInspectorSheetTravelsAndCarriesTheReserve(t *testing.T) {
 func TestTheSheetStartsOnTheBandFloor(t *testing.T) {
 	const width = 1000
 	open := ui.NewSignal(true)
-	frame := rightToggleFrame(InspectorTogglePageHeader)
+	frame := rightToggleFrame(InspectorToggleMainHeader)
 	frame.TabsOutside = true
 	layout := NewComposer(ComposerPorts{
 		Sidebar:       testSidebar(true, 248),

@@ -21,7 +21,7 @@ func sidebarRowContentInset() float32 {
 // coordinates: layout.Output's pane for the same frame. Features never see the
 // previous frame's committed bounds, so a canvas that appears, moves or gives
 // up the inspector's column is laid out correctly on its first frame. The
-// page's own column inside it is layout.ComputePage's Page (see observeCanvas).
+// content's own column inside it is layout.ComputeContent's Content (see observeCanvas).
 func (l *Composer) contentPane(out layout.Output) ui.Rect {
 	return out.PaneArea
 }
@@ -36,12 +36,12 @@ type canvasScaffold struct {
 	band  band.Frame
 	// pane is the content pane the renderers receive: layout.Output.PaneArea.
 	pane ui.Rect
-	// pageIn is layout.ComputePage's input for this frame, including the page's
-	// real origin. pageOut is its build-time output: the mode reads the
+	// contentIn is layout.ComputeContent's input for this frame, including the content's
+	// real origin. contentOut is its build-time output: the mode reads the
 	// reveal-free rects (where the card and the strip row start) from it,
-	// while the animated trailing edge is recomputed per paint (pageTrailing).
-	pageIn  layout.PageInput
-	pageOut layout.PageOutput
+	// while the animated trailing edge is recomputed per paint (contentTrailing).
+	contentIn  layout.ContentInput
+	contentOut layout.ContentOutput
 	// trafficInset is where the native controls end, so the strip clears them
 	// while the panel has not reached them.
 	trafficInset float32
@@ -55,60 +55,60 @@ type canvasScaffold struct {
 	bandFloor float32
 }
 
-// pageTrailing is the page's share of the trailing edge this paint: layout's
-// PageTrailing for the trailing host's own reveal frame by frame, so the seam
+// contentTrailing is the content's share of the trailing edge this paint: layout's
+// ContentTrailing for the trailing host's own reveal frame by frame, so the seam
 // follows the sheet with no second animated value to keep in step. Flat paper
 // and the overview reach the window's rim, and layout is what says so.
-func (s canvasScaffold) pageTrailing() style.Attr {
+func (s canvasScaffold) contentTrailing() style.Attr {
 	reveal := s.l.inspectorReveal()
 	return style.PaddingRight(func() float32 {
-		in := s.pageIn
+		in := s.contentIn
 		in.InspectorReveal = reveal.Get()
-		return layout.ComputePage(in).PageTrailing
+		return layout.ComputeContent(in).ContentTrailing
 	})
 }
 
-// pageTop is where the page's first row starts inside the canvas column: the
-// inset and the card's outline when the page draws the strip itself, zero when
+// contentTop is where the content's first row starts inside the canvas column: the
+// inset and the card's outline when the content draws the strip itself, zero when
 // the window band already supplied that distance.
-func (s canvasScaffold) pageTop() float32 {
-	if s.pageOut.TabsRow.Empty() {
+func (s canvasScaffold) contentTop() float32 {
+	if s.contentOut.TabsRow.Empty() {
 		// A pane with no room left the row unplaced; keep the line the input
 		// states so a degenerate frame still draws the strip where it would.
-		if s.pageIn.Flags.Flat {
+		if s.contentIn.Flags.Flat {
 			return 0
 		}
-		return s.pageIn.Inset + s.pageIn.Border
+		return s.contentIn.Inset + s.contentIn.Border
 	}
-	return s.pageOut.TabsRow.Y - s.pageIn.Pane.Y
+	return s.contentOut.TabsRow.Y - s.contentIn.Pane.Y
 }
 
 // cardTop is where the floating card starts inside the canvas column: the
 // band's floor after the spacer when the window band owns the strip, or the
 // canvas inset when the card draws its own strip row.
 func (s canvasScaffold) cardTop() float32 {
-	if s.pageOut.Card.Empty() {
+	if s.contentOut.Card.Empty() {
 		// No card fits the pane; the mode still starts on the line its input
 		// states instead of subtracting an origin the card does not have.
-		if s.pageIn.Flags.TabsInside {
-			return s.pageIn.Inset
+		if s.contentIn.Flags.TabsInside {
+			return s.contentIn.Inset
 		}
 		return 0
 	}
-	return s.pageOut.Card.Y - s.pageIn.Pane.Y
+	return s.contentOut.Card.Y - s.contentIn.Pane.Y
 }
 
 // cardRing is the card's outer air: the seat on the leading edge, and the
-// window's inset plus bottom correction under it. It is read from the page
+// window's inset plus bottom correction under it. It is read from the content
 // output rather than restated; a pane too small to hold a card keeps the ring
 // the input states so the degenerate frame still composes the same tree.
 func (s canvasScaffold) cardRing() (leading, bottom float32) {
-	card := s.pageOut.Card
+	card := s.contentOut.Card
 	if card.Empty() {
-		return s.pageIn.Seam / 2, s.pageIn.Inset + s.pageIn.FrameBottom
+		return s.contentIn.Seam / 2, s.contentIn.Inset + s.contentIn.FrameBottom
 	}
-	return card.X - s.pageIn.Pane.X,
-		s.pageIn.Pane.Y + s.pageIn.Pane.H - (card.Y + card.H)
+	return card.X - s.contentIn.Pane.X,
+		s.contentIn.Pane.Y + s.contentIn.Pane.H - (card.Y + card.H)
 }
 
 // stripSpec is the strip's band whichever constructor places it.
@@ -147,7 +147,7 @@ func (s canvasScaffold) bandSpacer() {
 }
 
 // underBand places the mode's own content on one row under the band: the band
-// is the window's chrome, so the page starts on its floor and the top-right of
+// is the window's chrome, so the content starts on its floor and the top-right of
 // the window stays chrome — draggable, with the toggle's own place. The
 // inspector is the trailing sidebar and is composed beside the canvas by the
 // composer, not inside this row.
@@ -160,39 +160,39 @@ func (s canvasScaffold) underBand(top float32, buildBody func()) {
 	})
 }
 
-// observeCanvas reports the page column after layout: layout.ComputePage's
-// Page for the frame that is on screen, in window coordinates. The application
-// keeps that rect as its page pane; the renderers themselves receive
+// observeCanvas reports the content column after layout: layout.ComputeContent's
+// Content for the frame that is on screen, in window coordinates. The application
+// keeps that rect as its content pane; the renderers themselves receive
 // layout.Output's content pane, which is the column the whole canvas occupies.
 // The callback runs at paint time, so the rect follows the trailing host's
 // reveal on the frame that shows it.
 func (s canvasScaffold) observeCanvas(el ui.Element) ui.Element {
-	if s.l.ports.PageBounds != nil {
+	if s.l.ports.ContentBounds != nil {
 		reveal := s.l.inspectorReveal()
 		el.DrawOver(func(_ *ui.Painter, _ ui.Rect) {
-			in := s.pageIn
+			in := s.contentIn
 			in.InspectorReveal = reveal.Peek()
-			s.l.ports.PageBounds(layout.ComputePage(in).Page)
+			s.l.ports.ContentBounds(layout.ComputeContent(in).Content)
 		})
 	}
 	return el
 }
 
-// pageInput is layout.ComputePage's input for this frame. Pane is the page's
-// real origin, not Output.PaneArea: with the strip in the window band the page
-// starts on the band's floor, and with the strip docked in the page it starts
+// contentInput is layout.ComputeContent's input for this frame. Pane is the content's
+// real origin, not Output.PaneArea: with the strip in the window band the content
+// starts on the band's floor, and with the strip docked in the content it starts
 // at the window's top, because the card's own inset supplies the distance. The
 // box ends where MainArea ends, which is the window's bottom.
-func (l *Composer) pageInput(frame Frame, frameBand band.Frame, out layout.Output) layout.PageInput {
+func (l *Composer) contentInput(frame Frame, frameBand band.Frame, out layout.Output) layout.ContentInput {
 	pane := out.PaneArea
 	bottom := pane.Y + pane.H
 	top := float32(0)
 	if out.TabsVisible {
 		top = appearance.FrameInsets().Top + out.BandHeight
 	}
-	return layout.PageInput{
+	return layout.ContentInput{
 		Pane: ui.Rect{X: pane.X, Y: top, W: pane.W, H: max(bottom-top, 0)},
-		Flags: layout.PageFlags{
+		Flags: layout.ContentFlags{
 			TabsInside: !out.TabsVisible,
 			Flat:       frame.Main.Flat,
 			Home:       frame.Main.Kind == Overview,
@@ -249,17 +249,17 @@ func (l *Composer) renderCanvasBody(frame Frame, frameBand band.Frame, out layou
 	// and the band spans the window above it, so the strip keeps no reserve.
 	scaffold := canvasScaffold{
 		l: l, frame: frame, band: frameBand, pane: pane,
-		pageIn:       l.pageInput(frame, frameBand, out),
+		contentIn:    l.contentInput(frame, frameBand, out),
 		trafficInset: trafficInset,
 		trailing:     out.Trailing,
 		stripInBand:  out.TabsVisible,
 		bandFloor:    appearance.FrameInsets().Top + out.BandHeight,
 	}
-	// The mode's build-time page geometry: the rects the flow needs (where the
+	// The mode's build-time content geometry: the rects the flow needs (where the
 	// card and the mode's own strip row start). The trailing edge and the
-	// reported page column are recomputed per paint, because the inspector's
+	// reported content column are recomputed per paint, because the inspector's
 	// reveal moves without a rebuild.
-	scaffold.pageOut = layout.ComputePage(scaffold.pageIn)
+	scaffold.contentOut = layout.ComputeContent(scaffold.contentIn)
 	switch {
 	case frame.Main.Kind == Overview:
 		l.renderHomeCanvas(scaffold)
@@ -278,7 +278,7 @@ func (l *Composer) renderHomeCanvas(s canvasScaffold) {
 	home.Children(func() {
 		// The overview draws the editor's own strip line, so a click that
 		// swaps an overview for a note never moves the tabs: with the tabs in
-		// the window band the band itself is that line; otherwise the page's
+		// the window band the band itself is that line; otherwise the content's
 		// row sits at layout's TabsRow line (the canvas top in the flat style,
 		// below the canvas inset and the card's outline otherwise). Centring a
 		// shorter band instead stepped every pill when the two surfaces
@@ -286,18 +286,18 @@ func (l *Composer) renderHomeCanvas(s canvasScaffold) {
 		if s.stripInBand {
 			s.bandSpacer()
 		} else {
-			top := s.pageTop()
+			top := s.contentTop()
 			s.stripRow(style.Color{}, top, s.trafficInset+top)
 		}
 		s.underBand(0, func() {
-			s.observeCanvas(ui.Column().Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0), s.pageTrailing())).Children(func() {
+			s.observeCanvas(ui.Column().Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0), s.contentTrailing())).Children(func() {
 				l.ports.RenderCanvas(pane, frame.Main)
 			})
 		})
 	})
 }
 
-// renderFlatCanvas builds the flat page's body on the frame's band.
+// renderFlatCanvas builds the flat content's body on the frame's band.
 func (l *Composer) renderFlatCanvas(s canvasScaffold) {
 	frame := s.frame
 	pane := s.pane
@@ -310,7 +310,7 @@ func (l *Composer) renderFlatCanvas(s canvasScaffold) {
 		outer := ui.Column().Key("shell-editor-canvas").Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0))
 		outer.Children(func() {
 			s.underBand(0, func() {
-				ui.Column().Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0), s.pageTrailing()).Children(func() {
+				ui.Column().Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0), s.contentTrailing()).Children(func() {
 					ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Overflow(style.Clip), style.Background(appearance.Paper(theme.Dark))).Children(func() {
 						frameBand.Row(band.Spec{Leading: s.trafficInset + appearance.CanvasInset, Trailing: s.trailing}).Children(func() {
 							if l.ports.RenderTabs != nil {
@@ -335,7 +335,7 @@ func (l *Composer) renderFlatCanvas(s canvasScaffold) {
 	outer.Children(func() {
 		s.bandSpacer()
 		s.underBand(0, func() {
-			paper := ui.Column().Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0), s.pageTrailing(), style.Overflow(style.Clip), style.Background(appearance.Paper(theme.Dark)))
+			paper := ui.Column().Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0), s.contentTrailing(), style.Overflow(style.Clip), style.Background(appearance.Paper(theme.Dark)))
 			if l.ports.DrawEditorJoin != nil {
 				l.ports.DrawEditorJoin(paper, 0, appearance.Paper(theme.Dark), 0)
 			}
@@ -348,7 +348,7 @@ func (l *Composer) renderFlatCanvas(s canvasScaffold) {
 	})
 }
 
-// renderCardCanvas builds the floating card page's body on the frame's band.
+// renderCardCanvas builds the floating card content's body on the frame's band.
 func (l *Composer) renderCardCanvas(s canvasScaffold) {
 	frame := s.frame
 	pane := s.pane
@@ -366,15 +366,15 @@ func (l *Composer) renderCardCanvas(s canvasScaffold) {
 			// the document header meet as one seam across the window.
 			s.bandSpacer()
 		}
-		// The seam between the panel and the page is its own measure, not the
+		// The seam between the panel and the content is its own measure, not the
 		// sum of two unrelated insets: each side gives half of
 		// layout.DefaultSeam, so the seam stays what it was defined as when
 		// either side's padding changes for another reason. The card's outer edge takes the frame's
-		// correction once, through layout's PageOutput, on the right and
+		// correction once, through layout's ContentOutput, on the right and
 		// bottom.
 		s.underBand(s.cardTop(), func() {
 			ui.Row().Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0),
-				s.pageTrailing(), style.PaddingBottom(bottom), style.PaddingLeft(leading)).Children(func() {
+				s.contentTrailing(), style.PaddingBottom(bottom), style.PaddingLeft(leading)).Children(func() {
 				// The card itself does not clip: the join paints on its
 				// background, under the content, and a card that clipped would
 				// paint its own outline over that join at the end. The content

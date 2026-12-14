@@ -58,7 +58,7 @@ const (
 	SurfaceAgent
 )
 
-// Mode is what the page area is this frame: an editor's page or the
+// Mode is what the main area is this frame: an editor's page or the
 // collection overview. It is decided once, by the application, from the same
 // state that decides the content, and handed to the shell; the shell only
 // dresses it. There is deliberately no second predicate for the chrome to
@@ -80,12 +80,12 @@ const (
 	Overview
 )
 
-// MainSurface is the whole page decision for one frame: its kind, and whether
+// MainSurface is the whole main-area decision for one frame: its kind, and whether
 // the flat style dresses it. One value is built by the application and read by
 // both the chrome and the content, so they cannot disagree.
 type MainSurface struct {
 	Kind Mode
-	// Flat is a dressing, not a second kind: the page is still an editor's page
+	// Flat is a dressing, not a second kind: the surface is still an editor's page
 	// (or the overview) and keeps its content; only the paper becomes the
 	// full-bleed flat sheet instead of the floating card.
 	Flat bool
@@ -115,7 +115,7 @@ type Frame struct {
 	PanelToggleHintOpen string
 	PanelToggleIconOpen *ui.SVG
 	// InspectorTogglePlacement switches the right-hand control between the
-	// window's title band and the page header. The shell draws only the title
+	// window's title band and the main header. The shell draws only the title
 	// band one; the header placement is handed to the editor header through
 	// HeaderModel.InspectorToggle. The app owns the one switch, so neither
 	// placement changes any layout maths below this line.
@@ -143,9 +143,9 @@ const (
 	// InspectorToggleTitleBand puts the control at the title band's right end,
 	// on the tab strip's own band and trailing inset, opposite the left toggle.
 	InspectorToggleTitleBand InspectorTogglePlacement = iota + 1
-	// InspectorTogglePageHeader puts it in the document header's right
+	// InspectorToggleMainHeader puts it in the document header's right
 	// cluster, immediately left of the info and overflow controls.
-	InspectorTogglePageHeader
+	InspectorToggleMainHeader
 )
 
 type ActionKind uint8
@@ -173,14 +173,14 @@ type ComposerPorts struct {
 	RenderTabs     func()
 	DrawEditorJoin func(ui.Element, float32, style.Color, float32)
 	RenderCanvas   func(ui.Rect, MainSurface)
-	// PageBounds reports the page column the features were built in after
+	// ContentBounds reports the content column the features were built in after
 	// layout: the canvas inside the card's tabs and seams. It is the rect the
-	// application keeps as its page/pane bookkeeping, distinct from the
+	// application keeps as its content/pane bookkeeping, distinct from the
 	// content pane the renderers receive (layout.Output.PaneArea).
-	PageBounds      func(ui.Rect)
+	ContentBounds   func(ui.Rect)
 	RenderInspector func()
 	// InspectorOpen reports whether the optional right-hand pane is showing.
-	// The canvas gives up the seam's half only while it is, so the page keeps
+	// The canvas gives up the seam's half only while it is, so the content keeps
 	// its full inset when there is no inspector to sit beside.
 	InspectorOpen   func() bool
 	ToggleInspector func()
@@ -277,7 +277,7 @@ func (l *Composer) Render() {
 	// The window's real scale is a property of its painter, so this is the
 	// once-per-frame place that can hand it to the shared decode policy. A
 	// change asks for one more frame: the next build asks for pictures at the
-	// new density, and the page keeps drawing the last bitmaps meanwhile. An
+	// new density, and the content keeps drawing the last bitmaps meanwhile. An
 	// unchanged scale costs one comparison and no frame.
 	row.DrawOver(func(p *ui.Painter, _ ui.Rect) {
 		if imagebitmap.SetDeviceScale(p.Scale()) {
@@ -325,8 +325,8 @@ func (l *Composer) Render() {
 	frameBand := band.Window()
 	// The inspector is the trailing sidebar. Its host owns open, width and the
 	// reveal; the application's feature state only says whether it is open, and
-	// the column's width is layout's page-layer InspectorColumn: the card, the
-	// page's half of the seam and the window insets it sits in. The host call
+	// the column's width is layout's content-layer InspectorColumn: the card, the
+	// content's half of the seam and the window insets it sits in. The host call
 	// is idempotent, so a settled state costs a comparison and starts no
 	// motion.
 	inspectorSpan := layout.InspectorColumnWidth(
@@ -351,7 +351,7 @@ func (l *Composer) Render() {
 	// One retained band: the background, the drag regions, both toggles and the
 	// strip. It is drawn after the content because it is chrome above every
 	// surface; with the tabs in the band the content starts on its floor, and
-	// with them docked in the page header it contributes only the toggles.
+	// with them docked in the main header it contributes only the toggles.
 	l.renderChromeBand(out)
 	if l.ports.RenderOverlays != nil {
 		l.followPane(out, func(live layout.Output) {
@@ -522,7 +522,7 @@ type InspectorToggleOptions struct {
 }
 
 // RenderInspectorToggle draws the inspector toggle in the current row: the
-// page header's right cluster calls it through its chrome slot. The title-band
+// main header's right cluster calls it through its chrome slot. The title-band
 // placement is positioned by the shell itself; both go through the same
 // geometry and ink below.
 func RenderInspectorToggle(o InspectorToggleOptions) ui.Element {

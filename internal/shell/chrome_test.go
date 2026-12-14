@@ -122,9 +122,9 @@ func TestInspectorTogglePlacementFlip(t *testing.T) {
 		inspectorTogglePlacementOverride = nil
 	})
 
-	kind := workbench.InspectorTogglePageHeader
+	kind := workbench.InspectorToggleMainHeader
 	inspectorTogglePlacementOverride = &kind
-	if got := activeInspectorTogglePlacement(); got != workbench.InspectorTogglePageHeader {
+	if got := activeInspectorTogglePlacement(); got != workbench.InspectorToggleMainHeader {
 		t.Fatalf("override not read: placement = %v", got)
 	}
 
