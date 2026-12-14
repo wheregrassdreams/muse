@@ -15,7 +15,7 @@ import (
 	chromehost "github.com/wheregrassdreams/tarn/internal/shell/chrome"
 	"github.com/wheregrassdreams/tarn/internal/shell/contract"
 	"github.com/wheregrassdreams/tarn/internal/shell/layout"
-	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
@@ -54,13 +54,13 @@ func ChromeTrailingAppWidth(placement InspectorTogglePlacement) float32 {
 // resolves the host's reader on every read, so a host composed before the
 // window's first frame (when the sidebar holds no animated value yet) still
 // follows the reveal instead of pinning the width it was born with.
-func ChromeSidebarWidth(h *sidebarhost.Host, side sidebarhost.Side) ui.Reader[float32] {
+func ChromeSidebarWidth(h *sidebar.Host, side sidebar.Side) ui.Reader[float32] {
 	return chromeSidebarWidth{h: h, side: side}
 }
 
 type chromeSidebarWidth struct {
-	h    *sidebarhost.Host
-	side sidebarhost.Side
+	h    *sidebar.Host
+	side sidebar.Side
 }
 
 func (r chromeSidebarWidth) Get() float32 {
@@ -81,24 +81,24 @@ func (r chromeSidebarWidth) Peek() float32 {
 // frame. It follows the reveal, not the target: a reveal in flight means the
 // edge is somewhere between the two homes and the band must treat it as the
 // panel's, whichever way it is travelling. At rest it is the host's open flag.
-func ChromePanelOpen(h *sidebarhost.Host) ui.Reader[bool] {
+func ChromePanelOpen(h *sidebar.Host) ui.Reader[bool] {
 	return chromePanelOpen{h: h}
 }
 
-type chromePanelOpen struct{ h *sidebarhost.Host }
+type chromePanelOpen struct{ h *sidebar.Host }
 
 func (r chromePanelOpen) Get() bool {
 	if r.h == nil {
 		return false
 	}
-	return r.h.State(sidebarhost.Leading).Open || r.h.Width(sidebarhost.Leading).Get() > 0
+	return r.h.State(sidebar.Leading).Open || r.h.Width(sidebar.Leading).Get() > 0
 }
 
 func (r chromePanelOpen) Peek() bool {
 	if r.h == nil {
 		return false
 	}
-	return r.h.State(sidebarhost.Leading).Open || r.h.Width(sidebarhost.Leading).Peek() > 0
+	return r.h.State(sidebar.Leading).Open || r.h.Width(sidebar.Leading).Peek() > 0
 }
 
 // ChromeInspectorOpen reports whether the trailing sidebar (the properties
@@ -106,24 +106,24 @@ func (r chromePanelOpen) Peek() bool {
 // follows the reveal, so a sheet in flight keeps its band reserve until it has
 // landed. The host is the one owner: the feature's open state reaches the
 // shell through the host, not a second reader.
-func ChromeInspectorOpen(h *sidebarhost.Host) ui.Reader[bool] {
+func ChromeInspectorOpen(h *sidebar.Host) ui.Reader[bool] {
 	return chromeInspectorOpen{h: h}
 }
 
-type chromeInspectorOpen struct{ h *sidebarhost.Host }
+type chromeInspectorOpen struct{ h *sidebar.Host }
 
 func (r chromeInspectorOpen) Get() bool {
 	if r.h == nil {
 		return false
 	}
-	return r.h.State(sidebarhost.Trailing).Open || r.h.Width(sidebarhost.Trailing).Get() > 0
+	return r.h.State(sidebar.Trailing).Open || r.h.Width(sidebar.Trailing).Get() > 0
 }
 
 func (r chromeInspectorOpen) Peek() bool {
 	if r.h == nil {
 		return false
 	}
-	return r.h.State(sidebarhost.Trailing).Open || r.h.Width(sidebarhost.Trailing).Peek() > 0
+	return r.h.State(sidebar.Trailing).Open || r.h.Width(sidebar.Trailing).Peek() > 0
 }
 
 // ChromePanelReveal is the panel edge the band is laid out from. While the
@@ -132,12 +132,12 @@ func (r chromeInspectorOpen) Peek() bool {
 // drop the toggle for the last frames of a fold and the first of an open).
 // window and bar are the host's own readers: the clear zone is layout's, not
 // a number recomposed here.
-func ChromePanelReveal(h *sidebarhost.Host, window ui.Reader[ui.Size], bar ui.Reader[ui.TitleBar]) ui.Reader[float32] {
+func ChromePanelReveal(h *sidebar.Host, window ui.Reader[ui.Size], bar ui.Reader[ui.TitleBar]) ui.Reader[float32] {
 	return chromePanelReveal{h: h, window: window, bar: bar}
 }
 
 type chromePanelReveal struct {
-	h      *sidebarhost.Host
+	h      *sidebar.Host
 	window ui.Reader[ui.Size]
 	bar    ui.Reader[ui.TitleBar]
 }
@@ -146,14 +146,14 @@ func (r chromePanelReveal) Get() float32 {
 	if r.h == nil {
 		return 0
 	}
-	return r.edge(r.h.Width(sidebarhost.Leading).Get())
+	return r.edge(r.h.Width(sidebar.Leading).Get())
 }
 
 func (r chromePanelReveal) Peek() float32 {
 	if r.h == nil {
 		return 0
 	}
-	return r.edge(r.h.Width(sidebarhost.Leading).Peek())
+	return r.edge(r.h.Width(sidebar.Leading).Peek())
 }
 
 func (r chromePanelReveal) edge(reveal float32) float32 {
@@ -253,8 +253,8 @@ func newComposerChrome(l *Composer) *chromehost.Host {
 		Window: window, Bar: bar,
 		PanelOpen:            ChromePanelOpen(l.sidebar),
 		PanelReveal:          ChromePanelReveal(l.sidebar, window, bar),
-		LeadingSidebarWidth:  ChromeSidebarWidth(l.sidebar, sidebarhost.Leading),
-		TrailingSidebarWidth: ChromeSidebarWidth(l.sidebar, sidebarhost.Trailing),
+		LeadingSidebarWidth:  ChromeSidebarWidth(l.sidebar, sidebar.Leading),
+		TrailingSidebarWidth: ChromeSidebarWidth(l.sidebar, sidebar.Trailing),
 		TabsInside: chromeFunc[bool]{fn: func() bool {
 			return !l.bandFrame().TabsOutside
 		}},
@@ -343,7 +343,7 @@ func (l *Composer) renderPanelToggleSlot(r ui.Rect) {
 	// The icon and tooltip are the host's open flag read as a binding: a fold
 	// or an open turns the control in the band's own retained subtree, without
 	// the sidebar body, the canvas or the view being remade.
-	open := l.sidebar != nil && l.sidebar.OpenReader(sidebarhost.Leading).Get()
+	open := l.sidebar != nil && l.sidebar.OpenReader(sidebar.Leading).Get()
 	hint := frame.PanelToggleHint
 	if open {
 		if frame.PanelToggleIconOpen != nil {

@@ -52,7 +52,7 @@ func TestSidebarRowsKeepTheirWidthInEveryState(t *testing.T) {
 			builds := 0
 			tt := ui.NewTesterWith(func() {
 				builds++
-				Render(model, nil)
+				RenderView(model, nil)
 			}, acceptanceW, acceptanceH, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 			if builds != 1 {
 				t.Fatalf("the first frame took %d builds", builds)
@@ -98,7 +98,7 @@ func TestSidebarRowsKeepTheirWidthInEveryState(t *testing.T) {
 func TestSidebarBarIsAThumbInThePanelMargin(t *testing.T) {
 	scroll, indicator := ui.NewScrollState(), &scrollbar.Indicator{}
 	model := overflowSidebar(scroll, indicator)
-	tt := ui.NewTesterWith(func() { Render(model, nil) },
+	tt := ui.NewTesterWith(func() { RenderView(model, nil) },
 		acceptanceW, acceptanceH, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.SetScale(2)
 	tt.Frame()
@@ -178,7 +178,7 @@ func TestSidebarBarDoesNotChangeTheText(t *testing.T) {
 	scroll, indicator := ui.NewScrollState(), &scrollbar.Indicator{}
 	model := overflowSidebar(scroll, indicator)
 	model.Collections[0].Label = "A collection title long enough to be trimmed at the row's end"
-	tt := ui.NewTesterWith(func() { Render(model, nil) },
+	tt := ui.NewTesterWith(func() { RenderView(model, nil) },
 		acceptanceW, acceptanceH, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.SetScale(2)
 	tt.Frame()
@@ -201,7 +201,7 @@ func TestSidebarBarDoesNotChangeTheText(t *testing.T) {
 func TestSidebarBarOnlyWhileScrolling(t *testing.T) {
 	scroll, indicator := ui.NewScrollState(), &scrollbar.Indicator{}
 	model := overflowSidebar(scroll, indicator)
-	tt := ui.NewTester(func() { Render(model, nil) }, acceptanceW, acceptanceH)
+	tt := ui.NewTester(func() { RenderView(model, nil) }, acceptanceW, acceptanceH)
 	strip := image.Rect(271, 80, 277, 360)
 	scrollcheck.Probe(t, tt, ui.Point{X: acceptanceW / 2, Y: 200}, strip, func() bool {
 		return scroll.Y() > 0
@@ -214,7 +214,7 @@ func TestSidebarBarTakesAPressInTheMargin(t *testing.T) {
 	const w, h = acceptanceW, acceptanceH
 	scroll, indicator := ui.NewScrollState(), &scrollbar.Indicator{}
 	model := overflowSidebar(scroll, indicator)
-	tt := ui.NewTesterWith(func() { Render(model, nil) }, w, h,
+	tt := ui.NewTesterWith(func() { RenderView(model, nil) }, w, h,
 		ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.Frame()
 	tt.Scroll(ui.Point{X: w / 2, Y: 200}, 0, 200)

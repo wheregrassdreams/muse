@@ -8,7 +8,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
 )
 
 // TestSidebarRevealFollowsTheHostWithoutRebuildingTheView is the retained-view
@@ -27,11 +27,11 @@ func TestSidebarRevealFollowsTheHostWithoutRebuildingTheView(t *testing.T) {
 	tt.Frame()
 	last := float32(0)
 	remakes := len(tt.Remakes())
-	layout.SidebarHost().Toggle(sidebarhost.Leading)
+	layout.SidebarHost().Toggle(sidebar.Leading)
 	opened := false
 	for i := 0; i < 25; i++ {
 		tt.Frame()
-		reveal := layout.SidebarHost().State(sidebarhost.Leading).Reveal
+		reveal := layout.SidebarHost().State(sidebar.Leading).Reveal
 		if reveal < last-0.001 {
 			t.Fatalf("reveal went backwards: %.3f -> %.3f", last, reveal)
 		}
@@ -85,7 +85,7 @@ func TestSidebarDividerIsOneTargetInEveryState(t *testing.T) {
 	tt := ui.NewTester(layout.Render, 1000, 700)
 	tt.Frame()
 	for _, open := range []bool{true, false} {
-		layout.SidebarHost().SetOpen(sidebarhost.Leading, open)
+		layout.SidebarHost().SetOpen(sidebar.Leading, open)
 		tt.Advance(300 * time.Millisecond)
 		tt.Frame()
 		edge, ok := tt.Find("调整面板宽度")

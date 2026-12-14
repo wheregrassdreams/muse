@@ -1,7 +1,7 @@
 // Package chrome adapts the app's signals to the shell framework's title
 // band. It owns no feature content: callers pass slots and a tab renderer,
 // and the controller only reads layout inputs, computes geometry and hands
-// the result to titlebar.
+// the result to the band renderer.
 package chrome
 
 import (
@@ -9,7 +9,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/shell/contract"
 	"github.com/wheregrassdreams/tarn/internal/shell/layout"
-	"github.com/wheregrassdreams/tarn/internal/shell/titlebar"
 )
 
 // Inputs are the readers the title band follows. The controller reads them
@@ -57,7 +56,7 @@ func (in Inputs) Compute() layout.Output {
 // sidebar or the panes.
 func Render(in Inputs, leading, trailing []contract.Slot, tabs func(ui.Rect)) {
 	ui.Dynamic(func() {
-		titlebar.Render(titlebar.Model{
+		RenderBand(Model{
 			Geometry:   in.Compute(),
 			Leading:    leading,
 			Trailing:   trailing,
@@ -71,6 +70,6 @@ func Render(in Inputs, leading, trailing []contract.Slot, tabs func(ui.Rect)) {
 // allocates the same slots, for a workbench that still paints its own band.
 func RenderSlots(in Inputs, leading, trailing []contract.Slot, tabs func(ui.Rect)) {
 	ui.Dynamic(func() {
-		titlebar.RenderSlots(in.Compute(), leading, trailing, tabs)
+		RenderBandSlots(in.Compute(), leading, trailing, tabs)
 	})
 }

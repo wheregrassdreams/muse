@@ -7,7 +7,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
@@ -58,7 +58,7 @@ func newChromeBandProbe(t *testing.T, width float32, tabsOutside bool) chromeBan
 // homes, so the test measures the travel rather than one arbitrary frame.
 func (p chromeBandProbe) panelState(t *testing.T, state string) {
 	t.Helper()
-	sidebar := p.host.SidebarHost()
+	sidebarHost := p.host.SidebarHost()
 	settle := func() {
 		p.tester.Advance(300 * time.Millisecond)
 		p.tester.Frame()
@@ -77,16 +77,16 @@ func (p chromeBandProbe) panelState(t *testing.T, state string) {
 	case "open":
 		settle()
 	case "folded":
-		sidebar.SetOpen(sidebarhost.Leading, false)
+		sidebarHost.SetOpen(sidebar.Leading, false)
 		settle()
 	case "opening":
-		sidebar.SetOpen(sidebarhost.Leading, false)
+		sidebarHost.SetOpen(sidebar.Leading, false)
 		settle()
-		sidebar.SetOpen(sidebarhost.Leading, true)
+		sidebarHost.SetOpen(sidebar.Leading, true)
 		catchMid(t, p.tester, toggleX, foldedX, openX)
 	case "folding":
 		settle()
-		sidebar.SetOpen(sidebarhost.Leading, false)
+		sidebarHost.SetOpen(sidebar.Leading, false)
 		catchMid(t, p.tester, toggleX, foldedX, openX)
 	default:
 		t.Fatalf("unknown panel state %q", state)
@@ -280,7 +280,7 @@ func TestChromeBandTabsRectIsTheLayoutOutput(t *testing.T) {
 	if open.LeadingApp.W != open.ContentLeading-open.LeadingSystem.W {
 		t.Fatalf("open leading zone = %.0f, want the panel edge past the lights %.0f", open.LeadingApp.W, open.ContentLeading-open.LeadingSystem.W)
 	}
-	probe.host.SidebarHost().SetOpen(sidebarhost.Leading, false)
+	probe.host.SidebarHost().SetOpen(sidebar.Leading, false)
 	probe.tester.Advance(300 * time.Millisecond)
 	probe.tester.Frame()
 	folded := probe.host.Chrome().Geometry()

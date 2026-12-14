@@ -1,10 +1,10 @@
 package search
 
 import (
-	"github.com/wheregrassdreams/tarn/document"
 	"context"
 	"errors"
 	"fmt"
+	"github.com/wheregrassdreams/tarn/document"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -18,11 +18,11 @@ import (
 
 type queryCandidate struct {
 	ID, Path, Title string
-	Revision document.Revision
-	Metadata                  types.Metadata
-	Score                     float64
-	Source                    string
-	Volatile                  bool
+	Revision        document.Revision
+	Metadata        types.Metadata
+	Score           float64
+	Source          string
+	Volatile        bool
 }
 
 // SearchQuery parses and compiles the typed query language before searching.

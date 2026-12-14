@@ -8,7 +8,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
-	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
 	"github.com/wheregrassdreams/tarn/platform"
 	workspace "github.com/wheregrassdreams/tarn/workspace"
 	"os"

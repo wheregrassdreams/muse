@@ -1,8 +1,8 @@
 package platform
 
 import (
-	applicationvault "github.com/wheregrassdreams/tarn/vault"
 	"github.com/wheregrassdreams/tarn/platform/searchstore"
+	applicationvault "github.com/wheregrassdreams/tarn/vault"
 )
 
 const WorkerArgument = searchstore.WorkerArgument

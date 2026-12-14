@@ -1,11 +1,11 @@
 package searchstore
 
 import (
-	"github.com/wheregrassdreams/tarn/platform/atomicfile"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/wheregrassdreams/tarn/platform/atomicfile"
 	"io/fs"
 	"os"
 	"path/filepath"

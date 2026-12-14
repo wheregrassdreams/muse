@@ -4,8 +4,8 @@
 package app
 
 import (
-	shell "github.com/wheregrassdreams/tarn/internal/shell"
 	"errors"
+	shell "github.com/wheregrassdreams/tarn/internal/shell"
 	"path/filepath"
 	"sync"
 

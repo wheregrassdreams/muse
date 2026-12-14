@@ -1,9 +1,9 @@
 package search
 
 import (
-	"github.com/wheregrassdreams/tarn/document"
 	"context"
 	"fmt"
+	"github.com/wheregrassdreams/tarn/document"
 	"sort"
 	"strings"
 	"unicode"
@@ -25,11 +25,11 @@ const literalOrderIncrementalChangeLimit = 1024
 // literal query. Source text itself remains in Tantivy and is read only for
 // documents that contribute returned hits.
 type literalDoc struct {
-	ID string
-	Path string
-	Revision document.Revision
-	folded         string
-	starts, ends   []int
+	ID           string
+	Path         string
+	Revision     document.Revision
+	folded       string
+	starts, ends []int
 }
 
 func (d literalDoc) bytes(id string) int64 {
@@ -275,20 +275,20 @@ func literalProjectionEstimate(d Doc) int64 {
 }
 
 type literalCandidate struct {
-	id, path string
-	revision document.Revision
-	source             string
-	folded             string
-	starts, ends       []int
-	cached, overlay    bool
+	id, path        string
+	revision        document.Revision
+	source          string
+	folded          string
+	starts, ends    []int
+	cached, overlay bool
 }
 
 type literalMatch struct {
-	id, path string
-	revision document.Revision
-	source             string
-	start, end         int
-	overlay            bool
+	id, path   string
+	revision   document.Revision
+	source     string
+	start, end int
+	overlay    bool
 }
 
 // literalCachedLocked runs with indexState.mu held for reading. Results remain

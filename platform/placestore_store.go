@@ -22,8 +22,8 @@ const (
 )
 
 type file struct {
-	Version int                  `json:"version"`
-	Root    string               `json:"root"`
+	Version int                     `json:"version"`
+	Root    string                  `json:"root"`
 	Entries []workspaceapp.Position `json:"entries"`
 }
 

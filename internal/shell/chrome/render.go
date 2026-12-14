@@ -1,4 +1,4 @@
-// Package titlebar paints the title band and the app slots inside it.
+// Title band rendering paints the title band and the app slots inside it.
 //
 // It knows only geometry and slots: the band, the native-control clear zones,
 // the app slot zones, the tab strip and the drag regions all arrive in a
@@ -7,12 +7,12 @@
 // reads no ui.Current: theme colors and window state stay with the caller,
 // which passes the band color in Model.Background.
 //
-// Render draws the band children in document order: the band background, the
+// RenderBand draws the band children in document order: the band background, the
 // window-drag boxes, the leading slots, the trailing slots and finally the tab
 // strip. There is no z-index. Drag boxes are drawn before the slots so that a
 // slot which legitimately overlaps an empty band region still wins the
 // pointer; with layout.Compute the regions are disjoint anyway.
-package titlebar
+package chrome
 
 import (
 	"math"
@@ -37,7 +37,7 @@ type Model struct {
 	Background style.Color
 }
 
-// Render draws the title band described by m.
+// RenderBand draws the title band described by m.
 //
 // Leading slots are placed left to right inside Geometry.LeadingApp and
 // trailing slots right to left inside Geometry.TrailingApp. Fixed slots take
@@ -45,7 +45,7 @@ type Model struct {
 // that does not fit is skipped rather than overflowing the zone or another
 // slot. System-control zones are never allocated to app slots and never
 // receive a drag handle.
-func Render(m Model) {
+func RenderBand(m Model) {
 	bandHeight := m.Geometry.BandHeight
 	width := bandWidth(m.Geometry)
 	if bandHeight <= 0 || width <= 0 {
@@ -72,7 +72,7 @@ func Render(m Model) {
 				ui.Box().Style(rectStyle(r)...).DragWindow()
 			}
 
-			RenderSlots(m.Geometry, m.Leading, m.Trailing, m.Tabs)
+			RenderBandSlots(m.Geometry, m.Leading, m.Trailing, m.Tabs)
 		})
 }
 
@@ -254,11 +254,11 @@ func rectStyle(r ui.Rect) []style.Attr {
 	}
 }
 
-// RenderSlots paints only the app slots and the tab strip, without the band
+// RenderBandSlots paints only the app slots and the tab strip, without the band
 // background or the window-drag boxes. A host that already draws its own band
 // uses this to hand placement to the framework without painting a second
 // band.
-func RenderSlots(g layout.Output, leading, trailing []contract.Slot, tabs func(ui.Rect)) {
+func RenderBandSlots(g layout.Output, leading, trailing []contract.Slot, tabs func(ui.Rect)) {
 	renderSlots(leading, g.LeadingApp, false)
 	renderSlots(trailing, g.TrailingApp, true)
 	if g.TabsVisible && g.Tabs.W > 0 && tabs != nil {

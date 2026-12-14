@@ -12,7 +12,7 @@ type ProviderClient = agentio.ProviderClient
 type CurrentDocument = agentio.CurrentDocument
 type AgentWorkspace = agentio.AgentWorkspace
 
-func NewProvider() *Provider { return agentio.NewProvider() }
+func NewProvider() *Provider                              { return agentio.NewProvider() }
 func NewProviderClient(service *Provider) *ProviderClient { return agentio.NewProviderClient(service) }
 func NewAgentWorkspace(root string, current CurrentDocument) (*AgentWorkspace, error) {
 	return agentio.NewAgentWorkspace(root, current)

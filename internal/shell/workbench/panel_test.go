@@ -8,27 +8,27 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/shell/layout"
-	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // testSidebar is one window's sidebar configuration for these tests: open at
 // width with the shipped limits. The host owns the state after this; a test
 // reads it through layout.SidebarHost() instead of a frame field.
-func testSidebar(open bool, width float32) sidebarhost.Config {
-	return sidebarhost.Config{
-		Leading: sidebarhost.Limits{Min: 216, Max: 440, FoldAt: 120, OpenAt: 36, Default: 268},
-		Default: sidebarhost.Persisted{Open: open, Width: width},
+func testSidebar(open bool, width float32) sidebar.Config {
+	return sidebar.Config{
+		Leading: sidebar.Limits{Min: 216, Max: 440, FoldAt: 120, OpenAt: 36, Default: 268},
+		Default: sidebar.Persisted{Open: open, Width: width},
 	}
 }
 
-func testSidebarLimits(open bool, width float32, lim sidebarhost.Limits) sidebarhost.Config {
-	return sidebarhost.Config{Leading: lim, Default: sidebarhost.Persisted{Open: open, Width: width}}
+func testSidebarLimits(open bool, width float32, lim sidebar.Limits) sidebar.Config {
+	return sidebar.Config{Leading: lim, Default: sidebar.Persisted{Open: open, Width: width}}
 }
 
 // sidebarState is the leading sidebar's state in a test layout.
-func sidebarState(l *Composer) sidebarhost.State {
-	return l.SidebarHost().State(sidebarhost.Leading)
+func sidebarState(l *Composer) sidebar.State {
+	return l.SidebarHost().State(sidebar.Leading)
 }
 
 func TestComposerComposesSurfacesThroughPorts(t *testing.T) {
@@ -54,7 +54,7 @@ func TestComposerComposesSurfacesThroughPorts(t *testing.T) {
 		},
 		RenderOverlays: func(ui.Rect) { order = append(order, "overlays") },
 	})
-	layout.SidebarHost().SetSurface(sidebarhost.Leading, SurfaceAgent)
+	layout.SidebarHost().SetSurface(sidebar.Leading, SurfaceAgent)
 	tester := ui.NewTester(layout.Render, 1000, 700)
 	tester.Frame()
 	if !reflect.DeepEqual(order, []string{"panel", "canvas", "inspector", "overlays"}) {
@@ -137,7 +137,7 @@ func TestCollapsedHeaderInsetsTabsNotTheCard(t *testing.T) {
 		t.Fatalf("open card x = %v, want its pane column %v", openedCard.X, want)
 	}
 
-	c.SidebarHost().SetOpen(sidebarhost.Leading, false)
+	c.SidebarHost().SetOpen(sidebar.Leading, false)
 	tester.Advance(250 * time.Millisecond)
 	tester.Frame()
 	closedCard, cardOK := tester.Find("canvas-marker")
@@ -200,7 +200,7 @@ func TestComposerOmitsVerticalSurfaceRail(t *testing.T) {
 
 func TestPanelResizeDispatchesGeometryChanges(t *testing.T) {
 	layout := NewComposer(ComposerPorts{
-		Sidebar: testSidebarLimits(true, 248, sidebarhost.Limits{
+		Sidebar: testSidebarLimits(true, 248, sidebar.Limits{
 			Min: 220, Max: 560, FoldAt: 120, OpenAt: 36, Default: 268,
 		}),
 		Frame: func() Frame { return Frame{} },
@@ -327,7 +327,7 @@ func TestFlatResizeHandleAnchorsToEditorEdge(t *testing.T) {
 func TestFlatPanelContinuousDragTracksEachMove(t *testing.T) {
 	var changes []Action
 	layout := NewComposer(ComposerPorts{
-		Sidebar: testSidebarLimits(true, 248, sidebarhost.Limits{
+		Sidebar: testSidebarLimits(true, 248, sidebar.Limits{
 			Min: 220, Max: 560, FoldAt: 120, OpenAt: 36, Default: 268,
 		}),
 		Frame:        func() Frame { return Frame{Main: MainSurface{Flat: true}} },
@@ -362,7 +362,7 @@ func TestFlatPanelContinuousDragTracksEachMove(t *testing.T) {
 
 func TestFlatPanelSlowLeftDragTracksBeforeFoldThreshold(t *testing.T) {
 	layout := NewComposer(ComposerPorts{
-		Sidebar: testSidebarLimits(true, 248, sidebarhost.Limits{
+		Sidebar: testSidebarLimits(true, 248, sidebar.Limits{
 			Min: 224, Max: 440, FoldAt: 200, OpenAt: 36, Default: 268,
 		}),
 		Frame:        func() Frame { return Frame{Main: MainSurface{Flat: true}} },
@@ -397,7 +397,7 @@ func TestFlatPanelSlowLeftDragTracksBeforeFoldThreshold(t *testing.T) {
 
 func TestFlatPanelSlowDragReopensAtMinAndResumesOneForOne(t *testing.T) {
 	layout := NewComposer(ComposerPorts{
-		Sidebar: testSidebarLimits(true, 248, sidebarhost.Limits{
+		Sidebar: testSidebarLimits(true, 248, sidebar.Limits{
 			Min: 224, Max: 440, FoldAt: 200, OpenAt: 36, Default: 268,
 		}),
 		Frame:        func() Frame { return Frame{Main: MainSurface{Flat: true}} },
@@ -435,7 +435,7 @@ func TestFlatPanelSlowDragReopensAtMinAndResumesOneForOne(t *testing.T) {
 
 func TestCardPanelSlowDragReopensAtMinAndResumesOneForOne(t *testing.T) {
 	layout := NewComposer(ComposerPorts{
-		Sidebar: testSidebarLimits(true, 248, sidebarhost.Limits{
+		Sidebar: testSidebarLimits(true, 248, sidebar.Limits{
 			Min: 224, Max: 440, FoldAt: 200, OpenAt: 36, Default: 268,
 		}),
 		Frame: func() Frame { return Frame{} },
@@ -651,7 +651,7 @@ func TestPanelTogglePlacementAndFold(t *testing.T) {
 
 	// Folded, the slot's own zone is the folded dock: the box clears the
 	// traffic lights layout reports and keeps the strip after the glyph.
-	layout.SidebarHost().SetOpen(sidebarhost.Leading, false)
+	layout.SidebarHost().SetOpen(sidebar.Leading, false)
 	tester.Advance(300 * time.Millisecond)
 	tester.Frame()
 	folded := layout.Chrome().Geometry()
@@ -700,7 +700,7 @@ func TestPanelToggleHoverInkStepsUp(t *testing.T) {
 
 func TestPanelResizeClampsWidthToLimits(t *testing.T) {
 	layout := NewComposer(ComposerPorts{
-		Sidebar: testSidebarLimits(true, 248, sidebarhost.Limits{
+		Sidebar: testSidebarLimits(true, 248, sidebar.Limits{
 			Min: 220, Max: 320, FoldAt: 120, OpenAt: 36, Default: 268,
 		}),
 		Frame: func() Frame { return Frame{} },

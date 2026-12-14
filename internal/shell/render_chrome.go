@@ -4,9 +4,9 @@ import (
 	"github.com/egoist/mygo"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/i18n"
-	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	dialogsui "github.com/wheregrassdreams/tarn/internal/shell/features/dialogs/export"
-	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"os"
@@ -59,7 +59,7 @@ func (a *App) toggleInspector() {
 		a.features.properties.Close()
 	}
 	if host := a.sidebarHost(a.activeSession()); host != nil {
-		host.SetOpen(sidebarhost.Trailing, open)
+		host.SetOpen(sidebar.Trailing, open)
 	}
 	a.invalidate()
 }
@@ -149,7 +149,7 @@ func (a *App) dispatchEditorHeader(action noteeditor.HeaderAction) {
 		if a.features.properties != nil {
 			a.features.properties.Open()
 			if host := a.sidebarHost(a.activeSession()); host != nil {
-				host.SetOpen(sidebarhost.Trailing, true)
+				host.SetOpen(sidebar.Trailing, true)
 			}
 			a.invalidate()
 		}

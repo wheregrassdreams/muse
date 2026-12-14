@@ -9,7 +9,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/shell/contract"
-	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/ui/band"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
@@ -195,7 +195,7 @@ type ComposerPorts struct {
 	Chrome *chromehost.Host
 	// Sidebar configures the window's one sidebar host. Its OnChange is set
 	// here, so a completed gesture reaches Dispatch exactly once.
-	Sidebar      sidebarhost.Config
+	Sidebar      sidebar.Config
 	ObserveInput func(ui.InputEvent)
 	Dispatch     func(Action)
 }
@@ -204,7 +204,7 @@ type Composer struct {
 	ports ComposerPorts
 	// sidebar owns this window's open/width/reveal/surface and the divider
 	// drag. The composer only computes rects from the widths it reports.
-	sidebar *sidebarhost.Host
+	sidebar *sidebar.Host
 	// chrome is the window's retained title band: the one place the band's
 	// geometry, the toggle slots and the strip rect come from.
 	chrome *chromehost.Host
@@ -228,19 +228,19 @@ type Composer struct {
 
 func NewComposer(ports ComposerPorts) *Composer {
 	cfg := ports.Sidebar
-	if cfg.Leading == (sidebarhost.Limits{}) && cfg.Trailing == (sidebarhost.Limits{}) &&
-		cfg.Default == (sidebarhost.Persisted{}) {
+	if cfg.Leading == (sidebar.Limits{}) && cfg.Trailing == (sidebar.Limits{}) &&
+		cfg.Default == (sidebar.Persisted{}) {
 		// A composer that configures no sidebar has no panel: the application
 		// always passes its window's config, and a bare Composer is the frame
 		// without features (the canvas, the band, the inspector).
-		cfg.Default = sidebarhost.Persisted{Open: false, Width: 248}
+		cfg.Default = sidebar.Persisted{Open: false, Width: 248}
 	}
 	notify := cfg.OnChange
-	cfg.OnChange = func(side sidebarhost.Side, state sidebarhost.State) {
+	cfg.OnChange = func(side sidebar.Side, state sidebar.State) {
 		// Only the leading sidebar is persisted by the application; a trailing
 		// gesture is the inspector's own and must not overwrite that
 		// preference.
-		if side != sidebarhost.Leading {
+		if side != sidebar.Leading {
 			return
 		}
 		if notify != nil {
@@ -255,7 +255,7 @@ func NewComposer(ports ComposerPorts) *Composer {
 		})
 	}
 	l := &Composer{ports: ports}
-	l.sidebar = sidebarhost.New(cfg)
+	l.sidebar = sidebar.New(cfg)
 	return l
 }
 
@@ -331,7 +331,7 @@ func (l *Composer) Render() {
 	// motion.
 	inspectorSpan := layout.InspectorColumnWidth(
 		frame.InspectorWidth, appearance.CanvasInset, layout.DefaultSeam, frameBand.Right)
-	l.sidebar.SetRestWidth(sidebarhost.Trailing, inspectorSpan)
+	l.sidebar.SetRestWidth(sidebar.Trailing, inspectorSpan)
 	l.followInspectorOpen()
 	// The band's geometry is the host's, and it is read here without tracking:
 	// the content this frame places must not be remade per reveal frame. The
@@ -386,7 +386,7 @@ func (l *Composer) followInspectorOpen() {
 			return
 		}
 		l.inspectorOpen, l.inspectorSynced = open, true
-		l.sidebar.SetOpen(sidebarhost.Trailing, open)
+		l.sidebar.SetOpen(sidebar.Trailing, open)
 	})
 }
 
@@ -436,12 +436,12 @@ func (l *Composer) TogglePanel() {
 	if l == nil || l.sidebar == nil {
 		return
 	}
-	l.sidebar.Toggle(sidebarhost.Leading)
+	l.sidebar.Toggle(sidebar.Leading)
 }
 
 // SidebarHost is the window's sidebar model, for the application's chrome
 // slots and for tests that ask it for a state instead of a frame's copy.
-func (l *Composer) SidebarHost() *sidebarhost.Host {
+func (l *Composer) SidebarHost() *sidebar.Host {
 	if l == nil {
 		return nil
 	}
@@ -460,10 +460,10 @@ func (l *Composer) renderSidebar(frame Frame, out layout.Output) {
 		background = style.Transparent
 	}
 	surface := SurfaceFiles
-	if current, ok := l.sidebar.Surface(sidebarhost.Leading).(Surface); ok {
+	if current, ok := l.sidebar.Surface(sidebar.Leading).(Surface); ok {
 		surface = current
 	}
-	l.sidebar.Render(sidebarhost.Leading, out, func(contract.Frame) {
+	l.sidebar.Render(sidebar.Leading, out, func(contract.Frame) {
 		ui.Column().Style(
 			style.Width(style.Fill), style.Height(style.Fill), style.Background(background),
 		).Children(func() {
@@ -484,7 +484,7 @@ func (l *Composer) renderInspector(frameBand band.Frame, out layout.Output) {
 		return
 	}
 	floor := appearance.FrameInsets().Top + out.BandHeight
-	l.sidebar.Render(sidebarhost.Trailing, out, func(f contract.Frame) {
+	l.sidebar.Render(sidebar.Trailing, out, func(f contract.Frame) {
 		ui.Column().Style(
 			style.Width(func() float32 { return f.Width.Get() }),
 			style.Height(style.Fill),
@@ -501,7 +501,7 @@ func (l *Composer) inspectorReveal() ui.Reader[float32] {
 	if l == nil || l.sidebar == nil {
 		return fixedReader[float32]{}
 	}
-	return l.sidebar.Width(sidebarhost.Trailing)
+	return l.sidebar.Width(sidebar.Trailing)
 }
 
 // fixedReader is a reader with one value: the bare-composition fallback.

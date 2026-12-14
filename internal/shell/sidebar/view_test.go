@@ -53,7 +53,7 @@ func render(t *testing.T, model ViewModel, dark bool) (*ui.Tester, *[]Action) {
 	t.Helper()
 	var actions []Action
 	tester := ui.NewTesterWith(func() {
-		Render(model, func(action Action) { actions = append(actions, action) })
+		RenderView(model, func(action Action) { actions = append(actions, action) })
 	}, 320, 640, ui.TesterOptions{Dark: dark})
 	tester.Frame()
 	return tester, &actions
@@ -972,7 +972,7 @@ func TestTrashTargetTakesTheTabStripsNoteDrag(t *testing.T) {
 		ui.Column().Children(func() {
 			dnd.Carries(ui.Box().Style(style.Width(style.Fill), style.Height(rowHeight)).Label("tab drag"),
 				dnd.Item{Kind: dnd.Note, ID: "Projects/Roadmap.md", Tab: "tab-1", Label: "Roadmap"}, "tabs")
-			Render(testModel(), func(action Action) { actions = append(actions, action) })
+			RenderView(testModel(), func(action Action) { actions = append(actions, action) })
 		})
 	}, 320, 640, ui.TesterOptions{})
 	tester.Frame()
@@ -1250,7 +1250,7 @@ func TestQuietGlyphsStayReadable(t *testing.T) {
 			tt := ui.NewTesterWith(func() {
 				// TODO(mygo 1.0): .Background(theme.Canvas(dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Canvas(dark))).Children(func() {
-					Render(model, func(Action) {})
+					RenderView(model, func(Action) {})
 				})
 			}, 320, 640, ui.TesterOptions{Dark: dark})
 			tt.Frame()
@@ -1444,7 +1444,7 @@ func TestSidebarEdgesLeaveTheMaterialUntouched(t *testing.T) {
 	material := style.RGB(120, 140, 170)
 	tester := ui.NewTester(func() {
 		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(material)).Children(func() {
-			Render(model, nil)
+			RenderView(model, nil)
 		})
 	}, 320, 640)
 	for i := 0; i < 3; i++ {
@@ -1525,7 +1525,7 @@ func TestTheSidebarBandDissolvesTheLastRow(t *testing.T) {
 			tester := ui.NewTesterWith(func() {
 				ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(material)).Children(func() {
 					ui.Box().Style(style.Width(268), style.Height(style.Fill)).Children(func() {
-						Render(model, nil)
+						RenderView(model, nil)
 					})
 				})
 			}, 360, 420, ui.TesterOptions{Dark: dark})

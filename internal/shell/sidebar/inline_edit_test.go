@@ -122,7 +122,7 @@ func TestTreeRenameFieldTypesAndCommits(t *testing.T) {
 	var actions []Action
 	tester := ui.NewTesterWith(func() {
 		model.Rename = rename
-		Render(model, func(action Action) {
+		RenderView(model, func(action Action) {
 			actions = append(actions, action)
 			switch action.Kind {
 			case RenameDraft:
@@ -173,7 +173,7 @@ func TestVaultRenameFieldEditsInPlace(t *testing.T) {
 	var actions []Action
 	tester := ui.NewTesterWith(func() {
 		model.Rename = rename
-		Render(model, func(action Action) {
+		RenderView(model, func(action Action) {
 			actions = append(actions, action)
 			switch action.Kind {
 			case RenameDraft:

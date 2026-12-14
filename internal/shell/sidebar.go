@@ -8,9 +8,8 @@ import (
 	library "github.com/wheregrassdreams/tarn/internal/application/library"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/explorer"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/linkpreview"
-	"github.com/wheregrassdreams/tarn/internal/shell/features/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/vaulthome"
-	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
@@ -39,7 +38,7 @@ func (a *App) renderSidebar(session *windowSession) {
 // binding, not a rebuild.
 func (a *App) sidebarWidth(session *windowSession) ui.Reader[float32] {
 	if h := a.sidebarHost(session); h != nil {
-		return h.Width(sidebarhost.Leading)
+		return h.Width(sidebar.Leading)
 	}
 	return sidebar.FixedWidth(268)
 }
@@ -131,7 +130,7 @@ func (a *App) renderSidebarNow(session *windowSession) {
 		model.Types = append(model.Types, projected)
 	}
 	model.Tree = a.sidebarTreeRows(selectedNote)
-	sidebar.Render(model, func(action sidebar.Action) {
+	sidebar.RenderView(model, func(action sidebar.Action) {
 		switch action.Kind {
 		case sidebar.SelectCollection:
 			a.selectCollection(action.CollectionID)

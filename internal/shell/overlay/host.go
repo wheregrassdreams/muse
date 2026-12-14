@@ -1,4 +1,4 @@
-// Package host is the window-level OverlayHost: one retained, full-window
+// The window-level OverlayHost is one retained, full-window
 // absolute layer per window that shows every transient panel of that window.
 //
 // The host owns the parts a feature must not own: the stacking order of the
@@ -16,7 +16,7 @@
 // The zero value is not bound to a window. Create one per window with New,
 // call Bind once from that window's view, and Close when the window closes.
 // All methods run on the window's UI thread; a Host has no lock.
-package host
+package overlay
 
 import (
 	"errors"
@@ -24,7 +24,6 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/shell/contract"
-	"github.com/wheregrassdreams/tarn/internal/shell/overlay"
 )
 
 var (
@@ -109,7 +108,7 @@ type Request struct {
 
 // Host is one window's overlay layer. Create it with New and bind it once.
 type Host struct {
-	stack   overlay.Stack
+	stack   Stack
 	entries map[string]*live
 	root    ui.Element
 	ctx     *ui.Context
@@ -200,7 +199,7 @@ func (h *Host) Len() int {
 
 // Entries returns the open entries in paint order, lowest layer first and
 // insertion order within a layer. It is a copy, as overlay.Stack.Entries is.
-func (h *Host) Entries() []overlay.Entry {
+func (h *Host) Entries() []Entry {
 	if h == nil {
 		return nil
 	}
@@ -208,9 +207,9 @@ func (h *Host) Entries() []overlay.Entry {
 }
 
 // Top returns the visually topmost entry, as overlay.Stack.Top does.
-func (h *Host) Top() (overlay.Entry, bool) {
+func (h *Host) Top() (Entry, bool) {
 	if h == nil {
-		return overlay.Entry{}, false
+		return Entry{}, false
 	}
 	return h.stack.Top()
 }
@@ -253,7 +252,7 @@ func (h *Host) Open(req Request) error {
 	if old := h.entries[req.ID]; old != nil {
 		h.remove(old, true, true)
 	}
-	entry := overlay.Entry{
+	entry := Entry{
 		ID:        req.ID,
 		Layer:     req.Layer,
 		Modal:     req.Modal,
@@ -290,7 +289,7 @@ func (h *Host) Open(req Request) error {
 						h.dismissBackdrop(req.ID)
 						return
 					}
-					h.dismissID(req.ID, overlay.DismissOutside)
+					h.dismissID(req.ID, DismissOutside)
 				})
 			}
 			l.panel = ui.Box().Key("overlay-panel:"+req.ID).Style(
@@ -320,7 +319,7 @@ func (h *Host) Open(req Request) error {
 				// one. A stale registration is skipped by MyGo once the
 				// element is gone.
 				l.box.OverlayShortcut(0, ui.KeyEscape, func() {
-					h.DismissTop(overlay.DismissEscape)
+					h.DismissTop(DismissEscape)
 				})
 			}
 			if req.Focus == contract.FocusTrap {
@@ -339,7 +338,7 @@ func (h *Host) Open(req Request) error {
 			}
 			if req.Dismiss.Outside {
 				l.panel.OnPressOutside(func() {
-					h.dismissID(req.ID, overlay.DismissOutside)
+					h.dismissID(req.ID, DismissOutside)
 				})
 			}
 		})
@@ -374,7 +373,7 @@ func (h *Host) CloseEntry(id string) bool {
 // DismissTop offers reason to the top entry, as Escape or an outside press
 // does. The entry's DismissPolicy decides; an outside press never closes a
 // modal, whose backdrop swallows it. It reports whether an entry closed.
-func (h *Host) DismissTop(reason overlay.DismissReason) bool {
+func (h *Host) DismissTop(reason DismissReason) bool {
 	if h == nil || h.closed {
 		return false
 	}
@@ -388,7 +387,7 @@ func (h *Host) DismissTop(reason overlay.DismissReason) bool {
 // dismissID dismisses id only when it is the top entry and its policy allows
 // the reason. A lower entry's listener therefore cannot close it through an
 // entry above it.
-func (h *Host) dismissID(id string, reason overlay.DismissReason) bool {
+func (h *Host) dismissID(id string, reason DismissReason) bool {
 	top, ok := h.stack.Top()
 	if !ok || top.ID != id {
 		return false
@@ -533,7 +532,7 @@ func (h *Host) place(l *live) {
 		return
 	}
 	window := h.window()
-	anchor, ok := overlay.AnchorRect(l.req.Placement.Anchor)
+	anchor, ok := AnchorRect(l.req.Placement.Anchor)
 	p := l.req.Placement
 	if p.Kind == contract.PlacementAnchored && !ok {
 		if l.lost {
@@ -544,9 +543,9 @@ func (h *Host) place(l *live) {
 		// it when the policy says an anchor that stays gone dismisses it.
 		p.Kind = contract.PlacementCentered
 	}
-	rect := overlay.Place(p, anchor, window, l.size, l.req.Avoid)
+	rect := Place(p, anchor, window, l.size, l.req.Avoid)
 	if l.req.AnchorShift {
-		rect = overlay.PlaceShift(p, anchor, window, l.size, l.req.Avoid)
+		rect = PlaceShift(p, anchor, window, l.size, l.req.Avoid)
 	}
 	if rect == l.rect {
 		return
@@ -596,7 +595,7 @@ func (h *Host) follow() {
 			continue
 		}
 		if e.Placement.Kind == contract.PlacementAnchored {
-			_, ok := overlay.AnchorRect(e.Placement.Anchor)
+			_, ok := AnchorRect(e.Placement.Anchor)
 			if !ok {
 				if l.req.Dismiss.AnchorLost {
 					h.stack.Remove(e.ID)

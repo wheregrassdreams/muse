@@ -1,4 +1,4 @@
-package titlebar
+package chrome
 
 import (
 	"testing"
@@ -159,7 +159,7 @@ func TestRenderSlotsStayInsideTheirZonesAndDoNotOverlap(t *testing.T) {
 			rec := newRecorder()
 			leading, trailing := testSlots(rec)
 			_ = ui.NewTester(func() {
-				Render(Model{
+				RenderBand(Model{
 					Geometry: g,
 					Leading:  leading,
 					Trailing: trailing,
@@ -243,7 +243,7 @@ func TestRenderFixedAndFlexWidths(t *testing.T) {
 	rec := newRecorder()
 	leading, trailing := testSlots(rec)
 	_ = ui.NewTester(func() {
-		Render(Model{Geometry: g, Leading: leading, Trailing: trailing, Tabs: rec.tabsView})
+		RenderBand(Model{Geometry: g, Leading: leading, Trailing: trailing, Tabs: rec.tabsView})
 	}, 1200, 800)
 
 	// LeadingApp is 240 wide: 40 fixed + 32 fixed leaves 168, and the flex
@@ -280,7 +280,7 @@ func TestRenderCallsTabsWithExactRect(t *testing.T) {
 			}
 			rec := newRecorder()
 			_ = ui.NewTester(func() {
-				Render(Model{Geometry: g, Tabs: rec.tabsView})
+				RenderBand(Model{Geometry: g, Tabs: rec.tabsView})
 			}, tc.in.WindowW, tc.in.WindowH)
 
 			if len(rec.tabs) != 1 {
@@ -299,7 +299,7 @@ func TestRenderSkipsTabsInsideAndZeroWidth(t *testing.T) {
 		}
 		calls := 0
 		_ = ui.NewTester(func() {
-			Render(Model{Geometry: g, Tabs: func(ui.Rect) { calls++ }})
+			RenderBand(Model{Geometry: g, Tabs: func(ui.Rect) { calls++ }})
 		}, 1000, 700)
 		if calls != 0 {
 			t.Fatalf("tabs called %d times with TabsInside, want 0", calls)
@@ -316,7 +316,7 @@ func TestRenderSkipsTabsInsideAndZeroWidth(t *testing.T) {
 		}
 		calls := 0
 		_ = ui.NewTester(func() {
-			Render(Model{Geometry: g, Tabs: func(ui.Rect) { calls++ }})
+			RenderBand(Model{Geometry: g, Tabs: func(ui.Rect) { calls++ }})
 		}, 400, 300)
 		if calls != 0 {
 			t.Fatalf("tabs called %d times with zero width, want 0", calls)
@@ -343,7 +343,7 @@ func TestRenderSystemZonesStayEmpty(t *testing.T) {
 			rec := newRecorder()
 			leading, trailing := testSlots(rec)
 			tt := ui.NewTester(func() {
-				Render(Model{Geometry: g, Leading: leading, Trailing: trailing, Tabs: rec.tabsView})
+				RenderBand(Model{Geometry: g, Leading: leading, Trailing: trailing, Tabs: rec.tabsView})
 			}, tc.in.WindowW, tc.in.WindowH)
 
 			for _, zone := range tc.zone(g) {
@@ -392,7 +392,7 @@ func TestRenderDragBoxes(t *testing.T) {
 
 	tabs := 0
 	tt := ui.NewTester(func() {
-		Render(Model{
+		RenderBand(Model{
 			Geometry: g,
 			Leading:  leading,
 			Tabs:     func(ui.Rect) { tabs++ },
@@ -449,7 +449,7 @@ func TestRenderClampsOverflowingSlots(t *testing.T) {
 		fixedSlot("second", 80, rec),
 	}
 	_ = ui.NewTester(func() {
-		Render(Model{Geometry: g, Leading: leading})
+		RenderBand(Model{Geometry: g, Leading: leading})
 	}, 100, 100)
 
 	checkRect(t, "first", rec.rects["first"], ui.Rect{X: 0, Y: 0, W: 80, H: 40})
@@ -471,7 +471,7 @@ func TestRenderSkipsZeroAndNegativeRects(t *testing.T) {
 			TabsVisible: true,
 		}
 		_ = ui.NewTester(func() {
-			Render(Model{
+			RenderBand(Model{
 				Geometry: g,
 				Leading:  []contract.Slot{{ID: "x", Size: contract.SlotSize{Fixed: 20}, View: func(ui.Rect) { views++ }}},
 				Tabs:     func(ui.Rect) { tabs++ },
@@ -501,7 +501,7 @@ func TestRenderSkipsZeroAndNegativeRects(t *testing.T) {
 		trailing := []contract.Slot{fixedSlot("hidden", 20, rec)}
 		tabs := 0
 		_ = ui.NewTester(func() {
-			Render(Model{
+			RenderBand(Model{
 				Geometry: g,
 				Leading:  leading,
 				Trailing: trailing,

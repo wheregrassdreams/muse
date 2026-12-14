@@ -18,8 +18,8 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/wheregrassdreams/tarn/internal/shell/features/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/shell/layout"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
@@ -81,7 +81,7 @@ func probeFrame(t *testing.T, w, h float32, home, inspector bool) frameProbe {
 			}
 		},
 		RenderPanel: func(_ Surface) {
-			sidebar.Render(sidebar.ViewModel{
+			sidebar.RenderView(sidebar.ViewModel{
 				Width:       sidebar.FixedWidth(248),
 				Collections: []sidebar.Collection{{ID: "inbox", Label: "Inbox", Count: 12}},
 			}, nil)

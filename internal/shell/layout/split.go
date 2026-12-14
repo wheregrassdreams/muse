@@ -1,11 +1,11 @@
-// Package split computes pane geometry and navigation for the main area's
+// The split tree computes pane geometry and navigation for the main area's
 // split tree. It owns only the tree shape, ratios, minimum sizes and the
 // rectangles derived from them: no rendering, no ui.Current and no app state.
 //
 // Leaves carry a workspace.PaneID, so the UI reuses the same pane identity as
 // the persisted workspace. A leaf is a node whose First and Second are nil; a
 // split has both children and an empty Pane.
-package split
+package layout
 
 import (
 	"math"
@@ -263,7 +263,7 @@ func walk(node *Node, path string, rect ui.Rect, gap float32, panes map[workspac
 	if span < 0 {
 		span = 0
 	}
-	gap = clamp(gap, 0, span)
+	gap = splitClamp(gap, 0, span)
 	content := span - gap
 	if content < 0 {
 		content = 0
@@ -302,7 +302,7 @@ func splitSizes(content, ratio, minFirst, minSecond float32) (float32, float32) 
 	}
 	ratio = clampRatioForSpace(ratio, content, minFirst, minSecond)
 	first := content * ratio
-	first = clamp(first, 0, content)
+	first = splitClamp(first, 0, content)
 	return first, content - first
 }
 
@@ -329,11 +329,11 @@ func clampRatioForSpace(ratio, content, minFirst, minSecond float32) float32 {
 	}
 	if lower > upper {
 		if minFirst+minSecond > 0 {
-			return clamp(minFirst/(minFirst+minSecond), 0, 1)
+			return splitClamp(minFirst/(minFirst+minSecond), 0, 1)
 		}
 		return clampRatio(ratio)
 	}
-	return clamp(ratio, lower, upper)
+	return splitClamp(ratio, lower, upper)
 }
 
 func clampBaseRatio(ratio float32) float32 {
@@ -344,10 +344,10 @@ func clampBaseRatio(ratio float32) float32 {
 }
 
 func clampRatio(ratio float32) float32 {
-	return clamp(ratio, minRatio, maxRatio)
+	return splitClamp(ratio, minRatio, maxRatio)
 }
 
-func clamp(v, lo, hi float32) float32 {
+func splitClamp(v, lo, hi float32) float32 {
 	if v < lo {
 		return lo
 	}

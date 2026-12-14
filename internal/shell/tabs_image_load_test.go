@@ -3,7 +3,7 @@ package shell
 import (
 	"testing"
 
-	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
 )
 
 // The image pane's decode runs off the frame. The media body it is built with

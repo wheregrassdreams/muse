@@ -1,4 +1,4 @@
-// Package sidebarhost owns one window's sidebars: whether each side is open,
+// Package sidebar owns one window's sidebars: whether each side is open,
 // the width it keeps for that open state, the animated width the frame draws
 // (Reveal), the surface the leading sidebar shows, and the one divider drag
 // machine both sides share.
@@ -14,7 +14,7 @@
 // to follow a reveal at paint time, without rebuilding the panel per frame.
 // State changes (open, width, drag, a keyboard step) happen in handlers and
 // effects, outside the view's build.
-package sidebarhost
+package sidebar
 
 import (
 	"math"
@@ -293,7 +293,7 @@ func (h *Host) Width(s Side) ui.Reader[float32] {
 	if anim := h.side(s).anim; anim != nil {
 		return anim
 	}
-	return fixedWidth(revealPeek(h.side(s)))
+	return hostFixedWidth(revealPeek(h.side(s)))
 }
 
 // OpenReader reports one sidebar's open flag as a binding reads it. The band's
@@ -341,10 +341,10 @@ func (h *Host) SetRestWidth(s Side, width float32) {
 	}
 }
 
-type fixedWidth float32
+type hostFixedWidth float32
 
-func (w fixedWidth) Get() float32  { return float32(w) }
-func (w fixedWidth) Peek() float32 { return float32(w) }
+func (w hostFixedWidth) Get() float32  { return float32(w) }
+func (w hostFixedWidth) Peek() float32 { return float32(w) }
 
 // Fit gives a sidebar with no configured width the window's share. It is
 // idempotent and runs at the top of the frame: it never starts a motion and

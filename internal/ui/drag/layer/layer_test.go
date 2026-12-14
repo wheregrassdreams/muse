@@ -10,7 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/internal/shell/contract"
-	overlayhost "github.com/wheregrassdreams/tarn/internal/shell/overlay/host"
+	"github.com/wheregrassdreams/tarn/internal/shell/overlay"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
 	draglayer "github.com/wheregrassdreams/tarn/internal/ui/drag/layer"
 )
@@ -30,7 +30,7 @@ const (
 // testWindow is one window's page, clipped tab band, drop target and drag
 // layer. The page is the one drop surface, as a strip's bar is.
 type testWindow struct {
-	host  *overlayhost.Host
+	host  *overlay.Host
 	layer *draglayer.Layer
 
 	source ui.Element
@@ -54,10 +54,10 @@ func (w *testWindow) setUpCarry() {
 // tester turns on from the first frame.
 func newTestWindow(t *testing.T, opts ui.TesterOptions) (*testWindow, *ui.Tester) {
 	t.Helper()
-	w := &testWindow{host: overlayhost.New()}
+	w := &testWindow{host: overlay.New()}
 	w.setUpCarry()
 	tt := ui.NewTesterWith(func() {
-		w.layer = draglayer.New(overlayhost.NewDragSurface(w.host))
+		w.layer = draglayer.New(overlay.NewDragSurface(w.host))
 
 		// The page is the drop surface: the strip's bar plays this part, taking
 		// every move and the release while a pill is carried. It is the branch

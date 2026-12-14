@@ -1,4 +1,4 @@
-package host
+package overlay
 
 import (
 	"github.com/egoist/mygo/ui"
@@ -15,8 +15,8 @@ import (
 // Create one per window beside the host and keep it for as long as the host
 // lives:
 //
-//	overlays := overlayhost.New()
-//	drag := draglayer.New(overlayhost.NewDragSurface(overlays))
+//	overlays := overlay.New()
+//	drag := draglayer.New(overlay.NewDragSurface(overlays))
 type DragSurface struct {
 	host *Host
 }

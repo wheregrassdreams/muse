@@ -12,7 +12,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/editor/linkfmt"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/explorer"
 	naviconpicker "github.com/wheregrassdreams/tarn/internal/shell/features/naviconpicker"
-	"github.com/wheregrassdreams/tarn/internal/shell/features/sidebar"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/platform"
