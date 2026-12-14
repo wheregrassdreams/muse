@@ -42,6 +42,13 @@ if imports ./internal/shell/features/... | grep -E 'tarn/internal/shell( |$)|tar
     fail=1
 fi
 
+# workbench is an assembly host, not a feature container: it must not import
+# feature/editor implementations (docs/workbench-roadmap.md W4).
+if ! sh scripts/check-workbench.sh; then
+    echo "layering: workbench dependency boundary failed" >&2
+    fail=1
+fi
+
 if [ "$fail" -ne 0 ]; then
     exit 1
 fi

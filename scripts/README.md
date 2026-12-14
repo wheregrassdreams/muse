@@ -19,7 +19,9 @@
 These are occasional checks, not separate test entry points.
 
 - `go.sh` — run `go` with the pinned Tantivy library and the macOS SDK setup. Use this instead of a bare `go` command. For example: `sh scripts/go.sh vet ./...`.
-- `check-architecture.sh` — enforce the package boundaries in `docs/architecture.md`: `sh scripts/check-architecture.sh`.
+- `check-layering.sh` — enforce the layer direction rules in `docs/architecture-target.md`, including the workbench dependency guard: `sh scripts/check-layering.sh`.
+- `check-workbench.sh` — enforce the workbench dependency boundary from `docs/workbench-roadmap.md` (W4). Production imports of `internal/shell/workbench` may use `internal/shell/{layout,chrome,sidebarhost,overlay,contract}`, `internal/ui/*` and public packages; `internal/shell/features/*` and `internal/shell/editor/*` are rejected. It runs standalone and is also called by `check-layering.sh`.
+- `check-architecture.sh` — layering (including the workbench guard) plus the public-package boundary: `sh scripts/check-architecture.sh`.
 
 ## Release
 
