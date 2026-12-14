@@ -95,14 +95,16 @@ workbench 不拥有：
 W1–W5 的净增主要来自 W3a 的页面几何 API、测试和守卫脚本；owner 数下降，但 API 面积
 上升。W6 只做“减法”，不再加新抽象。
 
-- [ ] 删除 workbench 的几何别名：`PaneSeam`、`CanvasInset`、`CardPageInset`、
+- [x] 删除 workbench 的几何别名：`PaneSeam`、`CanvasInset`、`CardPageInset`、
   `InspectorColumnWidth`、`TabsHeight`；消费者直接读 `internal/shell/layout` / `internal/ui/theme`
-  （`internal/shell/view.go`、`page_test.go`、`integration_test.go`）。
-- [ ] 复核 `layout.PageInput` 的 12 个字段：能合并的收进 `PageInsets` / `Inspector` 子结构，
-  或写明为什么必须保持扁平；目标是调用点更清楚，不是行数更少。
-- [ ] 生产代码预算：搬家/改名/收口类切片生产净增 ≤ 0；新能力切片允许增加，但必须删除旧
-  owner 并报告净变化（本仓库 2026-12-09 删除预算规则的延续）。
-- [ ] 可选：对 `layout.ComputePage` 与 `Composer.Render` 记录/限制函数长度与分支数。
+  （`internal/shell/view.go`、`page_test.go`、`integration_test.go`）。`d3e5687c` / merge `c73a130f`。
+  生产净变化 **−41 行**。
+- [x] 复核 `layout.PageInput` 的 10 个字段：结论是**保持扁平**。三个 dress 模式共享同一组独立数字，
+  分组只会给同一组数字再起一套名字；生产侧只有一个调用点（`Composer`），由 frame/theme 一次填满。
+  已在 `page.go` 的 `PageInput` 注释里写明这个取舍，不为“看起来更面向对象”增加子结构。
+- [x] 生产代码预算：搬家/改名/收口类切片生产净增 ≤ 0；新能力切片允许增加，但必须删除旧
+  owner 并报告净变化（本仓库 2026-12-09 删除预算规则的延续）。W6a 为 **−41**，满足。
+- [ ] 可选（本轮不做）：对 `layout.ComputePage` 与 `Composer.Render` 记录/限制函数长度与分支数。
 - 验收：build/vet；workbench/layout 测试绿；guard/layering 绿；workbench 导出几何名只剩
   layout/theme 一套；`git diff --numstat` 的生产净变化 ≤ 0（W6 范围内）。
 

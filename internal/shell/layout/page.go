@@ -48,6 +48,11 @@ type PageFlags struct {
 // that box instead. PageOutput rects use Pane's origin and never escape it.
 // The top correction of the frame belongs to the band's seat, not to the
 // page, so PageOutput does not add it.
+//
+// The fields stay flat on purpose. The card, flat and home dresses share the
+// same independent numbers, and the production side builds exactly one
+// PageInput (Composer); grouping Inset/Seam/Border/TabsHeight into a nested
+// struct would only give that same set a second name at the call site.
 type PageInput struct {
 	Pane  ui.Rect
 	Flags PageFlags
