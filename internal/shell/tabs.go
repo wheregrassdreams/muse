@@ -6,7 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/i18n"
-	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/search"
 	tabs "github.com/wheregrassdreams/tarn/internal/shell/features/tabstrip"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
@@ -990,7 +990,7 @@ func (a *App) searchThumbnail(path string) *ui.Bitmap {
 	if !doctypes.IsImagePath(path) {
 		return nil
 	}
-	return a.thumbnailForSize(path, searchui.SlotSize)
+	return a.thumbnailForSize(path, search.SlotSize)
 }
 
 // pruneEmptyTabs removes placeholder tabs whose panes have no document path.

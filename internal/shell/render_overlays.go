@@ -6,9 +6,9 @@ import (
 	"github.com/wheregrassdreams/tarn/document"
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/shell/contract"
-	documentdialogs "github.com/wheregrassdreams/tarn/internal/shell/features/dialogs/document"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/dialogs"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/naviconpicker"
-	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/search"
 	"github.com/wheregrassdreams/tarn/internal/shell/overlay"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
@@ -39,11 +39,11 @@ func (a *App) renderWorkspaceSearch() {
 		return
 	}
 	searchStatus := a.workspace.vaultSnapshot.SearchStatus()
-	availability := searchui.VaultRequired
+	availability := search.VaultRequired
 	if a.workspace.vault != nil {
-		availability = searchui.IndexBuilding
+		availability = search.IndexBuilding
 		if searchStatus != applicationvault.SearchUnavailable {
-			availability = searchui.Ready
+			availability = search.Ready
 		}
 	}
 	vaultName := ""
@@ -53,19 +53,19 @@ func (a *App) renderWorkspaceSearch() {
 			vaultName = "Tarn"
 		}
 	}
-	view := searchui.View{Availability: availability, CanChangeMode: true, VaultName: vaultName,
+	view := search.WorkspaceView{Availability: availability, CanChangeMode: true, VaultName: vaultName,
 		SearchIcon: componenticons.Search(), FileIcon: componenticons.File(), IconTint: s.Palette.TextMuted}
 	if a.workspace.vaultSnapshot.Ready {
 		view.Error = a.workspace.vaultSnapshot.Search.Error
 	}
 	view.Recent = a.workspaceSearchRecentItems()
-	if availability == searchui.Ready && strings.TrimSpace(a.features.workspaceSearch.Query()) != "" {
+	if availability == search.Ready && strings.TrimSpace(a.features.workspaceSearch.Query()) != "" {
 		for _, hit := range a.workspace.vaultSnapshot.Search.Hits {
-			fullPath, err := searchui.NewVaultSearchPort(a.workspace.vault).ResolveHitPath(hit.Path)
+			fullPath, err := search.NewVaultSearchPort(a.workspace.vault).ResolveHitPath(hit.Path)
 			if err != nil {
 				continue
 			}
-			view.Results = append(view.Results, searchui.Result{Path: hit.Path,
+			view.Results = append(view.Results, search.Result{Path: hit.Path,
 				Title:     strings.TrimSuffix(filepath.Base(hit.Path), filepath.Ext(hit.Path)),
 				PathLabel: a.workspaceSearchPathLabel(fullPath), Snippet: hit.Snippet, Offset: hit.Start, Revision: string(hit.Revision),
 				Thumbnail: a.searchThumbnail(fullPath)})
@@ -73,7 +73,7 @@ func (a *App) renderWorkspaceSearch() {
 		view.Busy = searchStatus == applicationvault.SearchBusy
 	}
 	if a.workspace.vault != nil && a.features.workspaceSearch.IsOpen() {
-		wait, _ := a.features.workspaceSearch.ScheduleQuery(searchui.NewVaultSearchPort(a.workspace.vault), a.workspaceSearchInput(), c.Now())
+		wait, _ := a.features.workspaceSearch.ScheduleQuery(search.NewVaultSearchPort(a.workspace.vault), a.workspaceSearchInput(), c.Now())
 		if wait > 0 {
 			// The query debounce coming due asks for the frame that shows
 			// its results.
@@ -84,26 +84,26 @@ func (a *App) renderWorkspaceSearch() {
 			c.After(50*time.Millisecond, a.invalidate)
 		}
 	}
-	a.features.workspaceSearch.Render(view, func(action searchui.Action) {
-		port, input := searchui.NewVaultSearchPort(a.workspace.vault), a.workspaceSearchInput()
+	a.features.workspaceSearch.Render(view, func(action search.WorkspaceAction) {
+		port, input := search.NewVaultSearchPort(a.workspace.vault), a.workspaceSearchInput()
 		switch action.Kind {
-		case searchui.Dismiss:
+		case search.WorkspaceDismiss:
 			if a.workspace.vault != nil {
 				_ = a.features.workspaceSearch.CloseSearch(port, input)
 			} else {
 				a.features.workspaceSearch.ClosePanel()
 				a.refreshOverlays()
 			}
-		case searchui.OpenRecent:
+		case search.WorkspaceOpenRecent:
 			if a.workspace.vault != nil {
 				_ = a.features.workspaceSearch.CloseSearch(port, input)
 			}
 			a.openNoteInTab(action.Recent.Path)
-		case searchui.OpenResult:
+		case search.WorkspaceOpenResult:
 			outcome := a.features.workspaceSearch.Navigate(port, a.documents.repository, input, searchHit(action.Result), a.documentPath(), a.documentSnapshot().Revision, c.Now())
 			if outcome.Err != nil {
 				a.notice(outcome.Err.Error())
-			} else if outcome.Kind == searchui.OutcomeNavigate {
+			} else if outcome.Kind == search.OutcomeNavigate {
 				_ = a.features.workspaceSearch.CloseSearch(port, input)
 				a.navigateIndexed(outcome.Hit.Path, outcome.Hit.Start)
 			}
@@ -122,14 +122,14 @@ func (a *App) renderWorkspaceSearch() {
 //
 // renderWorkspaceSearch runs only while the pane is open or still leaving, so
 // the store is asked for row pictures only while the pane is visible.
-func (a *App) workspaceSearchRecentItems() []searchui.RecentItem {
+func (a *App) workspaceSearchRecentItems() []search.RecentItem {
 	if a == nil || a.storage.recents == nil {
 		return nil
 	}
 	entries := a.storage.recents.LiveDocuments(a.root, 8)
-	items := make([]searchui.RecentItem, 0, len(entries))
+	items := make([]search.RecentItem, 0, len(entries))
 	for _, entry := range entries {
-		items = append(items, searchui.RecentItem{
+		items = append(items, search.RecentItem{
 			Path: entry.Path, Title: strings.TrimSuffix(filepath.Base(entry.Path), filepath.Ext(entry.Path)),
 			PathLabel: a.workspaceSearchPathLabel(entry.Path), Thumbnail: a.searchThumbnail(entry.Path),
 		})
@@ -137,13 +137,13 @@ func (a *App) workspaceSearchRecentItems() []searchui.RecentItem {
 	return items
 }
 
-func searchHit(result searchui.Result) domainsearch.Hit {
+func searchHit(result search.Result) domainsearch.Hit {
 	return domainsearch.Hit{Path: result.Path, Revision: document.Revision(result.Revision), Snippet: result.Snippet, Start: result.Offset}
 }
 
-func (a *App) workspaceSearchInput() searchui.InputSnapshot {
+func (a *App) workspaceSearchInput() search.InputSnapshot {
 	snapshot := a.documentSnapshot()
-	return searchui.InputSnapshot{Query: a.features.workspaceSearch.Query(), Literal: a.features.workspaceSearch.Mode() == searchui.Literal,
+	return search.InputSnapshot{Query: a.features.workspaceSearch.Query(), Literal: a.features.workspaceSearch.Mode() == search.Literal,
 		ActivePath: snapshot.Path, ActiveRevision: string(snapshot.Revision), ActiveSource: snapshot.Source}
 }
 
@@ -158,7 +158,7 @@ func (a *App) workspaceSearchPathLabel(path string) string {
 	return filepath.Base(path)
 }
 
-func (a *App) dispatchDocumentAction(action documentdialogs.Action) {
+func (a *App) dispatchDocumentAction(action dialogs.DocumentDialogAction) {
 	if a == nil || a.dialogs.documentDialogs == nil {
 		return
 	}
@@ -167,20 +167,20 @@ func (a *App) dispatchDocumentAction(action documentdialogs.Action) {
 	var err error
 	closeConflict := false
 	switch action.Kind {
-	case documentdialogs.RestoreDraft:
+	case dialogs.RestoreDraft:
 		err = workflow.RestoreDraft(action.Key)
-	case documentdialogs.RestoreHistory:
+	case dialogs.RestoreHistory:
 		err = workflow.RestoreHistory(a.dialogs.documentDialogs.HistoryPath(), action.ID)
-	case documentdialogs.TryMerge:
+	case dialogs.TryMerge:
 		_, err = workflow.TryMergeExternalChanges()
 		closeConflict = err == nil
 		if err == nil {
 			a.notice(i18n.DocumentExternalMerged())
 		}
-	case documentdialogs.KeepCopy:
+	case dialogs.KeepCopy:
 		err = workflow.KeepCopy()
 		closeConflict = err == nil
-	case documentdialogs.ReloadDisk:
+	case dialogs.ReloadDisk:
 		err = workflow.ReloadDisk()
 		closeConflict = err == nil
 		if err == nil {
@@ -191,14 +191,14 @@ func (a *App) dispatchDocumentAction(action documentdialogs.Action) {
 		a.notice(err.Error())
 	}
 	switch action.Kind {
-	case documentdialogs.RestoreDraft, documentdialogs.RestoreHistory, documentdialogs.TryMerge,
-		documentdialogs.KeepCopy, documentdialogs.ReloadDisk:
+	case dialogs.RestoreDraft, dialogs.RestoreHistory, dialogs.TryMerge,
+		dialogs.KeepCopy, dialogs.ReloadDisk:
 		if err == nil {
 			a.configureActiveNote(0)
 		}
 	}
 	if closeConflict {
-		a.dialogs.documentDialogs.Apply(documentdialogs.Action{Kind: documentdialogs.CloseConflict})
+		a.dialogs.documentDialogs.Apply(dialogs.DocumentDialogAction{Kind: dialogs.CloseConflict})
 	}
 	a.invalidate()
 }
@@ -236,7 +236,7 @@ func (a *App) renderOverlays(pane ui.Rect, session *windowSession) {
 		sidebar.RenderTypeRenameEverywhere(a.typeRenameModel(), a.dispatchTypeRenameEverywhere)
 	}
 	if a.dialogs.documentDialogs != nil {
-		documentdialogs.Render(a.dialogs.documentDialogs, a.dispatchDocumentAction)
+		dialogs.RenderDocumentDialog(a.dialogs.documentDialogs, a.dispatchDocumentAction)
 	}
 	if a.windowing.windows != nil {
 		a.windowing.windows.Render(workspaceui.MainHost, hostingui.Overlay)

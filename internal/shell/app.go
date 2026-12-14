@@ -41,18 +41,14 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/exporter"
 	agentui "github.com/wheregrassdreams/tarn/internal/shell/features/agent"
 	backlinksui "github.com/wheregrassdreams/tarn/internal/shell/features/backlinks"
-	"github.com/wheregrassdreams/tarn/internal/shell/features/commandpalette"
-	documentdialogs "github.com/wheregrassdreams/tarn/internal/shell/features/dialogs/document"
-	dialogsui "github.com/wheregrassdreams/tarn/internal/shell/features/dialogs/export"
-	filedialogs "github.com/wheregrassdreams/tarn/internal/shell/features/dialogs/files"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/dialogs"
 	explorer "github.com/wheregrassdreams/tarn/internal/shell/features/explorer"
-	linkpreview "github.com/wheregrassdreams/tarn/internal/shell/features/linkpreview"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/linkpeek"
 	naviconpicker "github.com/wheregrassdreams/tarn/internal/shell/features/naviconpicker"
 	outlineui "github.com/wheregrassdreams/tarn/internal/shell/features/outline"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/palette"
 	propertypanel "github.com/wheregrassdreams/tarn/internal/shell/features/properties"
-	quickopenui "github.com/wheregrassdreams/tarn/internal/shell/features/quickopen"
-	findreplaceui "github.com/wheregrassdreams/tarn/internal/shell/features/search/findreplace"
-	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/search"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/vaulthome"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/viewer"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
@@ -368,12 +364,12 @@ func NewWithDependencies(deps Dependencies) *App {
 		library:         libraryState{activeCollection: library.IDRecent},
 		previewDocs:     make(map[string]*mdoc.Doc),
 		pendingRestores: make(map[workspace.PaneID]historyRestore),
-		features:        featureHosts{focusedPanel: commands.PanelIDEditor, fileTree: explorer.NewController(), outline: outlineui.NewHandle(), workspaceSearch: searchui.NewController(nil), activeLinks: &applicationvault.ActiveLinkIndex{}},
+		features:        featureHosts{focusedPanel: commands.PanelIDEditor, fileTree: explorer.NewController(), outline: outlineui.NewHandle(), workspaceSearch: search.NewWorkspaceController(nil), activeLinks: &applicationvault.ActiveLinkIndex{}},
 		storage:         storageState{directoryCatalog: vaultfiles.NewDirectoryCatalog()},
 		workspace:       workspaceState{paneDocuments: make(map[workspace.PaneID]*paneDocument)},
 		windowing:       windowState{primary: &windowSession{WindowSession: applicationwindow.NewWindowSession("primary", "", "", true)}},
 		documents:       documentPorts{},
-		dialogs:         dialogState{documentDialogs: documentdialogs.NewHandle(), commandPalette: commandpalette.NewController()},
+		dialogs:         dialogState{documentDialogs: dialogs.NewDocumentDialogHandle(), commandPalette: palette.NewCommandPaletteController()},
 		surfaces:        surfaceState{imagePanes: make(map[workspace.PaneID]*paneImage)},
 		tabs:            tabsState{},
 	}
@@ -383,26 +379,26 @@ func NewWithDependencies(deps Dependencies) *App {
 	a.documents.service = applicationdocuments.New(applicationdocuments.Ports{
 		Repository: a.documents.repository, Recovery: a.documents.recovery, History: a.documents.history,
 	})
-	a.features.findReplace = findreplaceui.NewController(findreplaceui.Options{
-		Handle: findreplaceui.NewHandle(),
-		Ports: findreplaceui.Ports{
-			Editor: findreplaceui.NewEditorAdapter(
+	a.features.findReplace = search.NewFindReplaceController(search.Options{
+		Handle: search.NewFindReplaceHandle(),
+		Ports: search.Ports{
+			Editor: search.NewEditorAdapter(
 				func() noteeditor.Commands { return a.noteEditor() },
 				func(err error) { a.notice(err.Error()) },
 			),
 			Invalidate: a.invalidate,
 		},
 	})
-	a.dialogs.fileDialogs = filedialogs.NewController(filedialogs.Ports{
+	a.dialogs.fileDialogs = dialogs.NewFileDialogController(dialogs.Ports{
 		Busy: func() bool { return a.statusLine.busy },
-		Choose: func(_ context.Context, request filedialogs.Request) ([]string, error) {
-			options := mygo.OpenDialogOptions{Parent: a.windowing.win, Title: request.Title, Directory: request.Kind == filedialogs.SelectFolder}
-			if request.Kind == filedialogs.SelectFile && request.FilterName != "" {
+		Choose: func(_ context.Context, request dialogs.Request) ([]string, error) {
+			options := mygo.OpenDialogOptions{Parent: a.windowing.win, Title: request.Title, Directory: request.Kind == dialogs.SelectFolder}
+			if request.Kind == dialogs.SelectFile && request.FilterName != "" {
 				options.Filters = []mygo.FileFilter{{Name: request.FilterName, Extensions: append([]string(nil), request.Extensions...)}}
 			}
 			return openDialog(options)
 		},
-		ChooseSave: func(_ context.Context, request filedialogs.Request) (string, error) {
+		ChooseSave: func(_ context.Context, request dialogs.Request) (string, error) {
 			options := mygo.SaveDialogOptions{Parent: a.windowing.win, Title: request.Title, DefaultPath: request.DefaultPath}
 			if request.FilterName != "" {
 				options.Filters = []mygo.FileFilter{{Name: request.FilterName, Extensions: append([]string(nil), request.Extensions...)}}
@@ -440,14 +436,14 @@ func NewWithDependencies(deps Dependencies) *App {
 	)
 	a.agentState.subscription = a.agentState.events.Subscribe(a.handleAgentWorkspaceMutation)
 	a.agentState.host = newAssistantHost(a)
-	a.dialogs.exportHost = dialogsui.NewExportHost(dialogsui.ExportPorts{
+	a.dialogs.exportHost = dialogs.NewExportHost(dialogs.ExportPorts{
 		Busy:              func() bool { return a.statusLine.busy },
 		ImageDocumentOpen: a.imageDocumentOpen,
-		Document: func() dialogsui.ExportDocument {
+		Document: func() dialogs.ExportDocument {
 			path, source := a.documentPath(), a.documentSource()
-			return dialogsui.ExportDocument{Title: document.DocumentTitle(source, path), SourcePath: path, Source: source}
+			return dialogs.ExportDocument{Title: document.DocumentTitle(source, path), SourcePath: path, Source: source}
 		},
-		Spec: func(format dialogsui.ExportFormat, doc dialogsui.ExportDocument) dialogsui.ExportSpec {
+		Spec: func(format dialogs.ExportFormat, doc dialogs.ExportDocument) dialogs.ExportSpec {
 			appFormat := applicationExportFormat(format)
 			baseName := exporter.ExportBaseName(doc.Title, doc.SourcePath)
 			if baseName == i18n.DocumentUntitled() {
@@ -458,17 +454,17 @@ func NewWithDependencies(deps Dependencies) *App {
 			if !ok {
 				extension = "md"
 			}
-			return dialogsui.ExportSpec{Label: label, Extension: extension, DefaultName: baseName + "." + extension}
+			return dialogs.ExportSpec{Label: label, Extension: extension, DefaultName: baseName + "." + extension}
 		},
-		ChoosePath: func(_ context.Context, spec dialogsui.ExportSpec) (string, error) {
+		ChoosePath: func(_ context.Context, spec dialogs.ExportSpec) (string, error) {
 			return saveDialog(mygo.SaveDialogOptions{
 				Parent: a.windowing.win, Title: spec.Label, DefaultPath: spec.DefaultName,
 				Filters: []mygo.FileFilter{{Name: spec.Label, Extensions: []string{spec.Extension}}},
 			})
 		},
-		Prepare: func(ctx context.Context, request dialogsui.ExportRequest) ([]byte, error) {
+		Prepare: func(ctx context.Context, request dialogs.ExportRequest) ([]byte, error) {
 			appFormat := applicationExportFormat(request.Format)
-			return (exporter.Service{PDF: dialogsui.MyGoPDFRenderer{}}).PrepareExport(ctx, exporter.Request{
+			return (exporter.Service{PDF: dialogs.MyGoPDFRenderer{}}).PrepareExport(ctx, exporter.Request{
 				Source: request.Source, Path: request.SourcePath,
 				Format: appFormat, Title: request.Title,
 				BaseURL: exporter.FileBaseURL(request.SourcePath), Language: mygoi18n.Locale(),
@@ -498,12 +494,12 @@ func NewWithDependencies(deps Dependencies) *App {
 		SavedMessage:     i18n.DocumentExported,
 		SaveErrorMessage: func(err error) string { return i18n.CommonSaveError(err.Error()) },
 	})
-	a.dialogs.exportMenu = dialogsui.NewExportController(func(action dialogsui.ExportAction) {
+	a.dialogs.exportMenu = dialogs.NewExportController(func(action dialogs.ExportAction) {
 		a.dialogs.exportHost.Select(action.Format)
 	})
-	a.dialogs.migrationHost = documentdialogs.NewMigrationHost(a.dialogs.documentDialogs, documentdialogs.MigrationPorts{
+	a.dialogs.migrationHost = dialogs.NewMigrationHost(a.dialogs.documentDialogs, dialogs.MigrationPorts{
 		Source: a.coreMigrationSource,
-		IsCurrent: func(source documentdialogs.MigrationSource) bool {
+		IsCurrent: func(source dialogs.MigrationSource) bool {
 			return a.workspace.vault != nil && coreMigrationToken(a.workspace.vault) == source.Token
 		},
 		Preview: func(root, openPath string, candidates []document.CoreMetadataCandidate) (document.CoreMetadataPlan, error) {
@@ -514,7 +510,7 @@ func NewWithDependencies(deps Dependencies) *App {
 			migration := document.NewCoreMetadataMigration(a.documents.metadata, a.documents.repository, a.documents.recovery, a.documents.events)
 			return migration.Apply(plan, openPath)
 		},
-		Refresh: func(source documentdialogs.MigrationSource, paths []string) {
+		Refresh: func(source dialogs.MigrationSource, paths []string) {
 			if a.workspace.vault == nil || coreMigrationToken(a.workspace.vault) != source.Token {
 				return
 			}
@@ -617,7 +613,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		Route: a.routePropertyWorkflow, Invalidate: a.invalidate,
 	})
 	a.wireNavIcons(deps.NavIcons)
-	a.surfaces.quickOpen = quickopenui.NewNativeHost(quickopenui.NativePorts{
+	a.surfaces.quickOpen = palette.NewNativeHost(palette.NativePorts{
 		Vault: a.workspace.vault, Windows: a.windowing.windows,
 		OnOpen: func(path string) {
 			a.sidebar.selectedPath = path
@@ -625,7 +621,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		},
 		OnClose: a.invalidate,
 	})
-	a.surfaces.linkPreview = linkpreview.NewController(linkpreview.ControllerOptions{Ports: a.linkPreviewPorts()})
+	a.surfaces.linkPreview = linkpeek.NewController(linkpeek.ControllerOptions{Ports: a.linkPreviewPorts()})
 	a.initializeWorkspace(deps.Workspace)
 	a.documents.save = noteeditor.NewSaveActions(noteeditor.SaveActionPorts{
 		Workflows:    a.documentWorkflows,
@@ -635,7 +631,7 @@ func NewWithDependencies(deps Dependencies) *App {
 			if a.dialogs.fileDialogs == nil {
 				return
 			}
-			a.dialogs.fileDialogs.SaveFile(filedialogs.Request{
+			a.dialogs.fileDialogs.SaveFile(dialogs.Request{
 				Title: i18n.CommonSaveFile(), DefaultPath: defaultPath,
 				FilterName: i18n.CommonTextFiles(), Extensions: doctypes.EditableExtensions(),
 			})
@@ -1054,7 +1050,7 @@ func (a *App) openFileDialog() {
 	// Opening one file does not need a vault: the picked file's folder becomes
 	// the workspace once the note is open, which is how a first document is
 	// opened from the landing screen.
-	a.dialogs.fileDialogs.OpenFile(filedialogs.Request{
+	a.dialogs.fileDialogs.OpenFile(dialogs.Request{
 		Title: i18n.CommonDialogFileTitle(), FilterName: i18n.CommonDialogOpenFileFilter(),
 		Extensions: append(doctypes.EditableExtensions(), doctypes.ImageExtensions()...),
 	})
@@ -1064,7 +1060,7 @@ func (a *App) openFolderDialog() {
 	if a == nil || a.dialogs.fileDialogs == nil {
 		return
 	}
-	a.dialogs.fileDialogs.OpenFolder(filedialogs.Request{Title: i18n.CommonDialogFolderTitle()})
+	a.dialogs.fileDialogs.OpenFolder(dialogs.Request{Title: i18n.CommonDialogFolderTitle()})
 }
 
 func (a *App) setWorkspace(root string) {
@@ -1803,70 +1799,70 @@ func (a *App) openCommandPalette() {
 // depends on app state. Save and Save As write a note the editor holds, so an
 // image tab removes them from the list rather than showing a command that
 // cannot run.
-func (a *App) paletteCatalog() []commandpalette.Command {
-	commands := commandpalette.Catalog(a.features.settings != nil && a.features.settings.Runtime().AIEnabled)
+func (a *App) paletteCatalog() []palette.Command {
+	commands := palette.Catalog(a.features.settings != nil && a.features.settings.Runtime().AIEnabled)
 	if a.imageDocumentOpen() {
-		commands = slices.DeleteFunc(commands, func(command commandpalette.Command) bool {
-			return command.ID == commandpalette.DocumentSave || command.ID == commandpalette.DocumentSaveAs
+		commands = slices.DeleteFunc(commands, func(command palette.Command) bool {
+			return command.ID == palette.DocumentSave || command.ID == palette.DocumentSaveAs
 		})
 	}
 	if a.renameState.undo != nil {
-		commands = append(commands, commandpalette.Command{ID: commandpalette.UndoTypeRename, Name: i18n.TypeRenameUndo()})
+		commands = append(commands, palette.Command{ID: palette.UndoTypeRename, Name: i18n.TypeRenameUndo()})
 	}
 	return commands
 }
 
-func (a *App) dispatchCommandPaletteAction(action commandpalette.Action) {
+func (a *App) dispatchCommandPaletteAction(action palette.CommandPaletteAction) {
 	if a == nil || a.dialogs.commandPalette == nil {
 		return
 	}
 	routed := a.dialogs.commandPalette.Apply(action)
 	switch routed.Kind {
-	case commandpalette.Execute:
+	case palette.CommandPaletteExecute:
 		a.runPaletteCommand(routed.ID)
-	case commandpalette.Dismiss:
+	case palette.CommandPaletteDismiss:
 		a.invalidate()
 	case 0:
-		if action.Kind == commandpalette.QueryChanged || action.Kind == commandpalette.MoveSelection {
+		if action.Kind == palette.CommandPaletteQueryChanged || action.Kind == palette.CommandPaletteMoveSelection {
 			a.invalidate()
 		}
 	}
 }
 
-func (a *App) runPaletteCommand(id commandpalette.CommandID) {
-	if a.imageDocumentOpen() && (id == commandpalette.DocumentSave || id == commandpalette.DocumentSaveAs) {
+func (a *App) runPaletteCommand(id palette.CommandID) {
+	if a.imageDocumentOpen() && (id == palette.DocumentSave || id == palette.DocumentSaveAs) {
 		return
 	}
 	switch id {
-	case commandpalette.DocumentNew:
+	case palette.DocumentNew:
 		a.newDoc()
-	case commandpalette.DocumentSave:
+	case palette.DocumentSave:
 		a.save()
-	case commandpalette.DocumentSaveAs:
+	case palette.DocumentSaveAs:
 		if a.documents.save != nil {
 			a.documents.save.RequestSaveAs()
 		}
-	case commandpalette.WorkspaceSearch, commandpalette.WorkspaceSearchAll:
+	case palette.WorkspaceSearch, palette.WorkspaceSearchAll:
 		a.openWorkspaceSearch()
-	case commandpalette.WorkspaceQuickOpen:
+	case palette.WorkspaceQuickOpen:
 		a.openQuickOpen()
-	case commandpalette.DocumentOpenFile:
+	case palette.DocumentOpenFile:
 		a.openFileDialog()
-	case commandpalette.WorkspaceOpenFolder:
+	case palette.WorkspaceOpenFolder:
 		a.openFolderDialog()
-	case commandpalette.WorkspaceNewFile:
+	case palette.WorkspaceNewFile:
 		a.newFileIn(a.features.fileTree.CreateTarget(a.root, a.sidebar.selectedPath, a.catalogIsDirectory(a.sidebar.selectedPath)))
-	case commandpalette.WorkspaceNewFolder:
+	case palette.WorkspaceNewFolder:
 		a.newFolderIn(a.features.fileTree.CreateTarget(a.root, a.sidebar.selectedPath, a.catalogIsDirectory(a.sidebar.selectedPath)))
-	case commandpalette.PanelFiles:
+	case palette.PanelFiles:
 		a.togglePanel(workbench.SurfaceFiles)
-	case commandpalette.PanelOutline:
+	case palette.PanelOutline:
 		a.togglePanel(workbench.SurfaceOutline)
-	case commandpalette.AppSettings:
+	case palette.AppSettings:
 		a.openSettings()
-	case commandpalette.PanelAssistant:
+	case palette.PanelAssistant:
 		a.togglePanel(workbench.SurfaceAgent)
-	case commandpalette.UndoTypeRename:
+	case palette.UndoTypeRename:
 		a.undoTypeRename()
 	default:
 		// The host emits Execute only for an ID in its visible candidate list.
@@ -1895,31 +1891,31 @@ func appPropertyValueKind(kind doctypes.PropertyKind) document.PropertyValueKind
 	}
 }
 
-func applicationExportFormat(format dialogsui.ExportFormat) exporter.Format {
+func applicationExportFormat(format dialogs.ExportFormat) exporter.Format {
 	switch format {
-	case dialogsui.ExportHTML:
+	case dialogs.ExportHTML:
 		return exporter.ExportHTML
-	case dialogsui.ExportPDF:
+	case dialogs.ExportPDF:
 		return exporter.ExportPDF
 	default:
 		return exporter.ExportMarkdown
 	}
 }
 
-func exportFormatLabel(format dialogsui.ExportFormat) string {
+func exportFormatLabel(format dialogs.ExportFormat) string {
 	switch format {
-	case dialogsui.ExportHTML:
+	case dialogs.ExportHTML:
 		return i18n.DocumentExportHTML()
-	case dialogsui.ExportPDF:
+	case dialogs.ExportPDF:
 		return i18n.DocumentExportPDF()
 	default:
 		return i18n.DocumentExportMarkdown()
 	}
 }
 
-func (a *App) coreMigrationSource() documentdialogs.MigrationSource {
+func (a *App) coreMigrationSource() dialogs.MigrationSource {
 	if a == nil || a.workspace.vault == nil {
-		return documentdialogs.MigrationSource{}
+		return dialogs.MigrationSource{}
 	}
 	session := a.workspace.vault
 	root := a.workspace.vaultSnapshot.Root
@@ -1927,7 +1923,7 @@ func (a *App) coreMigrationSource() documentdialogs.MigrationSource {
 		root = session.Snapshot().Root
 	}
 	candidates := document.CollectCoreMetadataCandidates(appCoreMetadataSource{session: session, root: root})
-	return documentdialogs.MigrationSource{
+	return dialogs.MigrationSource{
 		Ready: a.workspace.vaultSnapshot.Ready, Token: coreMigrationToken(session),
 		Root: root, OpenPath: a.documentPath(), Candidates: candidates,
 	}
@@ -2214,7 +2210,7 @@ func (a *App) openQuickOpen() {
 		return
 	}
 	if a.surfaces.quickOpen == nil {
-		a.notice(quickopenui.ErrWindowHostUnavailable.Error())
+		a.notice(palette.ErrWindowHostUnavailable.Error())
 		return
 	}
 	if err := a.surfaces.quickOpen.Open(); err != nil {
@@ -2722,20 +2718,20 @@ func (a *App) linkNavigation() *applicationvault.LinkNavigation {
 	return applicationvault.NewLinkNavigation(a.storage.fileOperations, a.storage.imageFiles)
 }
 
-func (a *App) linkPreviewPorts() linkpreview.Ports {
-	return linkpreview.Ports{
+func (a *App) linkPreviewPorts() linkpeek.Ports {
+	return linkpeek.Ports{
 		Suppressed: func() bool {
 			return a.imagePreviewOpen() || a.tablePreviewOpen() || a.features.workspaceSearch.IsOpen()
 		},
 		ResolveImage: func(target string) (string, bool) {
 			return a.linkNavigation().ResolveWikiImage(a.workspace.vault, a.documentPath(), target)
 		},
-		ResolveNote: func(target string) (linkpreview.NoteTarget, bool) {
+		ResolveNote: func(target string) (linkpeek.NoteTarget, bool) {
 			note, ok := a.linkNavigation().ResolveWikiPreview(a.workspace.vault, a.documentPath(), target)
 			if !ok {
-				return linkpreview.NoteTarget{}, false
+				return linkpeek.NoteTarget{}, false
 			}
-			return linkpreview.NoteTarget{Title: note.Title, Path: note.Path, Source: note.Source, Offset: note.Offset, Root: note.Root}, true
+			return linkpeek.NoteTarget{Title: note.Title, Path: note.Path, Source: note.Source, Offset: note.Offset, Root: note.Root}, true
 		},
 		LoadImage: func(path string) *markdownui.ImageAsset {
 			// The hover card draws a 280-DIP thumbnail; the shared display
@@ -2755,7 +2751,7 @@ func (a *App) linkPreviewPorts() linkpreview.Ports {
 				a.openNoteInTab(absolute)
 			}
 		},
-		MarkdownOptions: func(note linkpreview.NoteTarget) markdownui.Options {
+		MarkdownOptions: func(note linkpeek.NoteTarget) markdownui.Options {
 			const contentWidth float32 = 346
 			return markdownui.Options{
 				BodyFontSize: a.editorBodySize(), Padding: 0, ContentWidth: contentWidth,
@@ -3132,21 +3128,21 @@ type surfaceState struct {
 	tablePreview    viewer.TableHost
 	imagePanes      map[workspace.PaneID]*paneImage
 	mediaSizes      sync.Map
-	quickOpen       *quickopenui.Controller
+	quickOpen       *palette.QuickOpenController
 	mermaidPreview  viewer.MermaidHost
 	backlinksHandle hostingui.Handle
-	linkPreview     linkpreview.Host
+	linkPreview     linkpeek.Host
 	navIconPicker   *naviconpicker.Controller
 	navIconAnchor   ui.Element
 }
 
 type dialogState struct {
-	documentDialogs *documentdialogs.Handle
-	migrationHost   *documentdialogs.MigrationHost
-	exportMenu      *dialogsui.ExportController
-	exportHost      *dialogsui.ExportHost
-	commandPalette  *commandpalette.Controller
-	fileDialogs     *filedialogs.Controller
+	documentDialogs *dialogs.DocumentDialogHandle
+	migrationHost   *dialogs.MigrationHost
+	exportMenu      *dialogs.ExportController
+	exportHost      *dialogs.ExportHost
+	commandPalette  *palette.CommandPaletteController
+	fileDialogs     *dialogs.FileDialogController
 }
 
 type windowState struct {
@@ -3186,10 +3182,10 @@ type storageState struct {
 }
 
 type featureHosts struct {
-	workspaceSearch *searchui.Controller
+	workspaceSearch *search.WorkspaceController
 	fileTree        *explorer.Controller
 	outline         *outlineui.Handle
-	findReplace     *findreplaceui.Controller
+	findReplace     *search.FindReplaceController
 	focusedPanel    commands.PanelID
 	lastPanelAction commands.ActionID
 	properties      *propertypanel.Controller

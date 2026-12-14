@@ -11,7 +11,7 @@ import (
 	"github.com/wheregrassdreams/tarn/i18n"
 	editormenu "github.com/wheregrassdreams/tarn/internal/editor/menu"
 	"github.com/wheregrassdreams/tarn/internal/fonts"
-	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/search"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
 	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
 )
@@ -190,7 +190,7 @@ func (a *App) startupFromEnvironment() {
 	case "vault-search":
 		a.openWorkspaceSearch()
 		if query := os.Getenv("TARN_SEARCH_QUERY"); query != "" {
-			a.features.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: query})
+			a.features.workspaceSearch.Apply(search.WorkspaceAction{Kind: search.WorkspaceQueryChanged, Query: query})
 		}
 	case "outline":
 		a.togglePanel(workbench.SurfaceOutline)

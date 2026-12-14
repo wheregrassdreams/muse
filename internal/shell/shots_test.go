@@ -7,7 +7,7 @@ import (
 	"github.com/wheregrassdreams/tarn/i18n"
 	agentui "github.com/wheregrassdreams/tarn/internal/shell/features/agent"
 	propertypanel "github.com/wheregrassdreams/tarn/internal/shell/features/properties"
-	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/search"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
@@ -726,18 +726,18 @@ func shotAgentDiscipline(t *testing.T, dir, appearanceName string, dark bool) {
 
 func shotSearchDiscipline(t *testing.T, dir, appearanceName string, dark bool) {
 	t.Helper()
-	host := searchui.NewController(nil)
+	host := search.NewWorkspaceController(nil)
 	host.Open()
-	host.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "note"})
-	var results []searchui.Result
+	host.Apply(search.WorkspaceAction{Kind: search.WorkspaceQueryChanged, Query: "note"})
+	var results []search.Result
 	for i := 0; i < 24; i++ {
 		n := strconv.Itoa(i)
-		results = append(results, searchui.Result{
+		results = append(results, search.Result{
 			Path: "notes/note-" + n + ".md", Title: "Note " + n,
 			PathLabel: "notes", Snippet: "A matching line of the note, long enough to read.",
 		})
 	}
-	view := searchui.View{Availability: searchui.Ready, Results: results}
+	view := search.WorkspaceView{Availability: search.Ready, Results: results}
 	tt := ui.NewTesterWith(func() {
 		host.Render(view, nil)
 	}, 1000, 760, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})

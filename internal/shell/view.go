@@ -7,7 +7,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/fonts"
 	chromehost "github.com/wheregrassdreams/tarn/internal/shell/chrome"
 	propertypanel "github.com/wheregrassdreams/tarn/internal/shell/features/properties"
-	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/search"
 	"github.com/wheregrassdreams/tarn/internal/shell/layout"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
@@ -244,8 +244,8 @@ func (a *App) applyVaultResult(result applicationvault.Result) bool {
 		// snapshot has to reach the live editor.
 		a.configureActiveNote(0)
 	}
-	outcome := a.features.workspaceSearch.Complete(searchui.ResultSnapshotFromVault(result))
-	if outcome.Kind == searchui.OutcomeNavigate {
+	outcome := a.features.workspaceSearch.Complete(search.ResultSnapshotFromVault(result))
+	if outcome.Kind == search.OutcomeNavigate {
 		a.navigateIndexed(outcome.Hit.Path, outcome.Hit.Start)
 	}
 	return refresh
