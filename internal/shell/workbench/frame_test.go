@@ -7,8 +7,8 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func TestLayoutAppliesShellCursorPolicy(t *testing.T) {
-	layout := NewLayout(LayoutPorts{
+func TestComposerAppliesShellCursorPolicy(t *testing.T) {
+	layout := NewComposer(ComposerPorts{
 		Frame: func() Frame { return Frame{HideMouseCursor: true} },
 	})
 	tester := ui.NewTester(layout.Render, 800, 600)
@@ -20,7 +20,7 @@ func TestLayoutAppliesShellCursorPolicy(t *testing.T) {
 }
 
 func TestFlatWindowBackdropDoesNotDimEditorContent(t *testing.T) {
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Frame: func() Frame { return Frame{Main: MainSurface{Flat: true}, WindowBlur: true, WindowOpacity: 0.7} },
 		RenderCanvas: func(_ ui.Rect, _ MainSurface) {
 			ui.Text("X").Style(s.Position(s.Absolute), s.Left(100), s.Top(100), s.FontSize(42), s.TextColor(s.Hex("#ffffff")))

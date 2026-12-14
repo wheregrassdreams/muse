@@ -23,7 +23,7 @@ func paintedAlpha(img *image.RGBA, capsule ui.Rect, ink s.Color) float32 {
 
 func TestDrawerHandleReadsTheSharedGripRamp(t *testing.T) {
 	var muted, text s.Color
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar: testSidebar(true, 248),
 		Frame:   func() Frame { return Frame{} },
 		RenderPanel: func(_ Surface) {

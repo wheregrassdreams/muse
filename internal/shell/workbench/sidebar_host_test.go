@@ -16,7 +16,7 @@ import (
 // reveal only moves toward its target, following it costs no remake, and an
 // idle panel asks for nothing.
 func TestSidebarRevealFollowsTheHostWithoutRebuildingTheView(t *testing.T) {
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar: testSidebar(false, 264),
 		Frame:   func() Frame { return Frame{} },
 		RenderCanvas: func(ui.Rect, MainSurface) {
@@ -77,7 +77,7 @@ func TestSidebarRevealFollowsTheHostWithoutRebuildingTheView(t *testing.T) {
 // panel has exactly one divider, it is at least 12 DIP wide, and it never
 // reaches into the title band's system controls.
 func TestSidebarDividerIsOneTargetInEveryState(t *testing.T) {
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar:      testSidebar(true, 248),
 		Frame:        func() Frame { return Frame{} },
 		RenderCanvas: func(ui.Rect, MainSurface) {},

@@ -66,7 +66,7 @@ func (p frameProbe) inspectorRight(w float32) float32 {
 func probeFrame(t *testing.T, w, h float32, home, inspector bool) frameProbe {
 	t.Helper()
 	var probe frameProbe
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar: testSidebar(true, 248),
 		Frame: func() Frame {
 			page := MainSurface{}

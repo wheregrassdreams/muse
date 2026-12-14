@@ -35,7 +35,7 @@ type panelState struct {
 	themeApplied    int
 
 	// paneRect is the page column inside the content pane, measured after
-	// layout by the canvas that painted it (LayoutPorts.PageBounds): the card's
+	// layout by the canvas that painted it (ComposerPorts.PageBounds): the card's
 	// canvas below the tabs and inside its seams. The content pane handed to
 	// the feature renderers is layout.Output's; this is the smaller page rect
 	// the shell keeps for its anchors and the overlay clamp.
