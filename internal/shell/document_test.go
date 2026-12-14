@@ -7,12 +7,12 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/document"
 	"github.com/wheregrassdreams/tarn/i18n"
-	"github.com/wheregrassdreams/tarn/internal/shell/features/dialogs/document"
-	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/dialogs"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/search"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
 	"github.com/wheregrassdreams/tarn/internal/shell/window"
 	"github.com/wheregrassdreams/tarn/platform"
-	"github.com/wheregrassdreams/tarn/search"
+	domainsearch "github.com/wheregrassdreams/tarn/search"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 	vaultfiles "github.com/wheregrassdreams/tarn/vault/files"
 	vaulticons "github.com/wheregrassdreams/tarn/vault/iconpreferences"
@@ -525,7 +525,7 @@ func TestTryMergeExternalChangesSavesNonOverlappingEdits(t *testing.T) {
 	if err := os.WriteFile(path, []byte(external), 0o640); err != nil {
 		t.Fatal(err)
 	}
-	a.dialogs.documentDialogs.Apply(documentdialogs.Action{Kind: documentdialogs.OpenConflict})
+	a.dialogs.documentDialogs.Apply(dialogs.DocumentDialogAction{Kind: dialogs.OpenConflict})
 	outcome, err := a.documentWorkflows().TryMergeExternalChanges()
 	if err != nil || outcome != document.MergeSaved {
 		t.Fatal("non-overlapping edits were not merged")
@@ -568,7 +568,7 @@ func TestTryMergeExternalChangesPreservesDirtyBufferWhenDiskChangesAgain(t *test
 	if err := os.WriteFile(path, []byte(external), 0o640); err != nil {
 		t.Fatal(err)
 	}
-	a.dialogs.documentDialogs.Apply(documentdialogs.Action{Kind: documentdialogs.OpenConflict})
+	a.dialogs.documentDialogs.Apply(dialogs.DocumentDialogAction{Kind: dialogs.OpenConflict})
 	if outcome, err := a.documentWorkflows().TryMergeExternalChanges(); err == nil || outcome == document.MergeSaved {
 		t.Fatal("merge unexpectedly overwrote a concurrent disk change")
 	}
@@ -672,7 +672,7 @@ type nativeUITestSearchReconciler struct {
 	store applicationvault.SearchIndexStore
 }
 
-func (r nativeUITestSearchReconciler) OpenAndReconcile(ctx context.Context, root string, corpus search.Corpus) (*search.Index, error) {
+func (r nativeUITestSearchReconciler) OpenAndReconcile(ctx context.Context, root string, corpus domainsearch.Corpus) (*domainsearch.Index, error) {
 	index, err := r.store.Open(root)
 	if err != nil {
 		return nil, err
@@ -684,7 +684,7 @@ func (r nativeUITestSearchReconciler) OpenAndReconcile(ctx context.Context, root
 	return index, nil
 }
 
-func (r nativeUITestSearchReconciler) Reconcile(ctx context.Context, root string, current *search.Index, corpus search.Corpus) (*search.Index, error) {
+func (r nativeUITestSearchReconciler) Reconcile(ctx context.Context, root string, current *domainsearch.Index, corpus domainsearch.Corpus) (*domainsearch.Index, error) {
 	if current == nil {
 		return r.OpenAndReconcile(ctx, root, corpus)
 	}
@@ -808,7 +808,7 @@ func TestAutosaveDoesNotOverwriteExternalChange(t *testing.T) {
 	if err != nil || !hasDocumentBody(draft.Text, "my unsaved edits") {
 		t.Fatalf("recovery %v %v", draft, err)
 	}
-	a.dialogs.documentDialogs.Apply(documentdialogs.Action{Kind: documentdialogs.CloseConflict})
+	a.dialogs.documentDialogs.Apply(dialogs.DocumentDialogAction{Kind: dialogs.CloseConflict})
 	a.save()
 	data, _ = os.ReadFile(path)
 	if string(data) != "external content" {
@@ -898,7 +898,7 @@ func refreshVaultSearchForTest(t *testing.T, a *App, tt *ui.Tester) {
 	if a.workspace.vault == nil {
 		t.Fatal("vault search is unavailable")
 	}
-	query, literal := a.features.workspaceSearch.Query(), a.features.workspaceSearch.Mode() == searchui.Literal
+	query, literal := a.features.workspaceSearch.Query(), a.features.workspaceSearch.Mode() == search.Literal
 	if _, err := a.workspace.vault.Query(applicationvault.QueryRequest{Text: query, Literal: literal, ActivePath: a.documentPath(), ActiveSource: a.documentSource()}); err != nil {
 		t.Fatal(err)
 	}
@@ -923,7 +923,7 @@ func TestIndexedWorkspaceSearchAndAliasNavigation(t *testing.T) {
 	waitDocument(t, tt, func() bool { _, ok := a.workspace.vault.ResolveLink("note.md", "Second#Section"); return ok })
 	a.togglePanel(window.SurfaceSearch)
 	a.openWorkspaceSearch()
-	a.features.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "needle-unique-abc"})
+	a.features.workspaceSearch.Apply(search.WorkspaceAction{Kind: search.WorkspaceQueryChanged, Query: "needle-unique-abc"})
 	refreshVaultSearchForTest(t, a, tt)
 	waitDocument(t, tt, func() bool { return len(a.workspace.vaultSnapshot.Search.Hits) == 1 })
 	if err := tt.Click("字面量"); err != nil {
@@ -943,15 +943,15 @@ func TestIndexedWorkspaceSearchAndAliasNavigation(t *testing.T) {
 	runtimeShot(t, tt, "vault-search-modal")
 	hit := a.workspace.vaultSnapshot.Search.Hits[0]
 	commands := a.noteEditor()
-	input := searchui.InputSnapshot{
-		Query: a.features.workspaceSearch.Query(), Literal: a.features.workspaceSearch.Mode() == searchui.Literal,
+	input := search.InputSnapshot{
+		Query: a.features.workspaceSearch.Query(), Literal: a.features.workspaceSearch.Mode() == search.Literal,
 		ActivePath: a.documentPath(), ActiveRevision: string(commands.PersistenceState().Revision),
 		ActiveSource: commands.Source(),
 	}
 	searchHost := a.features.workspaceSearch
-	outcome := searchHost.Navigate(searchui.NewVaultSearchPort(a.workspace.vault), a.documents.repository, input, hit,
+	outcome := searchHost.Navigate(search.NewVaultSearchPort(a.workspace.vault), a.documents.repository, input, hit,
 		a.documentPath(), commands.PersistenceState().Revision, time.Now())
-	if outcome.Kind != searchui.OutcomeNavigate {
+	if outcome.Kind != search.OutcomeNavigate {
 		t.Fatalf("search navigation outcome = %+v", outcome)
 	}
 	a.requestOpen(outcome.Path)
@@ -974,7 +974,7 @@ func TestWorkspaceSearchCoversNestedNotesAndTracksUpdatesAndDeletion(t *testing.
 		return ok
 	})
 	a.openWorkspaceSearch()
-	a.features.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "vaultfixturedeepsearchunique"})
+	a.features.workspaceSearch.Apply(search.WorkspaceAction{Kind: search.WorkspaceQueryChanged, Query: "vaultfixturedeepsearchunique"})
 	refreshVaultSearchForTest(t, a, tt)
 	waitDocument(t, tt, func() bool {
 		return !a.workspace.vaultSnapshot.Search.Busy && len(a.workspace.vaultSnapshot.Search.Hits) == 1
@@ -995,12 +995,12 @@ func TestWorkspaceSearchCoversNestedNotesAndTracksUpdatesAndDeletion(t *testing.
 		doc, ok := a.workspace.vault.Document("Projects/Atlas/Overview.md")
 		return ok && strings.Contains(doc.Source, "vaultfixturedeepsearchupdated")
 	})
-	a.features.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "vaultfixturedeepsearchupdated"})
+	a.features.workspaceSearch.Apply(search.WorkspaceAction{Kind: search.WorkspaceQueryChanged, Query: "vaultfixturedeepsearchupdated"})
 	refreshVaultSearchForTest(t, a, tt)
 	waitDocument(t, tt, func() bool {
 		return !a.workspace.vaultSnapshot.Search.Busy && len(a.workspace.vaultSnapshot.Search.Hits) == 1
 	})
-	a.features.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "vaultfixturedeepsearchunique"})
+	a.features.workspaceSearch.Apply(search.WorkspaceAction{Kind: search.WorkspaceQueryChanged, Query: "vaultfixturedeepsearchunique"})
 	refreshVaultSearchForTest(t, a, tt)
 	waitDocument(t, tt, func() bool {
 		return !a.workspace.vaultSnapshot.Search.Busy && len(a.workspace.vaultSnapshot.Search.Hits) == 0
@@ -1013,7 +1013,7 @@ func TestWorkspaceSearchCoversNestedNotesAndTracksUpdatesAndDeletion(t *testing.
 		_, ok := a.workspace.vault.Document("Projects/Atlas/Overview.md")
 		return !ok
 	})
-	a.features.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "vaultfixturedeepsearchupdated"})
+	a.features.workspaceSearch.Apply(search.WorkspaceAction{Kind: search.WorkspaceQueryChanged, Query: "vaultfixturedeepsearchupdated"})
 	refreshVaultSearchForTest(t, a, tt)
 	waitDocument(t, tt, func() bool {
 		return !a.workspace.vaultSnapshot.Search.Busy && len(a.workspace.vaultSnapshot.Search.Hits) == 0
@@ -1131,7 +1131,7 @@ func TestBacklinkUIAndExternalDeletion(t *testing.T) {
 	if a.noteEditor().PersistenceState().ConflictPath != path {
 		t.Fatalf("external deletion was not surfaced: conflict=%q current=%q vault=%+v", a.noteEditor().PersistenceState().ConflictPath, a.documentPath(), a.workspace.vault.Snapshot())
 	}
-	a.dialogs.documentDialogs.Apply(documentdialogs.Action{Kind: documentdialogs.CloseConflict})
+	a.dialogs.documentDialogs.Apply(dialogs.DocumentDialogAction{Kind: dialogs.CloseConflict})
 	if err := a.noteEditor().ReplaceUser("keep after deletion"); err != nil {
 		t.Fatal(err)
 	}

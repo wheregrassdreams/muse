@@ -8,7 +8,7 @@ import (
 	"github.com/wheregrassdreams/tarn/i18n"
 	applicationdocuments "github.com/wheregrassdreams/tarn/internal/application/documents"
 	"github.com/wheregrassdreams/tarn/internal/exporter"
-	documentdialogs "github.com/wheregrassdreams/tarn/internal/shell/features/dialogs/document"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/dialogs"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 	"github.com/wheregrassdreams/tarn/workspace"
@@ -259,7 +259,7 @@ func (a *App) surfacePaneConflict(pane *paneDocument, path, text string) {
 		return
 	}
 	pane.surfacedConflict = path
-	a.dialogs.documentDialogs.Apply(documentdialogs.Action{Kind: documentdialogs.OpenConflict})
+	a.dialogs.documentDialogs.Apply(dialogs.DocumentDialogAction{Kind: dialogs.OpenConflict})
 	if text == "" {
 		text = i18n.DocumentExternalChangedAutosavePaused()
 	}

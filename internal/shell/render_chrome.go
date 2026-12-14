@@ -4,7 +4,7 @@ import (
 	"github.com/egoist/mygo"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/i18n"
-	dialogsui "github.com/wheregrassdreams/tarn/internal/shell/features/dialogs/export"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/dialogs"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/shell/window"
@@ -161,15 +161,15 @@ func (a *App) dispatchEditorHeader(action noteeditor.HeaderAction) {
 		}
 	case noteeditor.HeaderExportMarkdown:
 		if a.dialogs.exportHost != nil {
-			a.dialogs.exportHost.Select(dialogsui.ExportMarkdown)
+			a.dialogs.exportHost.Select(dialogs.ExportMarkdown)
 		}
 	case noteeditor.HeaderExportHTML:
 		if a.dialogs.exportHost != nil {
-			a.dialogs.exportHost.Select(dialogsui.ExportHTML)
+			a.dialogs.exportHost.Select(dialogs.ExportHTML)
 		}
 	case noteeditor.HeaderExportPDF:
 		if a.dialogs.exportHost != nil {
-			a.dialogs.exportHost.Select(dialogsui.ExportPDF)
+			a.dialogs.exportHost.Select(dialogs.ExportPDF)
 		}
 	case noteeditor.HeaderOpenHistory:
 		if commands := a.noteEditor(); commands != nil {

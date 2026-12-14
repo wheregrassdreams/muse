@@ -18,7 +18,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/internal/shell"
-	findreplaceui "github.com/wheregrassdreams/tarn/internal/shell/features/search/findreplace"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/search"
 )
 
 func e2eWorkspace(t *testing.T) (string, string) {
@@ -189,11 +189,11 @@ func TestFindReplaceSelectsMatch(t *testing.T) {
 	e2eApp := shell.NewE2EBareApp()
 	e2eApp.LoadSource(t, "第一段 Muse\n\n第二段 muse 结束\n")
 	find := e2eApp.NewFindReplaceHost(t)
-	find.Apply(findreplaceui.Action{Kind: findreplaceui.QueryChanged, Query: "muse"})
+	find.Apply(search.FindReplaceAction{Kind: search.FindReplaceQueryChanged, Query: "muse"})
 	if count := len(find.Snapshot().Matches); count != 2 {
 		t.Fatalf("matches = %d, want 2", count)
 	}
-	find.Apply(findreplaceui.Action{Kind: findreplaceui.OpenMatch, Index: 1})
+	find.Apply(search.FindReplaceAction{Kind: search.FindReplaceOpenMatch, Index: 1})
 	if got := e2eApp.NoteEditor().ClipboardCommands().SelectedText(); got != "muse" {
 		t.Fatalf("selected %q", got)
 	}
@@ -232,14 +232,14 @@ func TestSearchReplace(t *testing.T) {
 	e2eApp := shell.NewE2EBareApp()
 	e2eApp.LoadSource(t, "cat and cat and Cat\n")
 	find := e2eApp.NewFindReplaceHost(t)
-	find.Apply(findreplaceui.Action{Kind: findreplaceui.QueryChanged, Query: "cat"})
-	find.Apply(findreplaceui.Action{Kind: findreplaceui.ReplacementChanged, Text: "dog"})
-	find.Apply(findreplaceui.Action{Kind: findreplaceui.OpenMatch, Index: 1})
-	find.Apply(findreplaceui.Action{Kind: findreplaceui.ReplaceOne})
+	find.Apply(search.FindReplaceAction{Kind: search.FindReplaceQueryChanged, Query: "cat"})
+	find.Apply(search.FindReplaceAction{Kind: search.FindReplaceReplacementChanged, Text: "dog"})
+	find.Apply(search.FindReplaceAction{Kind: search.FindReplaceOpenMatch, Index: 1})
+	find.Apply(search.FindReplaceAction{Kind: search.FindReplaceReplaceOne})
 	if got := e2eApp.DocumentSource(); got != "cat and dog and Cat\n" {
 		t.Fatalf("replace one: %q", got)
 	}
-	find.Apply(findreplaceui.Action{Kind: findreplaceui.ReplaceAll})
+	find.Apply(search.FindReplaceAction{Kind: search.FindReplaceReplaceAll})
 	if got := e2eApp.DocumentSource(); got != "dog and dog and dog\n" {
 		t.Fatalf("replace all: %q", got)
 	}

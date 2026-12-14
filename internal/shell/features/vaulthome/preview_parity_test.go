@@ -6,7 +6,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
-	"github.com/wheregrassdreams/tarn/internal/shell/features/linkpreview"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/linkpeek"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 	"github.com/wheregrassdreams/tarn/internal/ui/preview/peek"
 )
@@ -31,8 +31,8 @@ func TestGridCardAndLinkPreviewShareTheirCard(t *testing.T) {
 	anchor := ui.Rect{X: 20, Y: 20, W: 80, H: 20}
 	viewport := ui.Rect{W: 700, H: 600}
 	popover := ui.NewTester(func() {
-		linkpreview.Render(linkpreview.ViewModel{
-			Kind: linkpreview.Markdown, Title: card.Title, Path: card.Path,
+		linkpeek.Render(linkpeek.ViewModel{
+			Kind: linkpeek.Markdown, Title: card.Title, Path: card.Path,
 			Anchor: anchor, Viewport: viewport, Width: cardW, Height: cardH,
 			Document: doc,
 		}, nil)
@@ -85,7 +85,7 @@ func TestGridCardAndLinkPreviewShareTheirCard(t *testing.T) {
 	if !ok {
 		t.Fatal("popover chrome is missing")
 	}
-	want := linkpreview.Place(viewport, anchor, cardW, cardH)
+	want := linkpeek.Place(viewport, anchor, cardW, cardH)
 	if abs32(box.X-want.X) > 0.5 || abs32(box.Y-want.Y) > 0.5 ||
 		abs32(box.W-want.W) > 0.5 || abs32(box.H-want.H) > 0.5 {
 		t.Fatalf("popover at %+v, want %+v", box, want)

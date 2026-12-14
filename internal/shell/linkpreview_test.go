@@ -6,7 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	inlineui "github.com/wheregrassdreams/tarn/internal/editor/blocks/inline"
-	linkpreview "github.com/wheregrassdreams/tarn/internal/shell/features/linkpreview"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/linkpeek"
 	mdoc "github.com/wheregrassdreams/tarn/markdown/render"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 	vaultlinks "github.com/wheregrassdreams/tarn/vault/links"
@@ -108,7 +108,7 @@ func previewCard(t *testing.T, tt *ui.Tester) ui.Rect {
 // wantPlaced is the rect Place must put the popover in for this frame's link
 // rect: the placement rule, resolved from the anchor the overlay holds now.
 func wantPlaced(a *App, link ui.Rect) ui.Rect {
-	return linkpreview.Place(a.panelState.overlayPane, link, previewWidth, previewHeight)
+	return linkpeek.Place(a.panelState.overlayPane, link, previewWidth, previewHeight)
 }
 
 // mainPoint is a point in the document's left margin: the wheel there scrolls
@@ -124,7 +124,7 @@ func TestWikiHoverPreviewSitsOnItsLink(t *testing.T) {
 	a, tt := anchorFixture(t)
 	link := linkRect(t, a, "alpha target")
 	hoverLink(t, tt, link)
-	time.Sleep(linkpreview.DwellDelay + 40*time.Millisecond)
+	time.Sleep(linkpeek.DwellDelay + 40*time.Millisecond)
 	tt.Frame()
 
 	card := previewCard(t, tt)
@@ -143,7 +143,7 @@ func TestWikiHoverPreviewFollowsTheScrollingPage(t *testing.T) {
 	a, tt := anchorFixture(t)
 	before := linkRect(t, a, "alpha target")
 	hoverLink(t, tt, before)
-	time.Sleep(linkpreview.DwellDelay + 40*time.Millisecond)
+	time.Sleep(linkpeek.DwellDelay + 40*time.Millisecond)
 	tt.Frame()
 	old := previewCard(t, tt)
 
@@ -184,7 +184,7 @@ func TestWikiHoverPreviewReHoverAfterScrollUsesTheCurrentRect(t *testing.T) {
 	a, tt := anchorFixture(t)
 	before := linkRect(t, a, "beta target")
 	hoverLink(t, tt, before)
-	time.Sleep(linkpreview.DwellDelay + 40*time.Millisecond)
+	time.Sleep(linkpeek.DwellDelay + 40*time.Millisecond)
 	tt.Frame()
 	stale := previewCard(t, tt)
 	if stale.Y+stale.H > before.Y {
@@ -209,7 +209,7 @@ func TestWikiHoverPreviewReHoverAfterScrollUsesTheCurrentRect(t *testing.T) {
 	tt.MoveTo(ui.Point{X: now.X + now.W/2, Y: a.panelState.overlayPane.Y + 8})
 	tt.Frame()
 	hoverLink(t, tt, now)
-	time.Sleep(linkpreview.DwellDelay + 40*time.Millisecond)
+	time.Sleep(linkpeek.DwellDelay + 40*time.Millisecond)
 	tt.Frame()
 
 	card := previewCard(t, tt)
@@ -228,7 +228,7 @@ func TestWikiHoverPreviewDismissesWhenItsLinkLeavesTheViewport(t *testing.T) {
 	a, tt := anchorFixture(t)
 	link := linkRect(t, a, "alpha target")
 	hoverLink(t, tt, link)
-	time.Sleep(linkpreview.DwellDelay + 40*time.Millisecond)
+	time.Sleep(linkpeek.DwellDelay + 40*time.Millisecond)
 	tt.Frame()
 	previewCard(t, tt)
 
@@ -257,7 +257,7 @@ func TestWikiHoverPreviewAnchorsTheLinkUnderThePointerAfterScroll(t *testing.T) 
 	a, tt := anchorFixture(t)
 	first := linkRect(t, a, "alpha target")
 	hoverLink(t, tt, first)
-	time.Sleep(linkpreview.DwellDelay + 40*time.Millisecond)
+	time.Sleep(linkpeek.DwellDelay + 40*time.Millisecond)
 	tt.Frame()
 	card := previewCard(t, tt)
 
@@ -265,7 +265,7 @@ func TestWikiHoverPreviewAnchorsTheLinkUnderThePointerAfterScroll(t *testing.T) 
 	// pointer's moves itself.
 	tt.MoveTo(ui.Point{X: mainPoint(first).X, Y: mainPoint(first).Y})
 	tt.Frame()
-	time.Sleep(linkpreview.LeaveDelay + 40*time.Millisecond)
+	time.Sleep(linkpeek.LeaveDelay + 40*time.Millisecond)
 	tt.Frame()
 	if _, ok := tt.Find(i18n.LinkPreviewTitle()); ok {
 		t.Fatal("the first popover did not close before the scroll")
@@ -278,7 +278,7 @@ func TestWikiHoverPreviewAnchorsTheLinkUnderThePointerAfterScroll(t *testing.T) 
 
 	second := linkRect(t, a, "beta target")
 	hoverLink(t, tt, second)
-	time.Sleep(linkpreview.DwellDelay + 40*time.Millisecond)
+	time.Sleep(linkpeek.DwellDelay + 40*time.Millisecond)
 	tt.Frame()
 
 	card = previewCard(t, tt)
@@ -301,14 +301,14 @@ func TestWikiLinkHoverPreviewDelayAndDismissal(t *testing.T) {
 	if tt.HasText("Preview body that should appear in the hover card.") {
 		t.Fatal("wiki link preview appeared before the hover delay")
 	}
-	time.Sleep(linkpreview.DwellDelay + 30*time.Millisecond)
+	time.Sleep(linkpeek.DwellDelay + 30*time.Millisecond)
 	tt.Frame()
 	if !tt.HasText("Preview body that should appear in the hover card.") {
 		t.Fatalf("wiki preview missing after delay; text=%q", tt.Texts())
 	}
 	runtimeShot(t, tt, "wiki-link-preview")
 	a.hoverWikiLink("", 0, 0)
-	time.Sleep(linkpreview.LeaveDelay + 30*time.Millisecond)
+	time.Sleep(linkpeek.LeaveDelay + 30*time.Millisecond)
 	tt.Frame()
 	if tt.HasText("Preview body that should appear in the hover card.") {
 		t.Fatal("wiki preview remained after pointer left the link")
@@ -325,7 +325,7 @@ func TestWorkspaceSearchModalCoversWikiPreview(t *testing.T) {
 	})
 	trigger := ui.Rect{X: 1000, Y: 700, W: 80, H: 20}
 	a.hoverWikiLink("Target", trigger.X, trigger.Y)
-	time.Sleep(linkpreview.DwellDelay + 20*time.Millisecond)
+	time.Sleep(linkpeek.DwellDelay + 20*time.Millisecond)
 	a.openWorkspaceSearch()
 	tt.Frame()
 	if !a.features.workspaceSearch.IsOpen() || !tt.HasText("搜索笔记库") {
@@ -350,7 +350,7 @@ func TestWikiPreviewClosesAfterScrolledExit(t *testing.T) {
 	})
 	trigger := ui.Rect{X: 300, Y: 80, W: 140, H: 20}
 	a.hoverWikiLink("Projects/Atlas/Overview", trigger.X, trigger.Y)
-	time.Sleep(linkpreview.DwellDelay + 20*time.Millisecond)
+	time.Sleep(linkpeek.DwellDelay + 20*time.Millisecond)
 	tt.Frame()
 	card, ok := tt.Find("链接预览")
 	if !ok {
@@ -367,7 +367,7 @@ func TestWikiPreviewClosesAfterScrolledExit(t *testing.T) {
 	}
 	tt.MoveTo(ui.Point{X: 0, Y: 0})
 	tt.Frame()
-	time.Sleep(linkpreview.LeaveDelay + time.Millisecond)
+	time.Sleep(linkpeek.LeaveDelay + time.Millisecond)
 	tt.Frame()
 	if tt.HasText("链接预览") || a.surfaces.linkPreview.Snapshot().Target != "" {
 		t.Fatalf("preview did not close after pointer left: state=%+v text=%q", a.surfaces.linkPreview.Snapshot(), tt.Texts())
@@ -385,7 +385,7 @@ func TestWikiHoverPreviewRendersMarkdownAndRelativeImage(t *testing.T) {
 		doc, ok := a.workspace.vault.Document("Projects/Atlas/Overview.md")
 		return ok && doc.Source == source
 	})
-	preview := linkpreview.PreviewSource(source, strings.Index(source, "Architecture"))
+	preview := linkpeek.PreviewSource(source, strings.Index(source, "Architecture"))
 	doc := mdoc.Parse(preview)
 	if len(doc.Blocks) < 3 || doc.Blocks[0].Kind != mdoc.Heading || doc.Blocks[0].Level != 2 {
 		t.Fatalf("hover markdown heading not preserved: %#v", doc.Blocks)
@@ -401,7 +401,7 @@ func TestWikiHoverPreviewRendersMarkdownAndRelativeImage(t *testing.T) {
 		t.Fatalf("hover markdown lost emphasis or link: %#v", doc.Blocks)
 	}
 	a.hoverWikiLink("Projects/Atlas/Overview#Architecture", 150, 90)
-	time.Sleep(linkpreview.DwellDelay + 30*time.Millisecond)
+	time.Sleep(linkpeek.DwellDelay + 30*time.Millisecond)
 	tt.Frame()
 	if !tt.HasText("Architecture") || !tt.HasText("rendered section") || !tt.HasText("link") {
 		t.Fatalf("rendered Markdown overlay missing expected content: %q", tt.Texts())
@@ -414,7 +414,7 @@ func TestWikiHoverPreviewRendersMarkdownAndRelativeImage(t *testing.T) {
 	}
 	runtimeShot(t, tt, "wiki-link-preview-rendered-markdown")
 	a.hoverWikiLink("", 0, 0)
-	time.Sleep(linkpreview.LeaveDelay + 30*time.Millisecond)
+	time.Sleep(linkpeek.LeaveDelay + 30*time.Millisecond)
 	tt.Frame()
 	if tt.HasText("rendered section") {
 		t.Fatal("rendered preview did not close after pointer left")
@@ -454,7 +454,7 @@ func TestWikiPreviewUsesActualHoveredLinkBounds(t *testing.T) {
 	if !ok || bounds.W <= 0 || !bounds.Contains(ui.Point{X: x, Y: y}) {
 		t.Fatalf("resolved preview anchor %+v (ok=%v) does not hold the hovered point (%.1f,%.1f)", bounds, ok, x, y)
 	}
-	time.Sleep(linkpreview.DwellDelay + 30*time.Millisecond)
+	time.Sleep(linkpeek.DwellDelay + 30*time.Millisecond)
 	tt.Frame()
 	if _, ok := tt.Find("链接预览"); !ok {
 		t.Fatalf("preview overlay did not render for the actual hovered link: %q", tt.Texts())
@@ -602,7 +602,7 @@ func TestFixtureEmbeddedNoteRendersReadOnlyWithoutLinkPreview(t *testing.T) {
 	runtimeShot(t, tt, "wiki-note-embed")
 	tt.MoveTo(ui.Point{X: 430, Y: 536})
 	tt.Frame()
-	time.Sleep(linkpreview.DwellDelay + 30*time.Millisecond)
+	time.Sleep(linkpeek.DwellDelay + 30*time.Millisecond)
 	tt.Frame()
 	if a.noteEditor().Source() != hostSource || a.documentDirty() {
 		t.Fatalf("read-only embedded content changed host source or dirty state: dirty=%v", a.documentDirty())
@@ -657,7 +657,7 @@ func TestWikiImageHoverShowsThumbnailBeforeFullPreviewClick(t *testing.T) {
 		return ok
 	})
 	a.hoverWikiLink("Attachments/diagram.png", 120, 80)
-	time.Sleep(linkpreview.DwellDelay + 30*time.Millisecond)
+	time.Sleep(linkpeek.DwellDelay + 30*time.Millisecond)
 	tt.Frame()
 	if a.surfaces.linkPreview.Snapshot().ImageBitmap == nil || !tt.HasText("diagram.png") {
 		t.Fatalf("wiki image hover thumbnail missing: image=%v text=%q", a.surfaces.linkPreview.Snapshot().ImageBitmap != nil, tt.Texts())
@@ -679,7 +679,7 @@ func TestWikiAnimatedImageHoverAdvancesThumbnailFrames(t *testing.T) {
 		return ok
 	})
 	a.hoverWikiLink("Attachments/animation.gif", 120, 80)
-	time.Sleep(linkpreview.DwellDelay + 30*time.Millisecond)
+	time.Sleep(linkpeek.DwellDelay + 30*time.Millisecond)
 	deadline := time.Now().Add(2 * time.Second)
 	for a.surfaces.linkPreview.Snapshot().ImageBitmap == nil && time.Now().Before(deadline) {
 		tt.Frame()

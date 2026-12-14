@@ -7,8 +7,8 @@ import (
 	applicationagent "github.com/wheregrassdreams/tarn/agent"
 	"github.com/wheregrassdreams/tarn/i18n"
 	applicationwindow "github.com/wheregrassdreams/tarn/internal/application/window"
-	"github.com/wheregrassdreams/tarn/internal/shell/features/commandpalette"
-	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/palette"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/search"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
 	"github.com/wheregrassdreams/tarn/internal/shell/window"
 	interactions "github.com/wheregrassdreams/tarn/internal/ui/commands"
@@ -450,11 +450,11 @@ func TestNoteOnlyCommandsAreAbsentOnAnImageTab(t *testing.T) {
 	}
 
 	// The palette removes the two commands it would otherwise offer.
-	ids := make([]commandpalette.CommandID, 0, len(a.paletteCatalog()))
+	ids := make([]palette.CommandID, 0, len(a.paletteCatalog()))
 	for _, command := range a.paletteCatalog() {
 		ids = append(ids, command.ID)
 	}
-	for _, id := range []commandpalette.CommandID{commandpalette.DocumentSave, commandpalette.DocumentSaveAs} {
+	for _, id := range []palette.CommandID{palette.DocumentSave, palette.DocumentSaveAs} {
 		for _, got := range ids {
 			if got == id {
 				t.Fatalf("the image tab's palette still offers %q: %v", id, ids)
@@ -529,7 +529,7 @@ func TestNoteOnlyCommandsAreAbsentOnAnImageTab(t *testing.T) {
 	}
 	hasSave := false
 	for _, command := range a.paletteCatalog() {
-		hasSave = hasSave || command.ID == commandpalette.DocumentSave
+		hasSave = hasSave || command.ID == palette.DocumentSave
 	}
 	if !hasSave {
 		t.Fatal("the note tab's palette has no Save command")
@@ -1556,7 +1556,7 @@ func TestTheSamePictureConvergesOnTheLadder(t *testing.T) {
 
 	// A search row's own slot is the tiny thumbnail tier as well; include it
 	// so a future policy change that quietly moves it shows up here.
-	if got, want := imagebitmap.TargetWidth(searchui.SlotSize), 80; got != want {
+	if got, want := imagebitmap.TargetWidth(search.SlotSize), 80; got != want {
 		t.Fatalf("the search row decodes %d, want its drawn %d", got, want)
 	}
 }

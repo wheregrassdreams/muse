@@ -23,7 +23,7 @@ import (
 
 	"github.com/wheregrassdreams/tarn/document"
 	editorui "github.com/wheregrassdreams/tarn/internal/editor"
-	findreplaceui "github.com/wheregrassdreams/tarn/internal/shell/features/search/findreplace"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/search"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
 	"github.com/wheregrassdreams/tarn/internal/shell/window"
 	"github.com/wheregrassdreams/tarn/platform"
@@ -201,11 +201,11 @@ func (a *E2EApp) ToggleOutline() { a.togglePanel(window.SurfaceOutline) }
 
 // NewFindReplaceHost binds a find/replace panel to the focused editor through
 // the shipped editor port.
-func (a *E2EApp) NewFindReplaceHost(t testing.TB) *findreplaceui.Controller {
+func (a *E2EApp) NewFindReplaceHost(t testing.TB) *search.FindReplaceController {
 	t.Helper()
-	return findreplaceui.NewController(findreplaceui.Options{
-		Handle: findreplaceui.NewHandle(),
-		Ports: findreplaceui.Ports{Editor: findreplaceui.NewEditorAdapter(
+	return search.NewFindReplaceController(search.Options{
+		Handle: search.NewFindReplaceHandle(),
+		Ports: search.Ports{Editor: search.NewEditorAdapter(
 			func() noteeditor.Commands { return a.noteEditor() },
 			func(err error) { t.Errorf("find/replace: %v", err) },
 		)},

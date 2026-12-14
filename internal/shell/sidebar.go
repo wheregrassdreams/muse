@@ -7,7 +7,7 @@ import (
 	"github.com/wheregrassdreams/tarn/i18n"
 	library "github.com/wheregrassdreams/tarn/internal/application/library"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/explorer"
-	"github.com/wheregrassdreams/tarn/internal/shell/features/linkpreview"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/linkpeek"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/vaulthome"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/shell/window"
@@ -880,7 +880,7 @@ func (a *App) previewDoc(note library.Note) *mdoc.Doc {
 	if doc, ok := a.previewDocs[note.Path]; ok {
 		return doc
 	}
-	doc := mdoc.Parse(linkpreview.PreviewSource(note.Body, 0))
+	doc := mdoc.Parse(linkpeek.PreviewSource(note.Body, 0))
 	a.previewDocs[note.Path] = doc
 	return doc
 }

@@ -4,7 +4,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/application/library"
-	linkpreview "github.com/wheregrassdreams/tarn/internal/shell/features/linkpreview"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/linkpeek"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/vaulthome"
 	"image/color"
 	"math"
@@ -288,7 +288,7 @@ func TestHoverPreviewClosesWithTheCanvasItWasAnchoredTo(t *testing.T) {
 	tt.Frame()
 	trigger := ui.Rect{X: 300, Y: 60, W: 120, H: 18}
 	a.hoverWikiLink("Projects/Atlas/Overview#Architecture", trigger.X, trigger.Y)
-	time.Sleep(linkpreview.DwellDelay + 30*time.Millisecond)
+	time.Sleep(linkpeek.DwellDelay + 30*time.Millisecond)
 	tt.Frame()
 	before, ok := tt.Find(i18n.LinkPreviewTitle())
 	if !ok {

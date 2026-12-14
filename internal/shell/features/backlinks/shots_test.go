@@ -18,7 +18,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/search"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 	pickerui "github.com/wheregrassdreams/tarn/internal/ui/widgets/picker"
 	"github.com/wheregrassdreams/tarn/vault/links"
@@ -113,15 +113,15 @@ func shotBacklinks(t *testing.T, model Model, width, height int, dark, cropped b
 // member, on the same page and at the same scale.
 func shotSearch(t *testing.T, width, height int, dark bool) image.Image {
 	t.Helper()
-	handle := workspace.NewHandle()
+	handle := search.NewWorkspaceHandle()
 	handle.Open()
-	handle.Apply(workspace.Action{Kind: workspace.QueryChanged, Query: "atlas"})
-	handle.Apply(workspace.Action{Kind: workspace.MoveSelection, Index: 2})
-	view := workspace.View{
-		Availability:  workspace.Ready,
+	handle.Apply(search.WorkspaceAction{Kind: search.WorkspaceQueryChanged, Query: "atlas"})
+	handle.Apply(search.WorkspaceAction{Kind: search.WorkspaceMoveSelection, Index: 2})
+	view := search.WorkspaceView{
+		Availability:  search.Ready,
 		CanChangeMode: true,
 		VaultName:     "Data Vault",
-		Results: []workspace.Result{
+		Results: []search.Result{
 			{Path: "Projects/Atlas/Overview.md", Title: "Overview", PathLabel: "Projects/Atlas/Overview.md", Snippet: "needle in the atlas"},
 			{Path: "Projects/Atlas/Rendering Notes.md", Title: "Rendering Notes", PathLabel: "Projects/Atlas/Rendering Notes.md", Snippet: "needle in rendering"},
 			{Path: "Projects/Atlas/Design Notes.md", Title: "Design Notes", PathLabel: "Projects/Atlas/Design Notes.md", Snippet: "needle in design"},

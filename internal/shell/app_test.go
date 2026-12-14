@@ -7,7 +7,7 @@ import (
 	"github.com/wheregrassdreams/tarn/document"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	explorer "github.com/wheregrassdreams/tarn/internal/shell/features/explorer"
-	linkpreview "github.com/wheregrassdreams/tarn/internal/shell/features/linkpreview"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/linkpeek"
 	commands "github.com/wheregrassdreams/tarn/internal/ui/commands"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	"github.com/wheregrassdreams/tarn/platform"
@@ -513,7 +513,7 @@ func TestAssistantAndHoverCardDecodeImagesAtTheirDrawWidth(t *testing.T) {
 		}
 	}
 
-	opts := app.linkPreviewPorts().MarkdownOptions(linkpreview.NoteTarget{})
+	opts := app.linkPreviewPorts().MarkdownOptions(linkpeek.NoteTarget{})
 	if opts.ContentWidth != 346 {
 		t.Fatalf("hover card content width is %v, want 346", opts.ContentWidth)
 	}
