@@ -3,7 +3,7 @@
 > 设计源：[shell-design.md](shell-design.md)（FROZEN v3.0，未经用户授权不得修改）。
 > 本文件只记录进度、偏差和遗留项，可以更新；不要在这里改设计。
 
-状态：S1 完成；S2–S6 待执行（2026-12-14）。
+状态：S2 完成（2026-12-14）；S3–S6 待执行。
 
 ## S1 · 冻结与守卫
 
@@ -15,13 +15,13 @@
 
 ## S2 · 词汇与 host 合并（纯移动）
 
-- [ ] Page→Content：`layout.Page*`、`window/page_frame.go`、`PageBounds`、
-  `render_page.go`、`page_test.go`、`InspectorTogglePageHeader`、`tabpeek/page.go`
-- [ ] `titlebar` → `chrome`
-- [ ] `overlay/host` → `overlay`
-- [ ] `split` → `layout`
-- [ ] `sidebarhost` + `features/sidebar` → `sidebar`（host + view 同包）
-- [ ] `editor/surface` → `noteeditor`
+- [x] Page→Content：`layout.Page*`、`window/page_frame.go`、`PageBounds`、
+  `render_page.go`、`page_test.go`、`InspectorTogglePageHeader`、`tabpeek/page.go`。`248212a8` / merge `b2ffd96b`
+- [x] `titlebar` → `chrome`。`81244dbb` / merge `68b79659`
+- [x] `overlay/host` → `overlay`。同上
+- [x] `split` → `layout`。同上
+- [x] `sidebarhost` + `features/sidebar` → `sidebar`（host + view 同包）。同上
+- [x] `editor/surface` → `noteeditor`。同上
 - 验收：build/vet；相关包测试无新增失败；生产净增 ≤ 0
 
 ## S3 · window 合并
