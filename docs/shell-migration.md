@@ -3,7 +3,7 @@
 > 设计源：[shell-design.md](shell-design.md)（FROZEN v3.0，未经用户授权不得修改）。
 > 本文件只记录进度、偏差和遗留项，可以更新；不要在这里改设计。
 
-状态：S2 完成（2026-12-14）；S3–S6 待执行。
+状态：S2/S3/S5a 完成（2026-12-14）；S4/S5b/S6 待执行。
 
 ## S1 · 冻结与守卫
 
@@ -26,10 +26,10 @@
 
 ## S3 · window 合并
 
-- [ ] `workbench` + `panes/workspace` + root `session.go` → `window/`
-- [ ] chrome 的 App readers 归 root `wire_hosts.go`
-- [ ] e2e harness 移出生产树（优先 `e2e/harness/`）
-- [ ] window 接管 overlay/panes 的 host 组装
+- [x] `workbench` + `panes/workspace` + root `session.go` → `window/`。`f66dfcd9` / merge `ab4586c6`
+- [x] chrome 的 App readers 归 root `wire_hosts.go`。同上
+- [x] e2e harness 按设计例外保留为 `harness_e2e.go`（访问 App 私有装配，只在 e2e tag 编译）
+- [x] window 接管 overlay/panes 的 host 组装。同上
 - 验收：window/定向 shell；e2e；生产净增 ≤ 0
 
 ## S4 · tabs 合并
@@ -42,12 +42,12 @@
 
 ## S5 · feature 合并
 
-- [ ] `settings.go` → `features/settings` + `wire_features.go`
-- [ ] `quickopen` + `commandpalette` → `features/palette`
-- [ ] `search/{workspace,findreplace}` → `features/search`
-- [ ] `dialogs/{document,export,files}` → `features/dialogs`
-- [ ] `linkpreview` → `linkpeek`
-- [ ] root `types.go`/`states.go`/`sidebar.go`/`document.go` → `app_types.go` + `wire_*.go`
+- [ ] `settings.go` → `features/settings` + `wire_features.go`（S5b）
+- [x] `quickopen` + `commandpalette` → `features/palette`。`9a1c8c19` / merge `5a48c0fb`
+- [x] `search/{workspace,findreplace}` → `features/search`。同上
+- [x] `dialogs/{document,export,files}` → `features/dialogs`。同上
+- [x] `linkpreview` → `linkpeek`。同上
+- [ ] root `types.go`/`states.go`/`sidebar.go`/`document.go` → `app_types.go` + `wire_*.go`（S5b）
 - 验收：相关 feature 测试；build/vet；纯移动部分生产净增 ≤ 0
 
 ## S6 · App 瘦身与守卫
@@ -56,7 +56,7 @@
 - [ ] root 生产 ≤ 5,000
 - [ ] `scripts/check-shell-packages.sh`（package name = dir、无空目录、目标树之外无包、
   禁止 `Page*`/`*host`/`*_adapter`）
-- [ ] `check-workbench.sh` 改名/并入 `check-window.sh`
+- [x] `check-workbench.sh` → `check-window.sh`（S3 完成，`check-layering.sh` 已调用）
 - [ ] 全部 shell 定向测试 + guard 绿
 - [ ] 更新本文件；**不修改 shell-design.md**
 

@@ -79,7 +79,7 @@ workbench 不拥有：
 
 ### W4 · 边界守卫
 
-- [x] 新增依赖检查 `scripts/check-workbench.sh`：workbench 允许 import
+- [x] 新增依赖检查 `scripts/check-window.sh`（原 `check-workbench.sh`）：workbench 允许 import
   `shell/{layout,chrome,sidebarhost,overlay,contract}`、`internal/ui/*`、公共包；
   **禁止** `internal/shell/features/*`、`internal/shell/editor/*`。`55b26d54` / merge `2b565b37`。
 - [x] 接入 `scripts/check-layering.sh`（因此 `check-architecture.sh` 也跑），并在 `scripts/README.md` 记录。

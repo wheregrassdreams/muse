@@ -178,7 +178,7 @@ retained 行为与 markdown 图片/滚动。
   无新增。
 - **workbench 收敛（W1–W6）**：`Layout`→`Composer`、页面几何收进 `layout.ComputePage`、
   workbench 不再依赖 feature、几何别名删除（生产 −41 行）、包名改为 `workbench`；
-  `scripts/check-workbench.sh` 锁住边界。见 [workbench-roadmap.md](workbench-roadmap.md)。
+  `scripts/check-window.sh` 锁住边界。见 [workbench-roadmap.md](workbench-roadmap.md)。
 - **sidebar retained**：滚动条/边缘渐隐/brand/拖拽 wash 改由 signal 与 layout 后的
   Effect 拥有；sidebar 包 11 个失败转绿，无跨包改动。`fb3a9af3`。
 - 仍未收口：Sidebar surface host、tabs 拖放/动画、vaulthome 性能门、
