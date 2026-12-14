@@ -164,6 +164,12 @@ e2e/
 ### P6.7 契约重写（原 P6）
 - 公共包 internal 依赖清零、check-architecture 全量、identifier 改名、doc 对齐。
 
+### P6.8 Workbench 收敛（2026-12-14）
+- workbench 只做窗口组装，不造第二套 layout；详见
+  [workbench-roadmap.md](workbench-roadmap.md)。
+- 阶段：W1 band 原语回框架层 → W2 `Layout`→`Composer` 拆文件 → W3 页面几何收口
+  → W4 依赖守卫 → W5 package 身份收尾。
+
 ## 7. 非目标
 
 - **不做全局模型优先**：Markdown 源码仍是真相；块内结构化模型只做局部投影（决策 19/24）。

@@ -6,8 +6,9 @@
 > **实施状态（2026-12-14）**：`ChromeHost` / `OverlayHost` 已接线；`SidebarHost` P1a/P1b
 > 已接管左右侧栏的 open/width/reveal/drag 与 trailing inspector；`MainArea` / pane rect 已落。
 > tabs 已收成单一 `tabsstate.Projection`（`workspaceState.state` 字段删除，写点清零）。
-> **未完成**：Sidebar 的 surface host（`SetSurface(any)` 仍由壳层组装）、workbench 的少量
-> retained 几何、以及 §28 的动画按类别迁移。本文其余部分是设计与边界，不是完成声明。
+> workbench 的收敛单独排在 [workbench-roadmap.md](workbench-roadmap.md)（W1–W5）。
+> **未完成**：Sidebar 的 surface host（`SetSurface(any)` 仍由壳层组装）、workbench 的页面几何
+> 收口、以及 §28 的动画按类别迁移。本文其余部分是设计与边界，不是完成声明。
 
 ## 1. 问题定义
 
