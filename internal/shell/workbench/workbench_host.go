@@ -1,5 +1,5 @@
-// Package shell composes the workbench frame with feature renderers.
-package shell
+// Package workbench composes the workbench frame with feature renderers.
+package workbench
 
 import (
 	s "github.com/egoist/mygo/style"

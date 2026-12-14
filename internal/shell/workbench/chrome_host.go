@@ -1,4 +1,4 @@
-package shell
+package workbench
 
 // The window's title band is one retained host (ChromeHost in
 // docs/mygo-v1-ui-architecture.md 20.6). This file is the workbench's half of

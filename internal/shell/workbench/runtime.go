@@ -1,6 +1,6 @@
-// Package shell owns the MyGo application and window lifecycle. Product
+// Package workbench owns the MyGo application and window lifecycle. Product
 // workflows and feature construction are supplied through narrow callbacks.
-package shell
+package workbench
 
 import (
 	"os"

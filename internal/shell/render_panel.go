@@ -5,14 +5,14 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/vaulthome"
-	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
+	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"path/filepath"
 )
 
 // renderPanelSurface restores the shared workspace header and footer that
 // frame every sidebar feature. Feature renderers own only the panel body.
-func (a *App) renderPanelSurface(surface shellui.Surface, render func()) {
+func (a *App) renderPanelSurface(surface workbench.Surface, render func()) {
 	c := ui.Current()
 	if a == nil || c == nil {
 		return
@@ -35,7 +35,7 @@ func (a *App) renderPanelSurface(surface shellui.Surface, render func()) {
 			return max(float32(34), bar.Get().Left+34)
 		})).DragWindow().Children(func() {
 			if a.features.settings != nil && a.features.settings.Runtime().AIEnabled {
-				a.panelIcon(componenticons.AI(), i18n.AiAssistant(), func() { a.selectPanel(shellui.SurfaceAgent) })
+				a.panelIcon(componenticons.AI(), i18n.AiAssistant(), func() { a.selectPanel(workbench.SurfaceAgent) })
 			}
 		})
 		ui.Row().Style(s.Height(44), s.NoShrink(true), s.Padding(0, 10), s.Gap(4), s.Align(s.Center)).Children(func() {
@@ -49,14 +49,14 @@ func (a *App) renderPanelSurface(surface shellui.Surface, render func()) {
 				})
 				menu.Separator()
 				menu.Item(i18n.MenuOutline()).OnClick(func() {
-					a.selectPanel(shellui.SurfaceOutline)
+					a.selectPanel(workbench.SurfaceOutline)
 				})
 				menu.Item(i18n.MenuSearchWorkspace()).OnClick(func() {
 					a.openWorkspaceSearch()
 				})
 				if a.features.settings != nil && a.features.settings.Runtime().AIEnabled {
 					menu.Item(i18n.AiAssistant()).OnClick(func() {
-						a.selectPanel(shellui.SurfaceAgent)
+						a.selectPanel(workbench.SurfaceAgent)
 					})
 				}
 			})
@@ -87,9 +87,9 @@ func (a *App) renderPanelSurface(surface shellui.Surface, render func()) {
 				})
 			})
 		})
-		if surface != shellui.SurfaceFiles {
+		if surface != workbench.SurfaceFiles {
 			ui.Row().Style(s.Height(30), s.NoShrink(true), s.Padding(0, 10), s.Align(s.Center)).Children(func() {
-				a.panelIcon(componenticons.ChevronLeft(), i18n.FilesBackToTree(), func() { a.selectPanel(shellui.SurfaceFiles) })
+				a.panelIcon(componenticons.ChevronLeft(), i18n.FilesBackToTree(), func() { a.selectPanel(workbench.SurfaceFiles) })
 			})
 		}
 		ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0)).Children(func() {
@@ -145,7 +145,7 @@ func (a *App) renderCollectionHome(pane ui.Rect) {
 	// while the tree is the panel showing: a stale answer from a panel
 	// since swapped would shrink copies over a sidebar that is not there.
 	folderDrop := ""
-	if a.panelOpen() && a.shellSurface() == shellui.SurfaceFiles {
+	if a.panelOpen() && a.shellSurface() == workbench.SurfaceFiles {
 		folderDrop = a.sidebar.drop.OverPath()
 	}
 	model := vaulthome.ViewModel{

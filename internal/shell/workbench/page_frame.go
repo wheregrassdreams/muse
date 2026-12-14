@@ -1,4 +1,4 @@
-package shell
+package workbench
 
 import (
 	"github.com/egoist/mygo/style"

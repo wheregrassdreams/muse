@@ -5,7 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	editorui "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
-	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
+	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	"math"
 	"os"
 	"path/filepath"
@@ -104,7 +104,7 @@ func TestTheRailPanelsActionShowsTheOutline(t *testing.T) {
 		t.Fatal("the outline reads as open before anything asked for it")
 	}
 	options.OpenOutlineInSidebar()
-	if !a.panelOpen() || a.shellSurface() != shellui.SurfaceOutline {
+	if !a.panelOpen() || a.shellSurface() != workbench.SurfaceOutline {
 		t.Fatalf("the action left the sidebar at surface %v open=%v, want the outline", a.shellSurface(), a.panelOpen())
 	}
 	if !options.OutlineInSidebar() {
@@ -122,9 +122,9 @@ func TestInspectorTogglePlacementFlip(t *testing.T) {
 		inspectorTogglePlacementOverride = nil
 	})
 
-	kind := shellui.InspectorTogglePageHeader
+	kind := workbench.InspectorTogglePageHeader
 	inspectorTogglePlacementOverride = &kind
-	if got := activeInspectorTogglePlacement(); got != shellui.InspectorTogglePageHeader {
+	if got := activeInspectorTogglePlacement(); got != workbench.InspectorTogglePageHeader {
 		t.Fatalf("override not read: placement = %v", got)
 	}
 
@@ -137,7 +137,7 @@ func TestInspectorTogglePlacementFlip(t *testing.T) {
 		t.Fatalf("placement B: toggle top = %.0f, want it in the document header below the band", toggle.Y)
 	}
 
-	kind = shellui.InspectorToggleTitleBand
+	kind = workbench.InspectorToggleTitleBand
 	inspectorTogglePlacementOverride = &kind
 	tt.Frame()
 	tt.Frame()

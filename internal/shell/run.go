@@ -13,7 +13,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/fonts"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
-	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
+	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
 )
 
 // Run is the native executable's compatibility entry. Runtime lifecycle and
@@ -24,8 +24,8 @@ func Run(deps Dependencies) error {
 	// it for text metrics.
 	fonts.Register()
 	a := NewWithDependencies(deps)
-	closeGate := &shellui.CloseGate{}
-	runtime := shellui.NewRuntime(shellui.RuntimeOptions{
+	closeGate := &workbench.CloseGate{}
+	runtime := workbench.NewRuntime(workbench.RuntimeOptions{
 		Name: "Tarn", Title: "Tarn", Width: 1200, Height: 800,
 		MinWidth: 720, MinHeight: 480, BackgroundColor: "light-dark(#f5f5f5, #1a1a1a)",
 		StateKey: "muse-native", Transparent: true, Vibrancy: mygo.VibrancyAcrylic,
@@ -51,7 +51,7 @@ func Run(deps Dependencies) error {
 			return commands != nil && commands.Snapshot().Dirty
 		},
 		IsBusy: func() bool { return a.statusLine.busy },
-		CloseDecision: func() shellui.CloseDecision {
+		CloseDecision: func() workbench.CloseDecision {
 			commands := a.noteEditor()
 			dirty := commands != nil && commands.Snapshot().Dirty
 			return closeGate.Request(dirty, a.statusLine.busy)
@@ -67,7 +67,7 @@ func Run(deps Dependencies) error {
 			}
 			return err
 		},
-		ConfirmClose: func(done func(shellui.CloseResolution)) {
+		ConfirmClose: func(done func(workbench.CloseResolution)) {
 			go func() {
 				result, err := mygo.Dialog.Message(mygo.MessageOptions{
 					Parent: a.windowing.win, Type: mygo.MessageQuestion, Title: "Unsaved changes",
@@ -75,16 +75,16 @@ func Run(deps Dependencies) error {
 					Buttons: []string{"Save", "Discard", "Cancel"}, DefaultButton: 0, CancelButton: 2,
 				})
 				if err != nil {
-					done(shellui.CloseCancel)
+					done(workbench.CloseCancel)
 					return
 				}
 				switch result.Button {
 				case 0:
-					done(shellui.CloseSave)
+					done(workbench.CloseSave)
 				case 1:
-					done(shellui.CloseDiscard)
+					done(workbench.CloseDiscard)
 				default:
-					done(shellui.CloseCancel)
+					done(workbench.CloseCancel)
 				}
 			}()
 		},
@@ -106,7 +106,7 @@ func Run(deps Dependencies) error {
 				go a.workspace.vault.Close()
 			}
 		},
-		CapturePath: os.Getenv("TARN_CAPTURE"), CaptureDelay: shellui.CaptureDelayFromEnv(),
+		CapturePath: os.Getenv("TARN_CAPTURE"), CaptureDelay: workbench.CaptureDelayFromEnv(),
 	})
 	a.installWindowOpener(runtime)
 	return runtime.Run()
@@ -193,11 +193,11 @@ func (a *App) startupFromEnvironment() {
 			a.features.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: query})
 		}
 	case "outline":
-		a.togglePanel(shellui.SurfaceOutline)
+		a.togglePanel(workbench.SurfaceOutline)
 	case "search":
-		a.togglePanel(shellui.SurfaceSearch)
+		a.togglePanel(workbench.SurfaceSearch)
 	case "ai":
-		a.togglePanel(shellui.SurfaceAgent)
+		a.togglePanel(workbench.SurfaceAgent)
 	case "closed":
 		a.setPanelOpen(false)
 	}
@@ -247,9 +247,9 @@ func (a *App) installNativeMenu(window *mygo.Window) {
 	paragraph := menuItems(editormenu.Paragraph())
 	format := menuItems(editormenu.Format())
 	viewItems := []*mygo.MenuItem{
-		{Label: i18n.MenuFiles(), Accelerator: "Shift+CmdOrCtrl+L", Click: click(func() { a.togglePanel(shellui.SurfaceFiles) })},
-		{Label: i18n.MenuOutline(), Click: click(func() { a.togglePanel(shellui.SurfaceOutline) })},
-		{Label: i18n.MenuFindDocument(), Accelerator: "CmdOrCtrl+F", Click: click(func() { a.togglePanel(shellui.SurfaceSearch) })},
+		{Label: i18n.MenuFiles(), Accelerator: "Shift+CmdOrCtrl+L", Click: click(func() { a.togglePanel(workbench.SurfaceFiles) })},
+		{Label: i18n.MenuOutline(), Click: click(func() { a.togglePanel(workbench.SurfaceOutline) })},
+		{Label: i18n.MenuFindDocument(), Accelerator: "CmdOrCtrl+F", Click: click(func() { a.togglePanel(workbench.SurfaceSearch) })},
 		{Label: i18n.MenuSearchWorkspace(), Accelerator: "CmdOrCtrl+Shift+F", Click: click(a.openWorkspaceSearch)},
 		{Label: i18n.MenuFlatStyle(), Click: click(func() { a.panelState.flat = !a.panelState.flat; a.configureActiveNote(0) })},
 		{Label: i18n.MenuHeaderFade(), Click: click(func() {

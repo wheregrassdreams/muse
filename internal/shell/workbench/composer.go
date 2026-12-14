@@ -1,4 +1,4 @@
-package shell
+package workbench
 
 import (
 	chromehost "github.com/wheregrassdreams/tarn/internal/shell/chrome"

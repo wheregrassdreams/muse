@@ -7,7 +7,7 @@ import (
 	applicationwindow "github.com/wheregrassdreams/tarn/internal/application/window"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
-	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
+	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	"github.com/wheregrassdreams/tarn/workspace"
 	"strings"
 	"time"
@@ -27,7 +27,7 @@ type windowSession struct {
 	// workbench is this window's frame composer. It is built once and keeps
 	// its ports on this session, so one window's chrome and canvas are never
 	// composed from another window's state.
-	workbench *shellui.WorkbenchHost
+	workbench *workbench.WorkbenchHost
 }
 
 // viewFor returns the window's view: the one workbench over the shared app,
@@ -39,7 +39,7 @@ func (a *App) viewFor(session *windowSession) func() {
 // installWindowOpener gives the app the shell's way to open another window.
 // The app owns what that window shows and when its session ends; the shell
 // owns the window's chrome and the close notification.
-func (a *App) installWindowOpener(runtime *shellui.Runtime) {
+func (a *App) installWindowOpener(runtime *workbench.Runtime) {
 	if a == nil || runtime == nil {
 		return
 	}

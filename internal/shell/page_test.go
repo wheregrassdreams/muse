@@ -7,7 +7,7 @@ import (
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/application/library"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
-	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
+	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"github.com/wheregrassdreams/tarn/platform"
@@ -1131,7 +1131,7 @@ func mainSurfaceRender(t *testing.T, a *App, dark bool) (*ui.Tester, *image.RGBA
 // mainCardCorner is the card's outer top-left in DIPs: the page starts one
 // outline inside the card, and the card's own tab row sits above the page.
 func mainCardCorner(a *App) (x, y float32) {
-	return a.panelState.paneRect.X - appearance.CardBorderWidth, a.panelState.paneRect.Y - shellui.TabsHeight - appearance.CardBorderWidth
+	return a.panelState.paneRect.X - appearance.CardBorderWidth, a.panelState.paneRect.Y - workbench.TabsHeight - appearance.CardBorderWidth
 }
 
 func assertPageIsACard(t *testing.T, a *App, img *image.RGBA) {
@@ -1200,7 +1200,7 @@ func TestNoVaultEditorIsACard(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			a := mainSurfaceState(t, "no-vault")
-			if got := a.mainSurface(nil); got.Kind != shellui.Document {
+			if got := a.mainSurface(nil); got.Kind != workbench.Document {
 				t.Fatalf("no vault page = %+v, want an editor page", got)
 			}
 			_, img := mainSurfaceRender(t, a, dark)
@@ -1219,7 +1219,7 @@ func TestOverviewCanvasStaysCardless(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			a := mainSurfaceState(t, "vault-collection")
-			if got := a.mainSurface(nil); got.Kind != shellui.Overview {
+			if got := a.mainSurface(nil); got.Kind != workbench.Overview {
 				t.Fatalf("overview page = %+v, want the home canvas", got)
 			}
 			tt, img := mainSurfaceRender(t, a, dark)
@@ -1242,7 +1242,7 @@ func TestImageOnACollectionKeepsItsCard(t *testing.T) {
 	if !a.imageDocumentOpen() {
 		t.Fatal("the image document closed when the collection was selected")
 	}
-	if got := a.mainSurface(nil); got.Kind != shellui.Document {
+	if got := a.mainSurface(nil); got.Kind != workbench.Document {
 		t.Fatalf("image + collection page = %+v, want an editor page", got)
 	}
 	_, img := mainSurfaceRender(t, a, true)
@@ -1257,17 +1257,17 @@ func TestImageOnACollectionKeepsItsCard(t *testing.T) {
 func TestChromeAndContentAgreeOnEveryMainSurface(t *testing.T) {
 	for _, tc := range []struct {
 		state string
-		kind  shellui.Mode
+		kind  workbench.Mode
 	}{
-		{"no-vault", shellui.Document},
-		{"vault-no-collection", shellui.Overview},
-		{"vault-empty-collection", shellui.Overview},
-		{"vault-collection", shellui.Overview},
-		{"note-open", shellui.Document},
-		{"image-open", shellui.Document},
-		{"last-tab-closed", shellui.Overview},
-		{"last-tab-closed-no-vault", shellui.Document},
-		{"image-open-collection", shellui.Document},
+		{"no-vault", workbench.Document},
+		{"vault-no-collection", workbench.Overview},
+		{"vault-empty-collection", workbench.Overview},
+		{"vault-collection", workbench.Overview},
+		{"note-open", workbench.Document},
+		{"image-open", workbench.Document},
+		{"last-tab-closed", workbench.Overview},
+		{"last-tab-closed-no-vault", workbench.Document},
+		{"image-open-collection", workbench.Document},
 	} {
 		tc := tc
 		t.Run(tc.state, func(t *testing.T) {
@@ -1283,7 +1283,7 @@ func TestChromeAndContentAgreeOnEveryMainSurface(t *testing.T) {
 			if a.panelState.drawn != frame.Main {
 				t.Fatalf("chrome page = %+v, content page = %+v", frame.Main, a.panelState.drawn)
 			}
-			if tc.kind == shellui.Document {
+			if tc.kind == workbench.Document {
 				assertPageIsACard(t, a, img)
 			} else {
 				assertPageIsCanvas(t, a, img)
@@ -1336,7 +1336,7 @@ func TestThePageColumnKeepsTheChromeOnOneLine(t *testing.T) {
 	}
 	// The two page columns differ exactly by the card's seat and outline. That
 	// is the paper being set into the canvas, not a fudge on the no-vault path.
-	if got, want := cardPane.X-homePane.X, shellui.CardPageInset; got != want {
+	if got, want := cardPane.X-homePane.X, workbench.CardPageInset; got != want {
 		t.Fatalf("card page x = %.1f, canvas page x = %.1f, difference %.1f, want %.1f (half the seam + the outline)",
 			cardPane.X, homePane.X, got, want)
 	}
@@ -1362,12 +1362,12 @@ func TestThePageColumnKeepsTheChromeOnOneLine(t *testing.T) {
 func TestFlatIsADressingNotAKind(t *testing.T) {
 	noVault := mainSurfaceState(t, "no-vault")
 	noVault.panelState.flat = true
-	if got := noVault.mainSurface(nil); got.Kind != shellui.Document || !got.Flat {
+	if got := noVault.mainSurface(nil); got.Kind != workbench.Document || !got.Flat {
 		t.Fatalf("flat no-vault page = %+v, want editor + flat", got)
 	}
 	overview := mainSurfaceState(t, "vault-collection")
 	overview.panelState.flat = true
-	if got := overview.mainSurface(nil); got.Kind != shellui.Overview || !got.Flat {
+	if got := overview.mainSurface(nil); got.Kind != workbench.Overview || !got.Flat {
 		t.Fatalf("flat overview page = %+v, want home + flat", got)
 	}
 }

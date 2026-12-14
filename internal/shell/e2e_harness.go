@@ -25,7 +25,7 @@ import (
 	editorui "github.com/wheregrassdreams/tarn/internal/editor"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	findreplaceui "github.com/wheregrassdreams/tarn/internal/shell/features/search/findreplace"
-	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
+	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	"github.com/wheregrassdreams/tarn/platform"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 	vaultcatalog "github.com/wheregrassdreams/tarn/vault/files"
@@ -137,7 +137,7 @@ func (a *E2EApp) HomeVisible() bool { return a.home.visible }
 
 // Mode reports the page branch the last frame drew.
 func (a *E2EApp) Mode() string {
-	if a.panelState.drawn.Kind == shellui.Overview {
+	if a.panelState.drawn.Kind == workbench.Overview {
 		return "home"
 	}
 	return "editor"
@@ -197,7 +197,7 @@ func (a *E2EApp) LoadSource(t testing.TB, source string) {
 }
 
 // ToggleOutline shows or folds the outline panel.
-func (a *E2EApp) ToggleOutline() { a.togglePanel(shellui.SurfaceOutline) }
+func (a *E2EApp) ToggleOutline() { a.togglePanel(workbench.SurfaceOutline) }
 
 // NewFindReplaceHost binds a find/replace panel to the focused editor through
 // the shipped editor port.

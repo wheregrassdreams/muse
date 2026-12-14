@@ -11,7 +11,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/shell/features/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/vaulthome"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
-	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
+	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 	mdoc "github.com/wheregrassdreams/tarn/markdown/render"
@@ -197,13 +197,13 @@ func (a *App) renderSidebarNow(session *windowSession) {
 		case sidebar.Settings:
 			a.openSettings()
 		case sidebar.ToggleAI:
-			a.selectPanel(shellui.SurfaceAgent)
+			a.selectPanel(workbench.SurfaceAgent)
 		case sidebar.OpenFolder:
 			a.openFolderDialog()
 		case sidebar.OpenFile:
 			a.openFileDialog()
 		case sidebar.ToggleOutline:
-			a.selectPanel(shellui.SurfaceOutline)
+			a.selectPanel(workbench.SurfaceOutline)
 		case sidebar.InvokeContextCommand:
 			if absolute, ok := a.absoluteVaultPath(action.Path); ok {
 				a.routeExplorerAction(explorer.Action{

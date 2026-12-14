@@ -1,4 +1,4 @@
-package shell
+package workbench
 
 // The window's optical correction used to be seven hand-written 2 DIP insets.
 // One of them — the home canvas's tab strip — was missing, and nothing measured

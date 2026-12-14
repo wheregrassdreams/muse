@@ -7,7 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
-	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
+	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
 )
 
 // TestSidebarQueriesReadTheCurrentWindowsHost: the outline row, the header's
@@ -35,7 +35,7 @@ func TestSidebarQueriesReadTheCurrentWindowsHost(t *testing.T) {
 	if host == nil {
 		t.Fatal("the second window has no sidebar host")
 	}
-	host.SetSurface(sidebarhost.Leading, shellui.SurfaceOutline)
+	host.SetSurface(sidebarhost.Leading, workbench.SurfaceOutline)
 
 	// The first window is the app's window when no other is focused.
 	a.windowing.focused = nil
@@ -95,20 +95,20 @@ func TestSurfaceSwitchesLiveInTheWindowHost(t *testing.T) {
 	if host == nil {
 		t.Fatal("the first window has no sidebar host")
 	}
-	a.selectPanel(shellui.SurfaceOutline)
-	if got, _ := host.Surface(sidebarhost.Leading).(shellui.Surface); got != shellui.SurfaceOutline {
+	a.selectPanel(workbench.SurfaceOutline)
+	if got, _ := host.Surface(sidebarhost.Leading).(workbench.Surface); got != workbench.SurfaceOutline {
 		t.Fatalf("host surface = %v, want the outline", got)
 	}
-	if !a.panelOpen() || a.shellSurface() != shellui.SurfaceOutline {
+	if !a.panelOpen() || a.shellSurface() != workbench.SurfaceOutline {
 		t.Fatalf("selecting the outline left the window at %v open=%v", a.shellSurface(), a.panelOpen())
 	}
 	// The same module folds, another module is a surface switch, not a fold.
-	a.togglePanel(shellui.SurfaceOutline)
+	a.togglePanel(workbench.SurfaceOutline)
 	if a.panelOpen() {
 		t.Fatal("toggling the showing module did not fold the sidebar")
 	}
-	a.selectPanel(shellui.SurfaceFiles)
-	if got, _ := host.Surface(sidebarhost.Leading).(shellui.Surface); got != shellui.SurfaceFiles {
+	a.selectPanel(workbench.SurfaceFiles)
+	if got, _ := host.Surface(sidebarhost.Leading).(workbench.Surface); got != workbench.SurfaceFiles {
 		t.Fatalf("host surface = %v, want files", got)
 	}
 	if !a.panelOpen() {
