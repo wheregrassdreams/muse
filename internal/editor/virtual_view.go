@@ -679,7 +679,7 @@ func (e *Editor) View() ui.Element {
 	// the window for a frame itself.
 	e.watchRepaint()
 	e.services = c.Clipboard()
-	e.focused = e.handle.Focused()
+	e.syncFocusState()
 	// A grip reports its drag as the content below is built; a frame none
 	// reported keeps the last one's state one more frame, which is the frame
 	// a release lands in.
@@ -816,6 +816,7 @@ func (e *Editor) View() ui.Element {
 					OnKey(func(ev ui.KeyEvent) bool { return e.keyInput(ev) }).
 					OnPointer(func(ev ui.PointerEvent) { e.pointerInput(ev) }).
 					OnScroll(func(ev ui.ScrollEvent) bool { return e.scrollEvent(ev) }).
+					OnFocus(func(on bool) { e.onFocusChanged(on) }).
 					Draw(drawEditor).ContextMenu(e.menu)
 				el.Style(style.Cursor(func() style.CursorShape {
 					if vaultOver.Get() {
@@ -865,37 +866,7 @@ func (e *Editor) View() ui.Element {
 					el.Focus()
 				}
 				text = el
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if e.smoothCursorOverlayEnabled() {
-					// Counter the Scroll content transform so this pass stays a
-					// viewport-sized overlay, rather than invalidating the entire
-					// document-height element on each animation frame. Its
-					// geometry is bound, not fixed at the build: Top follows the
-					// live scroll, and Width/Height follow the window, so a
-					// resize updates the overlay without this view running
-					// again. A caret move marks this element alone for paint
-					// (caretOverlayTick), never the document surface.
-					size := c.Size()
-					overlay := ui.Box().Style(
-						style.Position(style.Absolute),
-						style.Top(func() style.Length { return style.Px(e.scroll.Y()) }),
-						style.Left(0),
-						style.Width(func() float32 { return max(e.elemW, size.Get().Width) }),
-						style.Height(func() float32 { return max(e.viewH, size.Get().Height) }),
-					).PassThrough(true).Draw(func(p *ui.Painter, bounds ui.Rect) {
-						e.paintMu.Lock()
-						defer e.paintMu.Unlock()
-						e.paintCaretLayer(p, bounds.X, bounds.Y-e.scroll.Y())
-					})
-					e.caretOverlay = overlay
-					lastCaretTick := e.caretOverlayTick.Peek()
-					ui.Effect(func() {
-						if tick := e.caretOverlayTick.Get(); tick != lastCaretTick {
-							lastCaretTick = tick
-							overlay.Repaint()
-						}
-					})
-				} else {
+				if !e.smoothCursorOverlayEnabled() {
 					e.caretOverlay = ui.Element{}
 				}
 				// The grip of the block under the pointer, and, while it is
@@ -911,6 +882,41 @@ func (e *Editor) View() ui.Element {
 
 			})
 		})
+		if e.smoothCursorOverlayEnabled() {
+			// The smooth caret lives in a stable viewport overlay beside the
+			// scrolling page, not inside the scrolled content: Top stays 0 and
+			// nothing counter-translates it, so a large scroll jump cannot cull
+			// it. Its Draw paints at the live document origin and only the
+			// caret's own overlays are flushed, so a caret move repaints this
+			// element alone without touching the document surface. Width and
+			// Height follow the window, so a resize needs no rebuild.
+			size := c.Size()
+			overlay := ui.Box().Style(
+				style.Position(style.Absolute),
+				style.Top(0),
+				style.Left(0),
+				style.Width(func() float32 { return max(e.elemW, size.Get().Width) }),
+				style.Height(func() float32 { return max(e.viewH, size.Get().Height) }),
+			).PassThrough(true).Draw(func(p *ui.Painter, bounds ui.Rect) {
+				e.paintCaretOverlayLayer(p, bounds)
+			})
+			e.caretOverlay = overlay
+			lastCaretTick := e.caretOverlayTick.Peek()
+			lastScroll := ui.Point{X: e.scroll.X(), Y: e.scroll.Y()}
+			ui.Effect(func() {
+				scroll := ui.Point{X: e.scroll.X(), Y: e.scroll.Y()}
+				scrollMoved := scroll != lastScroll
+				if scrollMoved {
+					lastScroll = scroll
+				}
+				if tick := e.caretOverlayTick.Get(); tick != lastCaretTick || scrollMoved {
+					lastCaretTick = tick
+					overlay.Repaint()
+				}
+			})
+		} else {
+			e.caretOverlay = ui.Element{}
+		}
 		// A note or file dragged from a Muse surface lands as a link: inline
 		// in a table cell, or a block of its own after the block under the
 		// pointer. The preview shows where, and how much room it takes,

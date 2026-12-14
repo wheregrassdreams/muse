@@ -116,6 +116,7 @@ func (e *Editor) contentScroll() float32 {
 // exact before either the live page or a preview reads the leaves.
 func (e *Editor) preparePaint(p *ui.Painter, r, vis ui.Rect) {
 	e.elemRect = r
+	e.syncFocusState()
 	if e.railFlash.armed {
 		// The wash starts on the first frame that shows it, not while the jump
 		// is still on its way.
@@ -310,6 +311,74 @@ func (e *Editor) paintCaretLayer(p *ui.Painter, ox, oy float32) {
 	} else {
 		e.paintCaret(p, ox, oy, ui.Rect{})
 	}
+}
+
+// liveDocumentOrigin returns the document's live window origin, the scroll
+// offset that origin shows, and the viewport box of this paint pass. The
+// document surface draws at the scroll container's live translation; when a
+// retained smooth-caret overlay paints on its own (a blink or a focus move),
+// ScrollState may still hold the offset of the previous presented frame, so
+// the element geometry is the authority instead.
+func (e *Editor) liveDocumentOrigin(fallback ui.Rect) (origin ui.Rect, scroll float32) {
+	scroll = e.scroll.Y()
+	if e.handle.Valid() {
+		if doc := e.handle.Bounds(); doc.H > 0 {
+			origin = doc
+			if view := e.scrollHandle.Bounds(); view.H > 0 {
+				scroll = max(view.Y-doc.Y, 0)
+			}
+			return origin, scroll
+		}
+	}
+	if view := e.scrollHandle.Bounds(); view.H > 0 {
+		origin = ui.Rect{X: view.X, Y: view.Y - scroll, W: view.W, H: view.H}
+		return origin, scroll
+	}
+	return ui.Rect{X: fallback.X, Y: fallback.Y - scroll, W: fallback.W, H: fallback.H}, scroll
+}
+
+// paintCaretOverlayLayer paints the smooth cursor in its stable viewport
+// overlay. The overlay is outside the scroll container, so it paints at the
+// live document origin and clips to the page viewport. The caret's overlays
+// are produced into the shared scratch and flushed directly here: the
+// document frame already painted before this overlay ran, and the default
+// document caret path keeps rendering through its own frame.
+func (e *Editor) paintCaretOverlayLayer(p *ui.Painter, bounds ui.Rect) {
+	e.paintMu.Lock()
+	defer e.paintMu.Unlock()
+	e.syncFocusState()
+	if !e.smoothCursorOverlayEnabled() {
+		// The document path paints the caret for this mode.
+		return
+	}
+	origin, scroll := e.liveDocumentOrigin(bounds)
+	view := e.scrollHandle.Bounds()
+	if view.H > 0 {
+		e.viewH = view.H
+	}
+	e.elemRect = origin
+	previousInPaint, previousScroll := e.inPaint, e.paintScrollY
+	e.inPaint = true
+	e.paintScrollY = scroll
+	defer func() { e.inPaint, e.paintScrollY = previousInPaint, previousScroll }()
+	e.layoutIfNeeded()
+	start := len(e.renderScratch.inFront)
+	e.paintCaretLayer(p, origin.X, origin.Y)
+	produced := e.renderScratch.inFront[start:]
+	if len(produced) > 0 {
+		clip := bounds
+		if view.W > 0 && view.H > 0 {
+			clip = view
+		}
+		p.Clip(clip, 0, func() {
+			for _, overlay := range produced {
+				render.PaintOverlay(p, overlay)
+			}
+		})
+	}
+	// The overlay's entries were painted directly; drop them from the scratch
+	// so a later overlay-only frame cannot repaint a stale caret.
+	e.renderScratch.inFront = e.renderScratch.inFront[:start]
 }
 
 // The container's own paint: a block's panel and a table's edge.
@@ -1348,7 +1417,7 @@ func (e *Editor) composeCaretRect() (ui.Rect, bool) {
 	for _, pc := range v.disp.pieces {
 		if pc.kind == pDeco && pc.text == e.compositionText() && pc.s0+u.lineStart == e.Caret() {
 			r := v.layout.Caret(pc.d0 + min(e.compositionSelection().End, pc.d1-pc.d0))
-			r.X += u.x + v.tx
+			r.X += unitTextX(u, v)
 			r.Y += u.y + v.ty
 			return r, true
 		}

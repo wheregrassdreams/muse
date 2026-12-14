@@ -81,6 +81,11 @@ func (e *Editor) scrollEvent(ev ui.ScrollEvent) bool {
 	if e.scroll.Y() != before || notch || !handled {
 		e.claimReaderScroll()
 	}
+	// A precise wheel is applied by the scroll container after this handler
+	// returns, without marking the editor's own drawings: the smooth caret
+	// overlay is a stable viewport sibling and must repaint in this frame at
+	// the live document origin.
+	e.repaintCaretOverlay()
 	return handled
 }
 

@@ -1781,19 +1781,68 @@ func (e *Editor) beginSmoothCursorMoveAt(from, to int, extend bool, now time.Tim
 }
 
 // Focus gives the editor the keyboard focus.
-func (e *Editor) Focus() { e.handle.Focus() }
+func (e *Editor) Focus() {
+	e.handle.Focus()
+	e.invalidate()
+	e.markCaretOverlay()
+}
 
 // focusWithoutScroll gives the editor the keyboard focus without moving the
 // view: a block's control is not the text, so using one leaves the page
 // where the person put it. View takes the focus, PreventScroll and all.
 func (e *Editor) focusWithoutScroll() { e.focusQuiet = true }
 
-// Focused reports whether the editor has the keyboard focus.
-func (e *Editor) Focused() bool { return e.focused }
+// Focused reports whether the editor has the keyboard focus. The retained
+// view is not rebuilt on a focus move, so the live element answer is the
+// authority once the surface is attached.
+func (e *Editor) Focused() bool {
+	if e == nil {
+		return false
+	}
+	if e.handle.Valid() {
+		return e.handle.Focused()
+	}
+	return e.focused
+}
+
+// syncFocusState reads the live focus into the editor's cached focus flag,
+// which paint and layout use. Before the view has a focused element (an
+// embedded read-only editor, an unmounted test value) the field stands.
+func (e *Editor) syncFocusState() {
+	if e.handle.Valid() {
+		e.focused = e.handle.Focused()
+	}
+}
+
+// onFocusChanged keeps the cached focus flag, the caret's rest clock and the
+// drawn surface in step with a focus or blur that arrives without rebuilding
+// the retained view.
+func (e *Editor) onFocusChanged(on bool) {
+	was := e.focused
+	e.focused = on
+	if !on && e.pointerDrag.active {
+		e.pointerDrag.active, e.frozen = false, false
+	}
+	if !on || !was {
+		// Blur paints no caret, and a fresh focus brings it back from a fresh
+		// rest rather than continuing an old blink phase.
+		e.forgetCaretFrame()
+	}
+	e.invalidate()
+	e.markCaretOverlay()
+}
 
 // ViewportBounds returns the last editor viewport as logical coordinates.
 // It is updated while building a frame and is intended for the UI adapter.
 func (e *Editor) ViewportBounds() media.Viewport { return e.viewport }
+
+// repaintCaretOverlay marks the smooth cursor's retained overlay for the
+// current frame, when the surface has one.
+func (e *Editor) repaintCaretOverlay() {
+	if e.caretOverlay.Valid() {
+		e.caretOverlay.Repaint()
+	}
+}
 
 func (e *Editor) invalidate() {
 	// The document is drawn, not laid out as child elements: an edit, a caret
@@ -1805,6 +1854,7 @@ func (e *Editor) invalidate() {
 	if e.handle.Valid() {
 		e.handle.Repaint()
 	}
+	e.repaintCaretOverlay()
 	if e.opts.Invalidate != nil {
 		e.opts.Invalidate()
 	}
