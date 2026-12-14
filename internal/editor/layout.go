@@ -84,7 +84,7 @@ func (e *Editor) RangeRect(from, to int) (ui.Rect, bool) {
 	}
 	// The leaves are laid out in the page's own coordinates; the scroll
 	// decides which band of them the reader can see.
-	top := e.scroll.Y()
+	top := e.contentScroll()
 	if e.viewH <= 0 || r.Y+r.H <= top || r.Y >= top+e.viewH {
 		return ui.Rect{}, false
 	}
@@ -691,8 +691,8 @@ func (e *Editor) visibleRenderBlocks(resources *editorRenderResources) []render.
 	e.paintMu.Lock()
 	defer e.paintMu.Unlock()
 	e.layoutIfNeeded()
-	top := e.scroll.Y() - 40
-	bottom := e.scroll.Y() + e.viewH + 40
+	top := e.contentScroll() - 40
+	bottom := e.contentScroll() + e.viewH + 40
 	if e.viewH <= 0 {
 		bottom = e.docH
 	}

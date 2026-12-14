@@ -1431,7 +1431,8 @@ func (e *Editor) layoutDoc(x, width float32, virtual bool) {
 			// An unknown viewport (the first frame before the window resolves
 			// its bounds) cannot call a leaf outside it; keep the view rather
 			// than drop a decoded image that may be on screen.
-			outsideViewport := e.viewH > 0 && (at > e.scroll.Y()+e.viewH || at+max(est, s) < e.scroll.Y())
+			scroll := e.contentScroll()
+			outsideViewport := e.viewH > 0 && (at > scroll+e.viewH || at+max(est, s) < scroll)
 			if virtual && imageCandidate && outsideViewport {
 				// Keep text layout prefetched, but don't start an image read/decode
 				// until the image is on screen. A semaphore limits active decoders,
@@ -1449,7 +1450,7 @@ func (e *Editor) layoutDoc(x, width float32, virtual bool) {
 				l.h = e.sourceTableHeight
 			}
 			if view.hasImageAsset() && e.viewH > 0 &&
-				(at > e.scroll.Y()+e.viewH || at+max(view.h, s) < e.scroll.Y()) {
+				(at > e.contentScroll()+e.viewH || at+max(view.h, s) < e.contentScroll()) {
 				// Text views are cheap to keep in the shaped band, but a view can
 				// own a full decoded bitmap. Prefetch its geometry and let the
 				// process-wide byte-bounded image LRU own the asset until it enters
@@ -1759,7 +1760,8 @@ func (e *Editor) pruneViews() {
 	// retain the caret's view. The next visit can still recover a view from the
 	// cache if it remains there, or reshape it otherwise.
 	margin := max(e.viewH*2, e.lk.size*24)
-	keepTop, keepBottom := e.scroll.Y()-margin, e.scroll.Y()+e.viewH+margin
+	scroll := e.contentScroll()
+	keepTop, keepBottom := scroll-margin, scroll+e.viewH+margin
 	for _, l := range e.visibleLeaves {
 		v := l.view
 		if v == nil || e.frame-v.used <= 240 || l.y+l.h >= keepTop && l.y <= keepBottom {

@@ -466,6 +466,14 @@ type Editor struct {
 	// The element's size and where the column of text is in it.
 	elemW, viewH float32
 	colX, colW   float32
+	// paintScrollY is how far the content is scrolled in the paint pass
+	// running now. ScrollState is written after present, so during a pass
+	// that only scrolled a child scroll.Y() is one frame behind the pixels:
+	// the draw translation is the live offset. The layout reads it through
+	// contentScroll while inPaint, which keeps the shaped band on the frame
+	// the reader sees rather than the one before it.
+	paintScrollY float32
+	inPaint      bool
 	contentH     *ui.Signal[float32]
 	// repaintTick is the clock timers bump when what the page draws changes
 	// (a scrollbar leaving, an asset's next frame). View keeps one effect
@@ -549,11 +557,16 @@ type Editor struct {
 	// The pointer: a drag selecting by characters, words or blocks, from
 	// the range it started on; the syntax shown is frozen meanwhile, so
 	// that the text does not move under it.
-	pointerDrag          dragState
-	frozen               bool
-	frozenAt             int
-	pointerX             float32
-	pointerY             float32
+	pointerDrag dragState
+	frozen      bool
+	frozenAt    int
+	pointerX    float32
+	pointerY    float32
+	// pointerInside says the pointer was last seen over the document surface.
+	// A retained view runs once, so this outlives the build that saw the move:
+	// the gutter's grip and the block drag read the pointer from it instead of
+	// a build-local copy that the next frame resets.
+	pointerInside        bool
 	contextImagePath     string
 	contextImageAt       int
 	contextDiagramSource string

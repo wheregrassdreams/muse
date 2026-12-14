@@ -134,7 +134,8 @@ type laid struct {
 // when the viewport leaves it, and then the newly exposed viewport is shaped
 // once.
 func (e *Editor) shapedBand() (top, bottom float32) {
-	return e.scroll.Y() - e.viewH, e.scroll.Y() + 2*e.viewH
+	scroll := e.contentScroll()
+	return scroll - e.viewH, scroll + 2*e.viewH
 }
 
 // layoutIfNeeded lays the document out again when what it shows changed:
@@ -183,7 +184,7 @@ func (e *Editor) layoutIfNeeded() {
 		linkDrop:            e.dropInline(),
 	}
 	if virtual {
-		k.scrollY, k.viewH = e.scroll.Y(), e.viewH
+		k.scrollY, k.viewH = e.contentScroll(), e.viewH
 	}
 	// A prior height correction can expose estimated paragraphs while the
 	// viewport remains inside the same cached scroll band. Check this invariant
@@ -219,8 +220,9 @@ func (e *Editor) layoutIfNeeded() {
 		previous := e.laidKey
 		withoutScroll := k
 		withoutScroll.scrollY = previous.scrollY
-		if withoutScroll == previous && e.scroll.Y() >= coverageTop && e.scroll.Y()+e.viewH <= coverageBottom {
-			e.laidKey.scrollY = e.scroll.Y()
+		scroll := e.contentScroll()
+		if withoutScroll == previous && scroll >= coverageTop && scroll+e.viewH <= coverageBottom {
+			e.laidKey.scrollY = scroll
 			e.viewTop, e.viewBottom = coverageTop, coverageBottom
 			return
 		}
@@ -332,7 +334,7 @@ func (e *Editor) visibleLeafNeedsShape() bool {
 	if e.viewH <= 0 || len(e.visibleLeaves) == 0 {
 		return false
 	}
-	top, bottom := e.scroll.Y(), e.scroll.Y()+e.viewH
+	top, bottom := e.contentScroll(), e.contentScroll()+e.viewH
 	for _, l := range e.paintVisibleSpan(top, bottom) {
 		needsShape := l.view == nil || e.sourceRevealStale(l)
 		if l.kind == kTable {
@@ -353,7 +355,7 @@ func (e *Editor) visibleLeafNeedsShape() bool {
 // valid; a changed height falls back to the normal layout pass below.
 func (e *Editor) refreshVisibleSourceViews() (changed, stableGeometry bool) {
 	stableGeometry = true
-	for _, l := range e.paintVisibleSpan(e.scroll.Y(), e.scroll.Y()+e.viewH) {
+	for _, l := range e.paintVisibleSpan(e.contentScroll(), e.contentScroll()+e.viewH) {
 		if !e.sourceRevealStale(l) {
 			continue
 		}
@@ -430,7 +432,8 @@ func (e *Editor) layoutVirtualBand() bool {
 			if l.kind == kBlank || l.view != nil && !stale {
 				continue
 			}
-			outsideViewport := l.y > e.scroll.Y()+e.viewH || l.y+l.h < e.scroll.Y()
+			scroll := e.contentScroll()
+			outsideViewport := l.y > scroll+e.viewH || l.y+l.h < scroll
 			imageCandidate := l.view != nil && l.view.hasImageAsset() || leafMayContainImage(e.Source(), l)
 			if imageCandidate && outsideViewport && !stale && !sourceRangeTargeted(e, l.lineStart, blockEnd(e.Source(), l), false) {
 				continue
@@ -473,7 +476,8 @@ func (e *Editor) dropFarImageViews() {
 		return
 	}
 	margin := max(e.viewH*2, e.lk.size*24)
-	top, bottom := e.scroll.Y()-margin, e.scroll.Y()+e.viewH+margin
+	scroll := e.contentScroll()
+	top, bottom := scroll-margin, scroll+e.viewH+margin
 	for _, l := range e.visibleLeaves {
 		if l.view == nil || !l.view.hasImageAsset() || l.y+l.h >= top && l.y <= bottom {
 			continue
@@ -757,6 +761,10 @@ func (e *Editor) View() ui.Element {
 	e.scrollbarShown, scrollbarAnimating = e.scrollbarThumb.update(c.Now(), e.scroll.Y(), e.viewH, h, showBar)
 	motion.Frame(scrollbarAnimating)
 	root := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill))
+	// The page as a whole owns "the pointer is here": the document surface,
+	// its gutter and the grip laid over both are children of it, so moving
+	// from one to another must not read as leaving the page and drop the grip.
+	root.OnHover(func(in bool) { e.pointerInside = in })
 	root.Children(func() {
 		// page is the scrolling viewport: a dropped item lands on the page,
 		// whichever line the pointer happens to be over.
@@ -767,7 +775,13 @@ func (e *Editor) View() ui.Element {
 		}
 		// text is the document surface, where the pointer's shape belongs.
 		var text ui.Element
+		// The pointer outlives this build: a retained view runs once, and a
+		// move that arrived before it must still place the gutter's grip and
+		// the block drag. Build-local state reset here would lose every move.
 		tablePointer := ui.Point{X: -1, Y: -1}
+		if e.pointerInside {
+			tablePointer = ui.Point{X: e.pointerX, Y: e.pointerY}
+		}
 		sc.Children(func() {
 			// The content column's height is the measured document height:
 			// the signal is the source of truth, so a measurement lands
@@ -813,6 +827,7 @@ func (e *Editor) View() ui.Element {
 					// Read the native surface every move: scrolling under a
 					// stationary mouse changes its document-space cell, too.
 					tablePointer = ui.Point{X: x, Y: y}
+					e.pointerInside = true
 					e.pointerHover(x, y)
 				})
 				el.OnFileDrop(func(files []string) {
@@ -1275,8 +1290,8 @@ func (e *Editor) advanceVisibleImageAssets() {
 			return
 		}
 		layoutChanged := false
-		visibleTop := editor.scroll.Y() - 48
-		visibleBottom := editor.scroll.Y() + editor.viewH + 48
+		visibleTop := editor.contentScroll() - 48
+		visibleBottom := editor.contentScroll() + editor.viewH + 48
 		advance := func(o *object) {
 			if o == nil {
 				return
