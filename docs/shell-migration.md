@@ -60,6 +60,52 @@
 - [ ] 全部 shell 定向测试 + guard 绿
 - [ ] 更新本文件；**不修改 shell-design.md**
 
+## 排期（V3，相对估算，非承诺）
+
+前提：每个阶段独立 commit；验收 gate 绿才进下一阶段；纯移动阶段生产净增 ≤ 0；
+不并发跑全量 `go test ./...`。
+
+| 阶段 | 内容 | 依赖 | 相对工作量 | 建议并行 |
+|---|---|---|---|---|
+| S1 | 冻结设计 + 锁 + 守卫 | — | 已完成 | — |
+| S2a | Page→Content 词汇清洗 | S1 | 0.5–1 天 | 与 S2b 并行 |
+| S2b | host 合并（chrome/overlay/split/sidebar/noteeditor） | S1 | 1–2 天 | 与 S2a 并行 |
+| S3 | window 合并（workbench + panes + session） | S2 | 2–3 天 | 与 S5a 并行 |
+| S5a | palette / dialogs / search / linkpeek 合并 | S2 | 1–2 天 | 与 S3 并行 |
+| S4 | tabs 合并（root tabs + tabsstate + tabstrip + tabpeek） | S3 | 2–3 天 | S3 后 |
+| S5b | settings / types / sidebar wiring 收口 | S3 | 1–2 天 | 与 S4 并行 |
+| S6 | App 瘦身 + check-shell-packages | S3/S4/S5 | 2–4 天 | 最后 |
+
+总量：约 **10–16 工程师日**；一个熟悉 shell 的人约 **2–3 周**，2–3 个并行 agent
+约 **1–1.5 周**（含冲突解决与验收）。建议预留 20–30% 缓冲。
+
+### 建议波次
+
+- **Wave 1（S2）**：S2a 与 S2b 并行。
+  - S2a 独占：`layout/page.go`、`workbench/page_frame.go`、`render_page.go`、`page_test.go`、
+    `tabpeek/page.go`、`composer.go` 的 Page 引用。
+  - S2b 独占：`chrome/`、`titlebar/`、`overlay/`、`split/`、`sidebar/` + `features/sidebar`、
+    `editor/surface`、host 相关的 root view/wire。
+  - 合并顺序：S2a → S2b；小冲突由 S2b 解。
+- **Wave 2（S3 + S5a）**：S3 与 S5a 并行，文件所有权：
+  - S3：`workbench/`、`panes/workspace/`、root `session.go`、`wire_hosts.go`、`window/`。
+  - S5a：`features/palette/`、`features/dialogs/`、`features/search/`、`features/linkpeek/`、
+    `wire_features.go` 的对应段。
+  - 不要同时改 `app.go`；S3 只改 session 相关片段，S5a 不动 app.go。
+- **Wave 3（S4 + S5b）**：S3 合并后，S4 与 S5b 并行。
+  - S4 独占：`tabsstate/`、root `tabs*.go`、`features/tabstrip/`、`features/tabpeek/`、
+    `features/tabs/`。
+  - S5b 独占：`settings.go`、`types.go`、`app_types.go`、root sidebar wiring。
+- **Wave 4（S6）**：S3/S4/S5 合并后，App 拆分 + 命名守卫 + 最终验收。
+
+### 每阶段 gate
+
+1. `CGO_ENABLED=0 go build ./...`、`go vet` 绿；
+2. 目标包测试与基线逐项一致（新增失败 0）；
+3. 纯移动阶段生产净增 ≤ 0；
+4. `check-architecture.sh` / `check-shell-design.sh` 绿（S6 后加 `check-shell-packages.sh`）；
+5. S3/S4 跑 e2e；涉及视觉的阶段跑 `tools/shots` 对比。
+
 ## 偏差记录
 
 实现中发现设计不可行时，先写这里并等用户裁决；不要直接改设计。
