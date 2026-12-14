@@ -19,11 +19,14 @@ the real tree in read-only diff mode.
 |---|---|---|
 | `rename-module.sh OLD NEW` | rewrite module path in go.mod module line, replace directives, go.work, and every `"OLD/..."` import | P3 |
 | `move-pkg.sh [--pkgname N] OLD NEW` | `git mv` a package dir, rewrite import paths (incl. sub-packages and self-refs), optionally rewrite `package` clause + qualifiers, with alias preservation and collision refusal; supports a `PKG` + `PKG_test` directory | P3/P4/P5 |
+| `merge-pkg.sh [--apply] ... SRC DEST` | merge a package directory into an **existing** package: `git mv`, same-name merge via `merge-go-files.py`, package/import/qualifier rewrite, symbol-conflict refusal with optional gopls `--rename-symbol` | P4/P5 |
 | `rename-ident.sh --strategy sed\|gofmt\|gopls\|gorename OLD NEW` | identifier rename, 4 strategies, dry-run default | P6 |
 | `renames-p6.tsv` | plan decision-14 rename table with measured counts and risk class | P6 |
-| `cmd/rename-driver` | gopls LSP driver: single rename or `file:line:col:newname` batch list; prints diffs or applies | P6 |
+| `cmd/rename-driver` | gopls LSP driver: single rename or `file:line:col:newname` batch list; same-file batches are grouped/ordered and use fresh overlay text; prints diffs or applies; `-rollback-on-error` | P6 |
 | `cmd/count-idents` | syntax census: how many of a word's occurrences are type/func/method/field/key/selector/plain | P6 planning |
-| `bin/` | built tools (gitignored; scripts rebuild `rename-driver` on demand) | — |
+| `cmd/pkg-symbols` | top-level declaration/method inventory used by `merge-pkg.sh` for collision checks | P4/P5 |
+| `selftest.sh` | isolated temp-module regression suite for all of the above (no dependency on the real shell tree) | — |
+| `bin/` | built tools (gitignored; scripts rebuild `rename-driver` if its `-version` is stale) | — |
 
 ### rename-module.sh
 
@@ -60,12 +63,99 @@ when the new package name would collide with an existing import alias, an
 unaliased same-name package, or a local declaration in any importing file.
 Acceptance: gofmt clean, 0 residual old import paths, `go build` + `go vet`.
 
+`--pkgname N` semantics: whenever the moved production package is **not
+already named N**, rewrite the `package` clause and every unaliased
+qualifier. The old directory basename is irrelevant. External test files
+declaring `PKG_test` follow to `N_test`; internal `PKG` test files become
+`N`. Example: `features/dialogs/document` declares `documentdialogs`; moving
+it with `--pkgname dialogs` now works without a follow-up `sed`.
+
+`move-pkg.sh` still refuses an existing target directory. To merge into an
+existing package use `merge-pkg.sh` below.
+
 Measured (lab): scrollcheck → scrollchecktmp and back, with `--pkgname` both
 ways: apply 3.3 s incl. build+vet, round trip byte-identical to baseline.
 document/ → documenttmp/ (dir with 3 sub-packages, 106 refs in 91 files,
 9 aliased imports): apply 7.0 s, build+vet green, round trip byte-identical.
 For P4/P5 prefer one `move-pkg.sh` call per package at a time; the cost is
 dominated by build+vet (~3 s warm, ~7 s cold), not by rewriting.
+
+### merge-pkg.sh
+
+```
+tools/refactor/merge-pkg.sh titlebar chrome                       # dry run: plan + conflicts
+tools/refactor/merge-pkg.sh --apply titlebar chrome               # move/merge for real
+tools/refactor/merge-pkg.sh --apply \
+    --rename-file widget.go titlebar_widget.go \
+    --rename-symbol Shared TitlebarShared titlebar chrome
+```
+
+What it does, in order:
+
+1. Validates one source package, one destination package, one module, one
+   directory level, Go files only, and a clean per-file destination plan.
+2. Reports import-path hits, same-name files, qualifier collisions and
+   top-level symbol conflicts before touching anything. Same-name Go files
+   are merged with `merge-go-files.py` (destination declaration + source
+   declaration in one file) instead of being overwritten.
+3. With `--apply`: optionally renames a conflicting source symbol through
+   gopls (`--rename-symbol OLD NEW`), rewrites the source package clause to
+   the destination package name, rewrites `"<module>/SRC"` to
+   `"<module>/DEST"` plus unaliased `SRC.` qualifiers, folds duplicate
+   imports in files that imported both packages, then `git mv`s or merges
+   every file and removes the empty source directory.
+4. Acceptance: `gofmt -l` clean, 0 residual old import paths, then
+   `CGO_ENABLED=0 go build ./...` + `go vet ./...` unless `--no-build`.
+
+Limitations (deliberate for this version):
+
+* destination package name is fixed by the destination files; `--pkgname N`
+  is accepted only when it equals that name (rename the destination package
+  with `move-pkg.sh --pkgname` first);
+* no subdirectories/sub-packages, no non-Go files, no generated-code merge;
+* same-name merge is syntactic (`merge-go-files.py`): imports are unioned and
+  bodies concatenated. Top-level `func/type/var/const` and method conflicts
+  are detected and refused, but field-level/struct-tag/init-order subtleties
+  need a human review;
+* files importing both packages are folded only when their aliases agree
+  (both unaliased or the same alias) and the two imports use the same
+  declaration form (both in an import block or both single-line); otherwise
+  they are refused;
+* same-name files carrying `//go:build` / `// +build` constraints are refused
+  for auto-merge (the concatenation would put the constraint after the
+  package clause); use `--rename-file` for those;
+* `--rename-symbol` supports one unique top-level `func/type/var/const` or
+  method declaration; rename other symbols with `rename-driver` first;
+* no automatic rollback: if `--apply` fails after changes, inspect
+  `git status`/`git diff` and restore with git.
+
+### Batch rename with rename-driver
+
+```
+tools/refactor/rename-driver -root . -list renames.tsv -apply -rollback-on-error
+```
+
+Each list line is `file:line:col:newname`; line and column are 1-based and
+refer to the **original** file. Columns are UTF-16 code units, the same unit
+LSP/gopls uses (ASCII columns are unchanged). Blank lines and `#` comments
+are allowed.
+
+Several entries may target the same file. The driver groups them per file,
+processes each file from its end towards its start, sends the real updated
+text to gopls (`didChange`) after every rename, and shifts the byte offsets
+of all pending targets by every applied edit. A length change therefore
+cannot make the next rename hit the wrong identifier; duplicate offsets and
+renames that would swallow another pending target are rejected. Cross-file
+edits are tracked as well.
+
+`-rollback-on-error` snapshots every file before the first write and
+restores all of them if any rename fails. Without it the driver commits
+rename by rename: a failure leaves earlier successful renames on disk and
+exits 1. Use `-rollback-on-error` for batch lists you cannot easily re-run.
+
+Dry run and `-diff` evaluate every target against the untouched file (they
+show each planned rename independently); `-apply` is the mode that carries
+the shifting offsets from one same-file rename to the next.
 
 ### rename-ident.sh strategies and when each is safe
 
@@ -165,9 +255,10 @@ nothing — build acceptance always runs from the module dir.
   the `MUSE_*` / binary-name / data-dir strings as a reviewed list
   afterwards (the dry run already prints what it will and won't touch).
 * **P4/P5 (package moves)** — `move-pkg.sh` per package, with `--pkgname`
-  whenever the directory basename changes; let the collision refusal force
-  alias decisions one package at a time. Keep each apply + build+vet as the
-  commit unit.
+  whenever the package clause should change (the directory basename is not
+  the criterion any more); when the destination package already exists use
+  `merge-pkg.sh`. Let the collision refusal force alias decisions one
+  package at a time. Keep each apply + build+vet as the commit unit.
 * **P6 identifier renames** — decide per word by risk class:
   * `sed` (or gofmt -r if you dislike comment edits) **only** for words
     that mean the same thing at every occurrence and have no decls of the
@@ -195,19 +286,95 @@ nothing — build acceptance always runs from the module dir.
      (`tablemodel.Snapshot`) must be excluded from sed scope or the engine
      module path must be renamed first — measured 3 build errors otherwise.
 
+## KNOWN ISSUES
+
+These are the current, intentional limits. They are the first things to check
+when a refactor step goes wrong.
+
+* **`sed` is only for concept-uniform renames; gopls is for ambiguous
+  identifiers.** `sed` rewrites every textual occurrence (declarations,
+  fields, literal keys, comments) and cannot tell distinct objects apart.
+  Use it only when every occurrence means the same thing; use
+  `rename-driver`/gopls whenever a name denotes several types or objects.
+  `gorename` is measured broken on this tree (misses cross-package refs) and
+  must not be used.
+* **`move-pkg.sh` cannot merge into an existing directory.** It refuses an
+  existing `NEW_DIR`. Use `merge-pkg.sh` for titlebar→chrome-style moves.
+* **`move-pkg.sh --pkgname N` only renames the package when its current
+  clause differs from N.** It preserves explicit import aliases, refuses
+  qualifier collisions, and follows `PKG`/`PKG_test`. It does not rewrite
+  references that go through an alias (they are already correct).
+* **`merge-pkg.sh` is a single-package, single-directory merge.** No
+  sub-packages, no non-Go files, destination package name fixed, no
+  automatic rollback. Same-name files are concatenated by the syntactic
+  `merge-go-files.py`; symbol conflicts and same-name build constraints are
+  refused, but struct fields and init order are not analysed. Files importing
+  both the source and destination are folded only when their import aliases
+  agree; differing aliases are refused rather than guessed.
+* **`--rename-symbol` is intentionally narrow.** It requires exactly one
+  top-level `func/type/var/const` or method declaration of the old name in
+  the source package, located by grep, then hands it to gopls. Multiple
+  declarations must be renamed with `rename-driver` first.
+* **`rename-driver` needs a type-checking tree.** A missing dependency or
+  compile error makes gopls return an error, not edits. Batch list
+  coordinates refer to the original file; duplicate offsets and renames
+  that would swallow another pending target are rejected. Without
+  `-rollback-on-error`, successful renames before a failure stay written.
+  Paths containing `:` are not supported by the `file:line:col:name` list
+  format.
+* **`merge-go-files.py` is syntactic.** It unions imports and concatenates
+  bodies; duplicate declarations are a compile error, and blank-line/comment
+  layout is normalised by `gofmt` afterwards. Passing the destination as
+  both `OUT` and first input is supported (needed for same-name merges).
+* **`bin/` is a build cache.** Scripts rebuild `rename-driver` when its
+  `-version` does not match the source (the checked-in binary may be old).
+  Set `REFACTOR_BIN=/some/dir` to keep test builds out of the worktree.
+* **`go build ./...` from a go.work root matches nothing.** Acceptance
+  always runs from the module directory, as the scripts do.
+
 ## Reproducing the binaries
 
-`bin/` is gitignored. `rename-driver` and `count-idents` rebuild with:
+`bin/` is gitignored. `rename-driver`, `count-idents` and `pkg-symbols`
+rebuild with:
 
 ```
-cd tools/refactor && CGO_ENABLED=0 go build -o bin/rename-driver cmd/rename-driver/main.go
-cd tools/refactor && CGO_ENABLED=0 go build -o bin/count-idents cmd/count-idents/main.go
+cd tools/refactor && CGO_ENABLED=0 go build -o bin/rename-driver ./cmd/rename-driver
+cd tools/refactor && CGO_ENABLED=0 go build -o bin/count-idents ./cmd/count-idents
+cd tools/refactor && CGO_ENABLED=0 go build -o bin/pkg-symbols ./cmd/pkg-symbols
 ```
 
-(`rename-ident.sh` builds `rename-driver` automatically on first use.)
+`rename-ident.sh` and `merge-pkg.sh` build what they need automatically.
+`rename-driver -version` prints `rename-driver/3`; scripts rebuild when they
+see anything else, so a stale checked-in binary is never silently used. To
+build into a throwaway directory (as `selftest.sh` does), set
+`REFACTOR_BIN=/some/dir`.
+
 gorename, if ever needed for comparison:
 `GOBIN=tools/refactor/bin CGO_ENABLED=0 go install golang.org/x/tools/cmd/gorename@latest`.
 
+## selftest.sh
+
+`tools/refactor/selftest.sh` builds the helpers into a temporary bin dir,
+creates throwaway git modules with `mktemp -d`, and exercises:
+
+1. two renames in the same file through `rename-driver -list` (the S5a
+   regression: stale gopls text + original columns used to produce doubled
+   identifiers), plus `-rollback-on-error`;
+2. `move-pkg.sh --pkgname` when the package name differs from the old
+   directory name, including the `_test` package and an aliased import;
+3. `rename-module.sh` and `rename-ident.sh` dry run + apply;
+4. `merge-pkg.sh` moves, same-name `merge-go-files.py` merge, duplicate
+   import folding, qualifier rewrite, symbol-conflict refusal and
+   `--rename-symbol` resolution;
+5. `sh -n` for every script and the syntax/build checks for the Go tools.
+
+It needs `git`, `go`, `python3` and `gopls`; gopls-dependent cases are
+skipped when gopls is absent. Run it from anywhere:
+
+```
+tools/refactor/selftest.sh
+```
+
 ## merge-go-files.py
 
-`python3 tools/refactor/merge-go-files.py OUT.go IN1.go IN2.go ...` merges same-package Go files: one package clause, unioned imports, bodies concatenated in argument order. Run `gofmt`/`go build` after; the script is syntactic and does not type-check.
+`python3 tools/refactor/merge-go-files.py OUT.go IN1.go IN2.go ...` merges same-package Go files: one package clause, unioned imports, bodies concatenated in argument order. `OUT` may also appear as an input so an existing destination file can be merged with incoming files. Run `gofmt`/`go build` after; the script is syntactic and does not type-check.

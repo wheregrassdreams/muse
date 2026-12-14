@@ -16,7 +16,8 @@
 #   gopls    type-safe rename via the LSP (cmd/rename-driver). Needs a
 #            compiling tree. OLD NEW are located by declaration position:
 #            pass --list with lines <file>:<line>:<col>:<newname> (1-based,
-#            col at identifier start) OR pass OLD NEW and let --find locate
+#            col at identifier start, UTF-16 units as gopls counts them) OR
+#            pass OLD NEW and let --find locate
 #            a unique top-level `type/func/var/const OLD` declaration in
 #            --scope DIR. Refuses if the declaration is not unique.
 #   gorename same as gopls but shells out to the classic x/tools gorename
@@ -54,6 +55,7 @@ done
 ROOT=$(git rev-parse --show-toplevel)
 cd "$ROOT"
 HERE=$(cd "$(dirname "$0")" && pwd)
+BIN=${REFACTOR_BIN:-"$HERE/bin"}
 
 if [ -n "$LIST" ]; then
   # batch mode: strategy + optional build check; list carries pairs
@@ -108,10 +110,11 @@ case "$STRATEGY" in
     printf '%s\n' "$FILES" | xargs gofmt -r "$OLD -> $NEW" -w
     ;;
   gopls)
-    [ -z "$DRIVER" ] && DRIVER="$HERE/bin/rename-driver"
-    if [ ! -x "$DRIVER" ]; then
-      (cd "$HERE" && CGO_ENABLED=0 GOFLAGS= GOWORK=off go build -o bin/rename-driver cmd/rename-driver/main.go)
-      DRIVER="$HERE/bin/rename-driver"
+    [ -z "$DRIVER" ] && DRIVER="$BIN/rename-driver"
+    if [ ! -x "$DRIVER" ] ||
+       { [ "$DRIVER" = "$BIN/rename-driver" ] && [ "$("$DRIVER" -version 2>/dev/null || true)" != "rename-driver/3" ]; }; then
+      mkdir -p "$BIN"
+      (cd "$HERE" && CGO_ENABLED=0 GOFLAGS= GOWORK=off go build -o "$BIN/rename-driver" ./cmd/rename-driver)
     fi
     if [ -n "$LIST" ]; then
       $DRIVER -root "$MDIR" -list "$LIST" $([ $APPLY = 1 ] && echo -apply) $([ $CHECKBUILD = 0 ] && echo -v)
@@ -128,7 +131,7 @@ case "$STRATEGY" in
     fi
     ;;
   gorename)
-    [ -n "$GORENAME" ] || GORENAME="$HERE/bin/gorename"
+    [ -n "$GORENAME" ] || GORENAME="$BIN/gorename"
     [ -x "$GORENAME" ] || { echo "gorename not found at $GORENAME (see README install)" >&2; exit 2; }
     # NOTE: measured unreliable on this tree (see README): it missed
     # cross-package references for render.Snapshot. Kept for comparison.

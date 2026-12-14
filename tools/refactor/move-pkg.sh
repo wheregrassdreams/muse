@@ -4,9 +4,11 @@
 # Move a package directory and rewrite every reference to it.
 #
 #   OLD_DIR/NEW_DIR  repo-relative directory paths (e.g. nativeui/internal/scrollcheck)
-#   --pkgname N      also rename the package clause to N when the directory
-#                    basename changes and the clause equals the old basename;
-#                    rewrites qualifiers in every importing file too.
+#   --pkgname N      rename the package clause to N whenever the moved
+#                    production package is not already named N (the old
+#                    directory basename is irrelevant); rewrites qualifiers
+#                    in every importing file too. Works for the common case
+#                    package name != old directory name.
 #
 # What it does:
 #   1. git mv OLD_DIR NEW_DIR
@@ -75,8 +77,13 @@ done
 
 WANT_PKG=$PKG
 if [ -n "$PKGNAME" ]; then WANT_PKG=$PKGNAME; fi
+# Rename the clause whenever the requested name differs from the package the
+# moved production files currently declare.  The old test (NEW_BASE !=
+# OLD_BASE && PKG == OLD_BASE) silently skipped the rename for packages whose
+# name already differed from their directory (e.g. documentdialogs in
+# features/dialogs/document); that bug required a manual sed afterwards.
 DO_PKG=0
-[ "$NEW_BASE" != "$OLD_BASE" ] && [ "$PKG" = "$OLD_BASE" ] && [ -n "$PKGNAME" ] && DO_PKG=1
+[ -n "$PKGNAME" ] && [ "$PKG" != "$WANT_PKG" ] && DO_PKG=1
 
 # ---- reference inventory ----
 GOFILES=$(git ls-files '*.go')
@@ -89,17 +96,37 @@ echo "== move-pkg $OLD_DIR -> $NEW_DIR ($( [ "$APPLY" = 1 ] && echo APPLY || ech
 echo "module: $MOD   package: $PKG -> $WANT_PKG (clause rename: $([ $DO_PKG = 1 ] && echo yes || echo no))"
 echo "import-path refs: $REF_COUNT in $(echo $REF_FILES | wc -w | tr -d ' ') files (moved-dir self refs: $MOVED_HITS)"
 
+# alias of an import path in a file; empty means unaliased. Handles both
+# `import alias "path"` and the block form `alias "path"`, and does not
+# mistake the import keyword for an alias.
+import_alias() {
+  awk -v p="\"$2\"" '
+    $0 ~ ("^[[:space:]]*import[[:space:]]+" p "([[:space:]]*//.*)?[[:space:]]*$") { next }
+    $0 ~ ("^[[:space:]]*" p "([[:space:]]*//.*)?[[:space:]]*$") { next }
+    $0 ~ ("^[[:space:]]*import[[:space:]]+[A-Za-z_][A-Za-z0-9_]*[[:space:]]+" p "([[:space:]]*//.*)?[[:space:]]*$") {
+      line=$0; sub(/^[[:space:]]*import[[:space:]]+/,"",line); split(line,a,/[[:space:]]+/); print a[1]; exit
+    }
+    $0 ~ ("^[[:space:]]*[A-Za-z_][A-Za-z0-9_]*[[:space:]]+" p "([[:space:]]*//.*)?[[:space:]]*$") {
+      line=$0; sub(/^[[:space:]]*/,"",line); split(line,a,/[[:space:]]+/); print a[1]; exit
+    }' "$1"
+}
+
 # ---- collision analysis for the package-clause rename ----
 CONFLICTS=0
 if [ $DO_PKG = 1 ]; then
   for f in $REF_FILES; do
-    # an import aliased WANT_PKG (any path) would capture the new qualifier
-    if grep -qE "^[[:space:]]*${WANT_PKG}[[:space:]]+\"" "$f"; then
+    # an import aliased WANT_PKG (any path other than the one being moved)
+    # would capture the new qualifier
+    OTHER_ALIAS=$(grep -E "^[[:space:]]*(import[[:space:]]+)?${WANT_PKG}[[:space:]]+\"" "$f" 2>/dev/null |
+      grep -vF "\"${MOD}/${OLD_MP}\"" || true)
+    if [ -n "$OTHER_ALIAS" ]; then
       echo "COLLISION: $f imports a package aliased '$WANT_PKG'"; CONFLICTS=1
     fi
-    # an unaliased import whose path basename is WANT_PKG
-    if grep -qE "^[[:space:]]*\"[^\"]*/${WANT_PKG}\"" "$f" &&
-       ! grep -qE "^[[:space:]]*${WANT_PKG}[[:space:]]+\"[^\"]*/${OLD_MP}\"" "$f"; then
+    # an unaliased import whose path basename is WANT_PKG, excluding the
+    # package being moved
+    OTHER_PKG=$(grep -E "^[[:space:]]*(import[[:space:]]+)?\"[^\"]*/${WANT_PKG}\"" "$f" 2>/dev/null |
+      grep -vF "\"${MOD}/${OLD_MP}\"" || true)
+    if [ -n "$OTHER_PKG" ]; then
       echo "COLLISION: $f imports a package named $WANT_PKG (unaliased)"; CONFLICTS=1
     fi
     # a top-level declaration of WANT_PKG in the importing file
@@ -108,7 +135,12 @@ if [ $DO_PKG = 1 ]; then
     fi
   done
   # alias detection: files whose import of OLD_DIR has an alias keep their alias
-  ALIASED=$(echo "$REF_FILES" | xargs grep -lE "^[[:space:]]*[a-zA-Z_][a-zA-Z0-9_]*[[:space:]]+\"${MOD}/${OLD_MP}\"" 2>/dev/null | wc -l)
+  ALIASED=0
+  for f in $REF_FILES; do
+    if [ -n "$(import_alias "$f" "$MOD/$OLD_MP")" ]; then
+      ALIASED=$((ALIASED + 1))
+    fi
+  done
   echo "importing files with an explicit alias (qualifier untouched): $ALIASED"
   [ $CONFLICTS = 1 ] && [ $APPLY = 1 ] && { echo "refusing --apply due to collisions above" >&2; exit 1; }
 fi
@@ -135,13 +167,14 @@ for f in $(git ls-files '*go.mod' '*go.work'); do
 done
 
 if [ $DO_PKG = 1 ]; then
+  # Keep a trailing line comment if there is one; only the package name moves.
   find "$NEW_DIR" -name '*.go' -exec sed -i -E \
-    -e "s@^package ${PKG}\$@package ${WANT_PKG}@" \
-    -e "s@^package ${PKG}_test\$@package ${WANT_PKG}_test@" {} +
+    -e "s@^package[[:space:]]+${PKG}([[:space:]]*(//.*)?)\$@package ${WANT_PKG}\1@" \
+    -e "s@^package[[:space:]]+${PKG}_test([[:space:]]*(//.*)?)\$@package ${WANT_PKG}_test\1@" {} +
   if [ -n "$REF_APPLY" ]; then
     # rewrite qualifiers X. -> WANT. except in files that import OLD_DIR with an alias
     for f in $REF_APPLY; do
-      if grep -qE "^[[:space:]]*[a-zA-Z_][a-zA-Z0-9_]*[[:space:]]+\"${MOD}/${NEW_MP}\"" "$f"; then
+      if [ -n "$(import_alias "$f" "$MOD/$NEW_MP")" ]; then
         continue # aliased import: qualifier is the alias
       fi
       sed -i -E "s@\b${PKG}\.@${WANT_PKG}.@g" "$f"
@@ -154,7 +187,7 @@ fi
 gofmt -w $(find "$NEW_DIR" -name '*.go')
 UNFMT=$(gofmt -l . 2>/dev/null | grep -v '^\.mygo' | head -5 || true)
 [ -n "$UNFMT" ] && { echo "gofmt unformatted: $UNFMT"; exit 1; }
-LEFT=$(echo "$GOFILES" | xargs grep -nE "\"${MOD}/${OLD_MP}(/|\")" 2>/dev/null | wc -l)
+LEFT=$(git ls-files '*.go' | xargs grep -nE "\"${MOD}/${OLD_MP}(/|\")" 2>/dev/null | wc -l)
 [ "$LEFT" -gt 0 ] && { echo "residual old import paths: $LEFT"; exit 1; }
 echo "residual old import paths: 0, gofmt clean"
 # build/vet must run from the module dir: from a go.work root ./... matches nothing
