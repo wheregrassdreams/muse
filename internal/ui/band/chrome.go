@@ -1,12 +1,13 @@
-// Package chrome owns the window's chrome bands: the 44 DIP rows the frame
-// gives the sidebar's identity row, the document header, the tab strip and the
-// window's title band.
+// Package band owns the design system's band primitives: the 44 DIP rows the
+// frame gives the sidebar's identity row, the document header, the tab strip
+// and the window's title band.
 //
 // One constructor builds all four so a change to the band's height or to the
 // window's optical correction moves them together. A band therefore carries no
 // height and no window inset of its own: those are the frame's, and the frame
-// is read from theme (see FrameInsets).
-package chrome
+// is read from theme (see FrameInsets). The primitives describe geometry only;
+// they do not own the window host or any window state.
+package band
 
 import (
 	s "github.com/egoist/mygo/style"

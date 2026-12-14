@@ -9,8 +9,8 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/shell/contract"
-	"github.com/wheregrassdreams/tarn/internal/shell/features/chrome"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
+	"github.com/wheregrassdreams/tarn/internal/ui/band"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"github.com/wheregrassdreams/tarn/internal/ui/widgets/grip"
@@ -373,13 +373,13 @@ func (l *Layout) Render() {
 	// The frame's rim geometry is read once per frame: every band and inset
 	// below takes its distance from this value, so a change to the correction
 	// or the band height moves all of them together.
-	band := chrome.Window()
+	frameBand := band.Window()
 	// The inspector is the trailing sidebar. Its host owns open, width and the
 	// reveal; the application's feature state only says whether it is open, and
 	// the column's width is the card plus the seam and window insets it sits
 	// in. The host call is idempotent, so a settled state costs a comparison
 	// and starts no motion.
-	inspectorSpan := inspectorColumnWidth(frame, band)
+	inspectorSpan := inspectorColumnWidth(frame, frameBand)
 	l.sidebar.SetRestWidth(sidebarhost.Trailing, inspectorSpan)
 	l.followInspectorOpen()
 	// The band's geometry is the host's, and it is read here without tracking:
@@ -394,8 +394,8 @@ func (l *Layout) Render() {
 	// appears or gives up the inspector's column is never a frame behind.
 	row.Children(func() {
 		l.renderSidebar(frame, out)
-		l.renderCanvas(frame, band, inspectorSpan, out)
-		l.renderInspector(band, out)
+		l.renderCanvas(frame, frameBand, inspectorSpan, out)
+		l.renderInspector(frameBand, out)
 	})
 	// One retained band: the background, the drag regions, both toggles and the
 	// strip. It is drawn after the content because it is chrome above every
@@ -528,7 +528,7 @@ func (l *Layout) renderSidebar(frame Frame, out layout.Output) {
 // the leading panel's. The card keeps the properties feature's own width and
 // insets; the host's column reveals it from the window's rim, so a close as
 // well as an open keeps composing the feature until its sheet is gone.
-func (l *Layout) renderInspector(band chrome.Frame, out layout.Output) {
+func (l *Layout) renderInspector(frameBand band.Frame, out layout.Output) {
 	if l.sidebar == nil || l.ports.RenderInspector == nil {
 		return
 	}
@@ -537,7 +537,7 @@ func (l *Layout) renderInspector(band chrome.Frame, out layout.Output) {
 		ui.Column().Style(
 			style.Width(func() float32 { return f.Width.Get() }),
 			style.Height(style.Fill),
-			style.Padding(floor, CanvasInset+band.Right, CanvasInset+band.Bottom, PaneSeam/2),
+			style.Padding(floor, CanvasInset+frameBand.Right, CanvasInset+frameBand.Bottom, PaneSeam/2),
 		).Children(func() {
 			l.ports.RenderInspector()
 		})
@@ -563,12 +563,12 @@ func (r fixedReader[T]) Peek() T { return r.value }
 // page gives up, the card, and the window's inset outside it. The card's width
 // is the properties feature's (Frame.InspectorWidth); a fixture that leaves it
 // out stands in for its shipped 340.
-func inspectorColumnWidth(frame Frame, band chrome.Frame) float32 {
+func inspectorColumnWidth(frame Frame, frameBand band.Frame) float32 {
 	card := frame.InspectorWidth
 	if card <= 0 {
 		card = 340
 	}
-	return PaneSeam/2 + card + CanvasInset + band.Right
+	return PaneSeam/2 + card + CanvasInset + frameBand.Right
 }
 
 // InspectorColumnWidth is the same open width for a caller that composes the
@@ -604,7 +604,7 @@ func (l *Layout) contentPane(out layout.Output) ui.Rect {
 type canvasScaffold struct {
 	l            *Layout
 	frame        Frame
-	band         chrome.Frame
+	band         band.Frame
 	pane         ui.Rect
 	dark         bool
 	trafficInset float32
@@ -643,8 +643,8 @@ func (s canvasScaffold) cardRightInset() style.Attr {
 }
 
 // stripSpec is the strip's band whichever constructor places it.
-func (s canvasScaffold) stripSpec(background style.Color, horizontal float32) chrome.Spec {
-	return chrome.Spec{
+func (s canvasScaffold) stripSpec(background style.Color, horizontal float32) band.Spec {
+	return band.Spec{
 		Leading: horizontal, Trailing: s.trailing,
 		Background: background, Drag: true, Center: true,
 	}
@@ -691,7 +691,7 @@ func (s canvasScaffold) underBand(top float32, buildBody func()) {
 	})
 }
 
-func (l *Layout) renderCanvas(frame Frame, band chrome.Frame, sheetSpan float32, out layout.Output) {
+func (l *Layout) renderCanvas(frame Frame, frameBand band.Frame, sheetSpan float32, out layout.Output) {
 	if l.ports.RenderCanvas == nil {
 		return
 	}
@@ -699,7 +699,7 @@ func (l *Layout) renderCanvas(frame Frame, band chrome.Frame, sheetSpan float32,
 	// features is the layout output of the frame it composes in, not the
 	// output the view was first built with.
 	l.followPane(out, func(live layout.Output) {
-		l.renderCanvasBody(frame, band, sheetSpan, live)
+		l.renderCanvasBody(frame, frameBand, sheetSpan, live)
 	})
 }
 
@@ -719,7 +719,7 @@ func (l *Layout) followPane(out layout.Output, build func(layout.Output)) {
 	})
 }
 
-func (l *Layout) renderCanvasBody(frame Frame, band chrome.Frame, sheetSpan float32, out layout.Output) {
+func (l *Layout) renderCanvasBody(frame Frame, frameBand band.Frame, sheetSpan float32, out layout.Output) {
 	pane := l.contentPane(out)
 	// The band's leading inset is layout's: the content clears the native
 	// controls while the panel has not reached them, and the panel's own edge
@@ -732,7 +732,7 @@ func (l *Layout) renderCanvasBody(frame Frame, band chrome.Frame, sheetSpan floa
 	// stands in the band). The inspector is the trailing column under the band,
 	// and the band spans the window above it, so the strip keeps no reserve.
 	scaffold := canvasScaffold{
-		l: l, frame: frame, band: band, pane: pane,
+		l: l, frame: frame, band: frameBand, pane: pane,
 		dark:         currentTheme().Dark,
 		trafficInset: trafficInset,
 		trailing:     out.Trailing,
@@ -805,7 +805,7 @@ func (l *Layout) renderFlatCanvas(s canvasScaffold) {
 	frame := s.frame
 	pane := s.pane
 	theme := currentTheme()
-	band := s.band
+	frameBand := s.band
 	trafficInset := s.trafficInset
 	underBand := s.underBand
 	if !frame.TabsOutside {
@@ -817,7 +817,7 @@ func (l *Layout) renderFlatCanvas(s canvasScaffold) {
 			underBand(0, func() {
 				ui.Column().Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0), s.seamPadding()).Children(func() {
 					ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Overflow(style.Clip), style.Background(appearance.Paper(theme.Dark))).Children(func() {
-						band.Row(chrome.Spec{Leading: trafficInset + CanvasInset, Trailing: s.trailing}).Children(func() {
+						frameBand.Row(band.Spec{Leading: trafficInset + CanvasInset, Trailing: s.trailing}).Children(func() {
 							if l.ports.RenderTabs != nil {
 								l.ports.RenderTabs()
 								ui.Spacer()
@@ -861,7 +861,7 @@ func (l *Layout) renderCardCanvas(s canvasScaffold) {
 	frame := s.frame
 	pane := s.pane
 	theme := currentTheme()
-	band := s.band
+	frameBand := s.band
 	trafficInset := s.trafficInset
 	underBand := s.underBand
 	// Card chrome. Tabs can sit inside the card or on the canvas above it.
@@ -884,7 +884,7 @@ func (l *Layout) renderCardCanvas(s canvasScaffold) {
 		// correction once, through the frame value, on the right and bottom.
 		underBand(cardTopInset, func() {
 			ui.Row().Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0),
-				style.PaddingTop(0), s.cardRightInset(), style.PaddingBottom(CanvasInset+band.Bottom), style.PaddingLeft(cardSeat)).Children(func() {
+				style.PaddingTop(0), s.cardRightInset(), style.PaddingBottom(CanvasInset+frameBand.Bottom), style.PaddingLeft(cardSeat)).Children(func() {
 				// The card itself does not clip: the join paints on its
 				// background, under the content, and a card that clipped would
 				// paint its own outline over that join at the end. The content
@@ -902,7 +902,7 @@ func (l *Layout) renderCardCanvas(s canvasScaffold) {
 					content := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Overflow(style.Clip), style.Radius(appearance.ConcentricRadius(appearance.CardRadius, appearance.CardBorderWidth)))
 					content.Children(func() {
 						if !frame.TabsOutside {
-							band.Row(chrome.Spec{Leading: trafficInset, Trailing: s.trailing, Drag: true}).Children(func() {
+							frameBand.Row(band.Spec{Leading: trafficInset, Trailing: s.trailing, Drag: true}).Children(func() {
 								if l.ports.RenderTabs != nil {
 									l.ports.RenderTabs()
 									ui.Spacer()
