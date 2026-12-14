@@ -159,6 +159,10 @@ type DropState struct {
 	// band — a folder row's top and bottom slivers mean "beside it", and a
 	// scope must not light for a drop that would not land in it.
 	overInside *ui.Signal[bool]
+	// dragging is whether a row of this panel is carrying something. A drag
+	// is a move, not a hover: the rows it crosses keep their resting fill
+	// while it is in flight.
+	dragging *ui.Signal[bool]
 }
 
 // OverPath is the row the drag is over, or "".
@@ -185,7 +189,7 @@ func (d *DropState) overPeek() (string, bool) {
 
 // SetOver reports where the drag is. Writing the same report twice is a
 // no-op, so a still pointer does not wake the view.
-func (d *DropState) SetOver(path string, inside bool) {
+func (d *DropState) initOver() {
 	if d == nil {
 		return
 	}
@@ -193,6 +197,37 @@ func (d *DropState) SetOver(path string, inside bool) {
 		d.overPath = ui.NewSignal("")
 		d.overInside = ui.NewSignal(false)
 	}
+	if d.dragging == nil {
+		d.dragging = ui.NewSignal(false)
+	}
+}
+
+// SetDragging reports that a row is carrying something, so a row crossed by
+// the drag paints no hover.
+func (d *DropState) SetDragging(on bool) {
+	if d == nil {
+		return
+	}
+	d.initOver()
+	if d.dragging.Peek() != on {
+		d.dragging.Set(on)
+	}
+}
+
+// Dragging reports whether a drag is in flight, for a binding to follow.
+func (d *DropState) Dragging() bool {
+	return d != nil && d.dragging != nil && d.dragging.Get()
+}
+
+func (d *DropState) draggingPeek() bool {
+	return d != nil && d.dragging != nil && d.dragging.Peek()
+}
+
+func (d *DropState) SetOver(path string, inside bool) {
+	if d == nil {
+		return
+	}
+	d.initOver()
 	if d.overPath.Peek() != path {
 		d.overPath.Set(path)
 	}
@@ -535,6 +570,7 @@ func Render(model ViewModel, dispatch func(Action)) {
 		return
 	}
 	labels := model.Labels.withDefaults()
+	model.Drop.initOver()
 	// Four a side: the list's content starts twelve from the window's edge
 	// (four here plus a row's own eight), and the gutter to the card is
 	// twelve as well. The sidebar is measured from the window, not from the
@@ -582,22 +618,16 @@ func Render(model ViewModel, dispatch func(Action)) {
 			// It is a mask, not a painted tint: the sidebar is transparent, so
 			// any tint would add light to the window material behind it. The
 			// container's own bar paints after the mask, so it stays clear.
-			top, bottom := edgefade.Cut(model.Scroll.Y(), model.Scroll.MaxY(), model.Scroll.MaxY() > 0.5)
-			size := body.Size().Peek()
-			viewport := ui.Rect{W: size.Width, H: size.Height}
-			if viewport.H <= 0 {
-				// The container has not committed a box yet; ask for the frame
-				// that measures it, so the mask lands on the next pass.
-				c.After(16*time.Millisecond, func() { body.Repaint() })
-			}
-			body = edgefade.ScrollEdge{
-				Edges:     edgefade.Edges{Top: top, Bottom: bottom},
+			// The cut is read inside the effect, not at build: a retained view
+			// is made before its first layout, when the scroll has no MaxY yet,
+			// and a band decided here would never arrive.
+			body = edgefade.AttachEdge(body, model.Scroll, edgefade.ScrollEdge{
 				Treatment: edgefade.Dissolve,
 				Reach:     edgefade.SmallReach,
-			}.Apply(body, viewport)
+			})
 		}
 		body.Children(func() {
-			collectionRows(model.Collections, dispatch)
+			collectionRows(model.Collections, model.Drop, dispatch)
 			if len(model.Queries) > 0 {
 				sectionGap()
 				eyebrow(labels.Queries, eyebrowControls{
@@ -606,7 +636,7 @@ func Render(model ViewModel, dispatch func(Action)) {
 					onToggle:  func() { emit(dispatch, Action{Kind: ToggleQueries}) },
 				})
 				if !model.QueriesCollapsed {
-					collectionRows(model.Queries, dispatch)
+					collectionRows(model.Queries, model.Drop, dispatch)
 				}
 			}
 			if len(model.Types) > 0 {
@@ -617,7 +647,7 @@ func Render(model ViewModel, dispatch func(Action)) {
 					onToggle:  func() { emit(dispatch, Action{Kind: ToggleTypes}) },
 				})
 				if !model.TypesCollapsed {
-					typeRows(model.Types, model.Rename, labels, dispatch)
+					typeRows(model.Types, model.Rename, labels, model.Drop, dispatch)
 				}
 			}
 			sectionGap()
@@ -633,7 +663,7 @@ func Render(model ViewModel, dispatch func(Action)) {
 			}
 		})
 		footer(labels, dispatch)
-		listBar(model)
+		listBar(model, body)
 	})
 }
 
@@ -656,7 +686,10 @@ func dragRow() {
 // keeps them one group: the badge, the name and the menu belong together, and
 // the geometry is the only thing that says so.
 type brandRects struct {
-	badge, name, menu ui.Rect
+	// The parts are the elements, not the boxes they showed when the row was
+	// made: a retained view is built before its first layout, so only the
+	// element can tell where it landed after a frame.
+	badge, name, menu ui.Element
 	nameShown         bool
 }
 
@@ -710,10 +743,10 @@ func brandRow(model ViewModel, labels Labels, rename *RenameEdit, dispatch func(
 				// air and its position carry the hierarchy, and a smaller title
 				// read as one more item rather than as the column's name.
 				if vaultEditing {
-					rects.name = vaultRenameField(rename, textWidth, layout.Width, dark, dispatch).Bounds()
+					rects.name = vaultRenameField(rename, textWidth, layout.Width, dark, dispatch)
 				} else {
 					// TODO(mygo 1.0): .MaxWidth(layout.Width) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MaxWidth(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					rects.name = ui.Text(label).Style(s.FontSize(brandTypeSize), s.FontWeight(500), s.TextColor(theme.SidebarText(dark)), s.SingleLine(true), s.MaxWidth(layout.Width)).Bounds()
+					rects.name = ui.Text(label).Style(s.FontSize(brandTypeSize), s.FontWeight(500), s.TextColor(theme.SidebarText(dark)), s.SingleLine(true), s.MaxWidth(layout.Width))
 				}
 			}
 			rects.menu = vaultChevron(dark)
@@ -755,13 +788,12 @@ func brandRow(model ViewModel, labels Labels, rename *RenameEdit, dispatch func(
 // logo is the vault's mark. The vault is a folder, and the app has no brand
 // of its own to put here: a saturated tile carrying an initial reads as a
 // product logo, which is the one thing a place in the sidebar is not.
-func logo(dark bool) ui.Rect {
+func logo(dark bool) ui.Element {
 	box := ui.Box().Style(s.Width(brandBadge), s.Height(brandBadge), s.NoShrink(true), s.Justify(s.Center), s.Align(s.Center))
-	rect := box.Bounds()
 	box.Children(func() {
 		ui.Icon(icons.Library()).Style(s.Width(16), s.Height(16), s.TextColor(theme.SidebarIconQuiet(dark)))
 	})
-	return rect
+	return box
 }
 
 func appName(name string) string {
@@ -886,15 +918,14 @@ func brandNameAt(rowWidth, actionsWidth, textWidth float32) brandNameLayout {
 // here; choosing an item dispatches its intent.
 // vaultChevron points at the menu the pill opens; it is a mark, not a button,
 // so the pill around it is the one thing the pointer has to find.
-func vaultChevron(dark bool) ui.Rect {
+func vaultChevron(dark bool) ui.Element {
 	// Two chevrons facing away read as "choose / switch", where one pointing
 	// down reads as "expand this section".
 	icon := ui.Box().Style(s.Width(brandChevron), s.Height(brandChevron), s.NoShrink(true), s.Justify(s.Center), s.Align(s.Center))
-	rect := icon.Bounds()
 	icon.Children(func() {
 		ui.Icon(icons.ChevronsUpDown()).Style(s.Width(12), s.Height(12), s.TextColor(theme.SidebarIconQuiet(dark)))
 	})
-	return rect
+	return icon
 }
 
 // brandTooltip names the vault and where it lives: a name alone cannot tell two
@@ -1002,7 +1033,7 @@ func iconButtonSized(icon *ui.SVG, label string, tint s.Color, size float32, onC
 	})
 }
 
-func collectionRows(collections []Collection, dispatch func(Action)) {
+func collectionRows(collections []Collection, drop *DropState, dispatch func(Action)) {
 	if len(collections) == 0 {
 		return
 	}
@@ -1011,12 +1042,12 @@ func collectionRows(collections []Collection, dispatch func(Action)) {
 			collection := collection
 			navRow(collectionIcon(collection), collection.Label, collection.Selected, func() {
 				emit(dispatch, Action{Kind: SelectCollection, CollectionID: collection.ID})
-			}, collectionDropOptions(collection), dispatch)
+			}, collectionDropOptions(collection), drop, dispatch)
 		}
 	})
 }
 
-func typeRows(types []Collection, rename *RenameEdit, labels Labels, dispatch func(Action)) {
+func typeRows(types []Collection, rename *RenameEdit, labels Labels, drop *DropState, dispatch func(Action)) {
 	ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.Gap(0)).Children(func() {
 		for _, folder := range types {
 			folder := folder
@@ -1047,7 +1078,7 @@ func typeRows(types []Collection, rename *RenameEdit, labels Labels, dispatch fu
 						emit(dispatch, Action{Kind: RenameTypeEverywhere, CollectionID: folder.ID})
 					})
 				},
-			}, dispatch)
+			}, drop, dispatch)
 		}
 	})
 }
@@ -1077,14 +1108,19 @@ func typeRenameRow(row Collection, rename *RenameEdit, labels Labels, dispatch f
 	t := c.Theme()
 	dark := t.Dark
 	line := ui.Row().Key("sidebar-type-rename").Style(s.Width(s.Fill), s.Height(rowHeight), s.NoShrink(true), s.Radius(rowRadius), s.Padding(0, 8), s.Gap(8), s.Align(s.Center))
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	switch {
-	case row.Selected:
-		rowWash(line, theme.RowSelected(dark), rowRadius, t)
-	default:
-		// The row keeps the fill it had at rest; only the ring is new.
-		line.Style(s.Hover(s.Background(hoverFill(t))))
-	}
+	hovered := ui.NewSignal(false)
+	line.OnHover(func(in bool) {
+		hovered.Set(in)
+		line.Repaint()
+	})
+	line.Draw(func(p *ui.Painter, box ui.Rect) {
+		switch {
+		case row.Selected:
+			paintRowWash(p, box, theme.RowSelected(dark), rowRadius, t)
+		case hovered.Peek() && !p.Pressed():
+			paintRowWash(p, box, hoverFill(t), rowRadius, t)
+		}
+	})
 	labelInk, labelWeight := theme.SidebarTextQuiet(dark), 450
 	if row.Selected {
 		labelInk, labelWeight = theme.SidebarText(dark), 500
@@ -1151,17 +1187,29 @@ func rowIcon(row TreeRow) *ui.SVG {
 }
 
 // navRow is a collection or folder row: 32 high, 8 radius, 16 icon, 14 label.
-func navRow(icon *ui.SVG, label string, selected bool, onClick func(), opts navRowOptions, dispatch func(Action)) ui.Element {
+func navRow(icon *ui.SVG, label string, selected bool, onClick func(), opts navRowOptions, drop *DropState, dispatch func(Action)) ui.Element {
 	c := ui.Current()
 	t := c.Theme()
 	dark := t.Dark
 	row := ui.ButtonBase().Label(label).Style(s.Width(s.Fill), s.Height(rowHeight), s.NoShrink(true), s.Radius(rowRadius), s.Padding(0, 8), s.Gap(8), s.Align(s.Center), s.Cursor(s.CursorPointer))
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	switch {
-	case selected:
-		rowWash(row, theme.RowSelected(dark), rowRadius, t)
-	default:
-		row.Style(s.Hover(s.Background(hoverFill(t))))
+	// A row's wash is a paint, not a style background: it stops at the bar's
+	// inner edge, and it is not a hover while a drag is in flight. The state
+	// lives in the row so the retained view repaints only that row.
+	hovered := ui.NewSignal(false)
+	row.OnHover(func(in bool) {
+		hovered.Set(in)
+		row.Repaint()
+	})
+	row.Draw(func(p *ui.Painter, box ui.Rect) {
+		switch {
+		case selected:
+			paintRowWash(p, box, theme.RowSelected(dark), rowRadius, t)
+		case hovered.Peek() && !p.Pressed() && !drop.draggingPeek():
+			paintRowWash(p, box, hoverFill(t), rowRadius, t)
+		}
+	})
+	if drop != nil {
+		ui.Watch(func() bool { return drop.Dragging() }, func(_, _ bool) { row.Repaint() })
 	}
 	if opts.Menu != nil {
 		row.ContextMenu(opts.Menu)
@@ -1231,6 +1279,9 @@ func drawFolderIcon(line ui.Element, row TreeRow, tint s.Color) {
 func treeRows(rows []TreeRow, rename *RenameEdit, reflow *dnd.Reflow, drop *DropState, moveFolders func() []string, labels Labels, dispatch func(Action)) {
 	c := ui.Current()
 	now := c.Now()
+	// A view may be built before the first report: make the place signals now,
+	// so a Watch made below follows the drag instead of a nil signal.
+	drop.initOver()
 	// The hover and spring state is the host's, reported by the rows' own
 	// drag events. A view runs once here, so clearing it at build time would
 	// wipe what an event set after the previous frame — the wait would never
@@ -1290,7 +1341,7 @@ func renderTreeRuns(rows []TreeRow, from, childDepth int, now time.Time, rename 
 			// the folder's to answer — the file rows themselves take no
 			// zone, and the toolkit's innermost-zone rule hands the drag to
 			// this container across everything it shows.
-			dropping := dnd.Takes(box, dnd.Zone{
+			dnd.Takes(box, dnd.Zone{
 				Accepts: []dnd.Kind{dnd.Note, dnd.File, dnd.Folder},
 				// The folder row's own zone sits inside and wins the pointer
 				// wherever the row's band precision matters; this container
@@ -1301,19 +1352,44 @@ func renderTreeRuns(rows []TreeRow, from, childDepth int, now time.Time, rename 
 					}
 					return place.refuses(carried.ID)
 				},
-				Drop: func(carried dnd.Carried) {
-					emit(dispatch, Action{Kind: MoveInto, Path: carried.ID, TargetPath: place.target})
+				// The release point judges the gutter too: left of this
+				// folder's own column the drop belongs to the folder around
+				// it, the same edge the row's own band and the painted box
+				// read.
+				DropAt: func(carried dnd.Carried, at ui.Point) {
+					target := place.target
+					if x, _, ok := box.WindowToLocal(at.X, at.Y); ok && x < folderScopeLeft(folder.Depth) {
+						target = parentPath(folder.Path)
+					}
+					if (treeDropPlace{target: target, inside: true}).refuses(carried.ID) {
+						return
+					}
+					emit(dispatch, Action{Kind: MoveInto, Path: carried.ID, TargetPath: target})
 				},
 			})
 			// The body's own answer is a judgment too, and it says so: while
-			// this container is the zone under the hand, the drop would land
-			// in this folder. Children build after and write over it wherever
-			// one of their rows holds the pointer, so the innermost answer —
-			// a row's band or a nested folder's box — is the one that stays.
-			ui.Effect(func() {
-				if dropping.Get() && drop != nil {
-					drop.SetOver(folder.Path, true)
+			// the pointer is inside this container, the live place is its
+			// folder — unless the hand is in the gutter left of its column,
+			// which belongs to the folder around it. A Effect could not see
+			// the pointer, and a child row that takes no zone (a note) leaves
+			// this the innermost answer, so the move is the one report.
+			box.OnDragMove(func(_ dnd.Carried, at ui.Point) {
+				if drop == nil {
+					return
 				}
+				x, _, ok := box.WindowToLocal(at.X, at.Y)
+				if !ok {
+					return
+				}
+				if x < folderScopeLeft(folder.Depth) {
+					if parent := parentPath(folder.Path); parent != "" {
+						drop.SetOver(parent, true)
+					} else {
+						drop.SetOver("", false)
+					}
+					return
+				}
+				drop.SetOver(folder.Path, true)
 			})
 			// The container's own report is cleared when the pointer leaves
 			// the whole body; a child row reports its own place while it is
@@ -1351,7 +1427,7 @@ func renderTreeRuns(rows []TreeRow, from, childDepth int, now time.Time, rename 
 			// state whether to paint: a Show around DrawOver would leave the
 			// last callback on the retained node after it turned false.
 			box.DrawOver(func(p *ui.Painter, body ui.Rect) {
-				if !dropping.Peek() && !scopeOver(drop, folder.Path) {
+				if !scopeOver(drop, folder.Path) {
 					return
 				}
 				left := float32(max(folder.Depth, 0)) * rowIndent
@@ -1361,6 +1437,18 @@ func renderTreeRuns(rows []TreeRow, from, childDepth int, now time.Time, rename 
 				}
 				dnd.DropOverlay(p, scope, rowRadius, c.Theme().Dark)
 			})
+			// The painter asks the live place whether to show, so the box must
+			// repaint when the place changes: a retained element is not
+			// repainted just because a signal it read with Peek moved.
+			if drop != nil {
+				ui.WatchFunc(
+					func() [2]any {
+						return [2]any{drop.OverPath(), drop.OverInside()}
+					},
+					func(_, _ [2]any) { box.Repaint() },
+					func(a, b [2]any) bool { return a == b },
+				)
+			}
 			continue
 		}
 		ui.Column().Children(func() {
@@ -1514,13 +1602,18 @@ func treeRenameRow(row TreeRow, rename *RenameEdit, labels Labels, dispatch func
 	// TODO(mygo 1.0): .Padding(8 + indent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	line := ui.Row().Key("sidebar-tree-rename").Style(s.Width(s.Fill), s.Height(rowHeight), s.NoShrink(true), s.Radius(rowRadius), s.Padding(0, 8, 0, 8+indent), s.Gap(6), s.Align(s.Center))
 	hovered := ui.NewSignal(false)
-	line.OnHover(hovered.Set)
-	switch {
-	case row.Selected:
-		line.Style(s.Background(theme.RowSelected(dark)))
-	default:
-		line.Style(s.Hover(s.Background(hoverFill(t))))
-	}
+	line.OnHover(func(in bool) {
+		hovered.Set(in)
+		line.Repaint()
+	})
+	line.Draw(func(p *ui.Painter, box ui.Rect) {
+		switch {
+		case row.Selected:
+			paintRowWash(p, box, theme.RowSelected(dark), rowRadius, t)
+		case hovered.Peek() && !p.Pressed():
+			paintRowWash(p, box, hoverFill(t), rowRadius, t)
+		}
+	})
 	ink, weight := theme.SidebarTextQuiet(dark), 450
 	iconInk := theme.SidebarIcon(dark)
 	if row.Selected {
@@ -1579,7 +1672,10 @@ func treeRow(row TreeRow, rowIdx int, drop *DropState, moveFolders func() []stri
 	// TODO(mygo 1.0): .Padding(8 + indent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	line := ui.ButtonBase().Label(title).Style(s.Width(s.Fill), s.Height(rowHeight), s.NoShrink(true), s.Radius(rowRadius), s.Padding(0, 8, 0, 8+indent), s.Gap(6), s.Align(s.Center), s.Cursor(s.CursorPointer))
 	hovered := ui.NewSignal(false)
-	line.OnHover(hovered.Set)
+	line.OnHover(func(in bool) {
+		hovered.Set(in)
+		line.Repaint()
+	})
 	// Every row can be dragged: a note into a folder, a folder onto another
 	// folder, a file anywhere a zone takes files.
 	kind := dnd.File
@@ -1590,6 +1686,7 @@ func treeRow(row TreeRow, rowIdx int, drop *DropState, moveFolders func() []stri
 		kind = dnd.Note
 	}
 	line = dnd.Carries(line, dnd.Item{Kind: kind, ID: row.Path, Label: title}, "tree")
+	line.OnDragging(func(on bool) { drop.SetDragging(on) })
 	// A folder row is a place things land: its middle band means "into this
 	// folder", its top and bottom slivers mean "beside it, in the folder
 	// around it". A file row is not a place at all — the file holds nothing,
@@ -1703,11 +1800,16 @@ func treeRow(row TreeRow, rowIdx int, drop *DropState, moveFolders func() []stri
 	inside := func() bool {
 		return dropping != nil && dropping.Get() && insideBand.Get() && !row.Expanded
 	}
-	switch {
-	case row.Selected:
-		rowWash(line, theme.RowSelected(dark), rowRadius, t)
-	default:
-		line.Style(s.Hover(s.Background(hoverFill(t))))
+	line.Draw(func(p *ui.Painter, box ui.Rect) {
+		switch {
+		case row.Selected:
+			paintRowWash(p, box, theme.RowSelected(dark), rowRadius, t)
+		case hovered.Peek() && !p.Pressed() && !drop.draggingPeek():
+			paintRowWash(p, box, hoverFill(t), rowRadius, t)
+		}
+	})
+	if drop != nil {
+		ui.Watch(func() bool { return drop.Dragging() }, func(_, _ bool) { line.Repaint() })
 	}
 	// A collapsed folder's dashed target: the only "into this folder"
 	// indicator a closed folder has. An expanded folder's container paints
@@ -2092,58 +2194,99 @@ func sectionGap() {
 // the rows' 8 DIP trailing padding and the panel's margin, and the thumb sits
 // where no text or count does. The overlay is inside the panel, so all of it
 // takes a press, and it paints after the rows because it is added after them.
-func listBar(model ViewModel) {
+func listBar(model ViewModel, body ui.Element) {
 	c := ui.Current()
 	state, ind := model.Scroll, model.ScrollIndicator
 	if state == nil || ind == nil {
 		return
 	}
-	show := ind.Visible(c.Now(), state.X(), state.Y())
-	if show {
-		c.After(ind.Remaining(c.Now()), func() {})
-	}
 	drag := model.ScrollBar
-	if drag != nil && drag.Dragging {
-		show = true
-	}
-	if !show {
-		return
-	}
-	height := c.Size().Get().Height - band.Window().Band - footerHeight
-	viewport := ui.Rect{Y: 0, H: max(height, 0)}
-	if viewport.H <= 0 {
-		return
-	}
 	style := ui.ScrollbarStyle{}.Resolve(c.Theme())
-	bar := ui.Scrollbar{
-		Box:  ui.Rect{W: style.TrackWidth, H: viewport.H},
-		View: viewport.H, Content: viewport.H + state.MaxY(), Offset: state.Y(), Style: style,
+	// The bar is an overlay the frame shows, hides and redraws on its own
+	// schedule: a retained view runs once, so the indicator's window and the
+	// thumb's offset cannot be read only at build. shown is the branch, and
+	// the Watch below is what opens it when the wheel moves the list.
+	shown := ui.NewSignal(false)
+	var el ui.Element
+	var close func()
+	// barAt reads the scroll view's box as the last layout left it: the bar
+	// spans that box, in the panel's trailing margin, and not the whole panel.
+	// The old model-wide arithmetic put it under the title band.
+	barAt := func() (ui.Scrollbar, ui.Rect) {
+		vp := body.Bounds()
+		return ui.Scrollbar{
+			Box:  ui.Rect{W: style.TrackWidth, H: vp.H},
+			View: vp.H, Content: vp.H + state.MaxY(), Offset: state.Y(), Style: style,
+		}, vp
 	}
-	el := ui.Box().Style(s.Position(s.Absolute), s.Background(s.Transparent), s.Right(0), s.Top(viewport.Y), s.Width(style.TrackWidth), s.Height(viewport.H))
-	if drag != nil {
-		el.OnPointer(func(ev ui.PointerEvent) {
-			listBarInput(ev, state, ind, drag, bar)
-		})
-		el.OnScroll(func(ev ui.ScrollEvent) bool {
-			return listBarScroll(ev, state, ind)
-		})
+	refresh := func() {
+		now := c.Now()
+		show := ind.Visible(now, state.X(), state.Y())
+		if drag != nil && drag.Dragging {
+			show = true
+		}
+		if show != shown.Peek() {
+			shown.Set(show)
+		}
+		if show {
+			// Every real move opens a fresh window: the old close must not
+			// shut a newer window early, and the new one must not be lost.
+			if close != nil {
+				close()
+				close = nil
+			}
+			close = c.After(max(ind.Remaining(now), time.Millisecond), func() {
+				close = nil
+				if drag != nil && drag.Dragging {
+					return
+				}
+				if !ind.Visible(c.Now(), state.X(), state.Y()) {
+					shown.Set(false)
+				}
+			})
+		}
+		el.Repaint()
 	}
-	el.Draw(func(p *ui.Painter, r ui.Rect) {
-		paint := bar
-		paint.Box = r
-		p.Scrollbar(paint, ui.ScrollbarState{Dragging: drag != nil && drag.Dragging})
+	ui.WatchFunc(
+		func() [2]float32 { return [2]float32{state.X(), state.Y()} },
+		func([2]float32, [2]float32) { refresh() },
+		func(a, b [2]float32) bool { return a == b },
+	)
+	ui.Show(shown, func() {
+		_, vp := barAt()
+		if vp.H <= 0 {
+			return
+		}
+		el = ui.Box().Style(
+			s.Position(s.Absolute), s.Background(s.Transparent),
+			s.Right(0), s.Top(vp.Y), s.Width(style.TrackWidth), s.Height(vp.H),
+		)
+		if drag != nil {
+			el.OnPointer(func(ev ui.PointerEvent) {
+				listBarInput(ev, state, ind, drag, barAt, refresh)
+			})
+			el.OnScroll(func(ev ui.ScrollEvent) bool {
+				return listBarScroll(ev, state, ind)
+			})
+		}
+		el.Draw(func(p *ui.Painter, r ui.Rect) {
+			paint, _ := barAt()
+			paint.Box = r
+			p.Scrollbar(paint, ui.ScrollbarState{Dragging: drag != nil && drag.Dragging})
+		})
 	})
+	if drag != nil && drag.Dragging {
+		shown.Set(true)
+	}
 }
 
 // listBarInput handles the overlay's pointer: pressing the thumb grabs it,
 // pressing the track jumps there, and moving a held pointer drags the thumb.
 // The event coordinates are local to the bar, whose box spans the track's
 // width and the list's viewport.
-func listBarInput(ev ui.PointerEvent, state *ui.ScrollState, ind *scrollbar.Indicator, drag *BarDrag, bar ui.Scrollbar) {
+func listBarInput(ev ui.PointerEvent, state *ui.ScrollState, ind *scrollbar.Indicator, drag *BarDrag, barAt func() (ui.Scrollbar, ui.Rect), refresh func()) {
 	c := ui.Current()
-	redraw := func() {
-		c.After(time.Millisecond, func() {})
-	}
+	bar, _ := barAt()
 	switch ev.Kind {
 	case ui.PointerPress:
 		if ev.Button != 0 {
@@ -2158,21 +2301,22 @@ func listBarInput(ev ui.PointerEvent, state *ui.ScrollState, ind *scrollbar.Indi
 		}
 		drag.Dragging = true
 		ind.Hold(c.Now())
-		redraw()
+		refresh()
 	case ui.PointerMove:
 		if !drag.Dragging {
 			return
 		}
+		bar, _ = barAt()
 		state.ScrollTo(state.X(), bar.OffsetAt(ev.Y-drag.Grab))
 		ind.Hold(c.Now())
-		redraw()
+		refresh()
 	case ui.PointerRelease, ui.PointerCancel:
 		if !drag.Dragging {
 			return
 		}
 		drag.Dragging = false
 		ind.Hold(c.Now())
-		redraw()
+		refresh()
 	}
 }
 
@@ -2202,13 +2346,14 @@ func rowWashInset(t *ui.Theme) float32 {
 	return max(ui.ScrollbarStyle{}.Resolve(t).TrackWidth-sidebarTrailingPad(), 0)
 }
 
-// rowWash paints a row's hover or selection fill up to the bar's inner edge.
-// The fill is a paint inset, not a layout width: the row's box, padding,
+// paintRowWash paints a row's hover or selection fill up to the bar's inner
+// edge. The fill is a paint inset, not a layout width: the row's box, padding,
 // label and ellipsis stay at their full width whether the bar is up or not.
-func rowWash(row ui.Element, fill s.Color, radius float32, t *ui.Theme) {
-	row.Draw(func(p *ui.Painter, box ui.Rect) {
-		p.Fill(ui.Rect{X: box.X, Y: box.Y, W: box.W, H: box.H}, fill, radius)
-	})
+func paintRowWash(p *ui.Painter, box ui.Rect, fill s.Color, radius float32, t *ui.Theme) {
+	p.Fill(ui.Rect{
+		X: box.X, Y: box.Y,
+		W: max(box.W-rowWashInset(t), 0), H: box.H,
+	}, fill, radius)
 }
 
 // laneSignature names the list's content for the bar lane's measurement. The

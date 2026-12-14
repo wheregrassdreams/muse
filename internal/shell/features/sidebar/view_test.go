@@ -242,7 +242,9 @@ func TestSidebarScrollsAsOnePage(t *testing.T) {
 	if _, ok := tester.Find("Settings"); !ok {
 		t.Fatal("the footer scrolled away with the rows")
 	}
-	if after, ok := tester.Find("Inbox"); ok && after.W > 0 {
+	// The retained tree keeps an off-screen row's layout box in Find: what
+	// says it is gone is that the box lies wholly above the window's top.
+	if after, ok := tester.Find("Inbox"); ok && after.Y+after.H > 0 {
 		t.Fatalf("collections stayed on screen at y=%.1f while the tree scrolled", after.Y)
 	}
 }
@@ -821,20 +823,21 @@ func TestTheBrandIsOneGroup(t *testing.T) {
 	if !rects.nameShown {
 		t.Fatalf("the name is hidden at %v wide", model.Width.Peek())
 	}
-	if rects.badge.W != brandBadge || rects.badge.H != brandBadge {
-		t.Fatalf("the badge is %vx%v, want %v", rects.badge.W, rects.badge.H, brandBadge)
+	badge, name, menu := rects.badge.Bounds(), rects.name.Bounds(), rects.menu.Bounds()
+	if badge.W != brandBadge || badge.H != brandBadge {
+		t.Fatalf("the badge is %vx%v, want %v", badge.W, badge.H, brandBadge)
 	}
 	// The panel pads 10 and a navigation row pads 8 for its contents: the badge
 	// stands in that column, not out at the panel's edge.
 	// The pill sits where a row's plate does (the panel pads 10) and pads its
 	// own contents 6: the badge lands a little left of a row's icon column.
-	if want := float32(16); diff(rects.badge.X, want) > 1 {
-		t.Fatalf("the badge starts at %v, want %v", rects.badge.X, want)
+	if want := float32(16); diff(badge.X, want) > 1 {
+		t.Fatalf("the badge starts at %v, want %v", badge.X, want)
 	}
-	if gap := rects.name.X - (rects.badge.X + rects.badge.W); gap < 0 || gap > 8 {
+	if gap := name.X - (badge.X + badge.W); gap < 0 || gap > 8 {
 		t.Fatalf("the name is %v from the badge", gap)
 	}
-	if gap := rects.menu.X - (rects.name.X + rects.name.W); gap < 0 || gap > 10 {
+	if gap := menu.X - (name.X + name.W); gap < 0 || gap > 10 {
 		t.Fatalf("the menu is %v from the name", gap)
 	}
 }
@@ -874,22 +877,23 @@ func TestTheWholeBrandPillLightsUp(t *testing.T) {
 	page := tt.Image()
 	at := func(x, y float32) color.RGBA { return page.RGBAAt(int(x), int(y)) }
 
+	badge, name, menu := rects.badge.Bounds(), rects.name.Bounds(), rects.menu.Bounds()
 	// Before the pointer, the pill has no plate of its own.
-	restPad := at(rects.badge.X-3, rects.badge.Y+rects.badge.H/2)
+	restPad := at(badge.X-3, badge.Y+badge.H/2)
 
 	// Hover the name — the middle of the pill, not the chevron.
-	nameMid := ui.Point{X: rects.name.X + rects.name.W/2, Y: rects.name.Y + rects.name.H/2}
+	nameMid := ui.Point{X: name.X + name.W/2, Y: name.Y + name.H/2}
 	tt.MoveTo(ui.Point{X: nameMid.X, Y: nameMid.Y})
 	tt.Frame()
 	hovered := tt.Image()
-	hoverPad := hovered.RGBAAt(int(rects.badge.X-3), int(rects.badge.Y+rects.badge.H/2))
+	hoverPad := hovered.RGBAAt(int(badge.X-3), int(badge.Y+badge.H/2))
 
 	if hoverPad == restPad {
 		t.Fatalf("hovering the name left the pill unpainted: both %v", restPad)
 	}
 	// And the chevron's side of the pill carries the same plate: one pill, not
 	// a lit button beside plain text.
-	hoverChevron := hovered.RGBAAt(int(rects.menu.X+rects.menu.W+3), int(rects.menu.Y+rects.menu.H/2))
+	hoverChevron := hovered.RGBAAt(int(menu.X+menu.W+3), int(menu.Y+menu.H/2))
 	if hoverChevron != hoverPad {
 		t.Fatalf("the plate reads %v at the badge and %v at the chevron", hoverPad, hoverChevron)
 	}
@@ -1527,7 +1531,17 @@ func TestTheSidebarBandDissolvesTheLastRow(t *testing.T) {
 			}, 360, 420, ui.TesterOptions{Dark: dark})
 			tester.Frame()
 			tester.Frame()
-			body := ui.Rect{W: model.Width.Peek(), H: 640}
+			// The scroll view is what the bands above and the footer below leave
+			// of the 420 DIP test window: the title band and the identity row
+			// start on the frame's top correction, and the footer keeps the
+			// frame's bottom one. The old 640 was the window this test had
+			// before the retained tester's 360x420.
+			const windowH = 420
+			bodyTop := theme.FrameInsets().Top + theme.ChromeBand + brandRowHeight
+			body := ui.Rect{
+				W: model.Width.Peek(), Y: bodyTop,
+				H: windowH - bodyTop - footerHeight - theme.FrameInsets().Bottom,
+			}
 			if body.H <= 0 {
 				t.Fatalf("the sidebar's scroll box was not measured: %+v", body)
 			}
