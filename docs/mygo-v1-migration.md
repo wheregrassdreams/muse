@@ -1,9 +1,15 @@
-# mygo v1.0.0-beta.12 迁移评估（2026-12-13）
+# mygo v1.0.0-beta.12 迁移记录（2026-12-13）
 
-- **分支**：`feat/mygo-v1`
-- **当前依赖**：`wheregrassdreams/mygo v0.10.0-muse.5`（基于上游 v0.10.0）
-- **目标**：上游 `github.com/egoist/mygo v1.0.0-beta.12`（`72c2188e`），补丁命名不再使用 `muse`
-- **结论**：不能直接切换。v1 不是 v0.10 的兼容升级，而是 UI/渲染/文本整层重写；旧 fork 的补丁也无法 cherry-pick。
+> **状态（2026-12-14）**：迁移已经落在 `wip/integration-*` 分支上，`go.mod` 现在使用
+> `github.com/egoist/mygo v1.0.0-beta.12`。§1–§5 是最初的可行性评估（当时依赖仍是
+> `wheregrassdreams/mygo v0.10.0-muse.5`），保留作为决策过程；§6 起是实际迁移与运行记录。
+> 当前构建/运行说明见 [building.md](building.md)，UI 结构见
+> [mygo-v1-ui-architecture.md](mygo-v1-ui-architecture.md)。
+
+- **迁移分支**：`wip/integration-*`（由 `feat/mygo-v1` 合入）
+- **迁移前依赖**：`wheregrassdreams/mygo v0.10.0-muse.5`（基于上游 v0.10.0）
+- **目标/当前依赖**：上游 `github.com/egoist/mygo v1.0.0-beta.12`（`72c2188e`），补丁命名不再使用 `muse`
+- **当时代价结论**：不能直接切换。v1 不是 v0.10 的兼容升级，而是 UI/渲染/文本整层重写；旧 fork 的补丁也无法 cherry-pick。
 
 ## 1. 实际尝试
 

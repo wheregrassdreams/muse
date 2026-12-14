@@ -1,6 +1,13 @@
 # Tarn 架构重组计划
 
-分支 `reorg/tarn`，基线 `6c2cf0c3`（ui/redesign-20261128）。本文档是执行的唯一计划来源：每完成一项勾一项，有出入就改这里，不改别处。每阶段完成并验证后由主会话做一次 commit（消息 `reorg(phase N): …`），不 push。
+> **状态（2026-12-14）**：这是 `reorg/tarn` 结构重组的执行记录，不是唯一现行计划。
+> 分支后来合入了 MyGo v1 迁移（见 [mygo-v1-migration.md](mygo-v1-migration.md)）并进入
+> `wip/integration-*`；未勾选项可能已被后续结构取代。现行目标分层见
+> [architecture-target.md](architecture-target.md)，当前代码树见
+> [architecture.md](architecture.md) 的 “Current structure”。
+>
+> 分支 `reorg/tarn`，基线 `6c2cf0c3`（ui/redesign-20261128）。每完成一项勾一项；有出入就
+> 改这里，不改别处。每阶段完成并验证后由主会话做一次 commit（消息 `reorg(phase N): …`），不 push。
 
 ## 已定决策
 

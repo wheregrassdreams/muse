@@ -4,7 +4,7 @@
 
 [![Release](https://img.shields.io/github/v/release/CarlOpenLab/muse?color=24292f)](https://github.com/CarlOpenLab/muse/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-24292f)](LICENSE)
-[![Go](https://img.shields.io/badge/Go-1.27+-24292f)](native/go.mod)
+[![Go](https://img.shields.io/badge/Go-1.27+-24292f)](go.mod)
 
 [English](README.md) | 简体中文
 
@@ -14,7 +14,7 @@
 
 ## 编辑器
 
-编辑器（`native/editor`）是一整面可以直接书写的文档，行为对齐 Typora：
+编辑器（`internal/editor`）是一整面可以直接书写的文档，行为对齐 Typora：
 
 - **所见即所得的整篇编辑** — 文档就是渲染结果：光标在段落、标题、列表、引用、表格、代码与公式之间连续移动，可以跨块选择、复制、删除。
 - **语法只在光标处显露** — `#`、列表符号、`>`、代码围栏、表格竖线这些块级标记永远隐藏；`**粗体**`、`` `代码` ``、`[链接](url)`、`$公式$`、`![图片](src)` 的标记只在光标进入时以浅灰色出现，离开即渲染。
@@ -44,11 +44,11 @@ AI 面板是一位真正的写作 Agent，不是聊天框：
 
 ```bash
 sh scripts/dev.sh                       # 运行
-sh scripts/build.sh                     # 构建二进制
+sh scripts/build.sh                     # 构建 out/Tarn
 sh scripts/test.sh                      # 测试；聚焦用法见 scripts/README.md
 ```
 
-需要 Go 1.27.3+ 和 C 编译器（默认构建的 Tantivy 全文搜索）：脚本首次构建时自动下载并校验固定版本静态库。Linux 使用 musl 版本，需设置 `CC=musl-gcc`；Windows 在 Git Bash 中使用 `sh scripts/go.sh -C native run .`。详见[搜索构建与运行说明](docs/tantivy-search.md)。
+需要 Go 1.27.3+ 和 C 编译器（默认构建的 Tantivy 全文搜索）：脚本首次构建时自动下载并校验固定版本静态库。Linux 使用 musl 版本，需设置 `CC=musl-gcc`；Windows 在 Git Bash 中使用 `sh scripts/go.sh run ./cmd/tarn`。详见[搜索构建与运行说明](docs/tantivy-search.md)。
 
 全文搜索另有纯 Go 回退（bleve v2），即不带 `-tags tantivy` 的构建，完全不需要 CGO——它让 `CGO_ENABLED=0 GOOS=windows go build` 在任何机器上可用。该后端是保可移植性的回退，不承诺性能与维护优先级，详见[搜索后端](docs/search-backends.md)。
 
@@ -57,22 +57,25 @@ sh scripts/test.sh                      # 测试；聚焦用法见 scripts/READM
 ## 项目结构
 
 ```
-native/
-├── cmd/muse-native/   仅负责调用 app.Run 的原生入口
-├── app/               进程组合根与平台适配器装配
-├── application/       文档、笔记库和工作区用例
-├── document/          笔记、版本、元数据与持久化端口
+cmd/tarn/              仅负责启动的原生入口
+vault/                 文件目录、链接、索引与文件监听
+document/              笔记、版本、元数据与持久化端口
+search/                查询语言、元数据过滤、排序与全文索引
+platform/              文件系统和操作系统适配器
+agent/                 AI 客户端与工具流程
+config/                应用设置与主题配置
+events/                强类型、实例级应用事件
+workspace/             会话状态与存储契约
+markdown/              Markdown 语法、渲染、图片、公式与图表
+typography/ cache/ i18n/
+internal/
+├── application/       窗口、文档与笔记库用例（不依赖 MyGo）
+├── shell/             App、窗口宿主与各 feature 视图
 ├── editor/            所见即所得编辑器、块子系统与文本排版
-├── markdown/          Markdown 语法、渲染、图片、公式与图表
-├── search/            查询语言、元数据过滤、排序与全文索引
-├── vault/             文件目录、链接、索引与文件监听
-├── workspace/         会话状态与存储契约
-├── platform/          文件系统和操作系统适配器
-├── nativeui/          原生窗口与 UI 组合
-├── agent/             AI 客户端与工具流程
-├── config/            应用设置与主题配置
-├── events/            强类型、实例级应用事件
-└── ui/                共享原生 UI 基础设施，例如滚动条
+├── ui/                共享设计系统：主题、图标、控件、动画、拖拽与预览
+├── exporter/          Markdown -> HTML/PDF 导出
+└── boot/              进程组合根与平台适配器装配
+e2e/                   黑盒端到端测试
 ```
 
 ## 已知限制

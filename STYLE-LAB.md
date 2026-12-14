@@ -1,4 +1,9 @@
-# Style lab（临时，不入库）
+# Style lab（历史实验记录，已过时）
+
+> **历史记录，已过时（2026-12-04 ~ 2026-12-07）。** 文中 `native/...` 路径、`ui/style-lab`
+> 与 `lab/*` 分支是当时的工作树；代码已迁到 `internal/...`，可交互的样式实验工具现在是
+> `tools/stylelab`。保留本记录是因为“被否掉的尝试与原因”仍有参考价值；当前视觉语义以
+> `docs/visual-language.md` 为准，不要按文中的目录继续加代码。
 
 - 分支 `ui/style-lab`，基于 `ui/redesign-20261128` @ `045b66d`（父仓库 2026-12-04 时点）。
 - `go.work` 已指向 `muse-redesign/native/.mygo/deps` 的绝对路径，构建依赖与父仓库共享，不重复下载。

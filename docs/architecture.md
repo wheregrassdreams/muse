@@ -94,6 +94,12 @@ Commands and keybindings may reference the same pure rule so menus, enablement, 
 
 ## Target package tree
 
+> **Historical (pre-P6).** This tree is kept as the decision record for the
+> `native/` layout; it is not the current structure. The current tree is in
+> [§Current structure](#current-structure-2026-12-11) and in
+> [architecture-target.md](architecture-target.md). Do not create `native/`
+> paths from this section.
+
 ```text
 native/
 ├── app/                           # composition root and module lifetime

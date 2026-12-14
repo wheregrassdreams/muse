@@ -1,5 +1,10 @@
 # 表格结构选择交接记录
 
+> **历史记录，已过时（2026-11-13）。** 文中的 `native/mdedit` 路径、分支和工作树状态
+> 已被 `internal/editor` 取代；“当前工作树有未提交代码”等描述不再成立。保留的是当时与
+> 用户对齐的表格结构/文本选择语义；现行模型见 [editor-model.md](editor-model.md) 与
+> [editor-convergence.md](editor-convergence.md)。
+
 更新日期：2026-11-11  
 工作分支：`polish/table-structure-selection`  
 当前基线提交：`ecc5b91a808f45d2a8b4663bd3bac81af421f604`（此分支 HEAD 与 `main` 当前指向同一提交；表格工作尚未提交）
@@ -39,15 +44,15 @@
 
 ### 状态字段
 
-- [`editor.go`](../native/mdedit/editor.go)：`Editor.anchor/caret` 是原本的文本选择端点；另有 `tableSelection`、`tableBridge`、`tableSelectDrag`。
-- [`table_selection.go`](../native/mdedit/table_selection.go)：结构选择、内容桥接、行/列边界转换、表格来源范围和编辑行为的主要逻辑。
-- [`input.go`](../native/mdedit/input.go)：方向键和 Shift+方向键入口；普通方向键调用 `tableHorizontalTransition`。
-- [`modal.go`](../native/mdedit/modal.go)：Vim/Helix 的 h/j/k/l、Visual/BlockVisual 状态、Escape 和结构操作入口。
-- [`nav.go`](../native/mdedit/nav.go)：结构边界命中、结构选择创建、光标/selection 导航等。
-- [`paint.go`](../native/mdedit/paint.go)：文本 selection、整行/整列结构染色和边界光标绘制。
-- [`table_selection_ui.go`](../native/mdedit/table_selection_ui.go)：结构选择相关 UI 状态/交互辅助。
-- [`table_edges.go`](../native/mdedit/table_edges.go)：表格边缘控件。
-- [`edit.go`](../native/mdedit/edit.go)、[`history.go`](../native/mdedit/history.go)：结构编辑与 undo/redo 状态维护。
+- `native/mdedit/editor.go`：`Editor.anchor/caret` 是原本的文本选择端点；另有 `tableSelection`、`tableBridge`、`tableSelectDrag`。
+- `native/mdedit/table_selection.go`：结构选择、内容桥接、行/列边界转换、表格来源范围和编辑行为的主要逻辑。
+- `native/mdedit/input.go`：方向键和 Shift+方向键入口；普通方向键调用 `tableHorizontalTransition`。
+- `native/mdedit/modal.go`：Vim/Helix 的 h/j/k/l、Visual/BlockVisual 状态、Escape 和结构操作入口。
+- `native/mdedit/nav.go`：结构边界命中、结构选择创建、光标/selection 导航等。
+- `native/mdedit/paint.go`：文本 selection、整行/整列结构染色和边界光标绘制。
+- `native/mdedit/table_selection_ui.go`：结构选择相关 UI 状态/交互辅助。
+- `native/mdedit/table_edges.go`：表格边缘控件。
+- `native/mdedit/edit.go`、`native/mdedit/history.go`：结构编辑与 undo/redo 状态维护。
 
 ### 当前主要结构
 
@@ -63,9 +68,9 @@
 
 代码路径审查确认了这些机制：
 
-1. [`selectTableAxis`](../native/mdedit/table_selection.go) 创建结构选择后，会通过 `tableSelectionSourceRange` 将整行/整列的 Markdown 源范围写回 `e.anchor/e.caret`。这两个字段原本承担文本选区 anchor/head，因此旧文本端点被结构范围覆盖。
-2. [`structuralSelectionForRange`](../native/mdedit/table_selection.go) 从普通范围识别结构选择后，会把端点规范到行范围。结构状态因此反向改写普通选择端点。
-3. [`tableSelectionContentRange`](../native/mdedit/table_selection.go) 从结构切到内容 bridge 时，按所选结构范围计算整行/整列内容跨度。它没有一个独立、持久的文本选区状态可恢复，因此内容范围可能包含原来未完整选中的第四行。
+1. `selectTableAxis`（`native/mdedit/table_selection.go`）创建结构选择后，会通过 `tableSelectionSourceRange` 将整行/整列的 Markdown 源范围写回 `e.anchor/e.caret`。这两个字段原本承担文本选区 anchor/head，因此旧文本端点被结构范围覆盖。
+2. `structuralSelectionForRange`（`native/mdedit/table_selection.go`）从普通范围识别结构选择后，会把端点规范到行范围。结构状态因此反向改写普通选择端点。
+3. `tableSelectionContentRange`（`native/mdedit/table_selection.go`）从结构切到内容 bridge 时，按所选结构范围计算整行/整列内容跨度。它没有一个独立、持久的文本选区状态可恢复，因此内容范围可能包含原来未完整选中的第四行。
 4. `returnTo` 记录局部转换快照；结构对象被重新创建或 active/方向改变时，前一段路径并未作为一个完整、明确的状态机历史保存。单次 h/l 反转可以通过，但连续跨多个结构再返回不保证是逐步逆过程。
 
 第 1–3 点是源码直接确认的机制。它们与用户两种现象高度吻合。第二个现象的具体按键状态轨迹还没有用自动化回归逐步记录；下一步应先按用户路径精确构造测试，再实施状态模型调整。
@@ -90,7 +95,7 @@ selectionState = TextSelection(anchor, head, mode)
 
 ## 6. 自动化测试现状与固定复现
 
-测试在 [`table_selection_test.go`](../native/mdedit/table_selection_test.go)。当前包含：
+测试在 `native/mdedit/table_selection_test.go`。当前包含：
 
 - `TestRowVisualSelectionReversesAcrossContentBridge`：从一行向右扩展到两行，再反向穿过 bridge 并恢复两行；覆盖部分行边界往返，但不覆盖三行扩展后完整逆行，也不以未完整选中的第四行作为文本起点。
 - `TestVisualContentSelectionSurvivesStructuralPromotionRoundTrip`：普通部分文本 selection 晋升结构后，按相同步数反向，比较完整 snapshot；是单次方向路径。

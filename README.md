@@ -4,7 +4,7 @@
 
 [![Release](https://img.shields.io/github/v/release/CarlOpenLab/muse?color=24292f)](https://github.com/CarlOpenLab/muse/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-24292f)](LICENSE)
-[![Go](https://img.shields.io/badge/Go-1.27+-24292f)](native/go.mod)
+[![Go](https://img.shields.io/badge/Go-1.27+-24292f)](go.mod)
 
 English | [简体中文](README.zh-CN.md)
 
@@ -14,7 +14,7 @@ Built with [MyGo](https://mygo.egoist.dev/). The window, icon rail, file tree, o
 
 ## The editor
 
-The editor (`native/editor`) is one surface the whole document is written on, behaving as Typora does:
+The editor (`internal/editor`) is one surface the whole document is written on, behaving as Typora does:
 
 - **Seamless WYSIWYG** — the document *is* the rendering: the caret moves continuously through paragraphs, headings, lists, quotes, tables, code and math, and selections cross blocks to copy, cut and delete.
 - **Syntax only at the caret** — block syntax (`#`, list markers, `>`, fences, table pipes) never shows; the markers of `**bold**`, `` `code` ``, `[links](url)`, `$math$` and `![images](src)` appear in light gray only while the caret is in them, and render again when it leaves.
@@ -44,14 +44,14 @@ Grab a build from [Releases](https://github.com/CarlOpenLab/muse/releases/latest
 
 ```bash
 sh scripts/dev.sh             # run (signed, so macOS keeps permission grants)
-sh scripts/build.sh           # build a binary, signed with the same identity
+sh scripts/build.sh           # build out/Tarn, signed with the same identity
 sh scripts/test.sh            # tests; focused usage is in scripts/README.md
 ```
 
 The scripts sign with the first `Apple Development` identity in your keychain
 (override with `MACOS_SIGNING_IDENTITY`), so macOS permission grants survive
-rebuilds. On Windows, use Git Bash and `sh scripts/go.sh -C native run .` /
-`sh scripts/go.sh -C native build -o Muse.exe .`.
+rebuilds. On Windows, use Git Bash and `sh scripts/go.sh run ./cmd/tarn` /
+`sh scripts/go.sh build -o Tarn.exe ./cmd/tarn`.
 
 Requires Go 1.27.3+ and a C compiler for the default build's Tantivy search:
 the scripts download and checksum its pinned static library on first build.
@@ -72,22 +72,25 @@ module, so fresh-clone builds need `GOPRIVATE` and git credentials for it. See
 ## Project layout
 
 ```
-native/
-├── cmd/muse-native/   thin executable entry point
-├── app/               process composition root and platform adapter wiring
-├── application/       document, vault and workspace use cases
-├── document/          note, revision, metadata and persistence ports
+cmd/tarn/              thin executable entry point
+vault/                 filesystem catalog, links, index and file watching
+document/              note, revision, metadata and persistence ports
+search/                query language, metadata filters, ranking and full-text index
+platform/              filesystem and OS-backed adapters
+agent/                 AI client and tool workflows
+config/                application settings and theme configuration
+events/                typed, instance-scoped application events
+workspace/             persisted session state and repository contract
+markdown/              Markdown syntax, rendering, images, math and diagrams
+typography/ cache/ i18n/
+internal/
+├── application/       window, document and library use cases (no MyGo)
+├── shell/             App, window host and feature views
 ├── editor/            WYSIWYG editing, block systems and text layout
-├── markdown/          Markdown syntax, rendering, images, math and diagrams
-├── search/            query language, metadata filters, ranking and full-text index
-├── vault/             filesystem catalog, links, index and file watching
-├── workspace/         persisted session state and repository contract
-├── platform/          filesystem and OS-backed adapters
-├── nativeui/          native window and UI composition
-├── agent/             AI client and tool workflows
-├── config/            application settings and theme configuration
-├── events/            typed, instance-scoped application events
-└── ui/                shared native UI infrastructure: theme, icons, widgets, palette, motion, edge fades, scrollbars
+├── ui/                shared design system: theme, icons, widgets, motion, drag and preview
+├── exporter/          Markdown -> HTML/PDF export
+└── boot/              composition root and platform adapter wiring
+e2e/                   black-box end-to-end tests
 ```
 
 ## Known limits

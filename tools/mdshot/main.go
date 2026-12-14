@@ -3,7 +3,7 @@
 //
 // It is how the document renderer is checked visually while developing:
 //
-//	cd tools/mdshot && go run . -o doc.png ../../docs/native-migration.md
+//	cd tools/mdshot && go run . -o doc.png ../../docs/rendering.md
 package main
 
 import (

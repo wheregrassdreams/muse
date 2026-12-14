@@ -1,9 +1,13 @@
 # RFC-001 M0/M0.5 PoC 报告(Web 侧)
 
+> **历史记录，已过时。** 本报告验证的 WebView/Vite 画布方案已于 2026-10-30 废弃，
+> `editor-web/` 已删除；保留作为 RFC-001 的决策过程，结论不再代表当前选型。
+> 当前编辑器模型见 [editor-model.md](editor-model.md)。
+
 - **日期**:2026-10-23
 - **状态**:Web 侧完成;macOS 宿主(加载/IME/性能)待验证
 - **相关**:[rfc-001-editor-engine.md](rfc-001-editor-engine.md)
-- **代码**:[`editor-web/`](../editor-web/)(Vite + TS,零框架)
+- **代码**:`editor-web/`(Vite + TS,零框架;目录已随方案废弃删除)
 
 ---
 
