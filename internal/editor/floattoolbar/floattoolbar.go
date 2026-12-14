@@ -20,7 +20,7 @@ package floattoolbar
 import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/ui/theme"
+	"github.com/wheregrassdreams/tarn/internal/editor/provider"
 	"github.com/wheregrassdreams/tarn/internal/ui/widgets/actionbutton"
 	"github.com/wheregrassdreams/tarn/internal/ui/zlayers"
 )
@@ -48,7 +48,7 @@ const (
 	// is the page card's corner: the bar is a floating card, so it takes the
 	// card's radius rather than its own.
 	ChipRadius = ChipSize / actionbutton.RadiusDivisor
-	BarRadius  = theme.CardRadius
+	BarRadius  = float32(12)
 )
 
 // Button is one control on the bar: a mark or a text chip.
@@ -79,6 +79,7 @@ type Model struct {
 	Open    bool
 	Dark    bool
 	Buttons []Button
+	Theme   provider.Theme
 }
 
 // ChipWidth is the room a text chip needs: its word at the chip's text rank,
@@ -128,7 +129,12 @@ func BarSize(buttons []Button) (float32, float32) {
 // and clamped inside bounds with the shared float inset on every edge the
 // clamp touches — the same margin a floating panel keeps anywhere in the app.
 func Place(anchor ui.Rect, barW, barH float32, bounds ui.Rect) ui.Rect {
-	inset := theme.FloatPanelInset
+	return PlaceWith(anchor, barW, barH, bounds, provider.Theme{})
+}
+
+// PlaceWith is Place using the host's Theme provider.
+func PlaceWith(anchor ui.Rect, barW, barH float32, bounds ui.Rect, th provider.Theme) ui.Rect {
+	inset := th.FloatPanelInset()
 	x := max(anchor.X, bounds.X+inset)
 	x = min(x, bounds.X+bounds.W-inset-barW)
 	y := anchor.Y - Gap - barH
@@ -143,6 +149,7 @@ func Place(anchor ui.Rect, barW, barH float32, bounds ui.Rect) ui.Rect {
 // runs; Render only ever draws one frame of it.
 func Render(m Model) {
 	ctx := ui.Current()
+	th := m.Theme
 	if m.Veil <= 0.01 || m.Rect.W <= 0 || m.Rect.H <= 0 || len(m.Buttons) == 0 {
 		return
 	}
@@ -158,9 +165,9 @@ func Render(m Model) {
 	zlayers.Build(zlayers.BlockToolbar, func() {
 		boxStyle := []s.Attr{
 			s.Position(s.Absolute), s.Left(m.Rect.X), s.Top(m.Rect.Y),
-			s.Width(m.Rect.W), s.Height(m.Rect.H), s.Radius(BarRadius),
-			s.Background(theme.Slot(true)), s.BorderWidth(1),
-			s.BorderColor(theme.CardBorder(true)), s.Opacity(m.Veil),
+			s.Width(m.Rect.W), s.Height(m.Rect.H), s.Radius(th.CardRadiusValue()),
+			s.Background(th.Slot(true)), s.BorderWidth(th.CardBorderWidthValue()),
+			s.BorderColor(th.CardBorder(true)), s.Opacity(m.Veil),
 		}
 		if m.Open {
 			// The lift is the trail panel's: a wide, soft shadow while the bar
@@ -183,7 +190,7 @@ func Render(m Model) {
 				// two and clip the bottom, leaving the chip high in the bar.
 				ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Justify(s.Center), s.Align(s.Center), s.Gap(ButtonGap)).Children(func() {
 					for _, b := range m.Buttons {
-						barButton(b)
+						barButton(b, th)
 					}
 				})
 			})

@@ -6,14 +6,13 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	"github.com/wheregrassdreams/muse-editor/text/layout"
-	"github.com/wheregrassdreams/tarn/i18n"
-	"github.com/wheregrassdreams/tarn/internal/editor/blockcaps"
+		"github.com/wheregrassdreams/tarn/internal/editor/blockcaps"
 	paragraphui "github.com/wheregrassdreams/tarn/internal/editor/blocks/paragraph"
 	"github.com/wheregrassdreams/tarn/internal/editor/dragghost"
+	"github.com/wheregrassdreams/tarn/internal/editor/provider"
 	render "github.com/wheregrassdreams/tarn/internal/editor/render"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
-	"github.com/wheregrassdreams/tarn/internal/ui/theme"
-	"github.com/wheregrassdreams/tarn/internal/ui/widgets/grip"
+		"github.com/wheregrassdreams/tarn/internal/ui/widgets/grip"
 	"github.com/wheregrassdreams/tarn/internal/ui/zlayers"
 	"strings"
 )
@@ -505,14 +504,14 @@ func (e *Editor) CapabilitiesProvider() blockcaps.Provider {
 // exist; the catalogue decides how they read, and the framework stays free of
 // product strings. The copy group's words are the block's own: the generic
 // Cut/Copy/Paste item is about the text selection and keeps its own word.
-func blockMenuLabels() blockcaps.MenuLabels {
+func blockMenuLabels(tx provider.Text) blockcaps.MenuLabels {
 	return blockcaps.MenuLabels{
-		Open:          i18n.CommonOpenLinkAction(),
-		Copy:          i18n.EditorCopyBlockAction(),
-		CopyMarkdown:  i18n.EditorCopyAsMarkdown(),
-		CopyPlainText: i18n.EditorCopyAsPlainText(),
-		Expand:        i18n.EditorSourceAction(),
-		Collapse:      i18n.CommonCollapse(),
+		Open:          tx.CommonOpenLinkAction(),
+		Copy:          tx.EditorCopyBlockAction(),
+		CopyMarkdown:  tx.EditorCopyAsMarkdown(),
+		CopyPlainText: tx.EditorCopyAsPlainText(),
+		Expand:        tx.EditorSourceAction(),
+		Collapse:      tx.CommonCollapse(),
 	}
 }
 
@@ -565,7 +564,7 @@ func (e *Editor) blockMenuItems(l *leaf) []blockcaps.MenuItem {
 func (e *Editor) menuItemsFor(caps blockcaps.Capabilities, l *leaf) []blockcaps.MenuItem {
 	off := max(l.lineStart, min(e.Caret(), l.end))
 	click := blockcaps.ClickContext{Offset: off, Source: capSourceRange(e, l)}
-	return blockcaps.MenuItems(caps, click, blockMenuLabels())
+	return blockcaps.MenuItems(caps, click, blockMenuLabels(e.opts.Text))
 }
 
 // blockMenuChoices runs the block's menu, action by action. It is one loop for
@@ -868,7 +867,7 @@ func (e *Editor) blockObject(l *leaf) bool {
 // editing the pointer started elsewhere.
 func (e *Editor) blockGripView(l *leaf, r ui.Rect) {
 	c := ui.Current()
-	label := i18n.EditorDragBlock()
+	label := e.opts.Text.EditorDragBlock()
 	// TODO(mygo 1.0): .Left(r.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	// TODO(mygo 1.0): .Top(r.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	// TODO(mygo 1.0): .Width(r.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -1029,8 +1028,8 @@ func (e *Editor) blockDragFadeView() {
 	// TODO(mygo 1.0): .Top(box.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	// TODO(mygo 1.0): .Width(box.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	// TODO(mygo 1.0): .Height(box.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(theme.Paper(e.lk.dark).Alpha(blockDragFadeAlpha)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Box().Key(blockDragFadeKey).Style(style.Position(style.Absolute), style.Left(box.X), style.Top(box.Y), style.Width(box.W), style.Height(box.H), style.Background(theme.Paper(e.lk.dark).Alpha(blockDragFadeAlpha))).
+	// TODO(mygo 1.0): .Background(provider.Theme.Paper(e.lk.dark).Alpha(blockDragFadeAlpha)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Box().Key(blockDragFadeKey).Style(style.Position(style.Absolute), style.Left(box.X), style.Top(box.Y), style.Width(box.W), style.Height(box.H), style.Background(e.lk.prov.Paper(e.lk.dark).Alpha(blockDragFadeAlpha))).
 		IgnoreInput(true)
 }
 

@@ -4,14 +4,13 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
-	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/editor/dragghost"
 	"github.com/wheregrassdreams/tarn/internal/editor/floattoolbar"
+	"github.com/wheregrassdreams/tarn/internal/editor/provider"
 	render "github.com/wheregrassdreams/tarn/internal/editor/render"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	"github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/motion"
-	tabletheme "github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"github.com/wheregrassdreams/tarn/internal/ui/widgets/grip"
 	"github.com/wheregrassdreams/tarn/internal/ui/widgets/reveal"
 	"github.com/wheregrassdreams/tarn/internal/ui/zlayers"
@@ -77,9 +76,18 @@ type Host interface {
 }
 
 // Component is the feature-owned UI entry point over the host contract.
-type Component struct{ host Host }
+type Component struct {
+	host Host
+	prov provider.Theme
+	text provider.Text
+}
 
 func New(host Host) Component { return Component{host: host} }
+
+// NewWith returns a component using the host's Theme and Text providers.
+func NewWith(host Host, theme provider.Theme, text provider.Text) Component {
+	return Component{host: host, prov: theme, text: text}
+}
 
 func (c Component) Frame() Frame {
 	if c.host == nil {
@@ -113,13 +121,13 @@ func (c Component) EdgesView(viewport ui.Rect, pointer ui.Point, frame Frame, da
 		width, height := table.Bounds.W, table.Rows[len(table.Rows)-1]
 		for _, column := range []bool{false, true} {
 			bounds := ui.Rect{X: x, Y: y + height - 6, W: width, H: 24}
-			label := i18n.EditorAddRowBelow()
+			label := c.text.EditorAddRowBelow()
 			if column {
 				if x+width > viewport.X+table.Bounds.X+table.Viewport.W+1 {
 					continue
 				}
 				bounds = ui.Rect{X: x + width - 6, Y: y, W: 24, H: height}
-				label = i18n.EditorAddColumnRight()
+				label = c.text.EditorAddColumnRight()
 			}
 			if column {
 				bounds.X += 10
@@ -157,11 +165,11 @@ func (c Component) EdgesView(viewport ui.Rect, pointer ui.Point, frame Frame, da
 				// A drag's moves belong to what was pressed in v1, so a drag
 				// never enters this hover; the old HoverSuppressed guard has
 				// no counterpart left to ask for.
-				background, _ := tableControlColors(dark)
+				background, _ := tableControlColorsFor(c.prov, dark)
 				// The plus is a control mark, so it takes the family's quiet
 				// glyph ink rather than the table furniture's lighter tone
 				// (which measures under the 3:1 non-text floor on the plate).
-				ink := tabletheme.SidebarIconQuiet(dark)
+				ink := c.prov.SidebarIconQuiet(dark)
 				el.Draw(func(p *ui.Painter, r ui.Rect) {
 					if !hovered.Peek() {
 						return
@@ -227,7 +235,7 @@ func (c Component) OverflowFade(viewport ui.Rect, frame Frame, dark bool) {
 		fade := edgefade.Fade{
 			Edges: edgefade.Edges{Left: left, Right: right},
 			Reach: tableFadeReach,
-			Tint:  tabletheme.Paper(dark),
+			Tint:  c.prov.Paper(dark),
 		}
 		// The band is content: clipping it inside the table's own edge is what
 		// keeps the border and the rounded corners on the cut side.
@@ -382,7 +390,7 @@ func (c Component) CellMenus(viewport ui.Rect, pointer ui.Point, frame Frame, da
 				zlayers.Build(zlayers.BlockToolbar, func() {
 					hovered := ui.NewSignal(false)
 					button := ui.ButtonBase().Key(cellMenuKey{frame.ScopeID, table.LineStart, row, col}).Style(s.Position(s.Absolute), s.Left(r.X), s.Top(r.Y), s.Width(r.W), s.Height(r.H), s.Padding(0), s.Radius(5)).
-						Label(i18n.EditorTableCellAlignment(row+1, col+1)).Tooltip(i18n.EditorTableColumnAlignment())
+						Label(c.text.EditorTableCellAlignment(row+1, col+1)).Tooltip(c.text.EditorTableColumnAlignment())
 					button.OnScroll(func(event ui.ScrollEvent) bool {
 						return c.host.MenuScroll(table.LineStart, r, viewport, event)
 					}).OnPointerMove(func(x, y float32) {
@@ -402,7 +410,7 @@ func (c Component) CellMenus(viewport ui.Rect, pointer ui.Point, frame Frame, da
 						items := []struct {
 							label string
 							value tablemodel.Alignment
-						}{{i18n.EditorAlignLeftColumn(), tablemodel.AlignmentLeft}, {i18n.EditorAlignCenterColumn(), tablemodel.AlignmentCenter}, {i18n.EditorAlignRightColumn(), tablemodel.AlignmentRight}}
+						}{{c.text.EditorAlignLeftColumn(), tablemodel.AlignmentLeft}, {c.text.EditorAlignCenterColumn(), tablemodel.AlignmentCenter}, {c.text.EditorAlignRightColumn(), tablemodel.AlignmentRight}}
 						for _, item := range items {
 							checked := alignment == item.value || item.value == tablemodel.AlignmentLeft && alignment == tablemodel.AlignmentNone
 							menu.Item(item.label).Checked(checked).OnClick(func() {
@@ -417,7 +425,7 @@ func (c Component) CellMenus(viewport ui.Rect, pointer ui.Point, frame Frame, da
 						if !hovered.Peek() {
 							return
 						}
-						background, ink := tableControlColors(dark)
+						background, ink := tableControlColorsFor(c.prov, dark)
 						p.Fill(bounds, background, 5)
 						cellMenuDots(p, bounds, ink)
 					})
@@ -451,7 +459,11 @@ func cellMenuDots(p *ui.Painter, box ui.Rect, ink s.Color) {
 }
 
 func tableControlColors(dark bool) (background, ink s.Color) {
-	colors := tabletheme.MarkdownColors(dark)
+	return tableControlColorsFor(provider.Theme{}, dark)
+}
+
+func tableControlColorsFor(th provider.Theme, dark bool) (background, ink s.Color) {
+	colors := th.MarkdownColors(dark)
 	return s.RGBA(colors.TableControlBackground.R, colors.TableControlBackground.G, colors.TableControlBackground.B, float32(colors.TableControlBackground.A)/255),
 		s.RGBA(colors.TableControlInk.R, colors.TableControlInk.G, colors.TableControlInk.B, float32(colors.TableControlInk.A)/255)
 }
@@ -696,9 +708,9 @@ func (c Component) boundaryTrailing(viewport ui.Rect, frame Frame, item Table, a
 // boundaryPair draws the given marks of one boundary axis.
 func (c Component) boundaryPair(viewport ui.Rect, frame Frame, item Table, axis tablemodel.Axis, marks []boundaryMark, accent s.Color) {
 	ctx := ui.Current()
-	label, svg := i18n.EditorTableInsertVertical(), icons.BetweenVerticalStart()
+	label, svg := c.text.EditorTableInsertVertical(), icons.BetweenVerticalStart()
 	if axis == tablemodel.Rows {
-		label, svg = i18n.EditorTableInsertHorizontal(), icons.BetweenHorizontalStart()
+		label, svg = c.text.EditorTableInsertHorizontal(), icons.BetweenHorizontalStart()
 	}
 	zlayers.Build(zlayers.BlockDecoration, func() {
 		for _, mark := range marks {
@@ -824,8 +836,8 @@ func (c Component) boundaryCornerButton(viewport ui.Rect, pointer ui.Point, fram
 		// domain shifts the header down. The right one is the vertical
 		// insert at the boundary the corner belongs to: a column before
 		// the first.
-		half(true, i18n.EditorTableInsertHorizontal(), Action{Kind: InsertRowBefore, LineStart: item.LineStart, First: 0})
-		half(false, i18n.EditorTableInsertVertical(), boundaryInsertAction(item.LineStart, tablemodel.Columns, 0))
+		half(true, c.text.EditorTableInsertHorizontal(), Action{Kind: InsertRowBefore, LineStart: item.LineStart, First: 0})
+		half(false, c.text.EditorTableInsertVertical(), boundaryInsertAction(item.LineStart, tablemodel.Columns, 0))
 
 		ui.Dynamic(func() {
 			target := HandleRest
@@ -948,7 +960,7 @@ func (c Component) AxisToolbar(viewport ui.Rect, frame Frame, dark bool) {
 	key := ""
 	shown := false
 	target := ui.Rect{}
-	bar := floattoolbar.Model{Dark: dark}
+	bar := floattoolbar.Model{Dark: dark, Theme: c.prov}
 	if frame.Sel != nil && !frame.Sel.CellRegion && selAxis(frame.Sel.Axis) {
 		for _, item := range frame.Tables {
 			if item.LineStart != frame.Sel.LineStart {
@@ -965,7 +977,7 @@ func (c Component) AxisToolbar(viewport ui.Rect, frame Frame, dark bool) {
 				buttons := axisToolbarButtons(c, item, *frame.Sel)
 				w, h := floattoolbar.BarSize(buttons)
 				key = toolbarPhaseKey(frame.ScopeID, frame.Sel.LineStart)
-				target = floattoolbar.Place(anchor, w, h, viewport)
+				target = floattoolbar.PlaceWith(anchor, w, h, viewport, c.prov)
 				bar.Key, bar.Buttons = toolbarElementKey{frame.ScopeID}, buttons
 				shown = true
 			}
@@ -1085,7 +1097,7 @@ func axisDeleteGuarded(item Table, sel tablemodel.Selection) bool {
 func axisToolbarButtons(c Component, item Table, sel tablemodel.Selection) []floattoolbar.Button {
 	buttons := []floattoolbar.Button{
 		{
-			ID: "clear", Icon: icons.Eraser(), Label: i18n.EditorTableClearCells(),
+			ID: "clear", Icon: icons.Eraser(), Label: c.text.EditorTableClearCells(),
 			Run: func() {
 				selection := sel
 				_, _ = c.Dispatch(Action{Kind: ClearRegion, LineStart: item.LineStart, Selection: &selection})
@@ -1094,14 +1106,14 @@ func axisToolbarButtons(c Component, item Table, sel tablemodel.Selection) []flo
 		},
 	}
 	if !axisDeleteGuarded(item, sel) {
-		label, kind := i18n.EditorDeleteColumn(), DeleteColumns
+		label, kind := c.text.EditorDeleteColumn(), DeleteColumns
 		switch {
 		case sel.Axis == tablemodel.Rows && axisRowCount(item) <= 1:
-			label, kind = i18n.EditorDeleteTable(), DeleteTable
+			label, kind = c.text.EditorDeleteTable(), DeleteTable
 		case sel.Axis == tablemodel.Rows:
-			label, kind = i18n.EditorDeleteRow(), DeleteRows
+			label, kind = c.text.EditorDeleteRow(), DeleteRows
 		case axisColumnCount(item) <= 1:
-			label, kind = i18n.EditorDeleteTable(), DeleteTable
+			label, kind = c.text.EditorDeleteTable(), DeleteTable
 		}
 		buttons = append(buttons, floattoolbar.Button{
 			ID: "delete", Icon: icons.Trash(), Label: label, Danger: true,
@@ -1155,9 +1167,9 @@ func axisToolbarButtons(c Component, item Table, sel tablemodel.Selection) []flo
 		label string
 		value tablemodel.Alignment
 	}{
-		{"align-left", icons.AlignLeft(), i18n.EditorAlignLeft(), tablemodel.AlignmentLeft},
-		{"align-center", icons.AlignCenter(), i18n.EditorAlignCenter(), tablemodel.AlignmentCenter},
-		{"align-right", icons.AlignRight(), i18n.EditorAlignRight(), tablemodel.AlignmentRight},
+		{"align-left", icons.AlignLeft(), c.text.EditorAlignLeft(), tablemodel.AlignmentLeft},
+		{"align-center", icons.AlignCenter(), c.text.EditorAlignCenter(), tablemodel.AlignmentCenter},
+		{"align-right", icons.AlignRight(), c.text.EditorAlignRight(), tablemodel.AlignmentRight},
 	}
 	// The state the selection holds now: the trio is a segmented control, so
 	// the chip matching it lifts and the other two stay flat. Columns that
@@ -1264,7 +1276,7 @@ func (c Component) SelectionHandles(viewport ui.Rect, pointer ui.Point, frame Fr
 				W: 2 * handleReach, H: textSize * 1.15,
 			}
 			if visibleHandle(r, viewport) {
-				c.selectionHandle(viewport, pointer, frame, item, tablemodel.Rows, row, r, i18n.EditorSelectRow(row+1), textSize, accent, dark)
+				c.selectionHandle(viewport, pointer, frame, item, tablemodel.Rows, row, r, c.text.EditorSelectRow(row+1), textSize, accent, dark)
 			}
 		}
 		for col := 0; col+1 < len(item.Columns); col++ {
@@ -1279,7 +1291,7 @@ func (c Component) SelectionHandles(viewport ui.Rect, pointer ui.Point, frame Fr
 				W: 2*handleReach + 12, H: 2 * handleReach,
 			}
 			if visibleHandle(r, viewport) {
-				c.selectionHandle(viewport, pointer, frame, item, tablemodel.Columns, col, r, i18n.EditorSelectColumn(col+1), textSize, accent, dark)
+				c.selectionHandle(viewport, pointer, frame, item, tablemodel.Columns, col, r, c.text.EditorSelectColumn(col+1), textSize, accent, dark)
 			}
 		}
 		// The boundary marks ride the same pass as the strips they
@@ -1461,7 +1473,7 @@ func (c Component) paintHandleDrag(viewport ui.Rect, pointer Point, item Table, 
 				// carried block does: the table reads as missing that band,
 				// which is what says it has been picked up.
 				if band, ok := dragBand(item, drag, x, y); ok {
-					p.Fill(band, tabletheme.Paper(dark).Alpha(handleDragFadeAlpha), 0)
+					p.Fill(band, c.prov.Paper(dark).Alpha(handleDragFadeAlpha), 0)
 				}
 			})
 		})

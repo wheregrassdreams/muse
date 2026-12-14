@@ -7,8 +7,7 @@ import (
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
 	"github.com/wheregrassdreams/tarn/internal/editor/render"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
-	"github.com/wheregrassdreams/tarn/internal/ui/theme"
-	"strings"
+		"strings"
 	"sync"
 	"time"
 )
@@ -454,7 +453,7 @@ func pictureOnlyView(v *leafView) bool {
 func (e *Editor) paintSlotSurface(slot ui.Rect, selected bool) {
 	e.addRenderOverlay(render.Overlay{
 		Kind: render.FillOverlay, Bounds: slot, Radius: imageSlotRadius,
-		Color: theme.Slot(e.lk.dark),
+		Color: e.lk.prov.Slot(e.lk.dark),
 	}, false)
 	if !selected {
 		return

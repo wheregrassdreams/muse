@@ -846,7 +846,7 @@ func (h editorVimCommandLineHost) CancelSearch() {
 }
 
 func (e *Editor) modalCommandLineView() {
-	inputadapter.ModalCommandLineView(editorVimCommandLineHost{editor: e})
+	inputadapter.ModalCommandLineViewWith(editorVimCommandLineHost{editor: e}, e.opts.Text)
 }
 func (e *Editor) modalKeyEvent(event input.KeyEvent) bool {
 	k, m := event.Key, event.Modifiers

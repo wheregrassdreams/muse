@@ -5,7 +5,7 @@ package menu
 
 import (
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/i18n"
+	"github.com/wheregrassdreams/tarn/internal/editor/provider"
 )
 
 // ID names one menu command. It is stable across menus, shortcuts and the
@@ -54,49 +54,57 @@ type Item struct {
 	Separator   bool
 }
 
-// Clipboard is the selection clipboard group.
-func Clipboard() []Item {
+// Clipboard is the selection clipboard group with the default i18n labels.
+func Clipboard() []Item { return ClipboardWith(provider.Text{}) }
+
+// ClipboardWith is Clipboard using the host's Text provider.
+func ClipboardWith(tx provider.Text) []Item {
 	return []Item{
-		{ID: Cut, Label: i18n.CommonCutAction, Mods: ui.Cmd, Key: ui.KeyX, HasShortcut: true},
-		{ID: Copy, Label: i18n.CommonCopyAction, Mods: ui.Cmd, Key: ui.KeyC, HasShortcut: true},
-		{ID: Paste, Label: i18n.CommonPasteAction, Mods: ui.Cmd, Key: ui.KeyV, HasShortcut: true},
-		{ID: PastePlain, Label: i18n.CommonPastePlainText, Mods: ui.Cmd | ui.Shift, Key: ui.KeyV, HasShortcut: true},
+		{ID: Cut, Label: tx.CommonCutAction, Mods: ui.Cmd, Key: ui.KeyX, HasShortcut: true},
+		{ID: Copy, Label: tx.CommonCopyAction, Mods: ui.Cmd, Key: ui.KeyC, HasShortcut: true},
+		{ID: Paste, Label: tx.CommonPasteAction, Mods: ui.Cmd, Key: ui.KeyV, HasShortcut: true},
+		{ID: PastePlain, Label: tx.CommonPastePlainText, Mods: ui.Cmd | ui.Shift, Key: ui.KeyV, HasShortcut: true},
 	}
 }
 
-// Format is the inline formatting submenu.
-func Format() []Item {
+// Format is the inline formatting submenu with the default i18n labels.
+func Format() []Item { return FormatWith(provider.Text{}) }
+
+// FormatWith is Format using the host's Text provider.
+func FormatWith(tx provider.Text) []Item {
 	return []Item{
-		{ID: Bold, Label: i18n.FormatBold, Mods: ui.Cmd, Key: ui.KeyB, HasShortcut: true},
-		{ID: Italic, Label: i18n.FormatItalic, Mods: ui.Cmd, Key: ui.KeyI, HasShortcut: true},
-		{ID: Underline, Label: i18n.FormatUnderline, Mods: ui.Cmd, Key: ui.KeyU, HasShortcut: true},
-		{ID: Strike, Label: i18n.FormatStrike, Mods: ui.Cmd | ui.Shift, Key: ui.KeyX, HasShortcut: true},
-		{ID: Code, Label: i18n.FormatInlineCode, Mods: ui.Cmd, Key: ui.KeyE, HasShortcut: true},
-		{ID: Highlight, Label: i18n.FormatHighlight, Mods: ui.Cmd | ui.Shift, Key: ui.KeyH, HasShortcut: true},
-		{ID: Link, Label: i18n.FormatLink, Mods: ui.Cmd, Key: ui.KeyK, HasShortcut: true},
+		{ID: Bold, Label: tx.FormatBold, Mods: ui.Cmd, Key: ui.KeyB, HasShortcut: true},
+		{ID: Italic, Label: tx.FormatItalic, Mods: ui.Cmd, Key: ui.KeyI, HasShortcut: true},
+		{ID: Underline, Label: tx.FormatUnderline, Mods: ui.Cmd, Key: ui.KeyU, HasShortcut: true},
+		{ID: Strike, Label: tx.FormatStrike, Mods: ui.Cmd | ui.Shift, Key: ui.KeyX, HasShortcut: true},
+		{ID: Code, Label: tx.FormatInlineCode, Mods: ui.Cmd, Key: ui.KeyE, HasShortcut: true},
+		{ID: Highlight, Label: tx.FormatHighlight, Mods: ui.Cmd | ui.Shift, Key: ui.KeyH, HasShortcut: true},
+		{ID: Link, Label: tx.FormatLink, Mods: ui.Cmd, Key: ui.KeyK, HasShortcut: true},
 	}
 }
 
-// Paragraph is the paragraph submenu, in display order. Separators are part
-// of the model so both menus keep the same groups.
-func Paragraph() []Item {
+// Paragraph is the paragraph submenu with the default i18n labels.
+func Paragraph() []Item { return ParagraphWith(provider.Text{}) }
+
+// ParagraphWith is Paragraph using the host's Text provider.
+func ParagraphWith(tx provider.Text) []Item {
 	return []Item{
-		{ID: Heading1, Level: 1, Label: i18n.ParagraphHeading1},
-		{ID: Heading2, Level: 2, Label: i18n.ParagraphHeading2},
-		{ID: Heading3, Level: 3, Label: i18n.ParagraphHeading3},
-		{ID: Heading4, Level: 4, Label: i18n.ParagraphHeading4},
-		{ID: Heading5, Level: 5, Label: i18n.ParagraphHeading5},
-		{ID: Heading6, Level: 6, Label: i18n.ParagraphHeading6},
-		{ID: Body, Label: i18n.ParagraphBody},
+		{ID: Heading1, Level: 1, Label: tx.ParagraphHeading1},
+		{ID: Heading2, Level: 2, Label: tx.ParagraphHeading2},
+		{ID: Heading3, Level: 3, Label: tx.ParagraphHeading3},
+		{ID: Heading4, Level: 4, Label: tx.ParagraphHeading4},
+		{ID: Heading5, Level: 5, Label: tx.ParagraphHeading5},
+		{ID: Heading6, Level: 6, Label: tx.ParagraphHeading6},
+		{ID: Body, Label: tx.ParagraphBody},
 		{Separator: true},
-		{ID: Quote, Label: i18n.ParagraphQuote, Mods: ui.Cmd | ui.Shift, Key: ui.KeyQ, HasShortcut: true},
-		{ID: OrderedList, Label: i18n.ParagraphOrderedList, Mods: ui.Cmd | ui.Shift, Key: ui.KeyBracketLeft, HasShortcut: true},
-		{ID: UnorderedList, Label: i18n.ParagraphUnorderedList, Mods: ui.Cmd | ui.Shift, Key: ui.KeyBracketRight, HasShortcut: true},
-		{ID: TaskList, Label: i18n.ParagraphTaskList},
+		{ID: Quote, Label: tx.ParagraphQuote, Mods: ui.Cmd | ui.Shift, Key: ui.KeyQ, HasShortcut: true},
+		{ID: OrderedList, Label: tx.ParagraphOrderedList, Mods: ui.Cmd | ui.Shift, Key: ui.KeyBracketLeft, HasShortcut: true},
+		{ID: UnorderedList, Label: tx.ParagraphUnorderedList, Mods: ui.Cmd | ui.Shift, Key: ui.KeyBracketRight, HasShortcut: true},
+		{ID: TaskList, Label: tx.ParagraphTaskList},
 		{Separator: true},
-		{ID: CodeBlock, Label: i18n.ParagraphCodeBlock, Mods: ui.Cmd | ui.Shift, Key: ui.KeyK, HasShortcut: true},
-		{ID: MathBlock, Label: i18n.ParagraphMathBlock, Mods: ui.Cmd | ui.Shift, Key: ui.KeyM, HasShortcut: true},
-		{ID: Table, Label: i18n.ParagraphTable, Mods: ui.Cmd | ui.Alt, Key: ui.KeyT, HasShortcut: true},
-		{ID: Rule, Label: i18n.ParagraphRule},
+		{ID: CodeBlock, Label: tx.ParagraphCodeBlock, Mods: ui.Cmd | ui.Shift, Key: ui.KeyK, HasShortcut: true},
+		{ID: MathBlock, Label: tx.ParagraphMathBlock, Mods: ui.Cmd | ui.Shift, Key: ui.KeyM, HasShortcut: true},
+		{ID: Table, Label: tx.ParagraphTable, Mods: ui.Cmd | ui.Alt, Key: ui.KeyT, HasShortcut: true},
+		{ID: Rule, Label: tx.ParagraphRule},
 	}
 }

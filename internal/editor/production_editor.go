@@ -25,6 +25,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/editor/feedback"
 	"github.com/wheregrassdreams/tarn/internal/editor/floattoolbar"
 	"github.com/wheregrassdreams/tarn/internal/editor/ime"
+	"github.com/wheregrassdreams/tarn/internal/editor/provider"
 	editornavigation "github.com/wheregrassdreams/tarn/internal/editor/navigation"
 	"github.com/wheregrassdreams/tarn/internal/editor/navigationrail"
 	"github.com/wheregrassdreams/tarn/internal/editor/render"
@@ -153,6 +154,12 @@ type Options struct {
 	// block-owned layer to the page viewport, rounded by it, so no handle or
 	// toolbar can paint above the page's top edge. Zero clips square.
 	MainRadius float32
+	// Theme overrides the editor's colors, heading scale, card radius and code
+	// tokens. Its zero value keeps the window theme defaults.
+	Theme provider.Theme
+	// Text overrides the editor's user-visible labels. Its zero value keeps
+	// the global i18n strings.
+	Text provider.Text
 	// Edge, unless nil, paints the page's scroll edge: the app passes it, so
 	// the edge treatment lives outside the editor and can change without the
 	// editor knowing which effect it is. It is handed the page's box as the
@@ -1922,6 +1929,8 @@ func (e *Editor) Render() {
 		SidebarOpen: e.opts.OutlineInSidebar != nil && e.opts.OutlineInSidebar(),
 		OpenSidebar: e.opts.OpenOutlineInSidebar,
 		Jump:        e.JumpToHeadingOffset,
+		Theme:       e.opts.Theme,
+		Text:        e.opts.Text,
 	}
 	// The rail is page chrome, so it is drawn in the page's own clip box, not
 	// in the window's overlay. View has just closed that box (it defers its
@@ -1937,7 +1946,7 @@ func (e *Editor) Render() {
 	})
 	zlayers.CloseMain()
 	if frame, ok := e.InlineMathPreview(); ok {
-		media.DrawInlineMathPreview(frame)
+		media.DrawInlineMathPreviewWith(frame, e.opts.Text)
 	}
 }
 

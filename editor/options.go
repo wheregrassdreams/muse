@@ -9,6 +9,7 @@ import (
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	core "github.com/wheregrassdreams/tarn/internal/editor"
+	"github.com/wheregrassdreams/tarn/internal/editor/provider"
 )
 
 // Options configures an editor. The zero value is usable: it produces the
@@ -97,27 +98,280 @@ type Behavior struct {
 	OnCopied func(label string)
 }
 
-// Theme holds appearance settings.
-//
-// E1 maps only Radius (the core's MainRadius). The core still reads its
-// palette, heading scale and code token colors from the window theme
-// (ui.Current().Theme()); injecting a complete Theme is E2. Keeping those
-// fields out until they are honored means a caller never sets a color that is
-// quietly ignored.
+// CodeToken names a syntax token category for Theme.CodeTokens.
+type CodeToken string
+
+// Syntax token names accepted by Theme.CodeTokens.
+const (
+	CodeTokenText        CodeToken = "text"
+	CodeTokenKeyword     CodeToken = "keyword"
+	CodeTokenType        CodeToken = "type"
+	CodeTokenFunction    CodeToken = "function"
+	CodeTokenVariable    CodeToken = "variable"
+	CodeTokenProperty    CodeToken = "property"
+	CodeTokenConstant    CodeToken = "constant"
+	CodeTokenNumber      CodeToken = "number"
+	CodeTokenString      CodeToken = "string"
+	CodeTokenEscape      CodeToken = "escape"
+	CodeTokenRegexp      CodeToken = "regexp"
+	CodeTokenComment     CodeToken = "comment"
+	CodeTokenOperator    CodeToken = "operator"
+	CodeTokenPunctuation CodeToken = "punctuation"
+	CodeTokenTag         CodeToken = "tag"
+	CodeTokenAttribute   CodeToken = "attribute"
+	CodeTokenMeta        CodeToken = "meta"
+	CodeTokenHeading     CodeToken = "heading"
+	CodeTokenEmphasis    CodeToken = "emphasis"
+	CodeTokenStrong      CodeToken = "strong"
+	CodeTokenLink        CodeToken = "link"
+	CodeTokenCode        CodeToken = "code"
+	CodeTokenInserted    CodeToken = "inserted"
+	CodeTokenDeleted     CodeToken = "deleted"
+	CodeTokenInvalid     CodeToken = "invalid"
+)
+
+// Theme holds the editor's appearance. The zero value keeps the current window
+// theme's colors, heading scale, card radius and code token colors, so the
+// zero Theme renders the same editor as before. A non-zero color field must be
+// an opaque or translucent color.RGBA (alpha 0 is treated as unset).
 type Theme struct {
 	// Radius is the page card's corner radius in DIPs; zero clips square.
 	Radius float32
+	// CardRadius and BorderWidth control floating cards (picker, rail panel and
+	// toolbar) and their hairline; zero keeps 12 and 1.
+	CardRadius  float32
+	BorderWidth float32
+
+	// Surfaces and text.
+	Background color.RGBA
+	Paper      color.RGBA
+	Slot       color.RGBA
+	Foreground color.RGBA
+	Heading    color.RGBA
+	Muted      color.RGBA
+	Marker     color.RGBA
+
+	// Accent, selection and links.
+	Accent         color.RGBA
+	OnAccent       color.RGBA
+	Caret          color.RGBA
+	Selection      color.RGBA
+	Link           color.RGBA
+	LinkHover      color.RGBA
+	MarkBackground color.RGBA
+
+	// Borders and chrome tokens.
+	Border            color.RGBA
+	PaperBorder       color.RGBA
+	CardBorder        color.RGBA
+	Divider           color.RGBA
+	RowSelected       color.RGBA
+	RowHover          color.RGBA
+	SidebarSelected   color.RGBA
+	SidebarIcon       color.RGBA
+	SidebarIconActive color.RGBA
+	SidebarIconQuiet  color.RGBA
+	SidebarText       color.RGBA
+
+	// Code and Markdown content colors.
+	CodeBackground         color.RGBA
+	CodeText               color.RGBA
+	CodePanel              color.RGBA
+	Rule                   color.RGBA
+	TableRule              color.RGBA
+	TableControlBackground color.RGBA
+	TableControlInk        color.RGBA
+
+	// HeadingSizes and HeadingWeights override the H1..H6 scale in DIPs and
+	// font weights; a zero entry keeps the shared typography default.
+	HeadingSizes   [6]float32
+	HeadingWeights [6]int
+
+	// CodeTokens overrides syntax token colors. A zero entry keeps MyGo's
+	// default code theme color.
+	CodeTokens map[CodeToken]color.RGBA
 }
 
-// Text holds user-visible strings supplied by the host.
-//
-// E1 maps Placeholder and Label. The rest of the editor's UI strings still
-// come from the global i18n package (E2 will add the Text provider).
+// Text holds user-visible strings supplied by the host. Any zero field or nil
+// callback falls back to the current global i18n catalog, so the zero value
+// keeps the editor's localized defaults.
 type Text struct {
 	// Placeholder shows in an empty document.
 	Placeholder string
 	// Label names the editor to assistive technology.
 	Label string
+	// Collapse collapses a block or panel.
+	Collapse string
+	// CopiedCode reports that code was copied.
+	CopiedCode string
+	// CopiedImage reports that an image was copied.
+	CopiedImage string
+	// CopiedTable reports that a table was copied.
+	CopiedTable string
+	// CopiedText reports that text was copied.
+	CopiedText string
+	// Copy copies the selection.
+	Copy string
+	// CopyAsMarkdown copies as Markdown.
+	CopyAsMarkdown string
+	// CopyAsPlainText copies as plain text.
+	CopyAsPlainText string
+	// CopyLinkAddress copies a link address.
+	CopyLinkAddress string
+	// Cut cuts the selection.
+	Cut string
+	// OpenLink opens a link.
+	OpenLink string
+	// Paste pastes from the clipboard.
+	Paste string
+	// PastePlainText pastes as plain text.
+	PastePlainText string
+	// SelectAll selects everything.
+	SelectAll string
+	// DocumentLabel is the document surface's accessible name when Label is empty.
+	DocumentLabel string
+	// MissingImage replaces a missing image.
+	MissingImage string
+	// MissingImageNamed replaces a missing image with its source path.
+	MissingImageNamed func(source string) string
+	// AddColumnRight is the add-column action.
+	AddColumnRight string
+	// AddRowBelow is the add-row action.
+	AddRowBelow string
+	// AlignCenter aligns centered.
+	AlignCenter string
+	// AlignCenterColumn aligns this column centered.
+	AlignCenterColumn string
+	// AlignLeft aligns left.
+	AlignLeft string
+	// AlignLeftColumn aligns this column left.
+	AlignLeftColumn string
+	// AlignRight aligns right.
+	AlignRight string
+	// AlignRightColumn aligns this column right.
+	AlignRightColumn string
+	// ChartAction switches a diagram to its rendered chart.
+	ChartAction string
+	// CircularEmbedBlocked reports a blocked circular embed.
+	CircularEmbedBlocked func(name string) string
+	// CopyBlockAction copies the block contents.
+	CopyBlockAction string
+	// DeleteColumn deletes a column.
+	DeleteColumn string
+	// DeleteRow deletes a row.
+	DeleteRow string
+	// DeleteTable deletes a table.
+	DeleteTable string
+	// DiagramPreviewAction opens a diagram preview.
+	DiagramPreviewAction string
+	// DragBlock is the block drag handle label.
+	DragBlock string
+	// FormatMenu names the format submenu.
+	FormatMenu string
+	// HeadingLevelLabel labels a heading in the navigation rail.
+	HeadingLevelLabel func(level int, heading string) string
+	// HeadingNavigation names the heading navigation rail.
+	HeadingNavigation string
+	// ImageLoading shows while an image loads.
+	ImageLoading string
+	// InsertColumnLeft inserts a column to the left.
+	InsertColumnLeft string
+	// InsertColumnRight inserts a column to the right.
+	InsertColumnRight string
+	// InsertRowAbove inserts a row above.
+	InsertRowAbove string
+	// InsertRowBelow inserts a row below.
+	InsertRowBelow string
+	// LinkSuggestionClose is the link picker close hint.
+	LinkSuggestionClose string
+	// LinkSuggestionCreate is the create-note row.
+	LinkSuggestionCreate func(title string) string
+	// LinkSuggestionInsert is the link picker insert hint.
+	LinkSuggestionInsert string
+	// LinkSuggestionLabel is the link suggestion accessible label.
+	LinkSuggestionLabel func(item string) string
+	// LinkSuggestionMove is the link picker move hint.
+	LinkSuggestionMove string
+	// MathRenderError reports a math render failure.
+	MathRenderError string
+	// ParagraphMenu names the paragraph submenu.
+	ParagraphMenu string
+	// RailOpenSidebar offers to open the outline in the sidebar.
+	RailOpenSidebar string
+	// RailOutlineShown says the outline is already in the sidebar.
+	RailOutlineShown string
+	// SelectColumn labels a column selection handle.
+	SelectColumn func(index int) string
+	// SelectRow labels a row selection handle.
+	SelectRow func(index int) string
+	// SourceAction switches a block to source.
+	SourceAction string
+	// TableCellAlignment labels a cell alignment menu.
+	TableCellAlignment func(row int, column int) string
+	// TableClearCells clears table cell contents.
+	TableClearCells string
+	// TableColumnAlignment labels the column alignment menu.
+	TableColumnAlignment string
+	// TableInsertHorizontal inserts a row at a table boundary.
+	TableInsertHorizontal string
+	// TableInsertVertical inserts a column at a table boundary.
+	TableInsertVertical string
+	// TableMenu names the table submenu.
+	TableMenu string
+	// TablePreviewAction opens a table preview.
+	TablePreviewAction string
+	// VimSearch labels the Vim search prompt.
+	VimSearch string
+	// WikiLinkSuggestions labels the wiki-link suggestion panel.
+	WikiLinkSuggestions string
+	// FormatBold is the bold format action.
+	FormatBold string
+	// FormatHighlight is the highlight format action.
+	FormatHighlight string
+	// FormatInlineCode is the inline-code format action.
+	FormatInlineCode string
+	// FormatItalic is the italic format action.
+	FormatItalic string
+	// FormatLink is the link format action.
+	FormatLink string
+	// FormatStrike is the strikethrough format action.
+	FormatStrike string
+	// FormatUnderline is the underline format action.
+	FormatUnderline string
+	// ImagePreviewTitle titles the image preview.
+	ImagePreviewTitle string
+	// ImageTooLarge reports an image too large to display.
+	ImageTooLarge string
+	// ParagraphBody is the paragraph body action.
+	ParagraphBody string
+	// ParagraphCodeBlock is the code-block action.
+	ParagraphCodeBlock string
+	// ParagraphHeading1 is the heading 1 action.
+	ParagraphHeading1 string
+	// ParagraphHeading2 is the heading 2 action.
+	ParagraphHeading2 string
+	// ParagraphHeading3 is the heading 3 action.
+	ParagraphHeading3 string
+	// ParagraphHeading4 is the heading 4 action.
+	ParagraphHeading4 string
+	// ParagraphHeading5 is the heading 5 action.
+	ParagraphHeading5 string
+	// ParagraphHeading6 is the heading 6 action.
+	ParagraphHeading6 string
+	// ParagraphMathBlock is the math-block action.
+	ParagraphMathBlock string
+	// ParagraphOrderedList is the ordered-list action.
+	ParagraphOrderedList string
+	// ParagraphQuote is the quote action.
+	ParagraphQuote string
+	// ParagraphRule is the horizontal-rule action.
+	ParagraphRule string
+	// ParagraphTable is the table action.
+	ParagraphTable string
+	// ParagraphTaskList is the task-list action.
+	ParagraphTaskList string
+	// ParagraphUnorderedList is the unordered-list action.
+	ParagraphUnorderedList string
 }
 
 // ImageCache is the optional disk cache used for remote image bytes. It has
@@ -360,13 +614,153 @@ func callbacksFromHost(h Host) hostCallbacks {
 	}
 }
 
+func providerTheme(t Theme) provider.Theme {
+	pt := provider.Theme{
+		BackgroundOverride:             t.Background,
+		PaperOverride:                  t.Paper,
+		SlotOverride:                   t.Slot,
+		ForegroundOverride:             t.Foreground,
+		HeadingOverride:                t.Heading,
+		MutedOverride:                  t.Muted,
+		MarkerOverride:                 t.Marker,
+		AccentOverride:                 t.Accent,
+		OnAccentOverride:               t.OnAccent,
+		CaretOverride:                  t.Caret,
+		SelectionOverride:              t.Selection,
+		LinkOverride:                   t.Link,
+		LinkHoverOverride:              t.LinkHover,
+		MarkBackgroundOverride:         t.MarkBackground,
+		BorderOverride:                 t.Border,
+		PaperBorderOverride:            t.PaperBorder,
+		CardBorderOverride:             t.CardBorder,
+		DividerOverride:                t.Divider,
+		RowSelectedOverride:            t.RowSelected,
+		RowHoverOverride:               t.RowHover,
+		SidebarSelectedOverride:        t.SidebarSelected,
+		SidebarIconOverride:            t.SidebarIcon,
+		SidebarIconActiveOverride:      t.SidebarIconActive,
+		SidebarIconQuietOverride:       t.SidebarIconQuiet,
+		SidebarTextOverride:            t.SidebarText,
+		CodeBackgroundOverride:         t.CodeBackground,
+		CodeTextOverride:               t.CodeText,
+		CodePanelOverride:              t.CodePanel,
+		RuleOverride:                   t.Rule,
+		TableRuleOverride:              t.TableRule,
+		TableControlBackgroundOverride: t.TableControlBackground,
+		TableControlInkOverride:        t.TableControlInk,
+		CardRadius:                     t.CardRadius,
+		BorderWidth:                    t.BorderWidth,
+		HeadingSizesOverride:           t.HeadingSizes,
+		HeadingWeightsOverride:         t.HeadingWeights,
+	}
+	for name, c := range t.CodeTokens {
+		if idx, ok := provider.CodeTokenIndex(string(name)); ok {
+			pt.CodeTokensOverride[idx] = c
+		}
+	}
+	return pt
+}
+
+func providerText(t Text) provider.Text {
+	return provider.Text{
+		CollapseOverride:               t.Collapse,
+		CopiedCodeOverride:             t.CopiedCode,
+		CopiedImageOverride:            t.CopiedImage,
+		CopiedTableOverride:            t.CopiedTable,
+		CopiedTextOverride:             t.CopiedText,
+		CopyOverride:                   t.Copy,
+		CopyAsMarkdownOverride:         t.CopyAsMarkdown,
+		CopyAsPlainTextOverride:        t.CopyAsPlainText,
+		CopyLinkAddressOverride:        t.CopyLinkAddress,
+		CutOverride:                    t.Cut,
+		OpenLinkOverride:               t.OpenLink,
+		PasteOverride:                  t.Paste,
+		PastePlainTextOverride:         t.PastePlainText,
+		SelectAllOverride:              t.SelectAll,
+		DocumentLabelOverride:          t.DocumentLabel,
+		MissingImageOverride:           t.MissingImage,
+		MissingImageNamedOverride:      t.MissingImageNamed,
+		AddColumnRightOverride:         t.AddColumnRight,
+		AddRowBelowOverride:            t.AddRowBelow,
+		AlignCenterOverride:            t.AlignCenter,
+		AlignCenterColumnOverride:      t.AlignCenterColumn,
+		AlignLeftOverride:              t.AlignLeft,
+		AlignLeftColumnOverride:        t.AlignLeftColumn,
+		AlignRightOverride:             t.AlignRight,
+		AlignRightColumnOverride:       t.AlignRightColumn,
+		ChartActionOverride:            t.ChartAction,
+		CircularEmbedBlockedOverride:   t.CircularEmbedBlocked,
+		CopyBlockActionOverride:        t.CopyBlockAction,
+		DeleteColumnOverride:           t.DeleteColumn,
+		DeleteRowOverride:              t.DeleteRow,
+		DeleteTableOverride:            t.DeleteTable,
+		DiagramPreviewActionOverride:   t.DiagramPreviewAction,
+		DragBlockOverride:              t.DragBlock,
+		FormatMenuOverride:             t.FormatMenu,
+		HeadingLevelLabelOverride:      t.HeadingLevelLabel,
+		HeadingNavigationOverride:      t.HeadingNavigation,
+		ImageLoadingOverride:           t.ImageLoading,
+		InsertColumnLeftOverride:       t.InsertColumnLeft,
+		InsertColumnRightOverride:      t.InsertColumnRight,
+		InsertRowAboveOverride:         t.InsertRowAbove,
+		InsertRowBelowOverride:         t.InsertRowBelow,
+		LinkSuggestionCloseOverride:    t.LinkSuggestionClose,
+		LinkSuggestionCreateOverride:   t.LinkSuggestionCreate,
+		LinkSuggestionInsertOverride:   t.LinkSuggestionInsert,
+		LinkSuggestionLabelOverride:    t.LinkSuggestionLabel,
+		LinkSuggestionMoveOverride:     t.LinkSuggestionMove,
+		MathRenderErrorOverride:        t.MathRenderError,
+		ParagraphMenuOverride:          t.ParagraphMenu,
+		RailOpenSidebarOverride:        t.RailOpenSidebar,
+		RailOutlineShownOverride:       t.RailOutlineShown,
+		SelectColumnOverride:           t.SelectColumn,
+		SelectRowOverride:              t.SelectRow,
+		SourceActionOverride:           t.SourceAction,
+		TableCellAlignmentOverride:     t.TableCellAlignment,
+		TableClearCellsOverride:        t.TableClearCells,
+		TableColumnAlignmentOverride:   t.TableColumnAlignment,
+		TableInsertHorizontalOverride:  t.TableInsertHorizontal,
+		TableInsertVerticalOverride:    t.TableInsertVertical,
+		TableMenuOverride:              t.TableMenu,
+		TablePreviewActionOverride:     t.TablePreviewAction,
+		VimSearchOverride:              t.VimSearch,
+		WikiLinkSuggestionsOverride:    t.WikiLinkSuggestions,
+		FormatBoldOverride:             t.FormatBold,
+		FormatHighlightOverride:        t.FormatHighlight,
+		FormatInlineCodeOverride:       t.FormatInlineCode,
+		FormatItalicOverride:           t.FormatItalic,
+		FormatLinkOverride:             t.FormatLink,
+		FormatStrikeOverride:           t.FormatStrike,
+		FormatUnderlineOverride:        t.FormatUnderline,
+		ImagePreviewTitleOverride:      t.ImagePreviewTitle,
+		ImageTooLargeOverride:          t.ImageTooLarge,
+		ParagraphBodyOverride:          t.ParagraphBody,
+		ParagraphCodeBlockOverride:     t.ParagraphCodeBlock,
+		ParagraphHeading1Override:      t.ParagraphHeading1,
+		ParagraphHeading2Override:      t.ParagraphHeading2,
+		ParagraphHeading3Override:      t.ParagraphHeading3,
+		ParagraphHeading4Override:      t.ParagraphHeading4,
+		ParagraphHeading5Override:      t.ParagraphHeading5,
+		ParagraphHeading6Override:      t.ParagraphHeading6,
+		ParagraphMathBlockOverride:     t.ParagraphMathBlock,
+		ParagraphOrderedListOverride:   t.ParagraphOrderedList,
+		ParagraphQuoteOverride:         t.ParagraphQuote,
+		ParagraphRuleOverride:          t.ParagraphRule,
+		ParagraphTableOverride:         t.ParagraphTable,
+		ParagraphTaskListOverride:      t.ParagraphTaskList,
+		ParagraphUnorderedListOverride: t.ParagraphUnorderedList,
+	}
+}
+
 // coreOptions translates the public option groups to the core's flat Options.
-// Unmapped core fields (Theme/Text providers, outline/sidebar hooks, Header,
-// Edge and Capabilities) keep their zero values here; doc.go tracks them as
-// E2/E3/E4 work.
+// Theme and Text are mapped to the core provider contract. Unmapped core
+// fields (outline/sidebar hooks, Header, Edge and Capabilities) keep their
+// zero values here; doc.go tracks them as E3/E4 work.
 func coreOptions(opts Options) core.Options {
 	b := opts.Behavior
 	co := core.Options{
+		Theme:                       providerTheme(opts.Theme),
+		Text:                        providerText(opts.Text),
 		FontSize:                    b.FontSize,
 		LineHeight:                  b.LineHeight,
 		DisableSmartTypography:      b.DisableSmartTypography,

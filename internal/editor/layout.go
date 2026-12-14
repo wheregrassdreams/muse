@@ -8,8 +8,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/editor/render"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
-	"github.com/wheregrassdreams/tarn/internal/ui/theme"
-	"github.com/wheregrassdreams/tarn/markdown/images"
+		"github.com/wheregrassdreams/tarn/markdown/images"
 	texmath "github.com/wheregrassdreams/tarn/markdown/render/math"
 	"hash/fnv"
 	"sort"
@@ -319,13 +318,13 @@ func (e *Editor) horizontalOverflowFade(page ui.Rect) {
 			continue
 		}
 		box := ui.Rect{X: page.X + vp.X, Y: top, W: vp.W, H: bottom - top}
-		tint := theme.Paper(e.lk.dark)
+		tint := e.lk.prov.Paper(e.lk.dark)
 		slot := false
 		if _, ok := e.slotContainerBox(l); ok {
 			slot = true
 			// The slot is opaque, so the band is the slot's own surface: the
 			// fill, and the selection tint a selected slot wears over it.
-			tint = theme.Slot(e.lk.dark)
+			tint = e.lk.prov.Slot(e.lk.dark)
 			if e.blockSelected(l) {
 				tint = e.lk.accent.Alpha(imageSlotSelectionFill).Over(tint)
 			}

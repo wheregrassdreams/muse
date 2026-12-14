@@ -11,9 +11,8 @@ import (
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/i18n"
+	"github.com/wheregrassdreams/tarn/internal/editor/provider"
 	"github.com/wheregrassdreams/tarn/internal/ui/motion"
-	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // Panel is what only the host can supply: every heading's display title, and
@@ -24,6 +23,10 @@ type Panel struct {
 	Titles      func() []string
 	SidebarOpen bool
 	OpenSidebar func()
+	// Theme and Text override the rail's colors and labels; zero keeps the
+	// historical defaults.
+	Theme provider.Theme
+	Text  provider.Text
 	// Jump takes the heading's source offset, not an index into a revision:
 	// the panel remembers the offsets it last drew and hands one back, so a
 	// press cannot be lost to a stale revision or an unmeasured first frame.
@@ -354,8 +357,7 @@ func (s *state) openAnchor(frame Frame) float32 {
 func (s *state) drawPanel(bounds ui.Rect, frame Frame, panel Panel, jump func(uint64, int)) {
 	ctx := ui.Current()
 	p := &s.Panel
-	theme := ctx.Theme()
-	dark := theme.Dark
+	dark := ctx.Theme().Dark
 	right := s.Rect.X + s.Rect.W
 	width := min(PanelWidth, bounds.W-2*Inset-8)
 	if width <= 0 {
@@ -363,14 +365,14 @@ func (s *state) drawPanel(bounds ui.Rect, frame Frame, panel Panel, jump func(ui
 	}
 	rows := len(frame.Items)
 	listH := min(float32(rows)*PanelRowHeight,
-		bounds.H-2*appearance.FloatPanelInset-2*PanelPad-2*PanelSeparatorGap-1-PanelRowHeight)
+		bounds.H-2*panel.Theme.FloatPanelInset()-2*PanelPad-2*PanelSeparatorGap-1-PanelRowHeight)
 	listH = max(listH, PanelRowHeight)
 	height := 2*PanelPad + listH + 2*PanelSeparatorGap + 1 + PanelRowHeight
 	// The surface is centred on the rail itself, not on the tooth that opened
 	// it: the rail is a fixed column, so a panel that moved with the pointer
 	// would sit at a different height every time for the same list.
 	mid := bounds.Y + bounds.H/2
-	top := min(max(mid-height/2, bounds.Y+appearance.FloatPanelInset), bounds.Y+bounds.H-appearance.FloatPanelInset-height)
+	top := min(max(mid-height/2, bounds.Y+panel.Theme.FloatPanelInset()), bounds.Y+bounds.H-panel.Theme.FloatPanelInset()-height)
 	left := right - width
 	p.Rect = ui.Rect{X: left, Y: top, W: width, H: height}
 	p.Rows = rows
@@ -402,10 +404,10 @@ func (s *state) drawPanel(bounds ui.Rect, frame Frame, panel Panel, jump func(ui
 		style.Top(func() style.Length { return style.Px(box().Y) }),
 		style.Width(func() style.Length { return style.Px(box().W) }),
 		style.Height(func() style.Length { return style.Px(box().H) }),
-		style.Radius(PanelRadius),
-		style.Background(func() style.Color { return withVeil(appearance.Paper(dark), p.Veil.Get()) }),
+		style.Radius(panel.Theme.CardRadiusValue()),
+		style.Background(func() style.Color { return withVeil(panel.Theme.Paper(dark), p.Veil.Get()) }),
 		style.BorderWidth(1),
-		style.BorderColor(func() style.Color { return withVeil(appearance.PaperBorder(dark), p.Veil.Get()) }),
+		style.BorderColor(func() style.Color { return withVeil(panel.Theme.PaperBorder(dark), p.Veil.Get()) }),
 		style.Overflow(style.Clip),
 	}
 	if p.On {
@@ -471,7 +473,7 @@ func (s *state) drawPanel(bounds ui.Rect, frame Frame, panel Panel, jump func(ui
 				}
 			})
 			ui.Box().Style(style.Height(PanelSeparatorGap)).Draw(func(*ui.Painter, ui.Rect) {})
-			ui.Box().Style(style.Height(1), style.Background(appearance.PaperBorder(dark)))
+			ui.Box().Style(style.Height(1), style.Background(panel.Theme.PaperBorder(dark)))
 			ui.Box().Style(style.Height(PanelSeparatorGap)).Draw(func(*ui.Painter, ui.Rect) {})
 			drawPanelAction(panel, func() {
 				if panel.OpenSidebar != nil {
@@ -557,8 +559,7 @@ func (p *panelState) advanceWash(frame Frame, inner float32) {
 // rectangle under it, and the selection's is the one that travels.
 func drawPanelList(frame Frame, panel Panel, width, height float32, p *panelState, selectRow func(int)) {
 	ctx := ui.Current()
-	theme := ctx.Theme()
-	dark := theme.Dark
+	dark := ctx.Theme().Dark
 	titles := panel.titles()
 	// The offsets are remembered as the list is drawn: a press arriving on a
 	// later frame resolves against what the person is actually looking at.
@@ -583,7 +584,7 @@ func drawPanelList(frame Frame, panel Panel, width, height float32, p *panelStat
 				style.Top(func() style.Length { return style.Px(p.WashY.Get()) }),
 				style.Width(func() style.Length { return style.Px(p.WashW.Get()) }),
 				style.Height(func() style.Length { return style.Px(p.WashH.Get()) }),
-				style.Radius(PanelRowRadius), style.Background(appearance.RowSelected(dark))).IgnoreInput(true)
+				style.Radius(PanelRowRadius), style.Background(panel.Theme.RowSelected(dark))).IgnoreInput(true)
 			// The pointer's row is a signal: the box is built while a row is
 			// under the pointer and follows it as the pointer crosses rows,
 			// without building the list again.
@@ -593,8 +594,7 @@ func drawPanelList(frame Frame, panel Panel, width, height float32, p *panelStat
 			}, func() {
 				ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(func() style.Length {
 					return style.Px(float32(p.rowSig.Get()) * PanelRowHeight)
-				}), style.Width(width), style.Height(PanelRowHeight), style.Radius(PanelRowRadius), style.Background(appearance.RowHover(style.Palette.
-					SurfaceHover))).IgnoreInput(true)
+				}), style.Width(width), style.Height(PanelRowHeight), style.Radius(PanelRowRadius), style.Background(panel.Theme.RowHover(style.Palette.SurfaceHover))).IgnoreInput(true)
 			})
 			for i := range frame.Items {
 				item := frame.Items[i]
@@ -646,14 +646,14 @@ func drawPanelAction(panel Panel, open func()) {
 	// inset, not the panel's padding alone, or it hangs off the left edge.
 	row := ui.Row().Style(style.Height(PanelRowHeight), style.Align(style.Center), style.Padding(0, PanelTextInset))
 	if panel.SidebarOpen || panel.OpenSidebar == nil {
-		row.Label(i18n.EditorRailOutlineShown()).Disabled(true).Children(func() {
-			ui.Text(i18n.EditorRailOutlineShown()).Style(style.FontSize(PanelRowSize), style.TextColor(style.Palette.TextMuted))
+		row.Label(panel.Text.EditorRailOutlineShown()).Disabled(true).Children(func() {
+			ui.Text(panel.Text.EditorRailOutlineShown()).Style(style.FontSize(PanelRowSize), style.TextColor(style.Palette.TextMuted))
 		})
 		return
 	}
 	row = row.Style(style.Cursor(style.CursorPointer))
-	row.Label(i18n.EditorRailOpenSidebar()).Children(func() {
-		ui.Text(i18n.EditorRailOpenSidebar()).Style(style.FontSize(PanelRowSize), style.TextColor(style.Palette.TextMuted))
+	row.Label(panel.Text.EditorRailOpenSidebar()).Children(func() {
+		ui.Text(panel.Text.EditorRailOpenSidebar()).Style(style.FontSize(PanelRowSize), style.TextColor(style.Palette.TextMuted))
 	})
 }
 

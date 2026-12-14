@@ -3,7 +3,7 @@ package floattoolbar
 import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/ui/theme"
+	"github.com/wheregrassdreams/tarn/internal/editor/provider"
 	"github.com/wheregrassdreams/tarn/internal/ui/widgets/actionbutton"
 )
 
@@ -27,7 +27,7 @@ const (
 // direction every selected surface in the app takes, just on a dark ground —
 // and the accent stays out of it, because alignment is a state being checked
 // while the accent already means selection and the insertion bar.
-func barButton(b Button) ui.Element {
+func barButton(b Button, th provider.Theme) ui.Element {
 	ctx := ui.Current()
 	label := b.Label
 	if label == "" {
@@ -39,9 +39,9 @@ func barButton(b Button) ui.Element {
 	// Hover and press are style states in v1: the same ladder barPaint
 	// already chose per frame, resolved by the toolkit as the pointer
 	// arrives, without a poll the view would have to re-run to see.
-	restFill, restInk := barPaint(ctx.Theme(), b, false, false)
-	hoverFill, hoverInk := barPaint(ctx.Theme(), b, true, false)
-	pressFill, pressInk := barPaint(ctx.Theme(), b, true, true)
+	restFill, restInk := barPaint(ctx.Theme(), th, b, false, false)
+	hoverFill, hoverInk := barPaint(ctx.Theme(), th, b, true, false)
+	pressFill, pressInk := barPaint(ctx.Theme(), th, b, true, true)
 
 	attrs := []s.Attr{
 		s.Width(ButtonWidth(b)), s.Height(ChipSize), s.Padding(0),
@@ -99,12 +99,12 @@ func barButton(b Button) ui.Element {
 // chip reads SidebarText at rest too, because a word needs the text rank's
 // contrast rather than a glyph's quieter one. Selection, hover, press and
 // danger are otherwise one ladder for both.
-func barPaint(t *ui.Theme, b Button, hovered, pressed bool) (fill, ink s.Color) {
+func barPaint(t *ui.Theme, th provider.Theme, b Button, hovered, pressed bool) (fill, ink s.Color) {
 	words := b.Text != ""
 	fill = s.Transparent
-	ink = theme.SidebarIcon(true)
+	ink = th.SidebarIcon(true)
 	if words {
-		ink = theme.SidebarText(true)
+		ink = th.SidebarText(true)
 	}
 	switch {
 	case b.Danger && words:
@@ -124,18 +124,18 @@ func barPaint(t *ui.Theme, b Button, hovered, pressed bool) (fill, ink s.Color) 
 			fill = t.Danger.Alpha(actionbutton.DangerHoverTint)
 		}
 	case b.Active:
-		fill = theme.SidebarSelected(true)
-		ink = theme.SidebarText(true)
+		fill = th.SidebarSelected(true)
+		ink = th.SidebarText(true)
 	case hovered:
-		fill = theme.RowSelected(true)
+		fill = th.RowSelected(true)
 		if !words {
-			ink = theme.SidebarIconActive(true)
+			ink = th.SidebarIconActive(true)
 		}
 	}
 	if pressed && !b.Active {
 		// A press deepens the hover's own wash rather than inventing a third
 		// one: the bar has two states, and the press is the second one held.
-		fill = theme.SidebarSelected(true)
+		fill = th.SidebarSelected(true)
 	}
 	return fill, ink
 }

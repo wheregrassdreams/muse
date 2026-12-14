@@ -4,7 +4,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
-	"github.com/wheregrassdreams/tarn/i18n"
+	"github.com/wheregrassdreams/tarn/internal/editor/provider"
 	"github.com/wheregrassdreams/tarn/internal/ui/mathvisual"
 	"github.com/wheregrassdreams/tarn/internal/ui/zlayers"
 	texmath "github.com/wheregrassdreams/tarn/markdown/render/math"
@@ -153,6 +153,11 @@ type MathPreviewFrame struct {
 }
 
 func DrawInlineMathPreview(frame MathPreviewFrame) {
+	DrawInlineMathPreviewWith(frame, provider.Text{})
+}
+
+// DrawInlineMathPreviewWith draws the preview using the host's Text provider.
+func DrawInlineMathPreviewWith(frame MathPreviewFrame, tx provider.Text) {
 	viewport := ui.Rect{X: frame.Viewport.X, Y: frame.Viewport.Y, W: frame.Viewport.W, H: frame.Viewport.H}
 	anchor := ui.Rect{X: frame.Anchor.X, Y: frame.Anchor.Y, W: frame.Anchor.W, H: frame.Anchor.H}
 	w, h := frame.Width+24, frame.Height+24
@@ -173,7 +178,7 @@ func DrawInlineMathPreview(frame MathPreviewFrame) {
 				p.Border(r, p.Theme().Border, 1, 8)
 				p.Clip(r, 8, func() {
 					if frame.Failed || frame.Raster == nil {
-						p.RichText(r.X+12, r.Y+12, max(r.W-24, 1), ui.Span{Text: i18n.EditorMathRenderError(), Style: s.Of(s.FontSize(frame.FontSize*0.8), s.TextColor(p.Theme().TextMuted))})
+						p.RichText(r.X+12, r.Y+12, max(r.W-24, 1), ui.Span{Text: tx.EditorMathRenderError(), Style: s.Of(s.FontSize(frame.FontSize*0.8), s.TextColor(p.Theme().TextMuted))})
 						return
 					}
 					dst := ui.Rect{X: r.X + 12, Y: r.Y + 12, W: max(r.W-24, 1), H: max(r.H-24, 1)}

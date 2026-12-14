@@ -5,13 +5,12 @@ import (
 	"github.com/egoist/mygo/ui"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	helix "github.com/wheregrassdreams/muse-editor/text/helix"
-	"github.com/wheregrassdreams/tarn/i18n"
-	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
+		media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
 	paragraphui "github.com/wheregrassdreams/tarn/internal/editor/blocks/paragraph"
 	"github.com/wheregrassdreams/tarn/internal/editor/feedback"
+	"github.com/wheregrassdreams/tarn/internal/editor/provider"
 	render "github.com/wheregrassdreams/tarn/internal/editor/render"
 	"github.com/wheregrassdreams/tarn/internal/editor/textlayout"
-	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"math"
 	"strconv"
 	"strings"
@@ -39,11 +38,15 @@ func (m *paintMutex) Unlock() {
 }
 
 func missingImageMessage(src string) string {
+	return missingImageMessageFor(provider.Text{}, src)
+}
+
+func missingImageMessageFor(tx provider.Text, src string) string {
 	src = strings.TrimSpace(src)
 	if src == "" || strings.HasPrefix(strings.ToLower(src), "data:") {
-		return i18n.DocumentMissingImage()
+		return tx.DocumentMissingImage()
 	}
-	return i18n.DocumentMissingImageNamed(strings.ReplaceAll(src, "\\", "/"))
+	return tx.DocumentMissingImageNamed(strings.ReplaceAll(src, "\\", "/"))
 }
 
 // paint draws the document: the leaves in view, the selection, what a
@@ -580,7 +583,7 @@ func (e *Editor) paintUnit(p *ui.Painter, u *leaf, ox, oy float32) {
 			// A walked picture's row is marked in the gutter, quiet and short,
 			// so it never reads as a caret on the picture's edge. Like the
 			// caret, the mark belongs to the focused editor.
-			e.addRenderOverlay(render.Overlay{Kind: render.FillOverlay, Bounds: ui.Rect{X: ox + r.X, Y: oy + r.Y, W: r.W, H: r.H}, Color: theme.SidebarIconQuiet(e.lk.dark), Radius: 1}, false)
+			e.addRenderOverlay(render.Overlay{Kind: render.FillOverlay, Bounds: ui.Rect{X: ox + r.X, Y: oy + r.Y, W: r.W, H: r.H}, Color: e.lk.prov.SidebarIconQuiet(e.lk.dark), Radius: 1}, false)
 		}
 	}
 }
@@ -1051,7 +1054,7 @@ func (e *Editor) paintObjectWithPanel(p *ui.Painter, o *object, r ui.Rect, panel
 		e.addRenderOverlay(render.Overlay{Kind: render.FillOverlay, Bounds: r, Color: e.lk.border.Alpha(.35), Radius: 6}, false)
 		label := o.alt
 		if label == "" {
-			label = i18n.EditorImageLoading()
+			label = e.opts.Text.EditorImageLoading()
 		}
 		sp := ui.Span{Text: label, Style: mygostyle.Of(mygostyle.FontSize(e.lk.size*0.8), mygostyle.TextColor(e.lk.muted))}
 		pad := e.lk.size * 0.8
@@ -1065,13 +1068,13 @@ func (e *Editor) paintObjectWithPanel(p *ui.Painter, o *object, r ui.Rect, panel
 	// preview may still open it).
 	message := ""
 	if o.asset != nil && o.asset.TooLarge() {
-		message = i18n.ImageTooLarge()
+		message = e.opts.Text.ImageTooLarge()
 	} else {
 		source := o.imageDest
 		if source == "" {
 			source = o.imagePath
 		}
-		message = missingImageMessage(source)
+		message = missingImageMessageFor(e.opts.Text, source)
 	}
 	sp := ui.Span{Text: message, Style: mygostyle.Of(mygostyle.FontSize(e.lk.size*0.8), mygostyle.TextColor(e.lk.muted))}
 	pad := e.lk.size * 0.8
@@ -1124,7 +1127,7 @@ func (e *Editor) itemMarkerOverlays(p *ui.Painter, c cont, x, baseline, w float3
 		box := s * 0.95
 		r := ui.Rect{X: x + w - box - s*0.45, Y: baseline - s*0.82, W: box, H: box}
 		if c.task == syntax.IncrementalChecked {
-			color := theme.From(e.lk.accent, e.lk.dark).OnAccent
+			color := e.lk.prov.OnAccent(e.lk.accent, e.lk.dark)
 			return []render.Overlay{
 				{Kind: render.FillOverlay, Bounds: r, Color: e.lk.accent, Radius: 3.5},
 				{Kind: render.PolylineOverlay, Points: [][2]float32{{r.X + r.W*.24, r.Y + r.H*.52}, {r.X + r.W*.43, r.Y + r.H*.7}, {r.X + r.W*.77, r.Y + r.H*.32}}, Width: 1.8, Color: color},
@@ -1164,7 +1167,7 @@ func (e *Editor) paintTable(p *ui.Painter, l *leaf, ox, oy float32, t *ui.Theme)
 	h := g.rowY[len(g.rowY)-1]
 	box := ui.Rect{X: x, Y: y, W: g.w, H: h}
 	radius := tableRadius
-	line := uiMarkdownColor(theme.MarkdownColors(e.lk.dark).TableRule)
+	line := uiMarkdownColor(e.lk.prov.MarkdownColors(e.lk.dark).TableRule)
 	overlays := make([]render.Overlay, 0, len(g.rowY)+len(g.colX)+3)
 	if s := e.tableStructureSelection(l); s != nil && !e.previewFrame {
 		selection := e.lk.selection.Alpha(0.4)

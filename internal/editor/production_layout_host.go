@@ -15,10 +15,10 @@ import (
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
 	"github.com/wheregrassdreams/muse-editor/text/layout"
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
+	"github.com/wheregrassdreams/tarn/internal/editor/provider"
 	render "github.com/wheregrassdreams/tarn/internal/editor/render"
 	"github.com/wheregrassdreams/tarn/internal/editor/textlayout"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
-	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 func uiMarkdownColor(c color.RGBA) style.Color {
@@ -59,6 +59,7 @@ type look struct {
 	caret      style.Color
 	markBg     style.Color
 	code       *editor.Theme
+	prov       provider.Theme
 }
 
 // lookKey is what of the look the shaped leaves depend on.
@@ -76,10 +77,11 @@ type lookKey struct {
 	headingW36    int
 	text          style.Color
 	accent        style.Color
+	prov          provider.Theme
 }
 
 func (lk *look) key() lookKey {
-	return lookKey{dark: lk.dark, smart: lk.smart, softBreaks: lk.softBreaks, editingBreaks: lk.editingBreaks, size: lk.size, lh: lk.lh, font: lk.font, mono: lk.mono, headingFont: lk.headingFont, bodyWeight: lk.bodyWeight, monoWeight: lk.monoWeight, headingW12: lk.headingW12, headingW36: lk.headingW36, text: lk.text, accent: lk.accent}
+	return lookKey{dark: lk.dark, smart: lk.smart, softBreaks: lk.softBreaks, editingBreaks: lk.editingBreaks, size: lk.size, lh: lk.lh, font: lk.font, mono: lk.mono, headingFont: lk.headingFont, bodyWeight: lk.bodyWeight, monoWeight: lk.monoWeight, headingW12: lk.headingW12, headingW36: lk.headingW36, text: lk.text, accent: lk.accent, prov: lk.prov}
 }
 
 // setLook resolves the look from the theme and the options.
@@ -111,25 +113,25 @@ func (e *Editor) setLook(t *ui.Theme) {
 	lk.bodyWeight = e.opts.BodyWeight
 	lk.monoWeight = e.opts.MonoWeight
 	lk.headingW12, lk.headingW36 = e.opts.HeadingWeightH12, e.opts.HeadingWeightH36
-	markdownColors := theme.MarkdownColors(t.Dark)
+	lk.prov = e.opts.Theme
+	markdownColors := lk.prov.MarkdownColors(t.Dark)
 	lk.text = uiMarkdownColor(markdownColors.Body)
 	lk.heading = uiMarkdownColor(markdownColors.Heading)
-	lk.muted = uiMarkdownColor(theme.EditorColors(t.Dark).Muted)
-	lk.accent = t.Accent
-	linkPalette := theme.From(t.Accent, t.Dark)
-	lk.link, lk.linkHover = linkPalette.Link, linkPalette.LinkHover
+	lk.muted = uiMarkdownColor(lk.prov.MutedColor(t.Dark))
+	lk.accent = lk.prov.AccentColor(t.Accent)
+	lk.link, lk.linkHover = lk.prov.LinkColors(lk.accent, t.Dark)
 	lk.marker = uiMarkdownColor(markdownColors.Marker)
-	lk.border = t.Border
-	lk.selection = t.Selection
-	lk.caret = t.Accent
+	lk.border = lk.prov.BorderColor(t.Border)
+	lk.selection = lk.prov.SelectionColor(t.Selection)
+	lk.caret = lk.prov.CaretColor(lk.accent)
 	lk.codeBg = uiMarkdownColor(markdownColors.InlineCodeBackground)
 	lk.codeText = uiMarkdownColor(markdownColors.InlineCodeText)
 	lk.panel = uiMarkdownColor(markdownColors.CodePanel)
 	lk.quoteBar = uiMarkdownColor(markdownColors.Rule)
 	// Palette.Soft is intentionally faint; lift it enough for Markdown marks
 	// to remain visible at paragraph scale across every accent preset.
-	lk.markBg = theme.From(t.Accent, t.Dark).Soft.Alpha(2.1)
-	lk.code = editor.DefaultTheme(t)
+	lk.markBg = lk.prov.MarkBackground(lk.accent, t.Dark)
+	lk.code = lk.prov.CodeTheme(t)
 }
 
 // span returns how text in style st looks, in a leaf of text of size.
@@ -160,13 +162,21 @@ func (lk *look) renderStyle() render.Style {
 }
 
 // headingSize returns the size of the text of a heading of level.
-func (lk *look) headingSize(level int) float32 { return render.HeadingSize(level, lk.size) }
+func (lk *look) headingSize(level int) float32 {
+	if level >= 1 && level <= 6 && lk.prov.HeadingSizesOverride[level-1] > 0 {
+		return lk.prov.HeadingSizesOverride[level-1]
+	}
+	return render.HeadingSize(level, lk.size)
+}
 
 func headingWeight(level int) int { return render.HeadingWeight(level) }
 
 // lookHeadingWeight is the heading scale's weight for a level as this frame's
 // look resolved it, falling back to the shared typography when the lab is off.
 func (lk *look) lookHeadingWeight(level int) int {
+	if level >= 1 && level <= 6 && lk.prov.HeadingWeightsOverride[level-1] > 0 {
+		return lk.prov.HeadingWeightsOverride[level-1]
+	}
 	if level <= 2 && lk.headingW12 > 0 {
 		return lk.headingW12
 	}
@@ -520,12 +530,7 @@ func (e *Editor) textFont(l *leaf) textlayout.Font {
 	f := textlayout.Font{Family: e.lk.font, Size: e.lk.size, LineHeight: e.lk.lh}
 	if l.kind == kHeading && !l.pending {
 		f.Size = e.lk.headingSize(l.level)
-		f.Weight = headingWeight(l.level)
-		if e.opts.HeadingWeightH12 > 0 && l.level <= 2 {
-			f.Weight = e.opts.HeadingWeightH12
-		} else if e.opts.HeadingWeightH36 > 0 && l.level > 2 {
-			f.Weight = e.opts.HeadingWeightH36
-		}
+		f.Weight = e.lk.lookHeadingWeight(l.level)
 		f.LineHeight = render.HeadingLineHeight(l.level)
 	}
 	return f

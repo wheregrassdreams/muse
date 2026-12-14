@@ -1103,9 +1103,10 @@ func (e *Editor) wikiSuggestionsView(viewport ui.Rect) {
 		return ui.Rect{X: viewport.X + r.X, Y: viewport.Y + r.Y, W: r.W, H: r.H}
 	}
 	anchor = inlineui.Anchor{Token: lift(anchor.Token), Line: lift(anchor.Line)}
-	e.wikiPopup.SetBounds(inlineui.Bounds(window, anchor, e.scroll.Y(), frame.RowCount()))
+	e.wikiPopup.SetTheme(e.opts.Theme)
+	e.wikiPopup.SetBounds(inlineui.BoundsWith(window, anchor, e.scroll.Y(), frame.RowCount(), e.opts.Theme))
 	frame = e.wikiPopup.Frame()
-	inlineui.Render(frame, e.applyWikiSuggestionAction)
+	inlineui.RenderWith(frame, e.applyWikiSuggestionAction, e.opts.Theme, e.opts.Text)
 }
 
 // wikiSuggestionAnchor is the pair of boxes the picker is placed against, in

@@ -9,9 +9,8 @@ import (
 
 	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/i18n"
+	"github.com/wheregrassdreams/tarn/internal/editor/provider"
 	"github.com/wheregrassdreams/tarn/internal/ui/motion"
-	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"github.com/wheregrassdreams/tarn/internal/ui/zlayers"
 )
 
@@ -245,7 +244,7 @@ func (s *state) build() {
 		// OnPointerMove and press moves to what was pressed, so a drag never
 		// enters here and the old HoverSuppressed guard is not needed.
 		// The rail's surface is the teeth's band, not the column behind them.
-		rail := ui.Box().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(strip.X), mygostyle.Top(strip.Y), mygostyle.Width(strip.W), mygostyle.Height(strip.H), mygostyle.Cursor(mygostyle.CursorPointer)).Label(i18n.EditorHeadingNavigation()).
+		rail := ui.Box().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(strip.X), mygostyle.Top(strip.Y), mygostyle.Width(strip.W), mygostyle.Height(strip.H), mygostyle.Cursor(mygostyle.CursorPointer)).Label(panel.Text.EditorHeadingNavigation()).
 			OnPointerMove(func(x, y float32) {
 				hover := -1
 				if InTrigger(s.Ys, y) {
@@ -678,6 +677,11 @@ func PreviewCardRect(bounds, strip ui.Rect, center float32) ui.Rect {
 // Its right edge sat on the rail column's right edge (the panel's anchor too),
 // so this is the one place to read what the card used to be.
 func DrawPreview(bounds, strip ui.Rect, center float32, index int, preview func(int) Preview, opacity float32) {
+	DrawPreviewWith(bounds, strip, center, index, preview, opacity, provider.Theme{}, provider.Text{})
+}
+
+// DrawPreviewWith is DrawPreview using the host's Theme and Text providers.
+func DrawPreviewWith(bounds, strip ui.Rect, center float32, index int, preview func(int) Preview, opacity float32, th provider.Theme, tx provider.Text) {
 	ctx := ui.Current()
 	if preview == nil {
 		return
@@ -686,10 +690,9 @@ func DrawPreview(bounds, strip ui.Rect, center float32, index int, preview func(
 	if item.Title == "" {
 		return
 	}
-	theme := ctx.Theme()
 	cardRect := PreviewCardRect(bounds, strip, center)
 	shade := mygostyle.RGBA(0, 0, 0, 0.12)
-	if theme.Dark {
+	if ctx.Theme().Dark {
 		shade = mygostyle.RGBA(0, 0, 0, 0.4)
 	}
 	// The card is the page's own surface lifted a step, not a panel: the same
@@ -698,13 +701,13 @@ func DrawPreview(bounds, strip ui.Rect, center float32, index int, preview func(
 	// TODO(mygo 1.0): .Left(cardRect.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	// TODO(mygo 1.0): .Top(cardRect.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	// TODO(mygo 1.0): .Width(cardRect.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	card := ui.Box().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(cardRect.X), mygostyle.Top(cardRect.Y), mygostyle.Width(cardRect.W), mygostyle.Radius(CardRadius), mygostyle.Opacity(opacity), mygostyle.Padding(10, 14), mygostyle.Background(appearance.Paper(theme.Dark)), mygostyle.BorderWidth(1), mygostyle.BorderColor(appearance.PaperBorder(theme.Dark)), mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 8, Blur: 24, Spread: -2, Color: shade})).
+	card := ui.Box().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(cardRect.X), mygostyle.Top(cardRect.Y), mygostyle.Width(cardRect.W), mygostyle.Radius(CardRadius), mygostyle.Opacity(opacity), mygostyle.Padding(10, 14), mygostyle.Background(th.Paper(ctx.Theme().Dark)), mygostyle.BorderWidth(1), mygostyle.BorderColor(th.PaperBorder(ctx.Theme().Dark)), mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 8, Blur: 24, Spread: -2, Color: shade})).
 		// The card covers the teeth, but the pointer must still reach them:
 		// it is a read-out of the rail, not a surface that takes the hand.
 		HitTest(func(x, y float32, r ui.Rect) bool { return false })
 	card.Children(func() {
 		ui.Column().Style(mygostyle.GapY(2)).Children(func() {
-			ui.Text(i18n.EditorHeadingLevelLabel(item.Level, item.Title)).Style(mygostyle.FontSize(CardTitleSize), mygostyle.FontWeight(600), mygostyle.TextColor(mygostyle.Palette.
+			ui.Text(tx.EditorHeadingLevelLabel(item.Level, item.Title)).Style(mygostyle.FontSize(CardTitleSize), mygostyle.FontWeight(600), mygostyle.TextColor(mygostyle.Palette.
 				Text), mygostyle.SingleLine(true), mygostyle.Ellipsis("…"))
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if item.Excerpt != "" {

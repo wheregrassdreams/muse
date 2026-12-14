@@ -5,7 +5,6 @@ import (
 	inlineblock "github.com/wheregrassdreams/muse-editor/markdown/inline"
 	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
-	"github.com/wheregrassdreams/tarn/i18n"
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
 	"path"
 	"path/filepath"
@@ -40,7 +39,7 @@ func (e *Editor) wikiNoteObject(target string, width float32) *object {
 	}
 	if containsEmbedPath(stack, path) {
 		return &object{
-			embedBlocked: i18n.EditorCircularEmbedBlocked(filepath.Base(path)),
+			embedBlocked: e.opts.Text.EditorCircularEmbedBlocked(filepath.Base(path)),
 			w:            max(width, 80),
 			h:            e.lk.size * 2.4,
 			block:        true,
@@ -62,6 +61,8 @@ func (e *Editor) wikiNoteObject(target string, width float32) *object {
 			DisableSmartTypography: e.opts.DisableSmartTypography,
 			SoftBreaksAsSpaces:     e.opts.SoftBreaksAsSpaces,
 			HideFrontmatter:        e.opts.HideFrontmatter,
+			Theme:                  e.opts.Theme,
+			Text:                   e.opts.Text,
 			MaxWidth:               width,
 			BaseDir:                baseDir,
 			AssetRoot:              e.opts.AssetRoot,
@@ -95,6 +96,8 @@ func (e *Editor) wikiNoteObject(target string, width float32) *object {
 	child.opts.ImageCacheStore = e.opts.ImageCacheStore
 	child.opts.ImageLocalFiles = e.opts.ImageLocalFiles
 	child.opts.ResolveImage = e.opts.ResolveImage
+	child.opts.Theme = e.opts.Theme
+	child.opts.Text = e.opts.Text
 	child.opts.LinkRevision = e.opts.LinkRevision
 	child.opts.LinkContext = path
 	pad := e.lk.size * 0.55

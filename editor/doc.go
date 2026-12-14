@@ -14,15 +14,14 @@
 // internal/shell/noteeditor, not this package.
 //
 // Options are grouped into Behavior, Theme, Text, Assets, Links and Host. The
-// zero value is valid and produces a usable editor. E1 maps the subset the
-// current core accepts directly; the rest is deliberately left for the
-// follow-up phases instead of silently accepting unused fields:
+// zero value is valid and produces a usable editor.
 //
-//   - E2 (theme/text injection): core still reads colors and typography from
-//     ui.Current().Theme(), and most UI strings from the global i18n package.
-//     Theme only maps the page card radius; Text only maps Placeholder and
-//     Label. Colors, heading scale, code tokens and translatable labels wait
-//     for the provider pass.
+// Theme and Text are injected through the core's provider contract: every
+// color, heading scale entry, radius, code token and UI string can be replaced
+// without touching global state, while a zero field falls back to the current
+// window theme or i18n catalog so existing hosts render unchanged. The rest of
+// the core surface is mapped as follows:
+//
 //   - E3 (ports): ImageCache/LocalFiles/Clipboard and Host callbacks are
 //     mapped where their signatures are already public. Preview payloads are
 //     converted to public DiagramPreview/TablePreview values. Outline/sidebar

@@ -6,9 +6,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/text/input"
+	"github.com/wheregrassdreams/tarn/internal/editor/provider"
 	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
-	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 const SuggestionLimit = 8
@@ -57,33 +57,42 @@ type pickerMetrics struct {
 	shadowLight float32
 }
 
-var picker = pickerMetrics{
-	panelRadius: theme.CardRadius,
-	padding:     6,
-	border:      theme.CardBorderWidth,
+var picker = func() pickerMetrics {
+	th := provider.Theme{}
+	return pickerMetrics{
+		panelRadius:     th.CardRadiusValue(),
+		padding:         6,
+		border:          th.CardBorderWidthValue(),
+		rowH:            40,
+		rowRadius:       6, // panelRadius - padding; TestPickerGeometryIsTheFamilyNumbers holds it equal
+		rowPadX:         8,
+		indicatorSize:   SuggestionIndicatorSize,
+		indicatorGap:    8,
+		indicatorRadius: 6,
+		iconSize:        14,
+		iconStroke:      2.0, // recorded here; the registry owns the SVG's stroke
+		titleSize:       13,
+		titleWeight:     500,
+		captionSize:     11,
+		width:           340,
+		anchorGap:       4,
+		windowInset:     th.WindowInset(), // the frame's correction + the canvas inset
+		hintH:           28,
+		dividerGap:      4,
+		dividerH:        1,
+		shadowDark:      0.40,
+		shadowLight:     0.12,
+	}
+}()
 
-	rowH:            40,
-	rowRadius:       6, // theme.CardRadius - padding; TestPickerGeometryIsTheFamilyNumbers holds it equal
-	rowPadX:         8,
-	indicatorSize:   SuggestionIndicatorSize,
-	indicatorGap:    8,
-	indicatorRadius: 6,
-	iconSize:        14,
-	iconStroke:      2.0, // recorded here; the registry owns the SVG's stroke
-
-	titleSize:   13,
-	titleWeight: 500,
-	captionSize: 11,
-
-	width:       340,
-	anchorGap:   4,
-	windowInset: theme.FrameInsets().EdgeInset() + theme.CanvasInset, // the frame's correction + the canvas inset
-	hintH:       28,
-	dividerGap:  4,
-	dividerH:    1,
-
-	shadowDark:  0.40,
-	shadowLight: 0.12,
+// pickerMetricsFor resolves the picker geometry against a Theme provider.
+func pickerMetricsFor(th provider.Theme) pickerMetrics {
+	m := picker
+	m.panelRadius = th.CardRadiusValue()
+	m.rowRadius = max(m.panelRadius-m.padding, 0)
+	m.border = th.CardBorderWidthValue()
+	m.windowInset = th.WindowInset()
+	return m
 }
 
 // Suggestion is a detached row presented by the inline-link popup.
@@ -203,6 +212,7 @@ type popupState struct {
 	dismissKey string
 	opened     time.Time
 	runtime    *pickerRuntime
+	theme      provider.Theme
 	// pointerClaims says the pointer may take the selection on the next frame.
 	// A key press parks it; the pointer's next move unparks it. See view.go's
 	// suggestionRow for the whole rule.
@@ -396,8 +406,9 @@ func (p *Popup) HitTest(x, y float32) (int, bool) {
 	if rows == 0 {
 		return 0, false
 	}
-	top := s.bounds.Y + picker.border + picker.padding
-	height := listHeight(s.bounds.H, rows)
+	m := pickerMetricsFor(s.theme)
+	top := s.bounds.Y + m.border + m.padding
+	height := listHeightM(m, s.bounds.H, rows)
 	if height <= 0 || y < top || y >= top+height {
 		return 0, false
 	}
@@ -407,7 +418,7 @@ func (p *Popup) HitTest(x, y float32) (int, bool) {
 	if s.runtime != nil && s.runtime.scroll != nil {
 		scrollY = s.runtime.scroll.Y()
 	}
-	i := int((y - top + scrollY) / picker.rowH)
+	i := int((y - top + scrollY) / m.rowH)
 	if i < 0 || i >= rows {
 		return 0, false
 	}
@@ -475,6 +486,13 @@ func (p *Popup) SetBounds(bounds ui.Rect) {
 	}
 }
 
+// SetTheme stores the host theme used by pointer hit testing.
+func (p *Popup) SetTheme(th provider.Theme) {
+	if p != nil {
+		p.state.theme = th
+	}
+}
+
 // ApplyAction applies popup-local presentation actions emitted by Render.
 // Accept, create and dismiss remain host requests and do not mutate source
 // here.
@@ -498,38 +516,50 @@ func (p *Popup) ApplyAction(action Action) {
 
 // fixedHeightWithHint is what the panel spends before its rows: the hairline
 // inset on both sides, the padding, the divider block and the key hint.
-func fixedHeightWithHint() float32 {
+func fixedHeightWithHint() float32 { return fixedHeightWithHintM(picker) }
+
+func fixedHeightWithHintM(m pickerMetrics) float32 {
 	// The panel's hairline sits inside its box, so counting it here keeps a
 	// list that exactly fills the panel from scrolling by the border's width.
-	return 2*picker.border + 2*picker.padding + dividerBlock() + picker.hintH
+	return 2*m.border + 2*m.padding + dividerBlockM(m) + m.hintH
 }
 
 // fixedHeightBare is the same panel without its footer: the padding and the
 // hairline. It is the minimum a panel can spend and still draw a row.
-func fixedHeightBare() float32 { return 2*picker.border + 2*picker.padding }
+func fixedHeightBare() float32 { return fixedHeightBareM(picker) }
+
+func fixedHeightBareM(m pickerMetrics) float32 { return 2*m.border + 2*m.padding }
 
 // minPanelHeight is the smallest panel that is still a picker: padding, the
 // hairline and one full row. The footer is optional at that size.
-func minPanelHeight() float32 { return fixedHeightBare() + picker.rowH }
+func minPanelHeight() float32 { return minPanelHeightM(picker) }
 
-func dividerBlock() float32 { return 2*picker.dividerGap + picker.dividerH }
+func minPanelHeightM(m pickerMetrics) float32 { return fixedHeightBareM(m) + m.rowH }
+
+func dividerBlock() float32 { return dividerBlockM(picker) }
+
+func dividerBlockM(m pickerMetrics) float32 { return 2*m.dividerGap + m.dividerH }
 
 // hintVisible reports whether the panel draws its key hint. The footer belongs
 // to a panel at its natural height; a capped panel spends its DIPs on rows
 // instead, so the footer is dropped rather than the anchor being covered. It
 // comes back as soon as the whole list fits.
-func hintVisible(panelH float32, rows int) bool {
-	return panelH >= fixedHeightWithHint()+float32(rows)*picker.rowH
+func hintVisible(panelH float32, rows int) bool { return hintVisibleM(picker, panelH, rows) }
+
+func hintVisibleM(m pickerMetrics, panelH float32, rows int) bool {
+	return panelH >= fixedHeightWithHintM(m)+float32(rows)*m.rowH
 }
 
 // listHeight is the room the rows have inside a panel of the given height:
 // the padding and the hairline are fixed; the footer and its divider are
 // counted only when the panel is tall enough to keep them.
-func listHeight(panelH float32, rows int) float32 {
-	if hintVisible(panelH, rows) {
-		return panelH - fixedHeightWithHint()
+func listHeight(panelH float32, rows int) float32 { return listHeightM(picker, panelH, rows) }
+
+func listHeightM(m pickerMetrics, panelH float32, rows int) float32 {
+	if hintVisibleM(m, panelH, rows) {
+		return panelH - fixedHeightWithHintM(m)
 	}
-	return max(panelH-fixedHeightBare(), 0)
+	return max(panelH-fixedHeightBareM(m), 0)
 }
 
 // snappedHeight rounds a capped panel height down to a whole number of rows.
@@ -545,16 +575,18 @@ func listHeight(panelH float32, rows int) float32 {
 // fill it would only move the half row to the far edge. A space that cannot
 // hold one whole row returns 0; Bounds then keeps its documented degenerate
 // behaviour rather than inventing a shape that fits nothing.
-func snappedHeight(space float32, rows int) float32 {
-	fixed := fixedHeightBare()
-	whole := int((space - fixed) / picker.rowH)
+func snappedHeight(space float32, rows int) float32 { return snappedHeightM(picker, space, rows) }
+
+func snappedHeightM(m pickerMetrics, space float32, rows int) float32 {
+	fixed := fixedHeightBareM(m)
+	whole := int((space - fixed) / m.rowH)
 	if whole < 1 {
 		return 0
 	}
 	if whole > rows {
 		whole = rows
 	}
-	return fixed + float32(whole)*picker.rowH
+	return fixed + float32(whole)*m.rowH
 }
 
 // Anchor is what a floating surface needs from the text it belongs to.
@@ -592,6 +624,15 @@ type Anchor struct {
 // visible and the window clips the overflow. When the line itself is taller
 // than the window there is no space to protect, and the panel clamps.
 func Bounds(viewport ui.Rect, anchor Anchor, scrollY float32, rowCount int) ui.Rect {
+	return boundsWith(viewport, anchor, scrollY, rowCount, picker)
+}
+
+// BoundsWith computes popup bounds using the host's Theme provider.
+func BoundsWith(viewport ui.Rect, anchor Anchor, scrollY float32, rowCount int, th provider.Theme) ui.Rect {
+	return boundsWith(viewport, anchor, scrollY, rowCount, pickerMetricsFor(th))
+}
+
+func boundsWith(viewport ui.Rect, anchor Anchor, scrollY float32, rowCount int, m pickerMetrics) ui.Rect {
 	if rowCount <= 0 || viewport.W <= 0 || viewport.H <= 0 {
 		return ui.Rect{}
 	}
@@ -599,31 +640,31 @@ func Bounds(viewport ui.Rect, anchor Anchor, scrollY float32, rowCount int) ui.R
 	if line.W <= 0 || line.H <= 0 {
 		line = token
 	}
-	width := min(picker.width, viewport.W-2*picker.windowInset)
+	width := min(m.width, viewport.W-2*m.windowInset)
 	if width <= 0 {
 		return ui.Rect{}
 	}
 
-	innerLeft := viewport.X + picker.windowInset
-	innerRight := viewport.X + viewport.W - picker.windowInset
+	innerLeft := viewport.X + m.windowInset
+	innerRight := viewport.X + viewport.W - m.windowInset
 	x := min(max(viewport.X+token.X, innerLeft), innerRight-width)
 
-	innerTop := viewport.Y + picker.windowInset
-	innerBottom := viewport.Y + viewport.H - picker.windowInset
+	innerTop := viewport.Y + m.windowInset
+	innerBottom := viewport.Y + viewport.H - m.windowInset
 	if innerBottom <= innerTop {
 		return ui.Rect{}
 	}
 	lineTop := viewport.Y + min(token.Y, line.Y) - scrollY
 	lineBottom := viewport.Y + max(token.Y+token.H, line.Y+line.H) - scrollY
-	below := lineBottom + picker.anchorGap
-	above := lineTop - picker.anchorGap
+	below := lineBottom + m.anchorGap
+	above := lineTop - m.anchorGap
 
-	contentH := float32(rowCount) * picker.rowH
-	full := fixedHeightWithHint() + contentH
+	contentH := float32(rowCount) * m.rowH
+	full := fixedHeightWithHintM(m) + contentH
 	// A panel that cannot keep its footer needs only the rows: the note is
 	// dropped, so the height falls back to padding + list rather than leaving
 	// blank space where the footer was.
-	bare := fixedHeightBare() + contentH
+	bare := fixedHeightBareM(m) + contentH
 	height := min(full, innerBottom-innerTop)
 	belowSpace := innerBottom - below
 	aboveSpace := above - innerTop
@@ -646,7 +687,7 @@ func Bounds(viewport ui.Rect, anchor Anchor, scrollY float32, rowCount int) ui.R
 		// goes to a row (hintVisible stays false). A cap that cannot hold one
 		// whole row keeps the old partial cap and falls into the degenerate
 		// branch below.
-		if snapped := snappedHeight(min(room, innerBottom-innerTop), rowCount); snapped > 0 {
+		if snapped := snappedHeightM(m, min(room, innerBottom-innerTop), rowCount); snapped > 0 {
 			height = snapped
 		} else {
 			height = min(height, bare)
@@ -656,12 +697,12 @@ func Bounds(viewport ui.Rect, anchor Anchor, scrollY float32, rowCount int) ui.R
 	if !useBelow {
 		y = above - height
 	}
-	if height < minPanelHeight() {
+	if height < minPanelHeightM(m) {
 		// Neither side can hold even one row clear of the line. Keep the near
 		// edge outside the line and let the window clip the far one: covering
 		// the line being typed is the one outcome §24l forbids. (A line taller
 		// than the window leaves nothing to protect; the panel then clamps.)
-		height = max(height, min(full, minPanelHeight()))
+		height = max(height, min(full, minPanelHeightM(m)))
 		y = below
 		if !useBelow {
 			y = above - height

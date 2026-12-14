@@ -2,7 +2,7 @@ package inputadapter
 
 import (
 	helix "github.com/wheregrassdreams/muse-editor/text/helix"
-	"github.com/wheregrassdreams/tarn/i18n"
+	"github.com/wheregrassdreams/tarn/internal/editor/provider"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -19,8 +19,14 @@ type CommandLineHost interface {
 	CancelSearch()
 }
 
-// ModalCommandLineView renders the search prompt from a detached Vim snapshot.
+// ModalCommandLineView renders the search prompt with the default i18n labels.
 func ModalCommandLineView(host CommandLineHost) {
+	ModalCommandLineViewWith(host, provider.Text{})
+}
+
+// ModalCommandLineViewWith renders the search prompt from a detached Vim
+// snapshot using the host's Text provider.
+func ModalCommandLineViewWith(host CommandLineHost, tx provider.Text) {
 	state := host.VimViewState()
 	if !state.Searching {
 		host.SetSearchInputFocused(false)
@@ -47,7 +53,7 @@ func ModalCommandLineView(host CommandLineHost) {
 			}).Style(s.Grow(1), s.MinWidth(0), s.FontSize(12.5), s.TextColor(s.Palette.
 			Text), s.Background(s.Palette.
 			SurfaceHover)).AutoFocus().
-			Label(i18n.EditorVimSearch()).
+			Label(tx.EditorVimSearch()).
 			OnChange(func() { host.UpdateSearchQuery(query.Peek()) })
 
 		ui.Effect(func() { host.SetSearchInputFocused(input.Focused()) })

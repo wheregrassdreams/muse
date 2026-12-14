@@ -6,8 +6,8 @@ import (
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	helix "github.com/wheregrassdreams/muse-editor/text/helix"
 	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
-	"github.com/wheregrassdreams/tarn/i18n"
 	tableui "github.com/wheregrassdreams/tarn/internal/editor/blocks/table"
+	"github.com/wheregrassdreams/tarn/internal/editor/provider"
 	"github.com/wheregrassdreams/tarn/internal/editor/floattoolbar"
 	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 	"time"
@@ -558,7 +558,9 @@ func (e *Editor) tableHandlePhase(key string, target tableui.HandleTarget, now t
 	return tableui.AnimatedMotion(anim)
 }
 
-func (e *Editor) tableUI() tableui.Component { return tableui.New(editorTableUIHost{editor: e}) }
+func (e *Editor) tableUI() tableui.Component {
+	return tableui.NewWith(editorTableUIHost{editor: e}, e.opts.Theme, e.opts.Text)
+}
 
 // tableCommandID names one table menu command. The menu and the dispatcher
 // read the same spec table, so a label can never drift from its action.
@@ -579,19 +581,19 @@ const (
 
 type tableCommandSpec struct {
 	id        tableCommandID
-	label     func() string
+	label     func(provider.Text) string
 	separator bool
 	action    func(t *leaf, row, col int) (tableui.Action, bool)
 }
 
 var tableCommandSpecs = []tableCommandSpec{
-	{id: tableRowAbove, label: i18n.EditorInsertRowAbove, action: func(t *leaf, row, _ int) (tableui.Action, bool) {
+	{id: tableRowAbove, label: func(tx provider.Text) string { return tx.EditorInsertRowAbove() }, action: func(t *leaf, row, _ int) (tableui.Action, bool) {
 		return tableui.Action{LineStart: t.lineStart, Kind: tableui.InsertRowBefore, First: row}, true
 	}},
-	{id: tableRowBelow, label: i18n.EditorInsertRowBelow, action: func(t *leaf, row, _ int) (tableui.Action, bool) {
+	{id: tableRowBelow, label: func(tx provider.Text) string { return tx.EditorInsertRowBelow() }, action: func(t *leaf, row, _ int) (tableui.Action, bool) {
 		return tableui.Action{LineStart: t.lineStart, Kind: tableui.InsertRowBefore, First: row + 1}, true
 	}},
-	{id: tableDeleteRow, label: i18n.EditorDeleteRow, action: func(t *leaf, row, _ int) (tableui.Action, bool) {
+	{id: tableDeleteRow, label: func(tx provider.Text) string { return tx.EditorDeleteRow() }, action: func(t *leaf, row, _ int) (tableui.Action, bool) {
 		if len(t.tab.rows) <= 1 {
 			// The header is the only row: a table cannot have zero rows, so
 			// deleting that row deletes the table, mirroring the lone column.
@@ -602,13 +604,13 @@ var tableCommandSpecs = []tableCommandSpec{
 		return tableui.Action{LineStart: t.lineStart, Kind: tableui.DeleteRows, First: row, Last: row}, true
 	}},
 	{separator: true},
-	{id: tableColumnLeft, label: i18n.EditorInsertColumnLeft, action: func(t *leaf, _, col int) (tableui.Action, bool) {
+	{id: tableColumnLeft, label: func(tx provider.Text) string { return tx.EditorInsertColumnLeft() }, action: func(t *leaf, _, col int) (tableui.Action, bool) {
 		return tableui.Action{LineStart: t.lineStart, Kind: tableui.InsertColumnBefore, First: col}, true
 	}},
-	{id: tableColumnRight, label: i18n.EditorInsertColumnRight, action: func(t *leaf, _, col int) (tableui.Action, bool) {
+	{id: tableColumnRight, label: func(tx provider.Text) string { return tx.EditorInsertColumnRight() }, action: func(t *leaf, _, col int) (tableui.Action, bool) {
 		return tableui.Action{LineStart: t.lineStart, Kind: tableui.InsertColumnBefore, First: col + 1}, true
 	}},
-	{id: tableDeleteColumn, label: i18n.EditorDeleteColumn, action: func(t *leaf, _, col int) (tableui.Action, bool) {
+	{id: tableDeleteColumn, label: func(tx provider.Text) string { return tx.EditorDeleteColumn() }, action: func(t *leaf, _, col int) (tableui.Action, bool) {
 		if t.tab.cols() <= 1 {
 			// The lone column is the table: a zero-column table has no
 			// shape, so deleting the last column deletes the table.
@@ -617,11 +619,11 @@ var tableCommandSpecs = []tableCommandSpec{
 		return tableui.Action{LineStart: t.lineStart, Kind: tableui.DeleteColumns, First: col, Last: col}, true
 	}},
 	{separator: true},
-	{id: tableAlignLeft, label: i18n.EditorAlignLeft, action: tableAlignAction(tablemodel.AlignmentLeft)},
-	{id: tableAlignCenter, label: i18n.EditorAlignCenter, action: tableAlignAction(tablemodel.AlignmentCenter)},
-	{id: tableAlignRight, label: i18n.EditorAlignRight, action: tableAlignAction(tablemodel.AlignmentRight)},
+	{id: tableAlignLeft, label: func(tx provider.Text) string { return tx.EditorAlignLeft() }, action: tableAlignAction(tablemodel.AlignmentLeft)},
+	{id: tableAlignCenter, label: func(tx provider.Text) string { return tx.EditorAlignCenter() }, action: tableAlignAction(tablemodel.AlignmentCenter)},
+	{id: tableAlignRight, label: func(tx provider.Text) string { return tx.EditorAlignRight() }, action: tableAlignAction(tablemodel.AlignmentRight)},
 	{separator: true},
-	{id: tableDeleteTable, label: i18n.EditorDeleteTable, action: func(t *leaf, _, _ int) (tableui.Action, bool) {
+	{id: tableDeleteTable, label: func(tx provider.Text) string { return tx.EditorDeleteTable() }, action: func(t *leaf, _, _ int) (tableui.Action, bool) {
 		return tableui.Action{LineStart: t.lineStart, Kind: tableui.DeleteTable}, true
 	}},
 }

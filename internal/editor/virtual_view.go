@@ -17,7 +17,6 @@ import (
 	"github.com/wheregrassdreams/muse-editor/text/input"
 	"github.com/wheregrassdreams/muse-editor/text/layout"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
-	"github.com/wheregrassdreams/tarn/i18n"
 	blockcopy "github.com/wheregrassdreams/tarn/internal/copy"
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
 	editormenu "github.com/wheregrassdreams/tarn/internal/editor/menu"
@@ -789,7 +788,7 @@ func (e *Editor) View() ui.Element {
 			ui.Column().Style(style.Width(style.Fill), style.Height(func() float32 { return e.contentH.Get() }), style.NoShrink(true)).Children(func() {
 				label := e.opts.Label
 				if label == "" {
-					label = i18n.DocumentLabel()
+					label = e.opts.Text.DocumentLabel()
 				}
 				// Cursor comes after HandleTextInput, which sets the text cursor
 				// itself: the shape set last is the one the window shows, and the
@@ -1035,13 +1034,13 @@ func (e *Editor) imageActionsView(viewport ui.Rect) {
 		// fixed over whatever the photograph is.
 		Plate: actionbutton.PlateMedia,
 		Actions: []blockactions.Action{
-			{ID: "image-preview", Label: i18n.ImagePreviewTitle(), Icon: icons.Fullscreen(), Run: func() {
+			{ID: "image-preview", Label: e.opts.Text.ImagePreviewTitle(), Icon: icons.Fullscreen(), Run: func() {
 				e.focusWithoutScroll()
 				if e.opts.OnImagePreview != nil {
 					e.opts.OnImagePreview(path)
 				}
 			}},
-			{ID: "image-source", Label: i18n.EditorSourceAction(), Icon: icons.SourceMark(), Run: func() {
+			{ID: "image-source", Label: e.opts.Text.EditorSourceAction(), Icon: icons.SourceMark(), Run: func() {
 				e.focusWithoutScroll()
 				if leaf != nil {
 					e.toggleSource(leaf)
@@ -1085,11 +1084,11 @@ func (e *Editor) tableSourceActionsView(viewport ui.Rect) {
 		// The source control stays nearest the corner, where it has always
 		// been; the preview joins it on its left as the row's secondary action.
 		actions := []blockactions.Action{
-			{ID: "table-source", Label: i18n.EditorSourceAction(), Icon: icons.SourceMark(), Run: func() {
+			{ID: "table-source", Label: e.opts.Text.EditorSourceAction(), Icon: icons.SourceMark(), Run: func() {
 				e.focusWithoutScroll()
 				e.toggleSource(l)
 			}},
-			{ID: "table-preview", Label: i18n.EditorTablePreviewAction(), Icon: icons.Fullscreen(),
+			{ID: "table-preview", Label: e.opts.Text.EditorTablePreviewAction(), Icon: icons.Fullscreen(),
 				Hidden: e.opts.OnTablePreview == nil, Run: func() {
 					e.focusWithoutScroll()
 					e.previewTable(l.lineStart)
@@ -1145,16 +1144,16 @@ func (e *Editor) fencedActionsView(viewport ui.Rect) {
 		open := e.sourceOpen(l)
 		var actions []blockactions.Action
 		if isMermaid(l) {
-			mode := i18n.EditorSourceAction()
+			mode := e.opts.Text.EditorSourceAction()
 			if open {
-				mode = i18n.EditorChartAction()
+				mode = e.opts.Text.EditorChartAction()
 			}
 			actions = append(actions, blockactions.Action{
 				ID: "mermaid-source", Label: lang + " · " + mode, Text: mode, Selected: open,
 				Run: func() { e.focusWithoutScroll(); e.toggleSource(leaf) },
 			})
 			actions = append(actions, blockactions.Action{
-				ID: "mermaid-preview", Label: i18n.EditorDiagramPreviewAction(), Icon: icons.Fullscreen(),
+				ID: "mermaid-preview", Label: e.opts.Text.EditorDiagramPreviewAction(), Icon: icons.Fullscreen(),
 				Hidden: l.view.diagramModel == nil || e.opts.OnDiagramPreview == nil,
 				Run: func() {
 					e.focusWithoutScroll()
@@ -1163,7 +1162,7 @@ func (e *Editor) fencedActionsView(viewport ui.Rect) {
 			})
 		} else {
 			actions = append(actions, blockactions.Action{
-				ID: "code-source", Label: lang + " · " + i18n.EditorSourceAction(), Text: lang,
+				ID: "code-source", Label: lang + " · " + e.opts.Text.EditorSourceAction(), Text: lang,
 				Run: func() { e.focusWithoutScroll(); e.toggleSource(leaf) },
 			})
 		}
@@ -1215,7 +1214,7 @@ func (e *Editor) mathActionsView(viewport ui.Rect) {
 			// The formula is drawn on the page: the paper plate separates it.
 			Plate: actionbutton.PlatePaper,
 			Actions: []blockactions.Action{
-				{ID: "math-source", Label: i18n.EditorSourceAction(), Icon: icons.SourceMark(), Run: func() {
+				{ID: "math-source", Label: e.opts.Text.EditorSourceAction(), Icon: icons.SourceMark(), Run: func() {
 					e.focusWithoutScroll()
 					e.toggleSource(leaf)
 				}},
@@ -1691,23 +1690,23 @@ func textData(s string) mygotransfer.Data { return mygotransfer.TextData(s) }
 func (e *Editor) menu(m *ui.Menu) {
 	e.layoutIfNeeded()
 	if source := e.contextDiagramSource; source != "" {
-		m.Item(i18n.EditorDiagramPreviewAction()).OnClick(func() {
+		m.Item(e.opts.Text.EditorDiagramPreviewAction()).OnClick(func() {
 			e.previewDiagram(source)
 		})
 		return
 	}
 	if imagePath := e.contextImagePath; imagePath != "" {
-		m.Item(i18n.CommonCopyAction()).OnClick(func() {
+		m.Item(e.opts.Text.CommonCopyAction()).OnClick(func() {
 			e.copyImageObject(imagePath)
 		})
-		m.Item(i18n.CommonCopyAsMarkdown()).OnClick(func() {
+		m.Item(e.opts.Text.CommonCopyAsMarkdown()).OnClick(func() {
 			e.copyImageObjectAs(imagePath, blockcopy.Markdown)
 		})
-		m.Item(i18n.CommonCopyAsPlainText()).OnClick(func() {
+		m.Item(e.opts.Text.CommonCopyAsPlainText()).OnClick(func() {
 			e.copyImageObjectAs(imagePath, blockcopy.Plain)
 		})
 		if e.opts.OnImagePreview != nil {
-			m.Item(i18n.ImagePreviewTitle()).OnClick(func() { e.opts.OnImagePreview(imagePath) })
+			m.Item(e.opts.Text.ImagePreviewTitle()).OnClick(func() { e.opts.OnImagePreview(imagePath) })
 		}
 		// The block's own items (its copy group and source toggle) come from
 		// its capabilities; the reference copy above is the image object's,
@@ -1719,14 +1718,14 @@ func (e *Editor) menu(m *ui.Menu) {
 	}
 	// The clipboard group comes from the shared menu model: the same rows,
 	// labels, accelerators and enablement feed the platform menu.
-	for _, item := range editormenu.Clipboard() {
+	for _, item := range editormenu.ClipboardWith(e.opts.Text) {
 		e.menuCommand(m, item)
 	}
 	menuBlock := e.leafAt(e.Caret())
 	blockCopyAs := e.blockMenuOffersCopyAs(menuBlock)
 	if !blockCopyAs {
-		m.Item(i18n.CommonCopyAsMarkdown()).Disabled(!e.commandEnabled(commandCopy)).OnClick(func() { e.CopyAs(blockcopy.Markdown) })
-		m.Item(i18n.CommonCopyAsPlainText()).Disabled(!e.commandEnabled(commandCopy)).OnClick(func() { e.CopyAs(blockcopy.Plain) })
+		m.Item(e.opts.Text.CommonCopyAsMarkdown()).Disabled(!e.commandEnabled(commandCopy)).OnClick(func() { e.CopyAs(blockcopy.Markdown) })
+		m.Item(e.opts.Text.CommonCopyAsPlainText()).Disabled(!e.commandEnabled(commandCopy)).OnClick(func() { e.CopyAs(blockcopy.Plain) })
 	}
 	m.Separator()
 	// The block at the caret supplies its own items: a link opens, a block
@@ -1736,7 +1735,7 @@ func (e *Editor) menu(m *ui.Menu) {
 	if url := e.linkAt(e.Caret()); url != "" {
 		e.blockMenuChoices(m, menuBlock)
 		blockItemsShown = true
-		m.Item(i18n.CommonCopyLinkAddress()).OnClick(func() {
+		m.Item(e.opts.Text.CommonCopyLinkAddress()).OnClick(func() {
 			if e.opts.WriteClipboard != nil {
 				e.opts.WriteClipboard(textData(url))
 			} else {
@@ -1749,21 +1748,21 @@ func (e *Editor) menu(m *ui.Menu) {
 		e.blockMenuChoices(m, menuBlock)
 	}
 	if t, _, _ := e.cellPos(e.Caret()); t != nil {
-		m.Submenu(i18n.EditorTableMenu(), func(m *ui.Menu) {
+		m.Submenu(e.opts.Text.EditorTableMenu(), func(m *ui.Menu) {
 			for _, spec := range tableCommandSpecs {
 				if spec.separator {
 					m.Separator()
 					continue
 				}
-				m.Item(spec.label()).OnClick(func() {
+				m.Item(spec.label(e.opts.Text)).OnClick(func() {
 					e.TableCommand(spec.id)
 				})
 			}
 		})
 	}
-	m.Submenu(i18n.EditorParagraphMenu(), func(m *ui.Menu) {
+	m.Submenu(e.opts.Text.EditorParagraphMenu(), func(m *ui.Menu) {
 		lv := e.headingLevel()
-		for _, item := range editormenu.Paragraph() {
+		for _, item := range editormenu.ParagraphWith(e.opts.Text) {
 			if item.Separator {
 				m.Separator()
 				continue
@@ -1778,13 +1777,13 @@ func (e *Editor) menu(m *ui.Menu) {
 			mi.OnClick(func() { e.RunCommand(item.ID, item.Level) })
 		}
 	})
-	m.Submenu(i18n.EditorFormatMenu(), func(m *ui.Menu) {
-		for _, item := range editormenu.Format() {
+	m.Submenu(e.opts.Text.EditorFormatMenu(), func(m *ui.Menu) {
+		for _, item := range editormenu.FormatWith(e.opts.Text) {
 			e.menuCommand(m, item)
 		}
 	})
 	m.Separator()
-	m.Item(i18n.CommonSelectAllAction()).Shortcut(ui.Cmd, ui.KeyA).OnClick(func() {
+	m.Item(e.opts.Text.CommonSelectAllAction()).Shortcut(ui.Cmd, ui.KeyA).OnClick(func() {
 		e.SelectAll()
 	})
 }
