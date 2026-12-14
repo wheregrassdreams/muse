@@ -6,8 +6,7 @@ import (
 	"github.com/wheregrassdreams/tarn/config"
 	"github.com/wheregrassdreams/tarn/i18n"
 	propertypanel "github.com/wheregrassdreams/tarn/internal/shell/features/properties"
-	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
-	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
+	"github.com/wheregrassdreams/tarn/internal/shell/window"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	"github.com/wheregrassdreams/tarn/internal/ui/mainarea"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
@@ -23,13 +22,13 @@ import (
 // the page stays an editor page even when a collection click has just set
 // home.visible, which is the state that used to leave the viewer full-bleed on
 // the home canvas.
-func (a *App) mainSurface(session *windowSession) workbench.MainSurface {
+func (a *App) mainSurface(session *window.Session) window.MainSurface {
 	if a == nil {
-		return workbench.MainSurface{}
+		return window.MainSurface{}
 	}
-	page := workbench.MainSurface{Flat: a.panelState.flat}
+	page := window.MainSurface{Flat: a.panelState.flat}
 	if session == nil && a.root != "" && a.home.visible && !a.imageDocumentOpen() {
-		page.Kind = workbench.Overview
+		page.Kind = window.Overview
 	}
 	return page
 }
@@ -38,7 +37,7 @@ func (a *App) mainSurface(session *windowSession) workbench.MainSurface {
 // follows the shared session (focus and split gestures included); a second
 // window renders the tab its session shows and keeps pane clicks to itself, so
 // it never moves the source window's focus.
-func (a *App) renderWorkspace(session *windowSession) {
+func (a *App) renderWorkspace(session *window.Session) {
 	if a.workspaceRev == nil {
 		a.renderWorkspaceNow(session)
 		return
@@ -60,7 +59,7 @@ func (a *App) renderWorkspace(session *windowSession) {
 	})
 }
 
-func (a *App) renderWorkspaceNow(session *windowSession) {
+func (a *App) renderWorkspaceNow(session *window.Session) {
 	if session == nil {
 		a.workspace.host.RenderSession(a.workspace.session, a.tabsSnapshot(),
 			func(pane workspace.PaneID) { a.workspace.activePane = pane },
@@ -72,11 +71,11 @@ func (a *App) renderWorkspaceNow(session *windowSession) {
 	if session.Tab != "" {
 		state.ActiveTab = session.Tab
 	}
-	a.workspace.host.Render(state, func(action workspaceui.Action) {
+	a.workspace.host.Render(state, func(action window.PaneAction) {
 		switch action.Kind {
-		case workspaceui.FocusPane:
+		case window.FocusPane:
 			session.Pane = action.PaneID
-		case workspaceui.SplitRatioChanged:
+		case window.SplitRatioChanged:
 			if a.workspace.session != nil {
 				if err := a.workspace.session.SetSplitRatio(action.TabID, action.SplitPath, action.Ratio); err == nil {
 					a.refreshTabs()
@@ -93,13 +92,13 @@ func (a *App) renderWorkspaceNow(session *windowSession) {
 // Every kind goes through the same main-area frame: the document header is its
 // first in-flow child, then the metadata line, then the body. Note, image and
 // home differ only in the body they hand the frame.
-func (a *App) renderEditorCanvas(pane ui.Rect, surface workbench.MainSurface, session *windowSession) {
+func (a *App) renderEditorCanvas(pane ui.Rect, surface window.MainSurface, session *window.Session) {
 	a.panelState.drawn = surface
 	// The page value is the only answer to "overview or editor?" on this
 	// frame. The overview is drawn when that value says home; it is not
 	// re-decided here from home.visible and root, which is how the chrome and
 	// the content drifted apart before.
-	if surface.Kind == workbench.Overview {
+	if surface.Kind == window.Overview {
 		a.renderMainArea(surface, session, func() { a.renderCollectionHome(pane) })
 		return
 	}
@@ -114,16 +113,16 @@ func (a *App) renderEditorCanvas(pane ui.Rect, surface workbench.MainSurface, se
 // renderMainArea composes the one main-area shell every content kind wears:
 // header first, then the metadata row, then the body. The header and metadata
 // stay the shell's; a body only draws its own content.
-func (a *App) renderMainArea(surface workbench.MainSurface, session *windowSession, body func()) {
+func (a *App) renderMainArea(surface window.MainSurface, session *window.Session, body func()) {
 	frame := mainarea.MainFrame{
 		HeaderHeight: editorHeaderH,
-		Canvas:       surface.Kind == workbench.Overview,
+		Canvas:       surface.Kind == window.Overview,
 	}
 	slots := mainarea.MainSlots{
 		Header: func() { a.renderEditorHeaderFor(surface.Flat, session) },
 		Body:   body,
 	}
-	if surface.Kind != workbench.Overview {
+	if surface.Kind != window.Overview {
 		if metadata := a.mainMetadata(); metadata != nil {
 			frame.MetadataHeight = propertypanel.MetadataRowHeight
 			slots.Metadata = metadata
@@ -222,7 +221,7 @@ func (a *App) editorSurfaceTint() s.Color {
 	// The flat editor surface is its own layer above the window material. Its
 	// treatment stays fixed; WindowOpacity belongs to the window backdrop.
 	c := ui.Current()
-	return workbench.WindowBackground(c.Theme().Dark)
+	return window.WindowBackground(c.Theme().Dark)
 }
 
 // editorFontFamily is the face the document is set in. The user's choice, when

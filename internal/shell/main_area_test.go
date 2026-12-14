@@ -9,7 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
-	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
+	"github.com/wheregrassdreams/tarn/internal/shell/window"
 )
 
 // shellNoteApp is a settled no-vault note: the same main-area shell a vault
@@ -61,7 +61,7 @@ func TestMainHeaderIsInsideTheCardAndBelowTheBand(t *testing.T) {
 				t.Fatalf("no editor body; texts=%q", tt.Texts())
 			}
 			pane := a.panelState.paneRect
-			band := a.workbenchFor(nil).Chrome().Geometry().BandHeight
+			band := a.windowHostFor(nil).Chrome().Geometry().BandHeight
 			if pane.W <= 0 || pane.H <= 0 {
 				t.Fatalf("no main-area pane: %+v", pane)
 			}
@@ -234,7 +234,7 @@ func TestHomeWearsTheSameShellAndSettles(t *testing.T) {
 	for range 6 {
 		tt.Frame()
 	}
-	if a.panelState.drawn.Kind != workbench.Overview {
+	if a.panelState.drawn.Kind != window.Overview {
 		t.Fatalf("home drew %+v, want the overview", a.panelState.drawn)
 	}
 	header, ok := tt.Find(i18n.ToolbarBack())

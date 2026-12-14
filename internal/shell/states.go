@@ -6,7 +6,7 @@ import (
 	library "github.com/wheregrassdreams/tarn/internal/application/library"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/vaulthome"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
-	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
+	"github.com/wheregrassdreams/tarn/internal/shell/window"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/transfer"
 	edgefade "github.com/wheregrassdreams/tarn/internal/ui/edgefade"
@@ -43,7 +43,7 @@ type panelState struct {
 	// drawn is the main surface the canvas actually drew in the last
 	// frame: the value the shell handed down, not a second decision. Layout
 	// tests read it to prove the chrome and the content saw one value.
-	drawn workbench.MainSurface
+	drawn window.MainSurface
 	// overlayPane is the same pane as the overlay pass saw it. A floating
 	// preview anchored to a note that has just been replaced by the overview
 	// is placed against it, not against the editor's old insets.

@@ -10,8 +10,8 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/shell/features/naviconpicker"
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
 	"github.com/wheregrassdreams/tarn/internal/shell/overlay"
-	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
+	"github.com/wheregrassdreams/tarn/internal/shell/window"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	hostingui "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	domainsearch "github.com/wheregrassdreams/tarn/search"
@@ -206,7 +206,7 @@ func (a *App) dispatchDocumentAction(action documentdialogs.Action) {
 // renderOverlays draws the app-wide floating surfaces over the first window's
 // canvas. pane is that window's content pane; a session window owns no modal, so
 // the shared overlays are drawn once, by the first window.
-func (a *App) renderOverlays(pane ui.Rect, session *windowSession) {
+func (a *App) renderOverlays(pane ui.Rect, session *window.Session) {
 	if a == nil || session != nil {
 		return
 	}
@@ -239,8 +239,8 @@ func (a *App) renderOverlays(pane ui.Rect, session *windowSession) {
 		documentdialogs.Render(a.dialogs.documentDialogs, a.dispatchDocumentAction)
 	}
 	if a.windowing.windows != nil {
-		a.windowing.windows.Render(workspaceui.MainHost, hostingui.Overlay)
-		a.windowing.windows.Render(workspaceui.MainHost, hostingui.ModalOverlay)
+		a.windowing.windows.Render(window.MainHost, hostingui.Overlay)
+		a.windowing.windows.Render(window.MainHost, hostingui.ModalOverlay)
 	}
 	if a.surfaces.linkPreview != nil {
 		a.surfaces.linkPreview.Render()

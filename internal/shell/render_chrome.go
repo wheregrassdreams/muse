@@ -7,7 +7,7 @@ import (
 	dialogsui "github.com/wheregrassdreams/tarn/internal/shell/features/dialogs/export"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
-	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
+	"github.com/wheregrassdreams/tarn/internal/shell/window"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"os"
 	"path/filepath"
@@ -19,14 +19,14 @@ import (
 // exploration compares. Changing it moves the control between the window's
 // title band and the document header's right cluster; neither placement needs
 // a different layout calculation, because both read this value.
-const inspectorTogglePlacement = workbench.InspectorToggleTitleBand
+const inspectorTogglePlacement = window.InspectorToggleTitleBand
 
 // inspectorTogglePlacementOverride lets the opt-in shot test render both
 // candidates in one run. Production never writes it; a shipped frame reads the
 // constant above.
-var inspectorTogglePlacementOverride *workbench.InspectorTogglePlacement
+var inspectorTogglePlacementOverride *window.InspectorTogglePlacement
 
-func activeInspectorTogglePlacement() workbench.InspectorTogglePlacement {
+func activeInspectorTogglePlacement() window.InspectorTogglePlacement {
 	if inspectorTogglePlacementOverride != nil {
 		return *inspectorTogglePlacementOverride
 	}
@@ -67,7 +67,7 @@ func (a *App) toggleInspector() {
 // renderEditorHeaderFor draws the document header for the window whose session
 // built it. Header buttons run on input, after the frame that drew them: the
 // captured session keeps Save, Export and Info on that window's document.
-func (a *App) renderEditorHeaderFor(flat bool, session *windowSession) {
+func (a *App) renderEditorHeaderFor(flat bool, session *window.Session) {
 	if a == nil {
 		return
 	}
@@ -120,9 +120,9 @@ func (a *App) editorHeaderModel(flat bool) noteeditor.HeaderModel {
 		live := reads.HeaderReads()
 		model.Reads = &live
 	}
-	if activeInspectorTogglePlacement() == workbench.InspectorToggleMainHeader {
+	if activeInspectorTogglePlacement() == window.InspectorToggleMainHeader {
 		model.InspectorToggle = func() {
-			workbench.RenderInspectorToggle(workbench.InspectorToggleOptions{
+			window.RenderInspectorToggle(window.InspectorToggleOptions{
 				Label:   i18n.PropertyPanelLabel(),
 				Hint:    a.inspectorToggleHint(),
 				Icon:    componenticons.PanelRightMark(),

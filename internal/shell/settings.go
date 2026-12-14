@@ -68,7 +68,7 @@ func NewController(ports Ports) *Controller {
 }
 
 // NewNativeHost builds the settings feature with its application config and
-// MyGo preference adapter. The adapter owns persisted settings; the workbench
+// MyGo preference adapter. The adapter owns persisted settings; the window
 // only holds the feature Host and routes typed user actions to it.
 func NewNativeHost(ports NativePorts) *Controller {
 	return NewController(Ports{Native: NewNativeAdapter(ports)})

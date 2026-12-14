@@ -7,7 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
-	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
+	"github.com/wheregrassdreams/tarn/internal/shell/window"
 )
 
 // TestSidebarQueriesReadTheCurrentWindowsHost: the outline row, the header's
@@ -28,14 +28,14 @@ func TestSidebarQueriesReadTheCurrentWindowsHost(t *testing.T) {
 	if len(*opened) != 1 {
 		t.Fatalf("opened %d windows, want one", len(*opened))
 	}
-	window := (*opened)[0]
-	// Rendering the window makes its workbench (and sidebar host).
-	ui.NewTester(a.viewFor(window), 900, 700).Frame()
-	host := a.sidebarHost(window)
+	win := (*opened)[0]
+	// Rendering the window makes its window (and sidebar host).
+	ui.NewTester(a.viewFor(win), 900, 700).Frame()
+	host := a.sidebarHost(win)
 	if host == nil {
 		t.Fatal("the second window has no sidebar host")
 	}
-	host.SetSurface(sidebar.Leading, workbench.SurfaceOutline)
+	host.SetSurface(sidebar.Leading, window.SurfaceOutline)
 
 	// The first window is the app's window when no other is focused.
 	a.windowing.focused = nil
@@ -52,7 +52,7 @@ func TestSidebarQueriesReadTheCurrentWindowsHost(t *testing.T) {
 
 	// Focus the second window: the same queries now read its own host.
 	host.SetWidth(sidebar.Leading, 300)
-	a.windowing.focused = window
+	a.windowing.focused = win
 	if got := a.sidebarReveal(); absSidebar(got-300) > 0.5 {
 		t.Fatalf("the focused window's reveal = %.1f, want its own 300", got)
 	}
@@ -95,20 +95,20 @@ func TestSurfaceSwitchesLiveInTheWindowHost(t *testing.T) {
 	if host == nil {
 		t.Fatal("the first window has no sidebar host")
 	}
-	a.selectPanel(workbench.SurfaceOutline)
-	if got, _ := host.Surface(sidebar.Leading).(workbench.Surface); got != workbench.SurfaceOutline {
+	a.selectPanel(window.SurfaceOutline)
+	if got, _ := host.Surface(sidebar.Leading).(window.Surface); got != window.SurfaceOutline {
 		t.Fatalf("host surface = %v, want the outline", got)
 	}
-	if !a.panelOpen() || a.shellSurface() != workbench.SurfaceOutline {
+	if !a.panelOpen() || a.shellSurface() != window.SurfaceOutline {
 		t.Fatalf("selecting the outline left the window at %v open=%v", a.shellSurface(), a.panelOpen())
 	}
 	// The same module folds, another module is a surface switch, not a fold.
-	a.togglePanel(workbench.SurfaceOutline)
+	a.togglePanel(window.SurfaceOutline)
 	if a.panelOpen() {
 		t.Fatal("toggling the showing module did not fold the sidebar")
 	}
-	a.selectPanel(workbench.SurfaceFiles)
-	if got, _ := host.Surface(sidebar.Leading).(workbench.Surface); got != workbench.SurfaceFiles {
+	a.selectPanel(window.SurfaceFiles)
+	if got, _ := host.Surface(sidebar.Leading).(window.Surface); got != window.SurfaceFiles {
 		t.Fatalf("host surface = %v, want files", got)
 	}
 	if !a.panelOpen() {

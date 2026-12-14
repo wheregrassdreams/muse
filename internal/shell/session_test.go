@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
+	"github.com/wheregrassdreams/tarn/internal/shell/window"
 	"github.com/wheregrassdreams/tarn/platform"
 	workspace "github.com/wheregrassdreams/tarn/workspace"
 	"os"
@@ -972,16 +973,16 @@ func windowTestApp(t *testing.T, notes map[string]string) (*App, string) {
 
 // recordWindows replaces the toolkit seam: a headless app has no application to
 // open windows in, so the test watches the sessions the app asks for.
-func recordWindows(a *App) *[]*windowSession {
-	opened := &[]*windowSession{}
-	a.windowing.openWindow = func(session *windowSession) *mygo.Window {
+func recordWindows(a *App) *[]*window.Session {
+	opened := &[]*window.Session{}
+	a.windowing.openWindow = func(session *window.Session) *mygo.Window {
 		*opened = append(*opened, session)
 		return nil
 	}
 	return opened
 }
 
-// tabStripWindow renders just the strip, as the workbench does, so a test can
+// tabStripWindow renders just the strip, as the window does, so a test can
 // find and drag a pill without the tree offering the same title.
 func tabStripWindow(a *App) *ui.Tester {
 	tt := ui.NewTester(func() {
