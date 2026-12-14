@@ -122,10 +122,12 @@ func (e *Editor) assetMeasured() {
 // layout: the header has already settled the box, and the paint refreshes the
 // block's bitmap in place. A picture whose header never named a size is
 // re-measured by advanceVisibleImageAssets when its bitmap arrives.
+//
+// The surface itself is marked, not only the shell: a retained window runs no
+// view on an invalidate, so a decode that lands after the frame that asked for
+// it would otherwise keep the skeleton until the next unrelated repaint.
 func (e *Editor) assetLoaded() {
-	if e.opts.Invalidate != nil {
-		e.opts.Invalidate()
-	}
+	e.invalidate()
 }
 
 func (e *Editor) mathObject(tex string, size float32, display bool) *object {

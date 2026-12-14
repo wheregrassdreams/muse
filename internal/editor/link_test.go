@@ -434,7 +434,7 @@ func (h *dropHarness) tester(view func(), width, height float32) *ui.Tester {
 
 func (h *dropHarness) frame() {
 	h.rev.Update(func(v uint64) uint64 { return v + 1 })
-	h.frame()
+	h.tt.Frame()
 }
 
 func (h *dropHarness) source() string { return h.e.Source() }

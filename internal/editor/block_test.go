@@ -1575,7 +1575,7 @@ func newSizedDropHarnessWith(t *testing.T, src string, opts Options, winW, winH 
 	t.Helper()
 	h := &dropHarness{t: t}
 	h.e = New(src, editorTestOptions(opts))
-	h.tt = ui.NewTester(func() {
+	h.tt = h.tester(func() {
 		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 			ui.Box().Style(style.Height(24), style.Width(style.Fill))
 			h.e.View().Style(style.Grow(1))

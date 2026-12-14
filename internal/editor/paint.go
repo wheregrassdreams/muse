@@ -51,8 +51,10 @@ func missingImageMessage(src string) string {
 func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 	e.paintMu.Lock()
 	defer e.paintMu.Unlock()
-	e.preparePaint(p, r)
 	vis := p.Visible()
+	e.beginPaintPass(r, vis)
+	defer func() { e.inPaint = false }()
+	e.preparePaint(p, r, vis)
 	top, bottom := vis.Y-r.Y-40, vis.Y-r.Y+vis.H+40
 	frame, resources := e.buildFrame(p, r, top, bottom, r, false)
 	render.Paint(p, frame, resources)
@@ -79,9 +81,40 @@ func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 	}
 }
 
+// beginPaintPass records the viewport and the scroll offset of the draw pass
+// that is starting. A retained View runs once, before the window has laid
+// anything out: it read the scroll handle as empty, measured viewH as 0, and
+// no later View pass corrects it. Draw runs after layout, so the handle is
+// this frame's authority; the paint clip is the same box for a preview that
+// draws without a window. The content's draw origin is the live scroll:
+// ScrollState is written after present, so scroll.Y() is one frame behind the
+// pixels of a pass that only scrolled a child.
+func (e *Editor) beginPaintPass(r, vis ui.Rect) {
+	e.inPaint = true
+	if view := e.scrollHandle.Bounds(); view.H > 0 {
+		e.viewH = view.H
+		e.paintScrollY = max(view.Y-r.Y, 0)
+		return
+	}
+	e.paintScrollY = e.scroll.Y()
+	if vis.H > 0 {
+		e.viewH = vis.H
+	}
+}
+
+// contentScroll is how far the content is scrolled in the pass being laid
+// out: the paint translation while a window draws, and ScrollState's own
+// value everywhere else.
+func (e *Editor) contentScroll() float32 {
+	if e.inPaint {
+		return e.paintScrollY
+	}
+	return e.scroll.Y()
+}
+
 // preparePaint resets the frame's scratch and makes the width and the layout
 // exact before either the live page or a preview reads the leaves.
-func (e *Editor) preparePaint(p *ui.Painter, r ui.Rect) {
+func (e *Editor) preparePaint(p *ui.Painter, r, vis ui.Rect) {
 	e.elemRect = r
 	if e.railFlash.armed {
 		// The wash starts on the first frame that shows it, not while the jump
@@ -104,6 +137,11 @@ func (e *Editor) preparePaint(p *ui.Painter, r ui.Rect) {
 	// built this element. Pair the current source/parser and geometry before
 	// reading leaves retained by this draw.
 	e.layoutIfNeeded()
+	// View runs once in a retained window, so the asset step it used to run
+	// per frame would see only the leaves of the first build: pictures that
+	// enter the viewport later would never start their decode. Draw runs every
+	// frame, after the layout that put those leaves in view.
+	e.advanceVisibleImageAssets()
 }
 
 // buildFrame builds one detached frame of the page's visible blocks. It is
