@@ -9,7 +9,7 @@ import (
 	propertypanel "github.com/wheregrassdreams/tarn/internal/shell/features/properties"
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
-	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
+	"github.com/wheregrassdreams/tarn/internal/shell/window"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
@@ -154,7 +154,7 @@ func TestShots(t *testing.T) {
 	// the tester starts from: drive the same settings action the accent picker
 	// drives, then let the shell's applyTheme derive the palette.
 	a.features.settings.Dispatch(Action{Kind: AccentChanged, AccentID: "purple"})
-	if got := a.workbenchFrame(nil).AccentID; got != "purple" {
+	if got := a.windowFrame(nil).AccentID; got != "purple" {
 		t.Fatalf("shot accent = %q, want the app palette's purple", got)
 	}
 	configureVaultPorts(t, a)
@@ -521,14 +521,14 @@ func TestRightToggleShots(t *testing.T) {
 
 	for _, placement := range []struct {
 		name    string
-		kind    workbench.InspectorTogglePlacement
+		kind    window.InspectorTogglePlacement
 		hoverX  float32 // DIP coordinates of the toggle's centre at 1400 wide
 		hoverY  float32
 		cropMin image.Point
 		cropMax image.Point
 	}{
-		{"a", workbench.InspectorToggleTitleBand, 1400 - 26, 24, image.Point{1280, 0}, image.Point{1400, 100}},
-		{"b", workbench.InspectorToggleMainHeader, 1400 - 90, 71, image.Point{1260, 40}, image.Point{1400, 110}},
+		{"a", window.InspectorToggleTitleBand, 1400 - 26, 24, image.Point{1280, 0}, image.Point{1400, 100}},
+		{"b", window.InspectorToggleMainHeader, 1400 - 90, 71, image.Point{1260, 40}, image.Point{1400, 110}},
 	} {
 		for _, appearance := range []struct {
 			name string

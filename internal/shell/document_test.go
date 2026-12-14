@@ -10,8 +10,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/shell/features/dialogs/document"
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
-	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
-	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
+	"github.com/wheregrassdreams/tarn/internal/shell/window"
 	"github.com/wheregrassdreams/tarn/platform"
 	"github.com/wheregrassdreams/tarn/search"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
@@ -375,7 +374,7 @@ func TestUntitledPaneDraftIsRecoveredPerPane(t *testing.T) {
 	a := NewWithDependencies(Dependencies{Documents: store, Recovery: store, History: store})
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
-	if _, err := a.workspace.host.OpenPane(workspaceui.PaneRequest{PaneID: "pane-untitled", Focused: true}); err != nil {
+	if _, err := a.workspace.host.OpenPane(window.PaneRequest{PaneID: "pane-untitled", Focused: true}); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -922,7 +921,7 @@ func TestIndexedWorkspaceSearchAndAliasNavigation(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitDocument(t, tt, func() bool { _, ok := a.workspace.vault.ResolveLink("note.md", "Second#Section"); return ok })
-	a.togglePanel(workbench.SurfaceSearch)
+	a.togglePanel(window.SurfaceSearch)
 	a.openWorkspaceSearch()
 	a.features.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "needle-unique-abc"})
 	refreshVaultSearchForTest(t, a, tt)

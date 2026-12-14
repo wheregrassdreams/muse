@@ -59,7 +59,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/shell/overlay"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/shell/tabsstate"
-	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
+	"github.com/wheregrassdreams/tarn/internal/shell/window"
 	commands "github.com/wheregrassdreams/tarn/internal/ui/commands"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/transfer"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
@@ -73,7 +73,6 @@ import (
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 	vaulticonapp "github.com/wheregrassdreams/tarn/vault/iconpreferences"
 
-	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
 	hostingui "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	vaultfiles "github.com/wheregrassdreams/tarn/vault/files"
 	vaultlinks "github.com/wheregrassdreams/tarn/vault/links"
@@ -92,7 +91,7 @@ type App struct {
 	sidebarRev    *ui.Signal[uint64]
 	workspaceRev  *ui.Signal[uint64]
 	editorVisible *ui.Signal[bool]
-	override      *workbench.Mode
+	override      *window.Mode
 	// strips are the tab bars of the live windows: one retained strip per
 	// window context, with its own scroll, hover, press and drag.
 	strips     map[*ui.Context]*stripEntry
@@ -371,7 +370,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		features:        featureHosts{focusedPanel: commands.PanelIDEditor, fileTree: explorer.NewController(), outline: outlineui.NewHandle(), workspaceSearch: searchui.NewController(nil), activeLinks: &applicationvault.ActiveLinkIndex{}},
 		storage:         storageState{directoryCatalog: vaultfiles.NewDirectoryCatalog()},
 		workspace:       workspaceState{paneDocuments: make(map[workspace.PaneID]*paneDocument)},
-		windowing:       windowState{primary: &windowSession{WindowSession: applicationwindow.NewWindowSession("primary", "", "", true)}},
+		windowing:       windowState{primary: &window.Session{WindowSession: applicationwindow.NewWindowSession("primary", "", "", true)}},
 		documents:       documentPorts{},
 		dialogs:         dialogState{documentDialogs: documentdialogs.NewHandle(), commandPalette: commandpalette.NewController()},
 		surfaces:        surfaceState{imagePanes: make(map[workspace.PaneID]*paneImage)},
@@ -558,7 +557,7 @@ func NewWithDependencies(deps Dependencies) *App {
 	})
 	a.surfaces.mermaidPreview = viewer.NewMermaidHost(viewer.MermaidOptions{
 		Windows:    a.windowing.windows,
-		Placement:  hostingui.Placement{Host: workspaceui.MainHost, Layer: hostingui.Overlay},
+		Placement:  hostingui.Placement{Host: window.MainHost, Layer: hostingui.Overlay},
 		Invalidate: a.invalidate,
 		OnError:    func(err error) { a.notice(err.Error()) },
 	})
@@ -655,7 +654,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		NotifySaved: func() { a.notice(i18n.DocumentSaved()) },
 		Invalidate:  a.invalidate,
 	})
-	a.initializeWorkbench()
+	a.initializeWindow()
 	return a
 }
 
@@ -689,10 +688,10 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 	if restoredRoot := plan.State.VaultPath; restoredRoot != "" {
 		a.root = restoredRoot
 	}
-	a.workspace.host = workspaceui.NewController(workspaceui.Ports{
-		Windows: a.windowing.windows, Host: workspaceui.MainHost, OpenPane: a.openWorkspacePane,
+	a.workspace.host = window.NewController(window.Ports{
+		Windows: a.windowing.windows, Host: window.MainHost, OpenPane: a.openWorkspacePane,
 	})
-	a.workspace.lifecycle = workbench.NewWorkspaceLifecycle(workbench.WorkspaceLifecyclePorts{
+	a.workspace.lifecycle = window.NewWorkspaceLifecycle(window.WorkspaceLifecyclePorts{
 		Session: session, Restore: a.workspace.host, CurrentDocument: a.documentPath,
 		CloseVault: func() {
 			if a.workspace.vault == nil {
@@ -716,7 +715,7 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 			// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 			a.storage.directoryCatalog.Invalidate()
 			if h := a.sidebarHost(nil); h != nil {
-				h.SelectPanel(workbench.SurfaceFiles)
+				h.SelectPanel(window.SurfaceFiles)
 			}
 		},
 		Persist: a.workspaceRestorer.Persist,
@@ -775,7 +774,7 @@ func dedupeRestoredTabs(state workspace.State) workspace.State {
 
 // openWorkspacePane translates one application restore descriptor into a
 // feature-owned note surface and a generic window slot.
-func (a *App) openWorkspacePane(request workspaceui.PaneRequest) (hostingui.Handle, error) {
+func (a *App) openWorkspacePane(request window.PaneRequest) (hostingui.Handle, error) {
 	if a == nil || a.windowing.windows == nil {
 		return hostingui.Handle{}, errors.New("nativeui: workspace window host is unavailable")
 	}
@@ -824,7 +823,7 @@ func (a *App) openWorkspacePane(request workspaceui.PaneRequest) (hostingui.Hand
 		modal.SetKeymap(a.features.settings.Runtime().Editor.Keymap)
 	}
 	handle, err := a.windowing.windows.Open(content, hostingui.Placement{
-		Host: workspaceui.MainHost, Pane: hostingui.PaneID(request.PaneID), Layer: hostingui.PaneContent,
+		Host: window.MainHost, Pane: hostingui.PaneID(request.PaneID), Layer: hostingui.PaneContent,
 	})
 	if err != nil {
 		content.Close()
@@ -881,8 +880,8 @@ func (a *App) editorOptionsFor(path, source string) editorui.Options {
 		ResolveWikiEmbed:            a.resolveWikiEmbed,
 		ResolveWikiLink:             a.resolveWikiLinkStyle,
 		OnImagePreview:              a.openImagePreview,
-		OutlineInSidebar:            func() bool { return a.panelOpen() && a.shellSurface() == workbench.SurfaceOutline },
-		OpenOutlineInSidebar:        func() { a.selectPanel(workbench.SurfaceOutline) },
+		OutlineInSidebar:            func() bool { return a.panelOpen() && a.shellSurface() == window.SurfaceOutline },
+		OpenOutlineInSidebar:        func() { a.selectPanel(window.SurfaceOutline) },
 		OnDiagramPreview:            a.openMermaidPreview,
 		OnTablePreview:              a.openTablePreview,
 		OnCopied:                    a.notice,
@@ -993,7 +992,7 @@ func (a *App) noteEditor() noteeditor.Commands {
 // noteEditorFor resolves a window's editor: the pane its session shows, or the
 // workspace's focused pane for the first window. A second window therefore
 // reads, saves and styles its own document while the vault and tabs stay one.
-func (a *App) noteEditorFor(session *windowSession) noteeditor.Commands {
+func (a *App) noteEditorFor(session *window.Session) noteeditor.Commands {
 	if a == nil || a.workspace.host == nil || a.windowing.windows == nil {
 		return nil
 	}
@@ -1010,7 +1009,7 @@ func (a *App) noteEditorFor(session *windowSession) noteeditor.Commands {
 	return commands
 }
 
-func (a *App) documentSnapshotFor(session *windowSession) noteeditor.EditorSnapshot {
+func (a *App) documentSnapshotFor(session *window.Session) noteeditor.EditorSnapshot {
 	if commands := a.noteEditorFor(session); commands != nil {
 		return commands.Snapshot()
 	}
@@ -1120,7 +1119,7 @@ func (a *App) openWorkspaceSearch() {
 // screen is a view switch, not a collapse: the rail icons and the sidebar's
 // module rows never hide the panel they just selected. The window's host owns
 // open/width; the app only names the surface and asks for it.
-func (a *App) selectPanel(surface workbench.Surface) {
+func (a *App) selectPanel(surface window.Surface) {
 	if a == nil {
 		return
 	}
@@ -1128,7 +1127,7 @@ func (a *App) selectPanel(surface workbench.Surface) {
 	if host == nil {
 		return
 	}
-	if current, ok := host.Surface(sidebar.Leading).(workbench.Surface); ok && current == surface && a.panelOpen() {
+	if current, ok := host.Surface(sidebar.Leading).(window.Surface); ok && current == surface && a.panelOpen() {
 		return
 	}
 	host.SelectPanel(surface)
@@ -1137,7 +1136,7 @@ func (a *App) selectPanel(surface workbench.Surface) {
 
 // togglePanel folds the panel away when its module is already showing. It is
 // the one sidebar toggle's behaviour, not the module selectors'.
-func (a *App) togglePanel(surface workbench.Surface) {
+func (a *App) togglePanel(surface window.Surface) {
 	if a == nil {
 		return
 	}
@@ -1145,7 +1144,7 @@ func (a *App) togglePanel(surface workbench.Surface) {
 	if host == nil {
 		return
 	}
-	current, _ := host.Surface(sidebar.Leading).(workbench.Surface)
+	current, _ := host.Surface(sidebar.Leading).(window.Surface)
 	if a.panelOpen() && current == surface {
 		host.TogglePanel()
 	} else {
@@ -1375,7 +1374,7 @@ func (a *App) openInFocusedPaneRecording(path string, record bool) {
 		a.notice(err.Error())
 		return
 	}
-	request := workspaceui.PaneRequest{TabID: plan.TabID, PaneID: plan.PaneID, Path: path, Focused: true}
+	request := window.PaneRequest{TabID: plan.TabID, PaneID: plan.PaneID, Path: path, Focused: true}
 	if _, err := a.workspace.host.OpenPane(request); err != nil {
 		_, _ = a.workspace.session.Restore(previous)
 		a.refreshTabs()
@@ -1568,8 +1567,8 @@ func (a *App) invalidate() {
 		windowInvalidate(a.windowing.win)
 	}
 	for _, session := range a.windowing.sessions {
-		if session.win != nil && !session.win.IsDestroyed() {
-			windowInvalidate(session.win)
+		if session.Window != nil && !session.Window.IsDestroyed() {
+			windowInvalidate(session.Window)
 		}
 	}
 }
@@ -1859,13 +1858,13 @@ func (a *App) runPaletteCommand(id commandpalette.CommandID) {
 	case commandpalette.WorkspaceNewFolder:
 		a.newFolderIn(a.features.fileTree.CreateTarget(a.root, a.sidebar.selectedPath, a.catalogIsDirectory(a.sidebar.selectedPath)))
 	case commandpalette.PanelFiles:
-		a.togglePanel(workbench.SurfaceFiles)
+		a.togglePanel(window.SurfaceFiles)
 	case commandpalette.PanelOutline:
-		a.togglePanel(workbench.SurfaceOutline)
+		a.togglePanel(window.SurfaceOutline)
 	case commandpalette.AppSettings:
 		a.openSettings()
 	case commandpalette.PanelAssistant:
-		a.togglePanel(workbench.SurfaceAgent)
+		a.togglePanel(window.SurfaceAgent)
 	case commandpalette.UndoTypeRename:
 		a.undoTypeRename()
 	default:
@@ -3151,11 +3150,11 @@ type dialogState struct {
 
 type windowState struct {
 	win            *mygo.Window
-	primary        *windowSession
-	sessions       []*windowSession
-	viewing        *windowSession
-	focused        *windowSession
-	openWindow     func(*windowSession) *mygo.Window
+	primary        *window.Session
+	sessions       []*window.Session
+	viewing        *window.Session
+	focused        *window.Session
+	openWindow     func(*window.Session) *mygo.Window
 	openToolWindow func(func(), string, int, int, func()) *mygo.Window
 	windows        *hostingui.Manager
 }
@@ -3165,9 +3164,9 @@ type workspaceState struct {
 	vaultSnapshot applicationvault.SessionSnapshot
 	session       *workspace.WorkspaceSession
 	windowService *applicationwindow.Service
-	host          *workspaceui.Controller
-	workbench     *workbench.WorkbenchHost
-	lifecycle     *workbench.WorkspaceLifecycle
+	host          *window.Controller
+	windowHost    *window.FrameHost
+	lifecycle     *window.WorkspaceLifecycle
 	activePane    workspace.PaneID
 	paneDocuments map[workspace.PaneID]*paneDocument
 }

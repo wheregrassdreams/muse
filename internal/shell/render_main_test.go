@@ -8,7 +8,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/application/library"
 	"github.com/wheregrassdreams/tarn/internal/shell/layout"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
-	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
+	"github.com/wheregrassdreams/tarn/internal/shell/window"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"github.com/wheregrassdreams/tarn/platform"
@@ -686,7 +686,7 @@ func TestPaneRectIsThePagesOwnRect(t *testing.T) {
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	mounted := a.panelState.paneRect
-	output := ui.Untrack(func() ui.Rect { return a.workbenchFor(nil).Chrome().Geometry().PaneArea })
+	output := ui.Untrack(func() ui.Rect { return a.windowHostFor(nil).Chrome().Geometry().PaneArea })
 	if mounted.W <= 0 || mounted.H <= 0 {
 		t.Fatalf("the mount frame measured no page column: %+v", mounted)
 	}
@@ -698,7 +698,7 @@ func TestPaneRectIsThePagesOwnRect(t *testing.T) {
 		t.Fatalf("the resize frame kept the old page column: %+v", resized)
 	}
 	assertPageColumnInside(t, "resize", resized, ui.Untrack(func() ui.Rect {
-		return a.workbenchFor(nil).Chrome().Geometry().PaneArea
+		return a.windowHostFor(nil).Chrome().Geometry().PaneArea
 	}))
 }
 
@@ -1201,7 +1201,7 @@ func TestNoVaultEditorIsACard(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			a := mainSurfaceState(t, "no-vault")
-			if got := a.mainSurface(nil); got.Kind != workbench.Document {
+			if got := a.mainSurface(nil); got.Kind != window.Document {
 				t.Fatalf("no vault page = %+v, want an editor page", got)
 			}
 			_, img := mainSurfaceRender(t, a, dark)
@@ -1220,7 +1220,7 @@ func TestOverviewCanvasStaysCardless(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			a := mainSurfaceState(t, "vault-collection")
-			if got := a.mainSurface(nil); got.Kind != workbench.Overview {
+			if got := a.mainSurface(nil); got.Kind != window.Overview {
 				t.Fatalf("overview page = %+v, want the home canvas", got)
 			}
 			tt, img := mainSurfaceRender(t, a, dark)
@@ -1243,7 +1243,7 @@ func TestImageOnACollectionKeepsItsCard(t *testing.T) {
 	if !a.imageDocumentOpen() {
 		t.Fatal("the image document closed when the collection was selected")
 	}
-	if got := a.mainSurface(nil); got.Kind != workbench.Document {
+	if got := a.mainSurface(nil); got.Kind != window.Document {
 		t.Fatalf("image + collection page = %+v, want an editor page", got)
 	}
 	_, img := mainSurfaceRender(t, a, true)
@@ -1258,23 +1258,23 @@ func TestImageOnACollectionKeepsItsCard(t *testing.T) {
 func TestChromeAndContentAgreeOnEveryMainSurface(t *testing.T) {
 	for _, tc := range []struct {
 		state string
-		kind  workbench.Mode
+		kind  window.Mode
 	}{
-		{"no-vault", workbench.Document},
-		{"vault-no-collection", workbench.Overview},
-		{"vault-empty-collection", workbench.Overview},
-		{"vault-collection", workbench.Overview},
-		{"note-open", workbench.Document},
-		{"image-open", workbench.Document},
-		{"last-tab-closed", workbench.Overview},
-		{"last-tab-closed-no-vault", workbench.Document},
-		{"image-open-collection", workbench.Document},
+		{"no-vault", window.Document},
+		{"vault-no-collection", window.Overview},
+		{"vault-empty-collection", window.Overview},
+		{"vault-collection", window.Overview},
+		{"note-open", window.Document},
+		{"image-open", window.Document},
+		{"last-tab-closed", window.Overview},
+		{"last-tab-closed-no-vault", window.Document},
+		{"image-open-collection", window.Document},
 	} {
 		tc := tc
 		t.Run(tc.state, func(t *testing.T) {
 			a := mainSurfaceState(t, tc.state)
 			_, img := mainSurfaceRender(t, a, true)
-			frame := a.workbenchFrame(nil)
+			frame := a.windowFrame(nil)
 			if frame.Main.Kind != tc.kind {
 				t.Fatalf("chrome page = %+v, want kind %v", frame.Main, tc.kind)
 			}
@@ -1284,7 +1284,7 @@ func TestChromeAndContentAgreeOnEveryMainSurface(t *testing.T) {
 			if a.panelState.drawn != frame.Main {
 				t.Fatalf("chrome page = %+v, content page = %+v", frame.Main, a.panelState.drawn)
 			}
-			if tc.kind == workbench.Document {
+			if tc.kind == window.Document {
 				assertPageIsACard(t, a, img)
 			} else {
 				assertPageIsCanvas(t, a, img)
@@ -1363,12 +1363,12 @@ func TestThePageColumnKeepsTheChromeOnOneLine(t *testing.T) {
 func TestFlatIsADressingNotAKind(t *testing.T) {
 	noVault := mainSurfaceState(t, "no-vault")
 	noVault.panelState.flat = true
-	if got := noVault.mainSurface(nil); got.Kind != workbench.Document || !got.Flat {
+	if got := noVault.mainSurface(nil); got.Kind != window.Document || !got.Flat {
 		t.Fatalf("flat no-vault page = %+v, want editor + flat", got)
 	}
 	overview := mainSurfaceState(t, "vault-collection")
 	overview.panelState.flat = true
-	if got := overview.mainSurface(nil); got.Kind != workbench.Overview || !got.Flat {
+	if got := overview.mainSurface(nil); got.Kind != window.Overview || !got.Flat {
 		t.Fatalf("flat overview page = %+v, want home + flat", got)
 	}
 }

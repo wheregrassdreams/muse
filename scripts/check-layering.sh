@@ -35,17 +35,17 @@ if imports ./internal/ui/... | grep -E 'tarn/internal/(application|shell|core)(/
 fi
 
 # Feature views under shell must not reach back into the shell root or the
-# window workbench: the dependency runs shell -> features, never the reverse.
+# window package: the dependency runs shell -> features, never the reverse.
 # (application must not import shell either, checked above.)
-if imports ./internal/shell/features/... | grep -E 'tarn/internal/shell( |$)|tarn/internal/shell/workbench( |$)'; then
-    echo "layering: internal/shell/features must not import the shell root or workbench" >&2
+if imports ./internal/shell/features/... | grep -E 'tarn/internal/shell( |$)|tarn/internal/shell/window( |$)'; then
+    echo "layering: internal/shell/features must not import the shell root or window" >&2
     fail=1
 fi
 
-# workbench is an assembly host, not a feature container: it must not import
-# feature/editor implementations (docs/workbench-roadmap.md W4).
-if ! sh scripts/check-workbench.sh; then
-    echo "layering: workbench dependency boundary failed" >&2
+# window is the window assembly host, not a feature container: it must not
+# import feature/editor implementations (docs/shell-design.md §5).
+if ! sh scripts/check-window.sh; then
+    echo "layering: window dependency boundary failed" >&2
     fail=1
 fi
 

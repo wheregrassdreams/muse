@@ -62,7 +62,7 @@ func TestVimEscapeReachesEditorWhenNoHostedModalIsOpen(t *testing.T) {
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
 	if got := a.noteEditor().ModalCommands().ModeLabel(); !strings.Contains(strings.ToLower(got), "normal") {
-		t.Fatalf("Escape was swallowed by the workbench: mode=%q", got)
+		t.Fatalf("Escape was swallowed by the window: mode=%q", got)
 	}
 }
 
@@ -682,7 +682,7 @@ func (a *App) closeVaultSessionNow() {
 	_ = old.Close()
 }
 
-// focusPanel routes keyboard ownership to one workbench panel.
+// focusPanel routes keyboard ownership to one window panel.
 func (a *App) focusPanel(panel commands.PanelID) {
 	if a == nil {
 		return

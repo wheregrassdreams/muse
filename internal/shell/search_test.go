@@ -255,7 +255,7 @@ func notePaths(notes []library.Note) []string {
 // Package shell contains shell integration coverage for Explorer's typed
 // intents after they are composed with the vault and editor workflows. Pure
 // selection, projection, drag rendering, and key-binding assertions live in
-// workbench/features/explorer/filetree; this suite keeps only checks that
+// window/features/explorer/filetree; this suite keeps only checks that
 // cross the shell, filesystem, or editor boundary.
 
 func configureFileTreeTestApp(t testing.TB, a *App, root string) {

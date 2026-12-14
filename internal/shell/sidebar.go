@@ -10,7 +10,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/shell/features/linkpreview"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/vaulthome"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
-	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
+	"github.com/wheregrassdreams/tarn/internal/shell/window"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 	mdoc "github.com/wheregrassdreams/tarn/markdown/render"
@@ -22,7 +22,7 @@ import (
 
 // renderSidebar projects the collection model and the vault's tree onto the
 // redesigned sidebar.
-func (a *App) renderSidebar(session *windowSession) {
+func (a *App) renderSidebar(session *window.Session) {
 	if a == nil || a.sidebarRev == nil {
 		a.renderSidebarNow(session)
 		return
@@ -36,14 +36,14 @@ func (a *App) renderSidebar(session *windowSession) {
 // sidebarWidth is the leading sidebar's animated frame width as a reader. The
 // feature lays its brand row out from it; a reveal follows it through a
 // binding, not a rebuild.
-func (a *App) sidebarWidth(session *windowSession) ui.Reader[float32] {
+func (a *App) sidebarWidth(session *window.Session) ui.Reader[float32] {
 	if h := a.sidebarHost(session); h != nil {
 		return h.Width(sidebar.Leading)
 	}
 	return sidebar.FixedWidth(268)
 }
 
-func (a *App) renderSidebarNow(session *windowSession) {
+func (a *App) renderSidebarNow(session *window.Session) {
 	c := ui.Current()
 	if a == nil || c == nil {
 		return
@@ -196,13 +196,13 @@ func (a *App) renderSidebarNow(session *windowSession) {
 		case sidebar.Settings:
 			a.openSettings()
 		case sidebar.ToggleAI:
-			a.selectPanel(workbench.SurfaceAgent)
+			a.selectPanel(window.SurfaceAgent)
 		case sidebar.OpenFolder:
 			a.openFolderDialog()
 		case sidebar.OpenFile:
 			a.openFileDialog()
 		case sidebar.ToggleOutline:
-			a.selectPanel(workbench.SurfaceOutline)
+			a.selectPanel(window.SurfaceOutline)
 		case sidebar.InvokeContextCommand:
 			if absolute, ok := a.absoluteVaultPath(action.Path); ok {
 				a.routeExplorerAction(explorer.Action{
@@ -456,9 +456,9 @@ func (a *App) metadataEditorsFor(absPath string) []documentsave.MetadataSource {
 		return nil
 	}
 	target := filepath.Clean(absPath)
-	seen := map[*windowSession]bool{}
+	seen := map[*window.Session]bool{}
 	var owners []documentsave.MetadataSource
-	sessions := append([]*windowSession{a.windowing.viewing, a.windowing.focused}, a.windowing.sessions...)
+	sessions := append([]*window.Session{a.windowing.viewing, a.windowing.focused}, a.windowing.sessions...)
 	for _, session := range sessions {
 		if session == nil || seen[session] {
 			continue

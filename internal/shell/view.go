@@ -5,12 +5,10 @@ import (
 	"github.com/wheregrassdreams/tarn/config"
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/fonts"
-	chromehost "github.com/wheregrassdreams/tarn/internal/shell/chrome"
 	propertypanel "github.com/wheregrassdreams/tarn/internal/shell/features/properties"
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
-	"github.com/wheregrassdreams/tarn/internal/shell/layout"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
-	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
+	"github.com/wheregrassdreams/tarn/internal/shell/window"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"github.com/wheregrassdreams/tarn/internal/ui/zlayers"
@@ -20,40 +18,40 @@ import (
 	"time"
 )
 
-// initializeWorkbench is the single composition point for feature surfaces.
-// Workbench owns the shell frame and translates its UI actions; App supplies
-// feature renderers and application capabilities. Every window composes its own
-// workbench so its ports close over the session they draw for.
-func (a *App) initializeWorkbench() {
+// initializeWindow is the single composition point for feature surfaces: window
+// owns the shell frame and translates its UI actions, App supplies renderers and
+// capabilities. Every window composes its own frame host, so its ports close over
+// the session they draw for.
+func (a *App) initializeWindow() {
 	if a == nil {
 		return
 	}
-	a.workspace.workbench = a.newWorkbench(nil)
+	a.workspace.windowHost = a.newWindowHost(nil)
 }
 
-// workbenchFor returns the frame composer of the window being drawn: the first
+// windowHostFor returns the frame composer of the window being drawn: the first
 // window's, or a session window's own. The ports of that composer hold the
 // session, so a frame can never read another window's canvas, strip or pane.
-func (a *App) workbenchFor(session *windowSession) *workbench.WorkbenchHost {
+func (a *App) windowHostFor(session *window.Session) *window.FrameHost {
 	if session == nil {
-		return a.workspace.workbench
+		return a.workspace.windowHost
 	}
-	if session.workbench == nil {
-		session.workbench = a.newWorkbench(session)
+	if session.Host == nil {
+		session.Host = a.newWindowHost(session)
 	}
-	return session.workbench
+	return session.Host
 }
 
-func (a *App) newWorkbench(session *windowSession) *workbench.WorkbenchHost {
-	host := workbench.NewWorkbenchHost(workbench.Composition{
-		Frame:   func() workbench.Frame { return a.workbenchFrame(session) },
+func (a *App) newWindowHost(session *window.Session) *window.FrameHost {
+	host := window.NewFrameHost(window.Composition{
+		Frame:   func() window.Frame { return a.windowFrame(session) },
 		Sidebar: a.sidebarHostConfig(),
-		Surfaces: map[workbench.Surface]workbench.SurfaceRenderer{
-			workbench.SurfaceFiles:   func() { a.renderSidebar(session) },
-			workbench.SurfaceOutline: func() { a.renderPanelSurface(workbench.SurfaceOutline, a.outlineView) },
-			workbench.SurfaceSearch:  func() { a.renderPanelSurface(workbench.SurfaceSearch, a.features.findReplace.Render) },
-			workbench.SurfaceAgent: func() {
-				a.renderPanelSurface(workbench.SurfaceAgent, func() { a.agentState.host.Render() })
+		Surfaces: map[window.Surface]window.SurfaceRenderer{
+			window.SurfaceFiles:   func() { a.renderSidebar(session) },
+			window.SurfaceOutline: func() { a.renderPanelSurface(window.SurfaceOutline, a.outlineView) },
+			window.SurfaceSearch:  func() { a.renderPanelSurface(window.SurfaceSearch, a.features.findReplace.Render) },
+			window.SurfaceAgent: func() {
+				a.renderPanelSurface(window.SurfaceAgent, func() { a.agentState.host.Render() })
 			},
 		},
 		// The canvas is laid out against the content pane layout.Output gives
@@ -68,7 +66,7 @@ func (a *App) newWorkbench(session *windowSession) *workbench.WorkbenchHost {
 				a.panelState.paneRect = content
 			}
 		},
-		RenderCanvas: func(pane ui.Rect, surface workbench.MainSurface) {
+		RenderCanvas: func(pane ui.Rect, surface window.MainSurface) {
 			if a.workspaceRev == nil {
 				a.renderEditorCanvas(pane, surface, session)
 				return
@@ -94,9 +92,9 @@ func (a *App) newWorkbench(session *windowSession) *workbench.WorkbenchHost {
 				a.renderOverlays(pane, session)
 			})
 		},
-		Actions: workbench.ActionPorts{
-			SelectSurface: func(surface workbench.Surface) { a.selectPanel(surface) },
-			Geometry: func(open bool, width float32, surface workbench.Surface) {
+		Actions: window.ActionPorts{
+			SelectSurface: func(surface window.Surface) { a.selectPanel(surface) },
+			Geometry: func(open bool, width float32, surface window.Surface) {
 				// One call per completed gesture, never per move: persist the
 				// sidebar's live state, which this window's host owns.
 				a.persistSidebar(open, width)
@@ -108,86 +106,12 @@ func (a *App) newWorkbench(session *windowSession) *workbench.WorkbenchHost {
 	// The surface is the host's; the app seeds the opening value once, from
 	// the same union the window starts on. Every later switch is a host call.
 	if sidebarHost := host.SidebarHost(); sidebarHost != nil {
-		sidebarHost.SetSurface(sidebar.Leading, workbench.SurfaceFiles)
+		sidebarHost.SetSurface(sidebar.Leading, window.SurfaceFiles)
 	}
-	// One retained title band per window: the app owns the readers its window
-	// follows, the workbench owns the slots and the tab strip, and both read
-	// the rects from this host. It replaces the hand-computed band entirely.
+	// One retained title band per window: the app owns the readers, the window
+	// owns the slots and the strip, and both read their rects from this host.
 	host.SetChrome(a.newChromeHost(host, session))
 	return host
-}
-
-// newChromeHost builds the window's title-band host over the readers that
-// window follows: its size and title bar, its sidebar host's widths and
-// reveal, and the two app decisions the band reserves room for (which dock
-// the strip is in, and whether the inspector toggle stands in the band).
-func (a *App) newChromeHost(host *workbench.WorkbenchHost, session *windowSession) *chromehost.Host {
-	sidebarHost := host.SidebarHost()
-	placement := activeInspectorTogglePlacement()
-	window, bar := workbench.ChromeWindow(), workbench.ChromeBar()
-	return chromehost.New(chromehost.Inputs{
-		Window: window, Bar: bar,
-		PanelOpen:            workbench.ChromePanelOpen(sidebarHost),
-		PanelReveal:          workbench.ChromePanelReveal(sidebarHost, window, bar),
-		LeadingSidebarWidth:  workbench.ChromeSidebarWidth(sidebarHost, sidebar.Leading),
-		TrailingSidebarWidth: workbench.ChromeSidebarWidth(sidebarHost, sidebar.Trailing),
-		TabsInside: chromeReader[bool](func() bool {
-			return !a.chromeTabsOutside(session)
-		}),
-		InspectorOpen:        workbench.ChromeInspectorOpen(sidebarHost),
-		BandMin:              appearance.ChromeBand,
-		TabHeight:            appearance.ChromeBand,
-		TabGap:               8,
-		CanvasInset:          appearance.CanvasInset,
-		LeadingAppWidth:      workbench.ChromeLeadingAppWidth(),
-		TrailingAppWidth:     workbench.ChromeTrailingAppWidth(placement),
-		InspectorToggleWidth: appearance.ToggleSize,
-		ToggleInset:          workbench.ChromeToggleInset(),
-	})
-}
-
-// chromeReader adapts an app function to the band's reader interface. The
-// function is read inside the band's Dynamic, so whatever it reads is tracked
-// there; Peek runs the same function, because the app's state is a plain value
-// rather than a signal.
-type chromeReader[T any] func() T
-
-func (r chromeReader[T]) Get() T {
-	if r == nil {
-		var zero T
-		return zero
-	}
-	return r()
-}
-
-func (r chromeReader[T]) Peek() T { return r.Get() }
-
-// chromeTabsOutside is the band's dock decision for the window being drawn:
-// the same expression workbenchFrame uses, so the band's TabsInside and the
-// canvas's TabsOutside cannot disagree.
-func (a *App) chromeTabsOutside(session *windowSession) bool {
-	surface := a.mainSurface(session)
-	if a.override != nil {
-		surface.Kind = *a.override
-	}
-	return surface.Kind == workbench.Document || !a.panelState.tabsInside
-}
-
-// sidebarHostConfig is the window's opening sidebar state: the persisted
-// preference, or (with no preference yet) open at the host's fitted width.
-func (a *App) sidebarHostConfig() sidebar.Config {
-	open, width := true, float64(0)
-	if a != nil && a.features.settings != nil {
-		open, width = a.features.settings.SidebarPreference()
-	}
-	trailing := sidebar.DefaultLimits(sidebar.Trailing)
-	trailing.Default = layout.InspectorColumnWidth(
-		propertypanel.SheetWidth, appearance.CanvasInset, layout.DefaultSeam, appearance.FrameInsets().Right)
-	return sidebar.Config{
-		Leading:  sidebar.DefaultLimits(sidebar.Leading),
-		Trailing: trailing,
-		Default:  sidebar.Persisted{Open: open, Width: float32(width)},
-	}
 }
 
 // persistSidebar writes the window's settled sidebar state. It is the one
@@ -252,20 +176,20 @@ func (a *App) applyVaultResult(result applicationvault.Result) bool {
 }
 
 // View is the first window's surface. It composes the Explorer, workspace,
-// inspector, and transient feature overlays through the workbench host.
+// inspector, and transient feature overlays through the window host.
 func (a *App) View() { a.renderWindow(nil) }
 
 // renderWindow draws one window. session scopes the shared workspace to what
 // that window is looking at; nil is the first window, which always follows the
 // workspace's active tab and owns the app-wide overlays.
-func (a *App) renderWindow(session *windowSession) {
+func (a *App) renderWindow(session *window.Session) {
 	c := ui.Current()
-	if a == nil || a.workspace.workbench == nil {
+	if a == nil || a.workspace.windowHost == nil {
 		return
 	}
 	a.mainMu.Lock()
 	defer a.mainMu.Unlock()
-	// The frame's session is the window's one source: the workbench ports were
+	// The frame's session is the window's one source: the window ports were
 	// built for it. a.windowing.viewing stays set for the app's document commands while
 	// this frame builds, and is restored before any other window draws.
 	previous := a.windowing.viewing
@@ -353,17 +277,17 @@ func (a *App) renderWindow(session *windowSession) {
 	// zlayers ladder; its own children are ordered by that ladder.
 	zlayers.Begin()
 	defer zlayers.End()
-	renderWorkbench := func(kind workbench.Mode) {
+	renderMain := func(kind window.Mode) {
 		a.override = &kind
-		a.workbenchFor(session).Render()
+		a.windowHostFor(session).Render()
 		a.override = nil
 	}
 	if a.editorVisible == nil {
-		renderWorkbench(a.mainSurface(session).Kind)
+		renderMain(a.mainSurface(session).Kind)
 	} else {
 		ui.Show(a.editorVisible,
-			func() { renderWorkbench(workbench.Document) },
-			func() { renderWorkbench(workbench.Overview) })
+			func() { renderMain(window.Document) },
+			func() { renderMain(window.Overview) })
 	}
 	// A history restore waits for the target's pane to be laid out; the frame
 	// that did that is the one that can place the caret and scroll. While no
@@ -377,7 +301,7 @@ func (a *App) renderWindow(session *windowSession) {
 // The app's vault, persistence, library and link ticks run once per redraw of
 // the shared workspace, not once per window: a second window is a view of the
 // same app. When the first window is gone, a remaining one keeps them going.
-func (a *App) tickWindow(session *windowSession) bool {
+func (a *App) tickWindow(session *window.Session) bool {
 	if session == nil {
 		return true
 	}
@@ -465,40 +389,13 @@ func (a *App) ensureVaultSession() {
 	}
 }
 
-// sidebarHost is the window's sidebar host: the one owner of open, width,
-// reveal and surface for that window.
-func (a *App) sidebarHost(session *windowSession) *sidebar.Host {
-	w := a.workbenchFor(session)
-	if w == nil {
-		return nil
-	}
-	return w.SidebarHost()
-}
-
-// sidebarState reads one window's leading sidebar as this frame sees it.
-func (a *App) sidebarState(session *windowSession) sidebar.State {
-	if h := a.sidebarHost(session); h != nil {
-		return h.State(sidebar.Leading)
-	}
-	return sidebar.State{Open: true, Width: 268, Reveal: 268}
-}
-
-// panelOpen reports the current window's sidebar state for the app's own
-// queries (menu checks, the outline row, the header). Outside a frame that is
-// the focused window, so a second window never reads the first one's host.
-func (a *App) panelOpen() bool { return a.sidebarState(a.activeSession()).Open }
-
-// sidebarReveal is the animated width the current window's header and canvas
-// left inset follow.
-func (a *App) sidebarReveal() float32 { return a.sidebarState(a.activeSession()).Reveal }
-
-// workbenchFrame describes the chrome of the window being drawn. Most of it is
+// windowFrame describes the chrome of the window being drawn. Most of it is
 // the app's (the panel, the theme, the tab style); the window and the main
 // surface are the session's, because a second window shows a note rather than
 // the shared overview and its controls belong to itself.
-func (a *App) workbenchFrame(session *windowSession) workbench.Frame {
+func (a *App) windowFrame(session *window.Session) window.Frame {
 	if a == nil {
-		return workbench.Frame{}
+		return window.Frame{}
 	}
 	surface := a.mainSurface(session)
 	if a.override != nil {
@@ -513,12 +410,12 @@ func (a *App) workbenchFrame(session *windowSession) workbench.Frame {
 	}
 	toggleIcon, toggleTooltip := componenticons.PanelLeftOpen(), i18n.AiSidebarShow()
 	openIcon, openTooltip := componenticons.PanelLeftClose(), i18n.AiSidebarHide()
-	return workbench.Frame{
+	return window.Frame{
 		// One value, dressed by the shell and switched on by the canvas: the
 		// overview is the only cardless kind, and it still draws the strip on
 		// the editor's line because the flat dressing travels with it.
 		Main:        surface,
-		TabsOutside: surface.Kind == workbench.Document || !a.panelState.tabsInside,
+		TabsOutside: surface.Kind == window.Document || !a.panelState.tabsInside,
 		Window:      a.windowOf(session), HideMouseCursor: a.cursor.hidden,
 		CursorUntil:      a.cursor.until,
 		PanelToggleLabel: i18n.SidebarLabel(), PanelToggleHint: toggleTooltip, PanelToggleIcon: toggleIcon,
@@ -534,7 +431,7 @@ func (a *App) workbenchFrame(session *windowSession) workbench.Frame {
 	}
 }
 
-// chromeFont is the face the workbench chrome is set in: the user's pick when
+// chromeFont is the face the window chrome is set in: the user's pick when
 // one is saved, else the document face the app ships, so the sidebar, the
 // tabs and the menus speak the same type as the document.
 func chromeFont(font config.Font) string {
@@ -556,18 +453,18 @@ func (a *App) fontChoice() config.Font {
 // shellSurface is the surface the window being drawn (or the focused one)
 // shows. The host owns it, so there is no second value for a switch to leave
 // behind.
-func (a *App) shellSurface() workbench.Surface {
+func (a *App) shellSurface() window.Surface {
 	if h := a.sidebarHost(a.activeSession()); h != nil {
-		if surface, ok := h.Surface(sidebar.Leading).(workbench.Surface); ok {
+		if surface, ok := h.Surface(sidebar.Leading).(window.Surface); ok {
 			return surface
 		}
 	}
-	return workbench.SurfaceFiles
+	return window.SurfaceFiles
 }
 
 // activeSession is the window the app's non-frame queries act for: the one
 // whose frame is building, else the focused one. nil is the first window.
-func (a *App) activeSession() *windowSession {
+func (a *App) activeSession() *window.Session {
 	if a == nil {
 		return nil
 	}

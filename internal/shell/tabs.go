@@ -9,7 +9,7 @@ import (
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
 	tabs "github.com/wheregrassdreams/tarn/internal/shell/features/tabstrip"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
-	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
+	"github.com/wheregrassdreams/tarn/internal/shell/window"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
 	hostingui "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
@@ -31,7 +31,7 @@ func (a *App) renderTabsBar() { a.renderTabsBarFor(a.windowing.viewing) }
 // renderTabsBarFor draws the strip a window shows. The tabs are the shared
 // workspace's, but the active one is the window's own: a torn-out note keeps
 // its pill in the source strip and highlights it in its own window.
-func (a *App) renderTabsBarFor(session *windowSession) {
+func (a *App) renderTabsBarFor(session *window.Session) {
 	c := ui.Current()
 	if a == nil || c == nil {
 		return
@@ -391,7 +391,7 @@ func (a *App) createTabForPathRecording(path string, record bool) {
 	}
 	a.refreshTabs()
 	a.workspace.activePane = paneID
-	if _, err := a.workspace.host.OpenPane(workspaceui.PaneRequest{
+	if _, err := a.workspace.host.OpenPane(window.PaneRequest{
 		TabID: tabID, PaneID: paneID, Path: path, Focused: true,
 	}); err != nil {
 		_, _ = a.workspace.session.CloseTab(tabID)
@@ -451,7 +451,7 @@ func (a *App) activateTab(tabID workspace.TabID) {
 
 // frameSession is the auxiliary window whose frame is being dispatched for,
 // or nil when the first window (or an app-wide caller outside a frame) acts.
-func (a *App) frameSession() *windowSession {
+func (a *App) frameSession() *window.Session {
 	if a == nil {
 		return nil
 	}
@@ -752,7 +752,7 @@ type paneImage struct {
 // sibling of openWorkspacePane's note editor: the tab host only names a path,
 // and the note editor's page surface renders the pane body. The image and the
 // note therefore share one page frame, one metadata line and one lifecycle.
-func (a *App) openImagePane(request workspaceui.PaneRequest) (hostingui.Handle, error) {
+func (a *App) openImagePane(request window.PaneRequest) (hostingui.Handle, error) {
 	if a == nil || a.windowing.windows == nil {
 		return hostingui.Handle{}, errors.New("nativeui: workspace window host is unavailable")
 	}
@@ -763,7 +763,7 @@ func (a *App) openImagePane(request workspaceui.PaneRequest) (hostingui.Handle, 
 	// options of its own.
 	content, hasImage = noteeditor.NewMediaContent(request.Path, a.storage.imageCache, a.storage.imageFiles, noteeditor.Options{}, a.imageMediaCallbacks(request.PaneID, func() *noteeditor.MediaContent { return content }))
 	handle, err := a.windowing.windows.Open(content, hostingui.Placement{
-		Host: workspaceui.MainHost, Pane: hostingui.PaneID(request.PaneID), Layer: hostingui.PaneContent,
+		Host: window.MainHost, Pane: hostingui.PaneID(request.PaneID), Layer: hostingui.PaneContent,
 	})
 	if err != nil {
 		content.Close()
@@ -1028,7 +1028,7 @@ func (a *App) pruneEmptyTabs() {
 // strip's scroll, hover, press, drag and reveal belong to the window showing
 // it.
 type stripEntry struct {
-	session *windowSession
+	session *window.Session
 	strip   *tabs.Strip
 	// dark is the appearance the entry last drew in, so a model change
 	// outside a frame can project icons in the same appearance.
@@ -1038,7 +1038,7 @@ type stripEntry struct {
 // stripFor returns the strip of the window whose context c is, making it on
 // the first frame that window draws. It must run while that window's view is
 // current.
-func (a *App) stripFor(session *windowSession, c *ui.Context) *tabs.Strip {
+func (a *App) stripFor(session *window.Session, c *ui.Context) *tabs.Strip {
 	if a.strips == nil {
 		a.strips = map[*ui.Context]*stripEntry{}
 	}
@@ -1074,7 +1074,7 @@ func (a *App) frameStrip() *tabs.Strip {
 // forgetStrip drops a closed window's strip, and with it its scroll, drag and
 // animation state. It is called from the window's end, where no frame of that
 // window can be building.
-func (a *App) forgetStrip(session *windowSession) {
+func (a *App) forgetStrip(session *window.Session) {
 	if a == nil {
 		return
 	}
@@ -1087,7 +1087,7 @@ func (a *App) forgetStrip(session *windowSession) {
 
 // projectStripTabs maps the durable workspace's tabs onto what a strip draws,
 // with the active tab resolved for session.
-func (a *App) projectStripTabs(session *windowSession, dark bool) []tabs.Tab {
+func (a *App) projectStripTabs(session *window.Session, dark bool) []tabs.Tab {
 	state := a.tabsSnapshot()
 	home := a.home.visible && session == nil
 	activeID := state.ActiveTab
@@ -1123,7 +1123,7 @@ func (a *App) projectStripTabs(session *windowSession, dark bool) []tabs.Tab {
 }
 
 // dispatchStripAction is the strip's one intent channel for a window.
-func (a *App) dispatchStripAction(session *windowSession, action tabs.Action) {
+func (a *App) dispatchStripAction(session *window.Session, action tabs.Action) {
 	c := ui.Current()
 	switch action.Kind {
 	case tabs.Activate:
@@ -1184,7 +1184,7 @@ func (a *App) dispatchStripAction(session *windowSession, action tabs.Action) {
 }
 
 // activeIDFor is the tab a window shows, which a more-menu command acts on.
-func activeIDFor(a *App, session *windowSession) workspace.TabID {
+func activeIDFor(a *App, session *window.Session) workspace.TabID {
 	if session != nil {
 		return session.Tab
 	}
@@ -1193,7 +1193,7 @@ func activeIDFor(a *App, session *windowSession) workspace.TabID {
 
 // stripForSession returns the strip a window draws, for the host's reads
 // outside that window's own frame (tests, the preview card).
-func (a *App) stripForSession(session *windowSession) *tabs.Strip {
+func (a *App) stripForSession(session *window.Session) *tabs.Strip {
 	if a == nil {
 		return nil
 	}

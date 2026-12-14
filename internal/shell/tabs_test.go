@@ -816,7 +816,7 @@ func tabByPath(t *testing.T, a *App, name string) workspace.TabID {
 	return ""
 }
 
-// tabPreviewWindow renders just the strip, as the workbench does, with room
+// tabPreviewWindow renders just the strip, as the window does, with room
 // under it for the card.
 func tabPreviewWindow(a *App, w, h int) *ui.Tester {
 	tt := ui.NewTester(func() {

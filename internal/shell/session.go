@@ -6,52 +6,34 @@ import (
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	applicationwindow "github.com/wheregrassdreams/tarn/internal/application/window"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
-	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
-	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
+	"github.com/wheregrassdreams/tarn/internal/shell/window"
 	"github.com/wheregrassdreams/tarn/workspace"
 	"strings"
 	"time"
 )
 
-// windowSession is what a window is looking at. The workspace is shared; a
-// window only remembers which pane and tab it shows, so tearing a tab out is
-// a second view of the same vault rather than a second application.
-//
-// The logical state — the tab and pane it focuses, its navigation history and
-// whether it is the first window — lives in applicationwindow.Session, which
-// owns those transitions. This adapter adds the two things only the toolkit
-// knows: the MyGo window and the workbench that composes its frame.
-type windowSession struct {
-	*applicationwindow.WindowSession
-	win *mygo.Window
-	// workbench is this window's frame composer. It is built once and keeps
-	// its ports on this session, so one window's chrome and canvas are never
-	// composed from another window's state.
-	workbench *workbench.WorkbenchHost
-}
-
-// viewFor returns the window's view: the one workbench over the shared app,
+// viewFor returns the window's view: the one window over the shared app,
 // scoped to the session while that window's frame is built.
-func (a *App) viewFor(session *windowSession) func() {
+func (a *App) viewFor(session *window.Session) func() {
 	return func() { a.renderWindow(session) }
 }
 
 // installWindowOpener gives the app the shell's way to open another window.
 // The app owns what that window shows and when its session ends; the shell
 // owns the window's chrome and the close notification.
-func (a *App) installWindowOpener(runtime *workbench.Runtime) {
+func (a *App) installWindowOpener(runtime *window.Runtime) {
 	if a == nil || runtime == nil {
 		return
 	}
 	a.windowing.openToolWindow = runtime.OpenToolWindow
-	a.windowing.openWindow = func(session *windowSession) *mygo.Window {
-		window := runtime.OpenAuxiliaryWindow(a.viewFor(session), a.windowTitle(session), func() {
+	a.windowing.openWindow = func(session *window.Session) *mygo.Window {
+		win := runtime.OpenAuxiliaryWindow(a.viewFor(session), a.windowTitle(session), func() {
 			a.endWindowSession(session)
 		})
-		if window != nil {
-			window.OnFocus(func() { a.windowing.focused = session })
+		if win != nil {
+			win.OnFocus(func() { a.windowing.focused = session })
 		}
-		return window
+		return win
 	}
 }
 
@@ -70,15 +52,15 @@ func (a *App) openTabWindow(tabID workspace.TabID, path string) {
 		a.notice(err.Error())
 		return
 	}
-	session := &windowSession{WindowSession: applicationwindow.NewWindowSession(
+	session := &window.Session{WindowSession: applicationwindow.NewWindowSession(
 		applicationwindow.ID(tab.ID), tab.ID, tab.ActivePaneID, false,
 	)}
 	session.Record(panePath(tab, tab.ActivePaneID))
 	if a.windowing.openWindow != nil {
-		session.win = a.windowing.openWindow(session)
+		session.Window = a.windowing.openWindow(session)
 	}
 	a.windowing.sessions = append(a.windowing.sessions, session)
-	if session.win == nil {
+	if session.Window == nil {
 		// The toolkit has no window to give (a headless app, a stopped event
 		// loop): the session is still what a window would show, and the tab
 		// keeps its source window. The shell's opener ends the session when a
@@ -139,7 +121,7 @@ func (a *App) ensureTabPane(tab workspace.Tab) error {
 	// Creating a surface focuses it, and this tab may not be the one the
 	// source window shows: give the source its focus back afterwards.
 	previous := a.workspace.host.PaneHandle(a.focusedPane())
-	if _, err := a.workspace.host.OpenPane(workspaceui.PaneRequest{TabID: tab.ID, PaneID: pane, Path: path}); err != nil {
+	if _, err := a.workspace.host.OpenPane(window.PaneRequest{TabID: tab.ID, PaneID: pane, Path: path}); err != nil {
 		return err
 	}
 	if !previous.IsZero() && a.windowing.windows != nil {
@@ -169,7 +151,7 @@ func panePath(tab workspace.Tab, pane workspace.PaneID) string {
 // sessionTab resolves the tab a window shows and keeps its pane honest as the
 // shared workspace re-splits. false means the tab is gone and the window has
 // nothing left to show.
-func (a *App) sessionTab(session *windowSession) (workspace.Tab, bool) {
+func (a *App) sessionTab(session *window.Session) (workspace.Tab, bool) {
 	if session == nil || session.Tab == "" {
 		return workspace.Tab{}, false
 	}
@@ -187,7 +169,7 @@ func (a *App) sessionTab(session *windowSession) (workspace.Tab, bool) {
 // shared workspace may close a tab (a move, a trash) that a window shows; that
 // window then closes instead of painting an empty shell, and every other
 // window keeps its own state.
-func (a *App) windowHasContent(session *windowSession) bool {
+func (a *App) windowHasContent(session *window.Session) bool {
 	if session == nil {
 		return true
 	}
@@ -201,7 +183,7 @@ func (a *App) windowHasContent(session *windowSession) bool {
 // showSessionTab points a window at another tab of the shared workspace,
 // building that tab's surface if it was never shown. The tab was already open;
 // other windows keep their own tab.
-func (a *App) showSessionTab(session *windowSession, tabID workspace.TabID) {
+func (a *App) showSessionTab(session *window.Session, tabID workspace.TabID) {
 	if a == nil || session == nil || tabID == "" {
 		return
 	}
@@ -220,7 +202,7 @@ func (a *App) showSessionTab(session *windowSession, tabID workspace.TabID) {
 
 // endWindowSession forgets a window without touching the shared workspace: the
 // tab, its content and every other window stay exactly as they were.
-func (a *App) endWindowSession(session *windowSession) {
+func (a *App) endWindowSession(session *window.Session) {
 	if a == nil || session == nil {
 		return
 	}
@@ -239,19 +221,19 @@ func (a *App) endWindowSession(session *windowSession) {
 // closeSessionWindow ends a session and closes the window that showed it. The
 // window closes once the frame that decided it has returned: this runs inside
 // that window's own draw, and native windows are not destroyed mid-draw.
-func (a *App) closeSessionWindow(session *windowSession) {
+func (a *App) closeSessionWindow(session *window.Session) {
 	if a == nil || session == nil {
 		return
 	}
 	a.endWindowSession(session)
-	window := session.win
-	if window == nil || window.IsDestroyed() {
+	win := session.Window
+	if win == nil || win.IsDestroyed() {
 		return
 	}
 	time.AfterFunc(0, func() {
 		mygo.RunOnMain(func() {
-			if !window.IsDestroyed() {
-				window.Close()
+			if !win.IsDestroyed() {
+				win.Close()
 			}
 		})
 	})
@@ -259,9 +241,9 @@ func (a *App) closeSessionWindow(session *windowSession) {
 
 // windowOf is the toolkit window a frame belongs to: a session's own window, or
 // the primary window for the app-wide view.
-func (a *App) windowOf(session *windowSession) *mygo.Window {
-	if session != nil && session.win != nil {
-		return session.win
+func (a *App) windowOf(session *window.Session) *mygo.Window {
+	if session != nil && session.Window != nil {
+		return session.Window
 	}
 	return a.windowing.win
 }
@@ -270,7 +252,7 @@ func (a *App) windowOf(session *windowSession) *mygo.Window {
 // exporting, the properties panel — to that window's pane while it runs. A
 // window's input arrives outside its frame, so the renderer captures the
 // session and hands it back here.
-func (a *App) withSession(session *windowSession, fn func()) {
+func (a *App) withSession(session *window.Session, fn func()) {
 	if a == nil || session == nil {
 		if fn != nil {
 			fn()
@@ -284,7 +266,7 @@ func (a *App) withSession(session *windowSession, fn func()) {
 }
 
 // windowTitle names a window after the note it shows.
-func (a *App) windowTitle(session *windowSession) string {
+func (a *App) windowTitle(session *window.Session) string {
 	if session == nil {
 		return ""
 	}
@@ -294,12 +276,12 @@ func (a *App) windowTitle(session *windowSession) string {
 	return ""
 }
 
-func (a *App) titleWindow(session *windowSession) {
-	if session == nil || session.win == nil {
+func (a *App) titleWindow(session *window.Session) {
+	if session == nil || session.Window == nil {
 		return
 	}
 	if title := a.windowTitle(session); title != "" {
-		session.win.SetTitle(title)
+		session.Window.SetTitle(title)
 	}
 }
 
@@ -312,7 +294,7 @@ func (a *App) titleWindow(session *windowSession) {
 // historyFor returns the navigation history of the window a frame belongs to.
 // The first window is the primary session's history; a torn-out window
 // carries its own.
-func (a *App) historyFor(session *windowSession) *workspace.DocumentHistory {
+func (a *App) historyFor(session *window.Session) *workspace.DocumentHistory {
 	if a == nil {
 		return nil
 	}
@@ -424,7 +406,7 @@ func (a *App) forgetPendingRestore(pane workspace.PaneID) {
 
 // paneAwaitingRestore is the pane a frame shows: its session's pane for a
 // torn-out window, the workspace's focused pane for the first window.
-func (a *App) paneAwaitingRestore(session *windowSession) workspace.PaneID {
+func (a *App) paneAwaitingRestore(session *window.Session) workspace.PaneID {
 	if a == nil || a.workspace.host == nil {
 		return ""
 	}
@@ -439,7 +421,7 @@ func (a *App) paneAwaitingRestore(session *windowSession) workspace.PaneID {
 // then, so a load is retried on later frames; on success the pending record is
 // dropped and no later frame touches the view. An image document stores no
 // place, so its restore finishes as soon as the image is shown.
-func (a *App) applyPendingRestore(session *windowSession) bool {
+func (a *App) applyPendingRestore(session *window.Session) bool {
 	if a == nil || len(a.pendingRestores) == 0 {
 		return false
 	}
