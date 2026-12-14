@@ -69,9 +69,9 @@ workbench 不拥有：
 
 - [x] 在 `layout` 增加页面级输出 `PageInput/PageOutput/ComputePage`（`c6a94f61` / merge `653a52d6`），
   表驱动测试 + 不变量扫描；先落 API，W3b 再接线。
-- [ ] `PaneSeam`、`CanvasInset`、`CardPageInset`、`inspectorColumnWidth` 等常量/函数
-  迁到唯一 owner；workbench 只读 `layout.Output`/`layout.PageOutput`（W3b）。
-- [ ] `canvasScaffold` 保留为“绘制脚手架”，但不再发明 rect。
+- [x] `PaneSeam`、`CanvasInset`、`CardPageInset`、`inspectorColumnWidth` 等常量/函数
+  迁到唯一 owner；workbench 只读 `layout.Output`/`layout.PageOutput`。`e89fb75e` / merge `d15363dc`。
+- [x] `canvasScaffold` 保留为“绘制脚手架”，但不再发明 rect。
 - 验收：workbench 中页面几何常量数量降到 0（或只剩指向 layout 的别名）；build/vet；
   workbench 测试与基线一致；`tools/shots` 或 e2e 无视觉回归。
 
