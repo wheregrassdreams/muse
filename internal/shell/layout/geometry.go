@@ -8,6 +8,13 @@
 // slots, then whatever is left for tabs and for dragging the window. Sidebars
 // own the area below the band, and the caller passes their animated widths so
 // a reveal does not have to rebuild anything per frame.
+//
+// The package has two layers. Compute is the window layer: the title band, the
+// sidebar columns and the PaneArea they leave. ComputePage (page.go) is the
+// page layer below it: it takes PaneArea and the page's own numbers and returns
+// the canvas, card, page and page-header rects. The layers are independent
+// functions with separate inputs; Output is unchanged, and the workbench still
+// composes its page geometry itself until it migrates to ComputePage.
 package layout
 
 import (
