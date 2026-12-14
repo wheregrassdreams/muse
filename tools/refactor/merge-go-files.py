@@ -13,10 +13,10 @@ import sys
 
 def split(path):
     src = open(path).read()
-    package = re.search(r'(?m)^package\s+\w+\s*$', src)
+    package = re.search(r'(?m)^package\s+(\w+)\s*(?://.*)?$', src)
     if not package:
         raise SystemExit(f"{path}: no package clause")
-    pkg = package.group(0)
+    pkg = package.group(1)
     body = src[:package.start()] + src[package.end():]
     imports = []
     # parenthesized import block
@@ -58,7 +58,7 @@ def main():
         if body:
             bodies.append(body)
     ordered = [specs[k] for k in sorted(specs)]
-    parts = [pkg, ""]
+    parts = [f"package {pkg}", ""]
     if ordered:
         parts.append("import (")
         parts.extend("\t" + s for s in ordered)
