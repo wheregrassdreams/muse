@@ -188,6 +188,10 @@ func TestSubtreeScopeShots(t *testing.T) {
 // one scope — the deepest folder's — and never an ancestor's box on top of it.
 func zoneTreeNested() ViewModel {
 	model := testModel()
+	// The type section's "Projects" row would shadow the vault folder of the
+	// same name in Find, and the drop this test walks is the folder's, so the
+	// model drops the section rather than guessing which row a label means.
+	model.Types = nil
 	model.Drop = &DropState{}
 	model.Tree = []TreeRow{
 		{Path: "Projects", Title: "Projects", Directory: true, Expanded: true},
@@ -245,15 +249,27 @@ func TestTheNestedScopeLightsExactlyOneBox(t *testing.T) {
 	}
 
 	// Over the outer folder's row: Projects lights alone — Atlas is not on
-	// the drop's path any more.
+	// the drop's path any more. A scope's fill covers its whole visible body,
+	// so Atlas's row necessarily sits under Projects' one wash; what would
+	// read as a second box is its fill stacked on top, which is darker than
+	// the same wash elsewhere in Projects' body. Compare it with Projects'
+	// own row, which only the outer box covers.
 	dragOver(tester, source.X+40, source.Y+source.H-2, projects.X+60, projects.Y+projects.H/2)
 	tester.Frame()
 	tester.Frame()
-	if tester.Image().RGBAAt(int(projects.X+60), int(projects.Y+projects.H/2)) == restProjects {
+	img := tester.Image()
+	// Sample the trailing half of each row: the titles are on the left, and
+	// only the fills differ there.
+	projectsInk := img.RGBAAt(int(projects.X+250), int(projects.Y+projects.H/2))
+	atlasInk := img.RGBAAt(int(atlas.X+250), int(atlas.Y+atlas.H/2))
+	if projectsInk == restAtlas {
 		t.Fatal("the outer folder's scope did not light")
 	}
-	if tester.Image().RGBAAt(int(atlas.X+60), int(atlas.Y+atlas.H/2)) != restAtlas {
-		t.Fatal("Atlas's box lit while the drop rested on Projects")
+	if atlasInk == restAtlas {
+		t.Fatal("Atlas's row did not take Projects' one wash")
+	}
+	if atlasInk != projectsInk {
+		t.Fatalf("Atlas's box lit on top of Projects: %v under it, %v elsewhere", atlasInk, projectsInk)
 	}
 }
 

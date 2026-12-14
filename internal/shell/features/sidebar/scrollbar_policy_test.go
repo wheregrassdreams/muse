@@ -57,24 +57,31 @@ func TestSidebarRowsKeepTheirWidthInEveryState(t *testing.T) {
 			if builds != 1 {
 				t.Fatalf("the first frame took %d builds", builds)
 			}
-			if got := rowRight(t, tt, "Inbox"); got != acceptanceW-sidebarTrailingPad() {
+			// Inbox leaves the viewport on the first wheel move, and a retained
+			// row that is scrolled out reports a clipped box. Measure a row the
+			// scroll keeps on screen, so the width is the row's, not the clip's.
+			row := "Inbox"
+			if tc.overflow {
+				row = "Collection 5"
+			}
+			if got := rowRight(t, tt, row); got != acceptanceW-sidebarTrailingPad() {
 				t.Fatalf("first frame row ends at %.1f, want %.1f", got, float32(acceptanceW-sidebarTrailingPad()))
 			}
 			// Hover is not a scroll: no bar, and no width change.
-			hoverRow(t, tt, "Inbox")
-			if got := rowRight(t, tt, "Inbox"); got != acceptanceW-sidebarTrailingPad() {
+			hoverRow(t, tt, row)
+			if got := rowRight(t, tt, row); got != acceptanceW-sidebarTrailingPad() {
 				t.Fatalf("hovered row ends at %.1f", got)
 			}
 			// One wheel move: the bar is up, the row is the same width.
 			tt.Scroll(ui.Point{X: acceptanceW / 2, Y: 200}, 0, 48)
 			tt.Frame()
-			if got := rowRight(t, tt, "Inbox"); got != acceptanceW-sidebarTrailingPad() {
+			if got := rowRight(t, tt, row); got != acceptanceW-sidebarTrailingPad() {
 				t.Fatalf("row ends at %.1f while the bar is up", got)
 			}
 			// The indicator's window closes: the row does not move.
 			tt.Advance(scrollbar.VisibleFor + 200*time.Millisecond)
 			tt.Frame()
-			if got := rowRight(t, tt, "Inbox"); got != acceptanceW-sidebarTrailingPad() {
+			if got := rowRight(t, tt, row); got != acceptanceW-sidebarTrailingPad() {
 				t.Fatalf("row ends at %.1f after decay", got)
 			}
 			if tc.overflow != (scroll.MaxY() > 0.5) {

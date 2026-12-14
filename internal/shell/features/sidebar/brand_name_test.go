@@ -145,12 +145,12 @@ func TestBrandRowKeepsItsContentInsideItsOwnBand(t *testing.T) {
 			parts := []struct {
 				name string
 				rect ui.Rect
-			}{{"badge", rects.badge}, {"menu", rects.menu}}
+			}{{"badge", rects.badge.Bounds()}, {"menu", rects.menu.Bounds()}}
 			if rects.nameShown {
 				parts = append(parts, struct {
 					name string
 					rect ui.Rect
-				}{"name", rects.name})
+				}{"name", rects.name.Bounds()})
 			}
 			for _, part := range parts {
 				if part.rect.Y < 0 || part.rect.Y+part.rect.H > brandRowHeight+0.5 {
