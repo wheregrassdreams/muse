@@ -4,6 +4,9 @@
 - **决策**：reorg-plan 决策 19（编辑器长轨）、决策 20（本地优先）
 - **范围**：`internal/editor` 的选区、命令、表格、vim、修订号；不改 Markdown 源码为真、字节偏移光标、Session 事务/撤销。
 
+> 独立化（公开 facade / Theme/Text/Assets 注入 / MyGo editor 复用）的调研与方案见
+> [editor-independent-design.md](editor-independent-design.md)。
+
 P7 之后，编辑器最大的结构债不是“功能少”，而是同一概念有多份表示：一个选区有 5 种读法、一条命令有 6 条入口、一张表有 7 个状态 + 4 份镜像、一个内容修订有 3 个编辑器戳。P8 的做法是**先抽公共模型，再删旧实现**；每一步编译、定向测试、e2e 绿才合。
 
 ## 1. 现状（2026-12-12 审计）
