@@ -22,7 +22,8 @@ These are occasional checks, not separate test entry points.
 - `check-layering.sh` — enforce the layer direction rules in `docs/architecture-target.md`, including the workbench dependency guard: `sh scripts/check-layering.sh`.
 - `check-window.sh` — enforce the window composition dependency boundary (formerly `check-workbench.sh`). Production imports of `internal/shell/window` may use `internal/shell/{layout,chrome,sidebar,overlay,contract}`, `internal/ui/*` and public packages; `internal/shell/features/*` and `internal/shell/noteeditor/*` are rejected. It runs standalone and is also called by `check-layering.sh`.
 - `check-shell-design.sh` — verify that the frozen `internal/shell` design (`docs/shell-design.md`) still matches its hash lock. `--update` is owner-only; see the design's change-control section.
-- `check-architecture.sh` — layering (including the workbench guard), the frozen shell-design hash, plus the public-package boundary: `sh scripts/check-architecture.sh`.
+- `check-shell-packages.sh` — enforce the frozen `internal/shell` package layout: package name = directory name, no packages outside the target tree, no empty directories, no `*host`/`*_page`/root `*_adapter.go` names, and no shell `Page*` vocabulary outside the editor layer. Read-only; also called by `check-architecture.sh`.
+- `check-architecture.sh` — layering (including the workbench guard), the frozen shell-design hash, the shell package layout, plus the public-package boundary: `sh scripts/check-architecture.sh`.
 
 ## Release
 
