@@ -49,28 +49,28 @@ workbench 不拥有：
 
 ### W1 · band 原语回到框架层
 
-- [ ] `internal/shell/features/chrome` → `internal/ui/band`（pkgname `band`，符号不变）。
-- [ ] 更新 `workbench/app_layout.go`、`features/sidebar/view.go`、相关测试的 qualifier。
-- [ ] `internal/ui/band` 只依赖 MyGo + `internal/ui/theme`，不依赖 shell/feature。
+- [x] `internal/shell/features/chrome` → `internal/ui/band`（pkgname `band`，符号不变）。`6faf7754` / merge `1edafe4f`。
+- [x] 更新 `workbench/composer.go`、`page_frame.go`、`features/sidebar/view.go`、相关测试的 qualifier。
+- [x] `internal/ui/band` 只依赖 MyGo + `internal/ui/theme`，不依赖 shell/feature。
 - 验收：build/vet；`go list ./internal/shell/workbench` 的 deps 不再出现
   `internal/shell/features/chrome`；workbench 与 sidebar 测试不新增失败。
 
 ### W2 · `Layout` → `Composer`，按职责拆文件
 
-- [ ] `workbench.Layout` 改名为 `Composer`（以及 `NewLayout` → `NewComposer`）。
-- [ ] `app_layout.go` 拆为：
+- [x] `workbench.Layout` 改名为 `Composer`（以及 `NewLayout` → `NewComposer`）。`3080ab55` / merge `0dc5c969`。
+- [x] `app_layout.go` 拆为：
   - `composer.go`：`Render`、theme、hosts/surfaces/actions、sidebar/inspector 接线；
   - `page_frame.go`：canvas/page 的几何与 `canvasScaffold` / `stripRow` / `underBand`。
-- [ ] 纯移动优先：不改行为、不改测试意图；文件名/类型名先落地。
+- [x] 纯移动优先：不改行为、不改测试意图；文件名/类型名先落地。
 - 验收：build/vet；`go test ./internal/shell/workbench` 与基线一致；无新增失败；
   生产代码净 LOC ≤ 0（不计测试）。
 
 ### W3 · 页面几何收口到 `internal/shell/layout`
 
-- [ ] 在 `layout` 增加页面级输出（候选：`PageFrame` / `Canvas` / `InspectorColumn`），
-  由 `layout.Compute` 的同一个 `Output` 派生；先写表驱动测试，再接线。
+- [x] 在 `layout` 增加页面级输出 `PageInput/PageOutput/ComputePage`（`c6a94f61` / merge `653a52d6`），
+  表驱动测试 + 不变量扫描；先落 API，W3b 再接线。
 - [ ] `PaneSeam`、`CanvasInset`、`CardPageInset`、`inspectorColumnWidth` 等常量/函数
-  迁到唯一 owner；workbench 只读 `layout.Output`。
+  迁到唯一 owner；workbench 只读 `layout.Output`/`layout.PageOutput`（W3b）。
 - [ ] `canvasScaffold` 保留为“绘制脚手架”，但不再发明 rect。
 - 验收：workbench 中页面几何常量数量降到 0（或只剩指向 layout 的别名）；build/vet；
   workbench 测试与基线一致；`tools/shots` 或 e2e 无视觉回归。
