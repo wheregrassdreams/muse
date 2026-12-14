@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/application/library"
+	"github.com/wheregrassdreams/tarn/internal/shell/layout"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
 	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
@@ -1131,7 +1132,7 @@ func mainSurfaceRender(t *testing.T, a *App, dark bool) (*ui.Tester, *image.RGBA
 // mainCardCorner is the card's outer top-left in DIPs: the page starts one
 // outline inside the card, and the card's own tab row sits above the page.
 func mainCardCorner(a *App) (x, y float32) {
-	return a.panelState.paneRect.X - appearance.CardBorderWidth, a.panelState.paneRect.Y - workbench.TabsHeight - appearance.CardBorderWidth
+	return a.panelState.paneRect.X - appearance.CardBorderWidth, a.panelState.paneRect.Y - appearance.ChromeBand - appearance.CardBorderWidth
 }
 
 func assertPageIsACard(t *testing.T, a *App, img *image.RGBA) {
@@ -1336,7 +1337,7 @@ func TestThePageColumnKeepsTheChromeOnOneLine(t *testing.T) {
 	}
 	// The two page columns differ exactly by the card's seat and outline. That
 	// is the paper being set into the canvas, not a fudge on the no-vault path.
-	if got, want := cardPane.X-homePane.X, workbench.CardPageInset; got != want {
+	if got, want := cardPane.X-homePane.X, layout.DefaultSeam/2+appearance.CardBorderWidth; got != want {
 		t.Fatalf("card page x = %.1f, canvas page x = %.1f, difference %.1f, want %.1f (half the seam + the outline)",
 			cardPane.X, homePane.X, got, want)
 	}

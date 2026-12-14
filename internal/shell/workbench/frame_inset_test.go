@@ -19,6 +19,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/internal/shell/features/sidebar"
+	"github.com/wheregrassdreams/tarn/internal/shell/layout"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
@@ -66,7 +67,7 @@ func (p frameProbe) inspectorRight(w float32) float32 {
 func probeFrame(t *testing.T, w, h float32, home, inspector bool) frameProbe {
 	t.Helper()
 	var probe frameProbe
-	layout := NewComposer(ComposerPorts{
+	c := NewComposer(ComposerPorts{
 		Sidebar: testSidebar(true, 248),
 		Frame: func() Frame {
 			page := MainSurface{}
@@ -90,7 +91,7 @@ func probeFrame(t *testing.T, w, h float32, home, inspector bool) frameProbe {
 			// the same 36 DIP the pills use, drawn inside the 44 DIP bar the
 			// real strip builds: the host hands the strip its box, and the bar
 			// centres its pills on the band's axis.
-			ui.Row().Style(s.Width(s.Fill), s.Height(TabsHeight), s.Align(s.Center)).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Height(appearance.ChromeBand), s.Align(s.Center)).Children(func() {
 				ui.Box().Label("frame-probe-pill").Style(s.Width(2), s.Height(36))
 			})
 		},
@@ -106,7 +107,7 @@ func probeFrame(t *testing.T, w, h float32, home, inspector bool) frameProbe {
 			}
 		},
 	})
-	tester := ui.NewTester(layout.Render, w, h)
+	tester := ui.NewTester(c.Render, w, h)
 	tester.Frame()
 	tester.Frame()
 
@@ -186,8 +187,8 @@ func TestTheWindowFrameIsEqualOnEverySide(t *testing.T) {
 			}
 			// The card's left is the pane seam's half, not the window's rim:
 			// the sidebar gives the other half.
-			if got := p.canvasLeft - 248 - appearance.CardBorderWidth; got != PaneSeam/2 {
-				t.Errorf("card seat = %.1f, want PaneSeam/2 %.1f", got, PaneSeam/2)
+			if got := p.canvasLeft - 248 - appearance.CardBorderWidth; got != layout.DefaultSeam/2 {
+				t.Errorf("card seat = %.1f, want layout.DefaultSeam/2 %.1f", got, layout.DefaultSeam/2)
 			}
 			// The sidebar's identity row starts one band under the rim and is
 			// one band tall; the first collection row opens on its floor.

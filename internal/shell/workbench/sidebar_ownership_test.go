@@ -62,7 +62,7 @@ func TestInspectorIsTheTrailingSidebarHost(t *testing.T) {
 	if !ok {
 		t.Fatal("the open inspector did not compose its card")
 	}
-	if want := float32(1200) - (CanvasInset + appearance.FrameInsets().Right); math.Abs(float64(card.X+card.W-want)) > 0.5 {
+	if want := float32(1200) - (appearance.CanvasInset + appearance.FrameInsets().Right); math.Abs(float64(card.X+card.W-want)) > 0.5 {
 		t.Fatalf("inspector card ends at %.1f, want the window inset %.1f", card.X+card.W, want)
 	}
 
