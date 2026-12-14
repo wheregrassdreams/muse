@@ -728,6 +728,53 @@ func (h *harness) caretPaintAlphaAt(off int) (float32, bool) {
 		}
 		return float32(ov.Color.A) / 255, true
 	}
+	// The smooth cursor's retained overlay flushes its caret directly and
+	// clears its scratch entries, so that path has to read the pixels. The
+	// document path keeps its scratch as the authority.
+	if h.e.smoothCursorOverlayEnabled() {
+		return h.caretPixelAlphaAt(off)
+	}
+	return 0, false
+}
+
+// caretPixelAlphaAt is the rendered-pixel fallback for drawings that paint
+// directly instead of leaving their overlays in the frame scratch, as the
+// smooth cursor's retained overlay does. It reads the caret's ink from the
+// painted image around the visual caret box (the interpolated box while a
+// smooth move is in flight) and checks the whole viewport for a stray caret
+// when the box is empty.
+func (h *harness) caretPixelAlphaAt(off int) (float32, bool) {
+	h.t.Helper()
+	r, ok := h.e.caretRect(off)
+	if !ok {
+		return 0, false
+	}
+	transition := h.e.feedbackState.CursorState()
+	if transition.Active && transition.RectsSet {
+		from := ui.Rect{X: transition.FromRect.X, Y: transition.FromRect.Y, W: transition.FromRect.W, H: transition.FromRect.H}
+		to := ui.Rect{X: transition.ToRect.X, Y: transition.ToRect.Y, W: transition.ToRect.W, H: transition.ToRect.H}
+		if visual, active := feedback.InterpolateSmoothCursor(transition.Started, h.e.frameClock, feedback.Rect{X: from.X, Y: from.Y, W: from.W, H: from.H}, feedback.Rect{X: to.X, Y: to.Y, W: to.W, H: to.H}); active {
+			r = ui.Rect{X: visual.X, Y: visual.Y, W: visual.W, H: visual.H}
+		}
+	}
+	var expected ui.Rect
+	if h.e.blockCaret() && h.e.compositionText() == "" {
+		block := h.e.blockCaretRect(r)
+		expected = ui.Rect{X: h.e.elemRect.X + block.X, Y: h.e.elemRect.Y + block.Y, W: block.W, H: block.H}
+	} else {
+		expected = ui.Rect{X: h.e.elemRect.X + r.X - .75, Y: h.e.elemRect.Y + r.Y, W: 1.75, H: r.H}
+	}
+	img := h.tt.Image()
+	scan := expandRect(expected, 2)
+	if view := h.e.scrollHandle.Bounds(); view.W > 0 && view.H > 0 {
+		scan = intersectRect(scan, expandRect(view, 2))
+		if outside := countCaretPixels(img, view, h.e.lk.caret) - countCaretPixels(img, scan, h.e.lk.caret); outside != 0 {
+			return 1, true
+		}
+	}
+	if countCaretPixels(img, scan, h.e.lk.caret) > 0 {
+		return 1, true
+	}
 	return 0, false
 }
 
@@ -889,11 +936,23 @@ func TestSmoothCursorTravelIsSolidThenBlinks(t *testing.T) {
 	if !h.e.feedbackState.CursorState().Active {
 		t.Fatal("the motion did not start a smooth-cursor travel")
 	}
+	// The animation starts from wall time when a key arrives; give it the
+	// Tester's deterministic frame clock so Advance moves the travel and the
+	// follow-up blink is repeatable.
+	h.e.feedbackState.BeginCursor(from, h.e.Caret(), h.e.frameClock)
+	samples := 0
 	for i := 0; i < 30 && h.e.feedbackState.CursorState().Active; i++ {
+		samples++
 		if alpha, drawn := h.caretPaintAlphaAt(h.e.Caret()); !drawn || alpha != 1 {
 			t.Fatalf("smooth-cursor travel sample %d: caret alpha=%v drawn=%v, want solid", i, alpha, drawn)
 		}
 		h.tt.Advance(8 * time.Millisecond)
+	}
+	if samples == 0 {
+		t.Fatal("the smooth-cursor travel had no sample")
+	}
+	if h.e.feedbackState.CursorState().Active {
+		t.Fatal("the smooth-cursor travel did not settle")
 	}
 	if h.e.Caret() == from {
 		t.Fatal("the travel did not land")
