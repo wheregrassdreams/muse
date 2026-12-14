@@ -49,7 +49,7 @@ func (a *App) renderTabsBarFor(session *windowSession) {
 	case a.panelState.tabsInside:
 		style = tabs.StyleInline
 	}
-	activeID := string(a.workspace.state.ActiveTab)
+	activeID := string(a.tabsSnapshot().ActiveTab)
 	if session != nil {
 		activeID = string(session.Tab)
 	}
@@ -325,10 +325,10 @@ func (a *App) activePaneIsBlank() bool {
 	if a.documentPath() != "" || a.documentSource() != "" {
 		return false
 	}
-	if a.workspace.state.ActiveTab == "" {
+	if a.tabsSnapshot().ActiveTab == "" {
 		return true
 	}
-	tab, ok := a.tabByID(a.workspace.state.ActiveTab)
+	tab, ok := a.tabByID(a.tabsSnapshot().ActiveTab)
 	if !ok {
 		return false
 	}
@@ -339,7 +339,7 @@ func (a *App) tabForPath(path string) (workspace.TabID, workspace.PaneID, bool) 
 	if a == nil {
 		return "", "", false
 	}
-	for _, tab := range a.workspace.state.Tabs {
+	for _, tab := range a.tabsSnapshot().Tabs {
 		for _, pane := range tab.Panes() {
 			if sameDocumentPath(pane.Document.Path, path) {
 				return tab.ID, pane.ID, true
@@ -389,13 +389,13 @@ func (a *App) createTabForPathRecording(path string, record bool) {
 		a.notice(err.Error())
 		return
 	}
-	a.workspace.state = a.workspace.session.Snapshot()
+	a.refreshTabs()
 	a.workspace.activePane = paneID
 	if _, err := a.workspace.host.OpenPane(workspaceui.PaneRequest{
 		TabID: tabID, PaneID: paneID, Path: path, Focused: true,
 	}); err != nil {
 		_, _ = a.workspace.session.CloseTab(tabID)
-		a.workspace.state = a.workspace.session.Snapshot()
+		a.refreshTabs()
 		a.notice(err.Error())
 		return
 	}
@@ -406,7 +406,7 @@ func (a *App) createTabForPathRecording(path string, record bool) {
 	}
 	a.configureActiveNote(0)
 	a.queueLinkIndexSnapshot()
-	a.persistWorkspace(a.workspace.state)
+	a.persistWorkspace(a.tabsSnapshot())
 	a.invalidate()
 }
 
@@ -415,8 +415,8 @@ func (a *App) activateTab(tabID workspace.TabID) {
 		return
 	}
 	a.home.visible = false
-	if a.workspace.state.ActiveTab == tabID {
-		if pane := activeTabPane(a.workspace.state, tabID); pane != "" && a.workspace.host != nil {
+	if a.tabsSnapshot().ActiveTab == tabID {
+		if pane := activeTabPane(a.tabsSnapshot(), tabID); pane != "" && a.workspace.host != nil {
 			if handle := a.workspace.host.PaneHandle(pane); !handle.IsZero() {
 				if a.windowing.windows != nil {
 					a.windowing.windows.Focus(handle)
@@ -463,7 +463,7 @@ func (a *App) activateTabPane(tabID workspace.TabID, paneID workspace.PaneID) {
 		return
 	}
 	a.home.visible = false
-	if a.workspace.state.ActiveTab == tabID && paneID != "" && a.workspace.host != nil {
+	if a.tabsSnapshot().ActiveTab == tabID && paneID != "" && a.workspace.host != nil {
 		if handle := a.workspace.host.PaneHandle(paneID); !handle.IsZero() {
 			if a.windowing.windows != nil {
 				a.windowing.windows.Focus(handle)
@@ -511,8 +511,11 @@ func (a *App) restoreActiveTab() {
 	if a == nil || a.workspace.session == nil || a.workspace.host == nil {
 		return
 	}
-	state := a.workspace.session.Snapshot()
-	plan, err := a.workspace.session.Restore(state)
+	// Restore may normalize the state (dropping documents it cannot own), so
+	// the projection refreshes from the session after it, before the host
+	// builds the plan. A failed restore still leaves the strip current.
+	plan, err := a.workspace.session.Restore(a.workspace.session.Snapshot())
+	a.refreshTabs()
 	if err != nil {
 		a.notice(err.Error())
 		return
@@ -523,12 +526,11 @@ func (a *App) restoreActiveTab() {
 		a.notice(err.Error())
 		return
 	}
-	a.workspace.state = a.workspace.session.Snapshot()
 	a.workspace.activePane = plan.ActivePane
 	a.sidebar.selectedPath = a.activeDocumentPath()
 	a.configureActiveNote(0)
 	a.queueLinkIndexSnapshot()
-	a.persistWorkspace(a.workspace.state)
+	a.persistWorkspace(a.tabsSnapshot())
 	a.invalidate()
 }
 
@@ -569,19 +571,19 @@ func (a *App) closeTab(tabID workspace.TabID) {
 	}
 	if wasActive {
 		if next == "" {
-			a.workspace.state = a.workspace.session.Snapshot()
+			a.refreshTabs()
 			a.workspace.activePane = ""
 			a.sidebar.selectedPath = ""
 			a.home.visible = true
-			a.persistWorkspace(a.workspace.state)
+			a.persistWorkspace(a.tabsSnapshot())
 			a.invalidate()
 			return
 		}
 		a.restoreActiveTab()
 		return
 	}
-	a.workspace.state = a.workspace.session.Snapshot()
-	a.persistWorkspace(a.workspace.state)
+	a.refreshTabs()
+	a.persistWorkspace(a.tabsSnapshot())
 	a.invalidate()
 }
 
@@ -589,7 +591,7 @@ func (a *App) nextTabID() workspace.TabID {
 	for index := 1; ; index++ {
 		id := workspace.TabID(fmt.Sprintf("tab-%d", index))
 		exists := false
-		for _, tab := range a.workspace.state.Tabs {
+		for _, tab := range a.tabsSnapshot().Tabs {
 			if tab.ID == id {
 				exists = true
 				break
@@ -605,7 +607,7 @@ func (a *App) nextPaneID() workspace.PaneID {
 	for index := 1; ; index++ {
 		id := workspace.PaneID(fmt.Sprintf("pane-%d", index))
 		exists := false
-		for _, tab := range a.workspace.state.Tabs {
+		for _, tab := range a.tabsSnapshot().Tabs {
 			for _, pane := range tab.Panes() {
 				if pane.ID == id {
 					exists = true
@@ -657,15 +659,15 @@ func (a *App) relocateTabDocuments(move vaultfileapp.FileMove) bool {
 	}
 	moved := false
 	if a.workspace.session != nil {
-		state, relocations, err := a.workspace.session.RemapDocuments(func(path string) string {
+		_, relocations, err := a.workspace.session.RemapDocuments(func(path string) string {
 			return remapMovedPath(path, move)
 		})
 		if err == nil && len(relocations) > 0 {
-			a.workspace.state = state
+			a.refreshTabs()
 			for _, relocation := range relocations {
 				a.relocatePaneDocument(relocation)
 			}
-			a.persistWorkspace(state)
+			a.persistWorkspace(a.tabsSnapshot())
 			moved = true
 		}
 	}
@@ -1016,7 +1018,7 @@ func (a *App) pruneEmptyTabs() {
 		}
 	}
 	if changed {
-		a.workspace.state = a.workspace.session.Snapshot()
+		a.refreshTabs()
 	}
 }
 
@@ -1086,10 +1088,7 @@ func (a *App) forgetStrip(session *windowSession) {
 // projectStripTabs maps the durable workspace's tabs onto what a strip draws,
 // with the active tab resolved for session.
 func (a *App) projectStripTabs(session *windowSession, dark bool) []tabs.Tab {
-	state := a.workspace.state
-	if a.tabsView != nil {
-		state = a.tabsView.Snapshot()
-	}
+	state := a.tabsSnapshot()
 	home := a.home.visible && session == nil
 	activeID := state.ActiveTab
 	if session != nil {
@@ -1154,8 +1153,8 @@ func (a *App) dispatchStripAction(session *windowSession, action tabs.Action) {
 		if err := a.workspace.session.MoveTab(workspace.TabID(action.TabID), action.Index); err != nil {
 			return
 		}
-		a.workspace.state = a.workspace.session.Snapshot()
-		a.persistWorkspace(a.workspace.state)
+		a.refreshTabs()
+		a.persistWorkspace(a.tabsSnapshot())
 		a.invalidate()
 	case tabs.OpenPath:
 		if absolute, ok := a.absoluteVaultPath(action.Path); ok {
@@ -1189,7 +1188,7 @@ func activeIDFor(a *App, session *windowSession) workspace.TabID {
 	if session != nil {
 		return session.Tab
 	}
-	return a.workspace.state.ActiveTab
+	return a.tabsSnapshot().ActiveTab
 }
 
 // stripForSession returns the strip a window draws, for the host's reads

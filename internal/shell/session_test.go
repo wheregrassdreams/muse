@@ -156,8 +156,8 @@ func TestClosedTabHistoryEntryReopensAsATab(t *testing.T) {
 	if _, _, live := a.tabForPath(noteB); !live {
 		t.Fatalf("forward to a closed tab did not reopen it: history %v", a.windowing.primary.History.Paths())
 	}
-	if len(a.workspace.state.Tabs) != 2 {
-		t.Fatalf("closed document reopened without a tab of its own: %d tabs", len(a.workspace.state.Tabs))
+	if len(a.tabsSnapshot().Tabs) != 2 {
+		t.Fatalf("closed document reopened without a tab of its own: %d tabs", len(a.tabsSnapshot().Tabs))
 	}
 }
 
@@ -609,7 +609,7 @@ func TestHistoryRestoreKeepsAnOpenNoteOpen(t *testing.T) {
 	if !ok {
 		t.Fatal("the long note has no tab")
 	}
-	tabsBefore := len(a.workspace.state.Tabs)
+	tabsBefore := len(a.tabsSnapshot().Tabs)
 
 	a.navigateDocumentHistory(-1)
 	// The pane is already laid out, so the place lands in the navigation
@@ -618,8 +618,8 @@ func TestHistoryRestoreKeepsAnOpenNoteOpen(t *testing.T) {
 		t.Fatalf("back shows %q, want %q", got, noteLong)
 	}
 	assertEditorPosition(t, a.noteEditor, noteLong, 50, 300)
-	if len(a.workspace.state.Tabs) != tabsBefore {
-		t.Fatalf("back reopened the note: %d tabs, want %d", len(a.workspace.state.Tabs), tabsBefore)
+	if len(a.tabsSnapshot().Tabs) != tabsBefore {
+		t.Fatalf("back reopened the note: %d tabs, want %d", len(a.tabsSnapshot().Tabs), tabsBefore)
 	}
 	tabID, paneID, live := a.tabForPath(noteLong)
 	if !live || tabID != longTab || paneID != longPane {
@@ -1022,7 +1022,7 @@ func TestTearingATabOutOpensAWindowOnThatNote(t *testing.T) {
 	if !ok {
 		t.Fatal("Alpha.md was not opened as a tab")
 	}
-	tabsBefore := len(a.workspace.state.Tabs)
+	tabsBefore := len(a.tabsSnapshot().Tabs)
 	opened := recordWindows(a)
 
 	tt := tabStripWindow(a)
@@ -1054,7 +1054,7 @@ func TestTearingATabOutOpensAWindowOnThatNote(t *testing.T) {
 	if _, ok := a.tabByID(alphaTab); !ok {
 		t.Fatal("the torn-out tab left the shared workspace")
 	}
-	if got := len(a.workspace.state.Tabs); got != tabsBefore {
+	if got := len(a.tabsSnapshot().Tabs); got != tabsBefore {
 		t.Fatalf("the shared workspace has %d tabs, want %d", got, tabsBefore)
 	}
 	if _, ok := tt.Find("Alpha"); !ok {
@@ -1179,7 +1179,7 @@ func TestTwoWindowsShowDifferentNotesOfOneVault(t *testing.T) {
 	// is what tells the two windows apart on screen: the editor's own text is
 	// painted, not labelled for the accessibility tree.
 	a.panelState.flat, a.panelState.tabsInside = true, false
-	tabsBefore := len(a.workspace.state.Tabs)
+	tabsBefore := len(a.tabsSnapshot().Tabs)
 	betaView := ui.NewTester(a.viewFor(betaWindow), 900, 700)
 	betaView.Frame()
 	alphaView := ui.NewTester(a.viewFor(alphaWindow), 900, 700)
@@ -1201,7 +1201,7 @@ func TestTwoWindowsShowDifferentNotesOfOneVault(t *testing.T) {
 			t.Fatalf("the shared vault lost %q: ok=%v source=%q", name, ok, document.Source)
 		}
 	}
-	if got := len(a.workspace.state.Tabs); got != tabsBefore {
+	if got := len(a.tabsSnapshot().Tabs); got != tabsBefore {
 		t.Fatalf("rendering a second window changed the shared tabs: %d, want %d", got, tabsBefore)
 	}
 	// The window with the keyboard answers app-wide commands with its note.
@@ -1234,7 +1234,7 @@ func TestClosingOneWindowLeavesTheOtherAlone(t *testing.T) {
 		t.Fatalf("the two windows do not show the same note: %+v %+v", first, second)
 	}
 	// Opening the note twice moves nothing: it is still one tab, one pane.
-	if got := len(a.workspace.state.Tabs); got != 1 {
+	if got := len(a.tabsSnapshot().Tabs); got != 1 {
 		t.Fatalf("opening a second window created a tab: %d tabs", got)
 	}
 
@@ -1266,7 +1266,7 @@ func TestClosingOneWindowLeavesTheOtherAlone(t *testing.T) {
 			t.Fatalf("a window drifted to tab %q, want %q", session.Tab, betaTab)
 		}
 	}
-	if got := len(a.workspace.state.Tabs); got != 1 {
+	if got := len(a.tabsSnapshot().Tabs); got != 1 {
 		t.Fatalf("reopening created a tab: %d tabs", got)
 	}
 }
@@ -1296,8 +1296,8 @@ func TestAWindowClosesWhenItsTabLeavesTheWorkspace(t *testing.T) {
 	if len(a.windowing.sessions) != 0 {
 		t.Fatalf("a window whose tab was closed kept its session: %+v", a.windowing.sessions)
 	}
-	if len(a.workspace.state.Tabs) != 0 {
-		t.Fatalf("the closed tab is still in the workspace: %+v", a.workspace.state.Tabs)
+	if len(a.tabsSnapshot().Tabs) != 0 {
+		t.Fatalf("the closed tab is still in the workspace: %+v", a.tabsSnapshot().Tabs)
 	}
 }
 
@@ -1316,7 +1316,7 @@ func (r *workspacePersistTestRepository) Save(workspace.State) error     { retur
 func TestWorkspacePersistIgnoresUnavailable(t *testing.T) {
 	a := New()
 	a.statusLine.text = "unchanged"
-	a.persistWorkspace(a.workspace.state)
+	a.persistWorkspace(a.tabsSnapshot())
 	if a.statusLine.text != "unchanged" {
 		t.Fatalf("ErrUnavailable was shown: %q", a.statusLine.text)
 	}
@@ -1330,13 +1330,13 @@ func TestWorkspacePersistReportsRealErrorOnce(t *testing.T) {
 	a.workspaceRestorer = workspace.NewRestorer(&workspacePersistTestRepository{err: boom}, nil)
 	a.statusLine.text = ""
 
-	a.persistWorkspace(a.workspace.state)
+	a.persistWorkspace(a.tabsSnapshot())
 	if a.statusLine.text != boom.Error() {
 		t.Fatalf("status = %q, want %q", a.statusLine.text, boom.Error())
 	}
 
 	a.statusLine.at = time.Time{}
-	a.persistWorkspace(a.workspace.state)
+	a.persistWorkspace(a.tabsSnapshot())
 	if !a.statusLine.at.IsZero() {
 		t.Fatal("the same workspace error was notified twice in a row")
 	}
@@ -1362,7 +1362,7 @@ func TestTabOperationReportsWorkspacePersistFailure(t *testing.T) {
 	if err := a.workspace.session.CreateTab(tab, false); err != nil {
 		t.Fatalf("create background tab: %v", err)
 	}
-	a.workspace.state = a.workspace.session.Snapshot()
+	a.refreshTabs()
 	a.statusLine.text = ""
 
 	a.closeTab(tabID)

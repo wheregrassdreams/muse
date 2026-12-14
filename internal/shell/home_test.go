@@ -247,7 +247,7 @@ func TestHomeCanvasStaysPaneSizedAcrossATabLoop(t *testing.T) {
 // torn-out tab does not change the first window's pane or its overview.
 func TestTornOutWindowKeepsTheSourceHomePaneSized(t *testing.T) {
 	a, tt, frames := homeCanvasFixture(t)
-	tab, ok := a.tabByID(a.workspace.state.ActiveTab)
+	tab, ok := a.tabByID(a.tabsSnapshot().ActiveTab)
 	if !ok {
 		t.Fatal("no active tab")
 	}

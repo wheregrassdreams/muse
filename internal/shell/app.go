@@ -646,8 +646,9 @@ func NewWithDependencies(deps Dependencies) *App {
 				return
 			}
 			if plan, err := a.workspace.session.RecordActiveDocument(workspace.ActiveDocumentSnapshot{Path: path, PaneID: a.focusedPane()}); err == nil {
-				a.workspace.state, a.workspace.activePane = plan.State, plan.PaneID
-				a.persistWorkspace(plan.State)
+				a.workspace.activePane = plan.PaneID
+				a.refreshTabs()
+				a.persistWorkspace(a.tabsSnapshot())
 			}
 		},
 		SelectPath:  func(path string) { a.sidebar.selectedPath = path },
@@ -685,7 +686,7 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 	a.workspace.session = session
 	a.tabsView = tabsstate.New(session)
 	a.workspace.windowService = applicationwindow.New(session, applicationwindow.Policy{MaxPanes: 1})
-	a.workspace.state = session.Snapshot()
+	a.refreshTabs()
 	if restoredRoot := plan.State.VaultPath; restoredRoot != "" {
 		a.root = restoredRoot
 	}
@@ -728,7 +729,7 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 	if a.workspace.activePane == "" {
 		a.workspace.activePane = workspace.PaneID(workspace.DefaultPaneID)
 	}
-	a.workspace.state = session.Snapshot()
+	a.refreshTabs()
 	// A restored image tab is a document the window shows too: staying on the
 	// landing grid would hide the picture the session asked to restore.
 	if a.documentPath() != "" || a.documentSource() != "" || a.imageDocumentOpen() {
@@ -1085,7 +1086,7 @@ func (a *App) setWorkspace(root string) {
 		a.notice(err.Error())
 		return
 	}
-	a.workspace.state = a.workspace.session.Snapshot()
+	a.refreshTabs()
 	a.workspace.activePane = a.workspace.host.FocusedPane(a.workspace.activePane)
 	a.ensureVaultSession()
 	a.invalidate()
@@ -1231,8 +1232,9 @@ func (a *App) newDoc() {
 	}
 	if a.workspace.session != nil {
 		if plan, err := a.workspace.session.RecordActiveDocument(workspace.ActiveDocumentSnapshot{PaneID: a.focusedPane()}); err == nil {
-			a.workspace.state, a.workspace.activePane = plan.State, plan.PaneID
-			a.persistWorkspace(plan.State)
+			a.workspace.activePane = plan.PaneID
+			a.refreshTabs()
+			a.persistWorkspace(a.tabsSnapshot())
 		}
 	}
 	a.sidebar.selectedPath = ""
@@ -1377,17 +1379,19 @@ func (a *App) openInFocusedPaneRecording(path string, record bool) {
 	request := workspaceui.PaneRequest{TabID: plan.TabID, PaneID: plan.PaneID, Path: path, Focused: true}
 	if _, err := a.workspace.host.OpenPane(request); err != nil {
 		_, _ = a.workspace.session.Restore(previous)
+		a.refreshTabs()
 		a.notice(err.Error())
 		return
 	}
-	a.workspace.state, a.workspace.activePane = plan.State, plan.PaneID
+	a.workspace.activePane = plan.PaneID
+	a.refreshTabs()
 	a.sidebar.selectedPath = path
 	if record {
 		a.recordNavigation(path)
 	}
 	a.configureActiveNote(0)
 	a.queueLinkIndexSnapshot()
-	a.persistWorkspace(plan.State)
+	a.persistWorkspace(a.tabsSnapshot())
 	a.invalidate()
 }
 
@@ -1596,15 +1600,43 @@ func (a *App) beginBuild() func() {
 	return func() { a.building = previous }
 }
 
-// syncTabStrips pushes a tab transition into every live strip. The strips are
-// retained: their signals carry the change, and no host revision rebuilds
-// them.
-func (a *App) syncTabStrips() {
+// tabsSnapshot is the tab UI's one read of workspace state: the projection's
+// cached snapshot, never a second copy. Earlier builds kept a writable
+// workspaceState.state beside the session, so open, close and move could each
+// update a different one. The fallback covers an App built without
+// initializeWorkspace (unit tests): it is still session-backed, not a copy.
+func (a *App) tabsSnapshot() workspace.State {
+	if a == nil {
+		return workspace.State{}
+	}
+	if a.tabsView != nil {
+		return a.tabsView.Snapshot()
+	}
+	if a.workspace.session != nil {
+		return a.workspace.session.Snapshot()
+	}
+	return workspace.State{}
+}
+
+// refreshTabs re-reads the durable session into the projection after a tab
+// mutation. It is the only way tab state changes: open, close, move, activate,
+// split and document remap all call it once their session call returns.
+func (a *App) refreshTabs() {
 	if a == nil {
 		return
 	}
 	if a.tabsView != nil {
 		a.tabsView.Refresh()
+	}
+}
+
+// syncTabStrips pushes the projection's snapshot into every live strip. The
+// strips are retained: their signals carry the change, and no host revision
+// rebuilds them. Callers refresh the projection from the session first, so a
+// mutation refreshes once and every strip reads that one snapshot.
+func (a *App) syncTabStrips() {
+	if a == nil {
+		return
 	}
 	for _, entry := range a.strips {
 		if entry.strip == nil {
@@ -3137,7 +3169,6 @@ type workspaceState struct {
 	host          *workspaceui.Controller
 	workbench     *shellui.WorkbenchHost
 	lifecycle     *shellui.WorkspaceLifecycle
-	state         workspace.State
 	activePane    workspace.PaneID
 	paneDocuments map[workspace.PaneID]*paneDocument
 }
