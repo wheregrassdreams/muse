@@ -49,12 +49,12 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/shell/features/palette"
 	propertypanel "github.com/wheregrassdreams/tarn/internal/shell/features/properties"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/search"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/tabs"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/vaulthome"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/viewer"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
 	"github.com/wheregrassdreams/tarn/internal/shell/overlay"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
-	"github.com/wheregrassdreams/tarn/internal/shell/tabsstate"
 	"github.com/wheregrassdreams/tarn/internal/shell/window"
 	commands "github.com/wheregrassdreams/tarn/internal/ui/commands"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/transfer"
@@ -91,7 +91,7 @@ type App struct {
 	// strips are the tab bars of the live windows: one retained strip per
 	// window context, with its own scroll, hover, press and drag.
 	strips     map[*ui.Context]*stripEntry
-	tabsView   *tabsstate.Projection
+	tabsView   *tabs.Projection
 	overlayRev *ui.Signal[uint64]
 	// overlays is the first window's OverlayHost: one retained layer that
 	// owns the stack, backdrop, Escape, focus and placement of its dialogs
@@ -678,7 +678,7 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 		panic(err)
 	}
 	a.workspace.session = session
-	a.tabsView = tabsstate.New(session)
+	a.tabsView = tabs.New(session)
 	a.workspace.windowService = applicationwindow.New(session, applicationwindow.Policy{MaxPanes: 1})
 	a.refreshTabs()
 	if restoredRoot := plan.State.VaultPath; restoredRoot != "" {

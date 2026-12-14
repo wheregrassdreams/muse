@@ -1,4 +1,4 @@
-package tabpeek
+package tabs
 
 import (
 	"testing"
@@ -534,7 +534,7 @@ func TestControllerFollowsABoundHover(t *testing.T) {
 	pageSource := &fakeSource{revision: "r1", column: 700, fill: testInk}
 	source := ui.NewSignal(Hover{})
 	clock := &fakeClock{t: time.Unix(1_700_000_000, 0)}
-	card := NewController(Options{
+	card := NewPeekController(PeekOptions{
 		Ports: Ports{LiveSource: func(string) (Source, bool) { return pageSource.source(), true }},
 		Now:   clock.now,
 	})

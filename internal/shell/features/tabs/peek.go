@@ -1,11 +1,11 @@
-// Package tabpeek is the tab hover card: a tab's page in a dark mat, opened by
-// a rest, kept through a leave grace, and travelled between pills as one card.
+// The tab hover card is a tab's page in a dark mat, opened by a rest, kept
+// through a leave grace, and travelled between pills as one card.
 //
 // The component owns the card's whole lifecycle — dwell, grace, mute, motion,
 // placement and page snapshots — for one window. It reads no App, no workspace
 // and no strip: the host maps its strip's hover into Hover, supplies the page
 // and picture through Ports, and keeps one Controller per window.
-package tabpeek
+package tabs
 
 import (
 	"math"
@@ -35,8 +35,8 @@ type Ports struct {
 	LoadPicture func(path string, width float32) Picture
 }
 
-// Options configure one window's card.
-type Options struct {
+// PeekOptions configure one window's card.
+type PeekOptions struct {
 	Ports Ports
 	// Now is the clock the dwell and the leave grace read. Nil reads the
 	// window's clock, as a frame's own clock does in production; a test gives
@@ -45,12 +45,12 @@ type Options struct {
 	Now func() time.Time
 }
 
-// Controller is one window's hover card: its lifecycle, its page snapshots and
+// PeekController is one window's hover card: its lifecycle, its page snapshots and
 // its motion. It is safe to keep as a zero-value field in a window's state and
 // to construct outside a frame; Render must be called once while the window's
 // view is current.
-type Controller struct {
-	opts Options
+type PeekController struct {
+	opts PeekOptions
 
 	hoverValue Hover
 	// hoverSig carries the hover to the build. It is made in Render, where a
@@ -77,17 +77,17 @@ type Controller struct {
 	disabled bool
 }
 
-// NewController makes one window's card. It touches no UI: Render installs the
+// NewPeekController makes one window's card. It touches no UI: Render installs the
 // retained card, so the constructor is safe before a window exists.
-func NewController(opts Options) *Controller {
-	return &Controller{opts: opts}
+func NewPeekController(opts PeekOptions) *PeekController {
+	return &PeekController{opts: opts}
 }
 
 // SetHover hands the card the pill the strip reports. The host maps its own
 // hover into Hover; the card owns no pointer state. It may be called on every
 // strip update: an unchanged hover is dropped by the signal, so no build runs.
 // It detaches a source bound with BindHover, so the last wiring wins.
-func (c *Controller) SetHover(hover Hover) {
+func (c *PeekController) SetHover(hover Hover) {
 	if c == nil {
 		return
 	}
@@ -102,7 +102,7 @@ func (c *Controller) SetHover(hover Hover) {
 // the card's build, so a signal it reads rebuilds the card when the strip's
 // hover changes. It is the host's normal wiring; SetHover remains for a host
 // that pushes a value, and for tests.
-func (c *Controller) BindHover(source func() Hover) {
+func (c *PeekController) BindHover(source func() Hover) {
 	if c == nil {
 		return
 	}
@@ -111,7 +111,7 @@ func (c *Controller) BindHover(source func() Hover) {
 }
 
 // Hovered reports the hover the card last received.
-func (c *Controller) Hovered() Hover {
+func (c *PeekController) Hovered() Hover {
 	if c == nil {
 		return Hover{}
 	}
@@ -120,7 +120,7 @@ func (c *Controller) Hovered() Hover {
 
 // SetEnabled selects the hover channel: the card when true, the pill's tooltip
 // when false. A card open when the setting flips closes on the next build.
-func (c *Controller) SetEnabled(enabled bool) {
+func (c *PeekController) SetEnabled(enabled bool) {
 	if c == nil || c.disabled == !enabled {
 		return
 	}
@@ -129,11 +129,11 @@ func (c *Controller) SetEnabled(enabled bool) {
 }
 
 // Enabled reports whether the card is the hover channel.
-func (c *Controller) Enabled() bool { return c != nil && !c.disabled }
+func (c *PeekController) Enabled() bool { return c != nil && !c.disabled }
 
 // Mute suppresses the card for the visit that begins with a click on tabID.
 // The host calls it when a pill is activated by the pointer.
-func (c *Controller) Mute(tabID string) {
+func (c *PeekController) Mute(tabID string) {
 	if c == nil {
 		return
 	}
@@ -143,7 +143,7 @@ func (c *Controller) Mute(tabID string) {
 
 // Refresh asks for one build, for a host whose page changed between hovers: the
 // card follows an unsaved edit without polling for one.
-func (c *Controller) Refresh() {
+func (c *PeekController) Refresh() {
 	if c != nil {
 		c.bump()
 	}
@@ -151,22 +151,22 @@ func (c *Controller) Refresh() {
 
 // Showing reports whether a card is on screen, including its leave grace and
 // fade. The strip hides pill tooltips while it is.
-func (c *Controller) Showing() bool {
+func (c *PeekController) Showing() bool {
 	return c != nil && (c.state.phase == phaseShown || c.state.phase == phaseClosing)
 }
 
 // Card is the card's current view model, read without a frame. It is for the
 // host's diagnostics and tests; Render makes the card from the same values.
-func (c *Controller) Card() ViewModel {
+func (c *PeekController) Card() PeekViewModel {
 	if c == nil || c.motion == nil || !c.Showing() {
-		return ViewModel{}
+		return PeekViewModel{}
 	}
 	return c.viewModel(false)
 }
 
 // Snapshot is the card's current page sample. A copy: the controller keeps
 // ownership of the canvas and the pending capture.
-func (c *Controller) Snapshot() MainSample {
+func (c *PeekController) Snapshot() MainSample {
 	if c == nil {
 		return MainSample{}
 	}
@@ -174,7 +174,7 @@ func (c *Controller) Snapshot() MainSample {
 }
 
 // Picture is the card's current picture content.
-func (c *Controller) Picture() Picture {
+func (c *PeekController) Picture() Picture {
 	if c == nil {
 		return Picture{}
 	}
@@ -182,7 +182,7 @@ func (c *Controller) Picture() Picture {
 }
 
 // SnapshotCount is the number of page canvases this window's cache holds.
-func (c *Controller) SnapshotCount() int {
+func (c *PeekController) SnapshotCount() int {
 	if c == nil {
 		return 0
 	}
@@ -190,7 +190,7 @@ func (c *Controller) SnapshotCount() int {
 }
 
 // SnapshotBytes is the pixels this window's cache holds.
-func (c *Controller) SnapshotBytes() int {
+func (c *PeekController) SnapshotBytes() int {
 	if c == nil {
 		return 0
 	}
@@ -208,7 +208,7 @@ func SnapshotBuilds() int { return int(snapshotBuilds.Load()) }
 // Render installs the card for this window. It must run once while the
 // window's view is current: the card rebuilds from its own tick and hover
 // signals, and its motion follows the window's frames.
-func (c *Controller) Render() {
+func (c *PeekController) Render() {
 	if c == nil {
 		return
 	}
@@ -221,7 +221,7 @@ func (c *Controller) Render() {
 
 // ensure makes the signals and animated values, once, while a window is
 // current.
-func (c *Controller) ensure() {
+func (c *PeekController) ensure() {
 	if c.hoverSig == nil {
 		c.hoverSig = ui.NewSignalFunc(c.hoverValue, func(a, b Hover) bool { return a == b })
 	}
@@ -235,7 +235,7 @@ func (c *Controller) ensure() {
 
 // build is one frame of the card: advance the lifecycle, follow the page,
 // arm the one deadline, and draw what the lifecycle says to draw.
-func (c *Controller) build() {
+func (c *PeekController) build() {
 	ctx := ui.Current()
 	if ctx == nil || c.hoverSig == nil || c.motion == nil {
 		return
@@ -310,7 +310,7 @@ func (c *Controller) build() {
 
 // hover reads this build's hover: the host's live source if bound, else the
 // value SetHover pushed.
-func (c *Controller) hover() Hover {
+func (c *PeekController) hover() Hover {
 	if c.hoverFn != nil {
 		return c.hoverFn()
 	}
@@ -318,7 +318,7 @@ func (c *Controller) hover() Hover {
 }
 
 // applyMotion moves the card's animated values for what the lifecycle did.
-func (c *Controller) applyMotion(ch change) {
+func (c *PeekController) applyMotion(ch change) {
 	m := c.motion
 	if ch.Opened {
 		// Open at the pill's place and at rest: the scale and fade bring the
@@ -341,7 +341,7 @@ func (c *Controller) applyMotion(ch change) {
 
 // resolveSource follows the tab's page: the live pane's buffer first, and the
 // file below only for a tab whose pane was never built.
-func (c *Controller) resolveSource(tabID, path string) (Source, bool) {
+func (c *PeekController) resolveSource(tabID, path string) (Source, bool) {
 	if c.opts.Ports.LiveSource != nil {
 		if source, ok := c.opts.Ports.LiveSource(tabID); ok && source.Draw != nil {
 			return source, true
@@ -356,7 +356,7 @@ func (c *Controller) resolveSource(tabID, path string) (Source, bool) {
 // refreshPicture starts one decode per hovered picture and reuses it while the
 // pointer stays. The port decodes at the card's width, the same policy the
 // page's pictures use.
-func (c *Controller) refreshPicture(width float32) {
+func (c *PeekController) refreshPicture(width float32) {
 	path := c.state.path
 	if c.picture.Path == path && (c.picture.Bitmap != nil || !c.picture.Loading) {
 		return
@@ -372,14 +372,14 @@ func (c *Controller) refreshPicture(width float32) {
 
 // renderCard draws the card from this build's state. The card is inert: the
 // mat swallows the pointer and the wheel, and the page inside ignores input.
-func (c *Controller) renderCard(dark bool) {
-	Render(c.viewModel(dark))
+func (c *PeekController) renderCard(dark bool) {
+	RenderPeek(c.viewModel(dark))
 }
 
 // viewModel projects the card for Render.
-func (c *Controller) viewModel(dark bool) ViewModel {
+func (c *PeekController) viewModel(dark bool) PeekViewModel {
 	m := c.motion
-	return ViewModel{
+	return PeekViewModel{
 		Visible: c.Showing(),
 		TabID:   c.state.tabID,
 		Path:    c.state.path,
@@ -402,7 +402,7 @@ func (c *Controller) viewModel(dark bool) ViewModel {
 // capture paints the page's pending frame into the card's canvas. It runs
 // inside the card's draw callback, on the UI thread, only when a key changed;
 // a hit costs one bitmap draw and never touches the page.
-func (c *Controller) capture(p *ui.Painter) {
+func (c *PeekController) capture(p *ui.Painter) {
 	s := &c.sample
 	// The painter's scale includes the card's own entrance transform. The
 	// snapshot's pixels belong to the display's density, not to the 96 % the
@@ -468,7 +468,7 @@ func (c *Controller) capture(p *ui.Painter) {
 // arm re-arms the one lifecycle timer for due. It is an exact deadline, never
 // a frame poll: the dwell, the grace and the fade all wake exactly when they
 // are due.
-func (c *Controller) arm(due, now time.Time) {
+func (c *PeekController) arm(due, now time.Time) {
 	c.cancelTimer()
 	if due.IsZero() {
 		return
@@ -488,7 +488,7 @@ func (c *Controller) arm(due, now time.Time) {
 }
 
 // cancelTimer drops the pending lifecycle timer, if any.
-func (c *Controller) cancelTimer() {
+func (c *PeekController) cancelTimer() {
 	if c.timer != nil {
 		c.timer()
 		c.timer = nil
@@ -496,7 +496,7 @@ func (c *Controller) cancelTimer() {
 }
 
 // bump asks for one build.
-func (c *Controller) bump() {
+func (c *PeekController) bump() {
 	if c != nil && c.tick != nil {
 		c.tick.Update(func(n uint64) uint64 { return n + 1 })
 	}
@@ -504,7 +504,7 @@ func (c *Controller) bump() {
 
 // clock is the controller's clock: the host's, or the window's, or the wall
 // clock outside a frame.
-func (c *Controller) clock() time.Time {
+func (c *PeekController) clock() time.Time {
 	if c != nil && c.opts.Now != nil {
 		return c.opts.Now()
 	}

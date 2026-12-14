@@ -1,4 +1,4 @@
-package tabsstate
+package tabs
 
 import (
 	"errors"

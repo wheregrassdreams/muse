@@ -1,4 +1,4 @@
-package tabstrip_test
+package tabs_test
 
 import (
 	"fmt"
@@ -18,7 +18,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/i18n"
-	"github.com/wheregrassdreams/tarn/internal/shell/features/tabstrip"
+	tabsui "github.com/wheregrassdreams/tarn/internal/shell/features/tabs"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
@@ -1299,13 +1299,13 @@ var tsParityNow = time.Date(2026, time.January, 1, 9, 0, 0, 0, time.UTC)
 // tsParityRun is one fresh Tester's view of a scene plus the strip it drives.
 type tsParityRun struct {
 	scene  Scene
-	strip  *tabstrip.Strip
+	strip  *tabsui.Strip
 	scroll *ui.ScrollState
-	tabs   []tabstrip.Tab
+	tabs   []tabsui.StripTab
 	bg     s.Color
 	dark   bool
 
-	actions   []tabstrip.Action
+	actions   []tabsui.StripAction
 	point     ui.Point
 	havePoint bool
 	// rects are the tabs' places before a drag takes one out of the flow. A
@@ -1314,25 +1314,25 @@ type tsParityRun struct {
 	rects map[string]ui.Rect
 }
 
-func tsParityMode(mode SceneMode) tabstrip.Mode {
+func tsParityMode(mode SceneMode) tabsui.Mode {
 	switch mode {
 	case ModeFlat:
-		return tabstrip.ModeFlat
+		return tabsui.ModeFlat
 	case ModeStrip:
-		return tabstrip.ModeStrip
+		return tabsui.ModeStrip
 	default:
-		return tabstrip.ModeCard
+		return tabsui.ModeCard
 	}
 }
 
-func tsParityStyle(style SceneStyle) tabstrip.Style {
+func tsParityStyle(style SceneStyle) tabsui.Style {
 	switch style {
 	case StyleInline:
-		return tabstrip.StyleInline
+		return tabsui.StyleInline
 	case StyleChrome:
-		return tabstrip.StyleChrome
+		return tabsui.StyleChrome
 	default:
-		return tabstrip.StyleFloating
+		return tabsui.StyleFloating
 	}
 }
 
@@ -1380,14 +1380,14 @@ func tsParityCheckerBitmap() *ui.Bitmap {
 	return ui.NewBitmap(img)
 }
 
-func tsParityTabs(scene Scene) []tabstrip.Tab {
-	tabs := make([]tabstrip.Tab, len(scene.Tabs))
+func tsParityTabs(scene Scene) []tabsui.StripTab {
+	tabs := make([]tabsui.StripTab, len(scene.Tabs))
 	for i, tab := range scene.Tabs {
 		var thumbnail *ui.Bitmap
 		if tab.Thumbnail == ThumbnailChecker {
 			thumbnail = tsParityCheckerBitmap()
 		}
-		tabs[i] = tabstrip.Tab{
+		tabs[i] = tabsui.StripTab{
 			ID:        tab.ID,
 			Title:     tab.Title,
 			Active:    tab.Active,
@@ -1401,10 +1401,10 @@ func tsParityTabs(scene Scene) []tabstrip.Tab {
 	return tabs
 }
 
-func tsParityMenu(items []SceneMenuItem) []tabstrip.MenuItem {
-	out := make([]tabstrip.MenuItem, len(items))
+func tsParityMenu(items []SceneMenuItem) []tabsui.MenuItem {
+	out := make([]tabsui.MenuItem, len(items))
 	for i, item := range items {
-		out[i] = tabstrip.MenuItem{ID: item.ID, Label: item.Label, Enabled: item.Enabled}
+		out[i] = tabsui.MenuItem{ID: item.ID, Label: item.Label, Enabled: item.Enabled}
 	}
 	return out
 }
@@ -1425,17 +1425,17 @@ func (r *tsParityRun) ensure() {
 	if r.strip != nil {
 		return
 	}
-	r.strip = tabstrip.New(tabstrip.Options{
+	r.strip = tabsui.NewStrip(tabsui.StripOptions{
 		Mode:     tsParityMode(r.scene.Mode),
 		Style:    tsParityStyle(r.scene.Style),
 		Scroll:   r.scroll,
-		Dispatch: func(action tabstrip.Action) { r.actions = append(r.actions, action) },
+		Dispatch: func(action tabsui.StripAction) { r.actions = append(r.actions, action) },
 	})
 	r.push()
 }
 
 func (r *tsParityRun) push() {
-	r.strip.SetChrome(tabstrip.Chrome{
+	r.strip.SetChrome(tabsui.Chrome{
 		HomeActive:  r.scene.HomeActive,
 		ShowHome:    r.scene.ShowHome,
 		ShowHistory: r.scene.ShowHistory,
@@ -1453,7 +1453,7 @@ func (r *tsParityRun) push() {
 
 // tsParityRenderScene builds a fresh Tester, runs the scene's script, and
 // returns every checkpoint's image.
-func tsParityRenderScene(t *testing.T, scene Scene) (map[string]*image.RGBA, []tabstrip.Action) {
+func tsParityRenderScene(t *testing.T, scene Scene) (map[string]*image.RGBA, []tabsui.StripAction) {
 	t.Helper()
 	if err := scene.Validate(); err != nil {
 		t.Fatalf("invalid scene: %v", err)

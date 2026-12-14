@@ -1,9 +1,11 @@
-// Package tabstrip is the shell's tab bar, a retained component per window.
-// It owns the strip's own state — scroll, hover, press, the reorder in flight,
-// the reveal and the growth of its pills — as signals and animated values, and
-// reports the user's intents as Actions. The host supplies tab data and
-// receives intents; it owns no pointer or motion state for the strip.
-package tabstrip
+// Package tabs is the shell's tab feature: the tab strip, the hover card, the
+// projection of workspace state and the tab use cases. It owns the strip's own
+// state — scroll, hover, press, the reorder in flight, the reveal and the
+// growth of its pills — as signals and animated values, and reports the user's
+// intents as StripActions. The host supplies tab data and receives intents; it
+// owns no pointer or motion state for the strip, and the package imports no
+// shell root, window or other feature.
+package tabs
 
 import (
 	"slices"
@@ -46,9 +48,9 @@ const (
 	StyleChrome
 )
 
-// Tab is one open document. Path is the note the tab shows, vault-relative, so
+// StripTab is one open document. Path is the note the tab shows, vault-relative, so
 // a tab dragged out of the strip carries the note itself.
-type Tab struct {
+type StripTab struct {
 	ID     string
 	Title  string
 	Active bool
@@ -71,11 +73,11 @@ type MenuItem struct {
 	Enabled bool
 }
 
-// ActionKind names a user intent.
-type ActionKind uint8
+// StripActionKind names a user intent.
+type StripActionKind uint8
 
 const (
-	Activate ActionKind = iota + 1
+	Activate StripActionKind = iota + 1
 	Close
 	NewTab
 	Home
@@ -100,10 +102,10 @@ const (
 	OpenInNewWindow
 )
 
-// Action is one user intent. TabID is set for Activate, Close and
+// StripAction is one user intent. TabID is set for Activate, Close and
 // OpenInNewWindow; ItemID for More; Path for OpenPath and OpenInNewWindow.
-type Action struct {
-	Kind   ActionKind
+type StripAction struct {
+	Kind   StripActionKind
 	TabID  string
 	ItemID string
 	Path   string
@@ -140,14 +142,14 @@ type PressInfo struct {
 	Valid bool
 }
 
-// Options configure a strip. New must be called while a window's view, handler
+// StripOptions configure a strip. New must be called while a window's view, handler
 // or effect is current: the strip's signals and animated values belong to that
 // window.
-type Options struct {
+type StripOptions struct {
 	Mode  Mode
 	Style Style
 	// Dispatch receives the strip's intents. Nil drops them.
-	Dispatch func(Action)
+	Dispatch func(StripAction)
 	// Scroll keeps the strip's horizontal scrolling. Nil makes one owned by
 	// the strip; Scroll returns it either way.
 	Scroll *ui.ScrollState
@@ -156,13 +158,13 @@ type Options struct {
 // Strip is one window's tab bar. Its public methods set the data it shows and
 // read the interaction it owns; View builds the retained bar once.
 type Strip struct {
-	opts   Options
+	opts   StripOptions
 	scroll *ui.ScrollState
 	// ctx is the window the strip belongs to: text is shaped against it even
 	// when a signal change recomputes the row list outside a view body.
 	ctx *ui.Context
 
-	tabs   *ui.Signal[[]Tab]
+	tabs   *ui.Signal[[]StripTab]
 	chrome *ui.Signal[Chrome]
 	menu   *ui.Signal[[]MenuItem]
 
@@ -222,9 +224,9 @@ type Strip struct {
 	edgeLeft, edgeRight bool
 }
 
-// New makes a strip. It must run while a window's view, handler or effect is
+// NewStrip makes a strip. It must run while a window's view, handler or effect is
 // current.
-func New(opts Options) *Strip {
+func NewStrip(opts StripOptions) *Strip {
 	scroll := opts.Scroll
 	if scroll == nil {
 		scroll = ui.NewScrollState()
@@ -233,7 +235,7 @@ func New(opts Options) *Strip {
 		opts:        opts,
 		scroll:      scroll,
 		ctx:         ui.Current(),
-		tabs:        ui.NewSignalFunc([]Tab(nil), slices.Equal),
+		tabs:        ui.NewSignalFunc([]StripTab(nil), slices.Equal),
 		chrome:      ui.NewSignal(Chrome{}),
 		menu:        ui.NewSignalFunc([]MenuItem(nil), slices.Equal),
 		surface:     ui.NewSignal(sty.Color{}),
@@ -262,7 +264,7 @@ func New(opts Options) *Strip {
 // SetTabs replaces the tabs the strip shows. It copies the slice so a caller
 // that mutates its own view cannot change what the strip draws behind its
 // back.
-func (s *Strip) SetTabs(tabs []Tab) {
+func (s *Strip) SetTabs(tabs []StripTab) {
 	if s == nil {
 		return
 	}
@@ -270,7 +272,7 @@ func (s *Strip) SetTabs(tabs []Tab) {
 	s.setDragShown(false)
 	s.dragID.Set("")
 	s.gapAt.Set(-1)
-	s.tabs.Set(append([]Tab(nil), tabs...))
+	s.tabs.Set(append([]StripTab(nil), tabs...))
 }
 
 // SetActive marks the tab the window shows active, leaving every other tab
@@ -279,8 +281,8 @@ func (s *Strip) SetActive(id string) {
 	if s == nil {
 		return
 	}
-	s.tabs.Update(func(tabs []Tab) []Tab {
-		out := append([]Tab(nil), tabs...)
+	s.tabs.Update(func(tabs []StripTab) []StripTab {
+		out := append([]StripTab(nil), tabs...)
 		for i := range out {
 			out[i].Active = out[i].ID == id
 		}
@@ -448,7 +450,7 @@ func (s *Strip) View() {
 }
 
 // emit hands one intent to the host.
-func (s *Strip) emit(action Action) {
+func (s *Strip) emit(action StripAction) {
 	if s.opts.Dispatch != nil {
 		s.opts.Dispatch(action)
 	}
@@ -463,27 +465,27 @@ func nowOf() time.Time {
 }
 
 // tabByID returns the tab with id as the strip last set it.
-func (s *Strip) tabByID(id string) (Tab, bool) {
+func (s *Strip) tabByID(id string) (StripTab, bool) {
 	for _, tab := range s.tabs.Peek() {
 		if tab.ID == id {
 			return tab, true
 		}
 	}
-	return Tab{}, false
+	return StripTab{}, false
 }
 
 // tabFunc reads a tab's current fields from the tabs signal. A row uses it for
 // what may change while the row stays where it is — the active mark, the dirty
 // dot, the title, the thumbnail — so those fields repaint the pill instead of
 // changing the row's identity and remaking it.
-func (s *Strip) tabFunc(id string) func() Tab {
-	return func() Tab {
+func (s *Strip) tabFunc(id string) func() StripTab {
+	return func() StripTab {
 		for _, tab := range s.tabs.Get() {
 			if tab.ID == id {
 				return tab
 			}
 		}
-		return Tab{}
+		return StripTab{}
 	}
 }
 

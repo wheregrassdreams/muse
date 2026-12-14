@@ -1,4 +1,4 @@
-package tabstrip
+package tabs
 
 import (
 	"path/filepath"
@@ -104,7 +104,7 @@ func (s *Strip) showDragGhost(style Style, dark bool) {
 
 // dragGhost is the picture the hand carries: the lifted pill's surface with
 // its icon and title, moved by the pointer at paint.
-func (s *Strip) dragGhost(tab Tab, width float32, style Style, dark bool) {
+func (s *Strip) dragGhost(tab StripTab, width float32, style Style, dark bool) {
 	height := float32(tabHeight)
 	radius := []float32{tabRadius}
 	if style == StyleChrome {
@@ -316,7 +316,7 @@ func (s *Strip) pillRow(sl slot, style Style, dark bool, tooltipHidden bool) {
 // source that carries the tab. It reads its tab through live inside every
 // binding that shows a mutable field, so an active mark or a dirty dot does
 // not depend on the row being made again.
-func (s *Strip) pill(id string, live func() Tab, width float32, style Style, dark bool, tooltipHidden bool) {
+func (s *Strip) pill(id string, live func() StripTab, width float32, style Style, dark bool, tooltipHidden bool) {
 	c := ui.Current()
 	height := float32(tabHeight)
 	radius := []float32{tabRadius}
@@ -364,7 +364,7 @@ func (s *Strip) pill(id string, live func() Tab, width float32, style Style, dar
 		}
 	})
 	b.OnPress(func(down bool) { s.holdPress(id, down) })
-	b.OnClick(func() { s.emit(Action{Kind: Activate, TabID: id}) })
+	b.OnClick(func() { s.emit(StripAction{Kind: Activate, TabID: id}) })
 	b.ContextMenu(func(m *ui.Menu) { tabMenu(m, live(), others, s) })
 	hovered := func() bool { return s.hover.Get().TabID == id }
 	bg := func() sty.Color { return s.pillBackground(live(), style, dark) }
@@ -414,7 +414,7 @@ func (s *Strip) pill(id string, live func() Tab, width float32, style Style, dar
 				sty.FontSize(13), sty.SingleLine(true), sty.Ellipsis("…"),
 				sty.Grow(1), sty.MinWidth(0), sty.TextColor(titleTint),
 			)
-			title.OnClick(func() { s.emit(Action{Kind: Activate, TabID: id}) })
+			title.OnClick(func() { s.emit(StripAction{Kind: Activate, TabID: id}) })
 			title.OnPress(func(down bool) { s.holdPress(id, down) })
 			closeButton(id, live, dark, hovered, s)
 			// The interaction layer is transparent: it takes the pointer over the
@@ -426,7 +426,7 @@ func (s *Strip) pill(id string, live func() Tab, width float32, style Style, dar
 				sty.Right(tabClose+tabPadEndFor()+4), sty.Bottom(0),
 				sty.ZIndex(2), sty.Cursor(sty.CursorPointer),
 			)
-			handle.OnClick(func() { s.emit(Action{Kind: Activate, TabID: id}) })
+			handle.OnClick(func() { s.emit(StripAction{Kind: Activate, TabID: id}) })
 			handle.OnPress(func(down bool) { s.holdPress(id, down) })
 			// The pill itself owns the hover, not this body layer: the close
 			// slot is inside the pill too, and moving from the body onto it must
@@ -446,7 +446,7 @@ func (s *Strip) pill(id string, live func() Tab, width float32, style Style, dar
 				t := live()
 				size := c.Size().Get()
 				if decision := DecideRelease(t, at, ui.Rect{W: size.Width, H: size.Height}); decision.Kind == ReleaseOpenElsewhere {
-					s.emit(Action{Kind: OpenInNewWindow, TabID: decision.TabID, Path: decision.Path})
+					s.emit(StripAction{Kind: OpenInNewWindow, TabID: decision.TabID, Path: decision.Path})
 				}
 			})
 		})
@@ -461,7 +461,7 @@ func (s *Strip) pill(id string, live func() Tab, width float32, style Style, dar
 
 // pillBackground is the pill's own fill for its state. A lifted pill is an
 // object: it takes the surface the chosen tab would have in this style.
-func (s *Strip) pillBackground(tab Tab, style Style, dark bool) sty.Color {
+func (s *Strip) pillBackground(tab StripTab, style Style, dark bool) sty.Color {
 	held := s.dragging.Get() && s.dragID.Get() == tab.ID
 	switch {
 	case held:
@@ -478,7 +478,7 @@ func (s *Strip) pillBackground(tab Tab, style Style, dark bool) sty.Color {
 }
 
 // restingBackground is the pill's fill when it is not in the hand.
-func (s *Strip) restingBackground(tab Tab, style Style, dark bool) sty.Color {
+func (s *Strip) restingBackground(tab StripTab, style Style, dark bool) sty.Color {
 	switch {
 	case tab.Active && style == StyleInline:
 		return theme.SidebarSelected(dark).Over(theme.Paper(dark))
@@ -567,11 +567,11 @@ func (s *Strip) installZone(bar ui.Element, dark bool) {
 					s.tabs.Set(moveTabTo(s.rows(), carried.Tab, to))
 					s.dragID.Set("")
 					s.setDragShown(false)
-					s.emit(Action{Kind: MoveTab, TabID: carried.Tab, Index: to})
+					s.emit(StripAction{Kind: MoveTab, TabID: carried.Tab, Index: to})
 				}
 				return
 			}
-			s.emit(Action{Kind: OpenPath, Path: carried.ID})
+			s.emit(StripAction{Kind: OpenPath, Path: carried.ID})
 		},
 	})
 	carriedOver := dnd.Over(bar)
@@ -725,7 +725,7 @@ func (s *Strip) watchClamp() {
 
 // pillTooltip names a note the two ways the app does: by its title and by its
 // file's name.
-func pillTooltip(tab Tab) string {
+func pillTooltip(tab StripTab) string {
 	name := strings.TrimSuffix(filepath.Base(tab.Path), filepath.Ext(tab.Path))
 	if tab.Path == "" || name == "" || name == tab.Title {
 		return tab.Title
@@ -742,7 +742,7 @@ func liftedPaper(dark bool) sty.Color {
 }
 
 // tabLeadingIcon is the glyph a tab wears until its thumbnail is ready.
-func tabLeadingIcon(tab Tab) *ui.SVG {
+func tabLeadingIcon(tab StripTab) *ui.SVG {
 	if tab.Image {
 		return icons.WikiImage()
 	}
@@ -752,7 +752,7 @@ func tabLeadingIcon(tab Tab) *ui.SVG {
 // closeButton is the tab's close slot. A dirty tab shows a dot in the same box
 // and swaps in the × while the pill is hovered. It follows the tab's live
 // dirty and active marks, so those do not remake the row.
-func closeButton(id string, live func() Tab, dark bool, pillHover func() bool, owner *Strip) {
+func closeButton(id string, live func() StripTab, dark bool, pillHover func() bool, owner *Strip) {
 	own := ui.NewSignal(false)
 	b := ui.ButtonBase().Style(
 		sty.Width(tabClose), sty.Height(tabClose), sty.NoShrink(true), sty.Padding(0),
@@ -772,7 +772,7 @@ func closeButton(id string, live func() Tab, dark bool, pillHover func() bool, o
 		return 0
 	}))
 	b.IgnoreInput(func() bool { return !visible() })
-	b.OnClick(func() { owner.emit(Action{Kind: Close, TabID: id}) })
+	b.OnClick(func() { owner.emit(StripAction{Kind: Close, TabID: id}) })
 	b.OnHover(own.Set)
 	closeMark := func() {
 		tint := func() sty.Color {
@@ -818,12 +818,12 @@ func homeButton(active bool, style Style, dark bool, owner *Strip) ui.Element {
 	default:
 		b.Style(sty.Hover(sty.Background(sty.Palette.SurfaceHover)))
 	}
-	b.OnClick(func() { owner.emit(Action{Kind: Home}) })
+	b.OnClick(func() { owner.emit(StripAction{Kind: Home}) })
 	b.Children(func() { ui.Icon(icons.Home()).Style(sty.Width(14), sty.Height(14), sty.TextColor(tint)) })
 	return b
 }
 
-func navButton(icon *ui.SVG, label string, enabled bool, owner *Strip, kind ActionKind) {
+func navButton(icon *ui.SVG, label string, enabled bool, owner *Strip, kind StripActionKind) {
 	c := ui.Current()
 	tint := theme.SidebarIcon(c.Theme().Dark)
 	if !enabled {
@@ -834,7 +834,7 @@ func navButton(icon *ui.SVG, label string, enabled bool, owner *Strip, kind Acti
 	).Label(label).Tooltip(label)
 	if enabled {
 		b.Style(sty.Hover(sty.Background(sty.Palette.SurfaceHover)))
-		b.OnClick(func() { owner.emit(Action{Kind: kind}) })
+		b.OnClick(func() { owner.emit(StripAction{Kind: kind}) })
 	}
 	b.Children(func() {
 		ui.Icon(icon).Style(sty.Width(14), sty.Height(14), sty.TextColor(tint))
@@ -848,20 +848,20 @@ func plusButton(owner *Strip) ui.Element {
 		sty.Width(tabHeight), sty.Height(tabHeight), sty.NoShrink(true), sty.Padding(0), sty.Radius(tabRadius),
 	).Label(label).Tooltip(label)
 	b.Style(sty.Hover(sty.Background(sty.Palette.SurfaceHover)))
-	b.OnClick(func() { owner.emit(Action{Kind: NewTab}) })
+	b.OnClick(func() { owner.emit(StripAction{Kind: NewTab}) })
 	b.Children(func() {
 		ui.Icon(icons.PlusMark()).Style(sty.Width(14), sty.Height(14), sty.TextColor(theme.SidebarIcon(c.Theme().Dark)))
 	})
 	return b
 }
 
-func iconButton(icon *ui.SVG, label string, owner *Strip, kind ActionKind) {
+func iconButton(icon *ui.SVG, label string, owner *Strip, kind StripActionKind) {
 	c := ui.Current()
 	b := ui.ButtonBase().Style(
 		sty.Width(controlSize), sty.Height(controlSize), sty.NoShrink(true), sty.Padding(0), sty.Radius(7),
 	).Label(label).Tooltip(label)
 	b.Style(sty.Hover(sty.Background(sty.Palette.SurfaceHover)))
-	b.OnClick(func() { owner.emit(Action{Kind: kind}) })
+	b.OnClick(func() { owner.emit(StripAction{Kind: kind}) })
 	b.Children(func() {
 		ui.Icon(icon).Style(sty.Width(14), sty.Height(14), sty.TextColor(theme.SidebarIcon(c.Theme().Dark)))
 	})
@@ -884,7 +884,7 @@ func moreButton(items []MenuItem, owner *Strip) {
 				it.Disabled(true)
 			}
 			it.OnClick(func() {
-				owner.emit(Action{Kind: More, ItemID: item.ID})
+				owner.emit(StripAction{Kind: More, ItemID: item.ID})
 			})
 		}
 	})
@@ -892,21 +892,21 @@ func moreButton(items []MenuItem, owner *Strip) {
 
 // tabMenu is the pill's context menu, shared by the pill and the transparent
 // interaction layer over it.
-func tabMenu(m *ui.Menu, tab Tab, others bool, s *Strip) {
+func tabMenu(m *ui.Menu, tab StripTab, others bool, s *Strip) {
 	m.Item(i18n.CommonClose()).OnClick(func() {
-		s.emit(Action{Kind: Close, TabID: tab.ID})
+		s.emit(StripAction{Kind: Close, TabID: tab.ID})
 	})
 	m.Item(i18n.TabsCloseOthers()).Disabled(!others).OnClick(func() {
-		s.emit(Action{Kind: CloseOthers, TabID: tab.ID})
+		s.emit(StripAction{Kind: CloseOthers, TabID: tab.ID})
 	})
 	m.Item(i18n.CommonRevealInSidebar()).Disabled(tab.Path == "").OnClick(func() {
-		s.emit(Action{Kind: Reveal, TabID: tab.ID, Path: tab.Path})
+		s.emit(StripAction{Kind: Reveal, TabID: tab.ID, Path: tab.Path})
 	})
 	m.Item(i18n.CommonCopyLink()).Disabled(tab.Path == "").OnClick(func() {
-		s.emit(Action{Kind: CopyLink, TabID: tab.ID, Path: tab.Path, Label: tab.Title})
+		s.emit(StripAction{Kind: CopyLink, TabID: tab.ID, Path: tab.Path, Label: tab.Title})
 	})
 	m.Item(i18n.DocumentCopyPathMenu()).Disabled(tab.Path == "").OnClick(func() {
-		s.emit(Action{Kind: CopyPath, TabID: tab.ID, Path: tab.Path})
+		s.emit(StripAction{Kind: CopyPath, TabID: tab.ID, Path: tab.Path})
 	})
 }
 

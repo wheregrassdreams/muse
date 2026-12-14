@@ -8,6 +8,7 @@ import (
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/application/library"
 	editorui "github.com/wheregrassdreams/tarn/internal/editor"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/tabs"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"github.com/wheregrassdreams/tarn/platform"
@@ -1801,19 +1802,19 @@ func TestTabPreviewSnapshotCost(t *testing.T) {
 // text tab even though the composition root opens its media surface.
 func TestTabTypeFactsFollowsTheTypesMediaAnswer(t *testing.T) {
 	for _, ext := range doctypes.ImageExtensions() {
-		typeID, isImage := tabTypeFacts("picture" + ext)
+		typeID, isImage := tabs.TabTypeFacts("picture" + ext)
 		if typeID != "media" || !isImage {
-			t.Errorf("tabTypeFacts(picture%s) = (%q, %t), want (\"media\", true)", ext, typeID, isImage)
+			t.Errorf("tabs.TabTypeFacts(picture%s) = (%q, %t), want (\"media\", true)", ext, typeID, isImage)
 		}
 	}
-	if typeID, isImage := tabTypeFacts("note.md"); typeID != "markdown" || isImage {
-		t.Errorf("tabTypeFacts(note.md) = (%q, %t), want (\"markdown\", false)", typeID, isImage)
+	if typeID, isImage := tabs.TabTypeFacts("note.md"); typeID != "markdown" || isImage {
+		t.Errorf("tabs.TabTypeFacts(note.md) = (%q, %t), want (\"markdown\", false)", typeID, isImage)
 	}
-	if typeID, isImage := tabTypeFacts("archive.zip"); typeID != "" || isImage {
-		t.Errorf("tabTypeFacts(archive.zip) = (%q, %t), want (\"\", false)", typeID, isImage)
+	if typeID, isImage := tabs.TabTypeFacts("archive.zip"); typeID != "" || isImage {
+		t.Errorf("tabs.TabTypeFacts(archive.zip) = (%q, %t), want (\"\", false)", typeID, isImage)
 	}
-	if typeID, isImage := tabTypeFacts(""); typeID != "" || isImage {
-		t.Errorf("tabTypeFacts(\"\") = (%q, %t), want (\"\", false)", typeID, isImage)
+	if typeID, isImage := tabs.TabTypeFacts(""); typeID != "" || isImage {
+		t.Errorf("tabs.TabTypeFacts(\"\") = (%q, %t), want (\"\", false)", typeID, isImage)
 	}
 }
 

@@ -1,4 +1,4 @@
-package tabstrip
+package tabs
 
 import (
 	sty "github.com/egoist/mygo/style"
@@ -90,7 +90,7 @@ type slot struct {
 }
 
 // rows returns the tabs the strip shows, as the signal holds them.
-func (s *Strip) rows() []Tab { return s.tabs.Peek() }
+func (s *Strip) rows() []StripTab { return s.tabs.Peek() }
 
 // widths gives every tab its natural width.
 func (s *Strip) widths() []float32 {
@@ -99,7 +99,7 @@ func (s *Strip) widths() []float32 {
 
 // allocateTabs gives every tab its natural width. The strip scrolls when the
 // sum exceeds the viewport instead of shrinking or clipping titles away.
-func allocateTabs(tabs []Tab, c *ui.Context) []float32 {
+func allocateTabs(tabs []StripTab, c *ui.Context) []float32 {
 	widths := make([]float32, len(tabs))
 	for i, tab := range tabs {
 		w := measureText(tab.Title, c) + tabPadX + tabPadEndFor() + tabIcon + 2*tabInnerGap + tabClose
@@ -182,7 +182,7 @@ func (s *Strip) slots() []slot {
 }
 
 // gapWidth is the room the held pill would take where it lands.
-func (s *Strip) gapWidth(tabs []Tab, widths []float32, held string) float32 {
+func (s *Strip) gapWidth(tabs []StripTab, widths []float32, held string) float32 {
 	for i, tab := range tabs {
 		if tab.ID == held {
 			return widths[i]
@@ -396,7 +396,7 @@ func dropIndex(local float32, widths, rest []float32, dragged int, forward bool)
 
 // moveTabTo is the strip's own copy of the move the host applies: the frame a
 // drop lands in draws the new order without waiting for the next one.
-func moveTabTo(tabs []Tab, id string, index int) []Tab {
+func moveTabTo(tabs []StripTab, id string, index int) []StripTab {
 	from := -1
 	for i, tab := range tabs {
 		if tab.ID == id {
@@ -407,11 +407,11 @@ func moveTabTo(tabs []Tab, id string, index int) []Tab {
 	if from < 0 {
 		return tabs
 	}
-	rest := make([]Tab, 0, len(tabs)-1)
+	rest := make([]StripTab, 0, len(tabs)-1)
 	rest = append(rest, tabs[:from]...)
 	rest = append(rest, tabs[from+1:]...)
 	index = max(0, min(index, len(rest)))
-	moved := make([]Tab, 0, len(tabs))
+	moved := make([]StripTab, 0, len(tabs))
 	moved = append(moved, rest[:index]...)
 	moved = append(moved, tabs[from])
 	moved = append(moved, rest[index:]...)
@@ -419,7 +419,7 @@ func moveTabTo(tabs []Tab, id string, index int) []Tab {
 }
 
 // pillIndex is a tab's place among the strip's tabs.
-func pillIndex(tabs []Tab, id string) int {
+func pillIndex(tabs []StripTab, id string) int {
 	for i, tab := range tabs {
 		if tab.ID == id {
 			return i
@@ -429,7 +429,7 @@ func pillIndex(tabs []Tab, id string) int {
 }
 
 // heldTab is the tab a drag carries.
-func heldTab(s *Strip, id string) Tab {
+func heldTab(s *Strip, id string) StripTab {
 	tab, _ := s.tabByID(id)
 	return tab
 }

@@ -1,4 +1,4 @@
-package tabpeek
+package tabs
 
 import (
 	"image/color"
@@ -24,14 +24,14 @@ func (c *fakeClock) step(d time.Duration) { c.t = c.t.Add(d) }
 type harness struct {
 	t     *testing.T
 	clock *fakeClock
-	card  *Controller
+	card  *PeekController
 	tt    *ui.Tester
 }
 
 func newHarness(t *testing.T, ports Ports) *harness {
 	t.Helper()
 	h := &harness{t: t, clock: &fakeClock{t: time.Unix(1_700_000_000, 0)}}
-	h.card = NewController(Options{Ports: ports, Now: h.clock.now})
+	h.card = NewPeekController(PeekOptions{Ports: ports, Now: h.clock.now})
 	h.tt = ui.NewTester(func() { h.card.Render() }, 640, 400)
 	return h
 }
@@ -139,11 +139,11 @@ var (
 	testInk   = color.RGBA{51, 102, 153, 255}
 )
 
-func cardImage(t *testing.T, vm ViewModel, w, h int) *ui.Tester {
+func cardImage(t *testing.T, vm PeekViewModel, w, h int) *ui.Tester {
 	t.Helper()
 	tt := ui.NewTester(func() {
 		ui.Box().Style(sty.Width(sty.Fill), sty.Height(sty.Fill)).Children(func() {
-			Render(vm)
+			RenderPeek(vm)
 		})
 	}, float32(w), float32(h))
 	tt.Frame()
