@@ -325,10 +325,11 @@ func (l *Composer) Render() {
 	frameBand := band.Window()
 	// The inspector is the trailing sidebar. Its host owns open, width and the
 	// reveal; the application's feature state only says whether it is open, and
-	// the column's width is the card plus the seam and window insets it sits
-	// in. The host call is idempotent, so a settled state costs a comparison
-	// and starts no motion.
-	inspectorSpan := inspectorColumnWidth(frame, frameBand)
+	// the column's width is layout's page-layer InspectorColumn: the card, the
+	// page's half of the seam and the window insets it sits in. The host call
+	// is idempotent, so a settled state costs a comparison and starts no
+	// motion.
+	inspectorSpan := layout.InspectorColumnWidth(frame.InspectorWidth, CanvasInset, PaneSeam, frameBand.Right)
 	l.sidebar.SetRestWidth(sidebarhost.Trailing, inspectorSpan)
 	l.followInspectorOpen()
 	// The band's geometry is the host's, and it is read here without tracking:
@@ -343,7 +344,7 @@ func (l *Composer) Render() {
 	// appears or gives up the inspector's column is never a frame behind.
 	row.Children(func() {
 		l.renderSidebar(frame, out)
-		l.renderCanvas(frame, frameBand, inspectorSpan, out)
+		l.renderCanvas(frame, frameBand, out)
 		l.renderInspector(frameBand, out)
 	})
 	// One retained band: the background, the drag regions, both toggles and the
