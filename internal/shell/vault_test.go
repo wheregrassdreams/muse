@@ -242,8 +242,8 @@ func assertTrashed(t *testing.T, a *App, tt *ui.Tester, source, trashed string, 
 		name := strings.TrimSuffix(filepath.Base(source), filepath.Ext(source))
 		waitSidebarRow(t, tt, name, false)
 	}
-	if len(a.workspace.state.Tabs) != 0 {
-		t.Fatalf("tabs still open after trashing: %+v", a.workspace.state.Tabs)
+	if len(a.tabsSnapshot().Tabs) != 0 {
+		t.Fatalf("tabs still open after trashing: %+v", a.tabsSnapshot().Tabs)
 	}
 	if a.documentPath() != "" {
 		t.Fatalf("the trashed document is still open at %q", a.documentPath())
@@ -265,7 +265,7 @@ func TestTrashDropMovesANoteAndClosesItsTab(t *testing.T) {
 	}
 	a := newFileTreeTestApp(t, root)
 	a.openNoteInTab(source)
-	if len(a.workspace.state.Tabs) == 0 {
+	if len(a.tabsSnapshot().Tabs) == 0 {
 		t.Fatal("the note did not open as a tab")
 	}
 

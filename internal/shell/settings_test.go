@@ -696,7 +696,7 @@ func TestFileTreeImageClickOpensImageDocumentAndKeepsDirtyNote(t *testing.T) {
 	a.setWorkspace(dir)
 	a.openNoteInTab(existing)
 	a.noteEditor().ReplaceUser("preserve me")
-	noteTabID := a.workspace.state.ActiveTab
+	noteTabID := a.tabsSnapshot().ActiveTab
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	if !tt.HasText("photo.png") {

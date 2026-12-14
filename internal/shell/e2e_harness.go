@@ -128,7 +128,7 @@ func (a *E2EApp) SetWorkspace(root string) {
 	state.Tabs = nil
 	state.ActiveTab = ""
 	if _, err := a.workspace.session.Restore(state); err == nil {
-		a.workspace.state = a.workspace.session.Snapshot()
+		a.refreshTabs()
 	}
 }
 
@@ -148,8 +148,8 @@ func (a *E2EApp) ActiveCollection() string { return string(a.library.activeColle
 
 // TabOrder reports the tabs' titles in strip order.
 func (a *E2EApp) TabOrder() []string {
-	out := make([]string, 0, len(a.workspace.state.Tabs))
-	for _, tab := range a.workspace.state.Tabs {
+	out := make([]string, 0, len(a.tabsSnapshot().Tabs))
+	for _, tab := range a.tabsSnapshot().Tabs {
 		out = append(out, a.tabTitle(tab))
 	}
 	return out
@@ -159,7 +159,7 @@ func (a *E2EApp) TabOrder() []string {
 func (a *E2EApp) PanelOpen() bool { return a.panelOpen() }
 
 // TabCount reports how many tabs the workspace has.
-func (a *E2EApp) TabCount() int { return len(a.workspace.state.Tabs) }
+func (a *E2EApp) TabCount() int { return len(a.tabsSnapshot().Tabs) }
 
 // DocumentPath is the path of the document the focused editor shows.
 func (a *E2EApp) DocumentPath() string { return a.documentPath() }

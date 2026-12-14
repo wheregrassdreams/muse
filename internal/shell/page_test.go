@@ -948,7 +948,7 @@ func mainSurfaceState(t *testing.T, which string) *App {
 		a.openNoteInTab(filepath.Join(root, "Alpha.md"))
 		tt := ui.NewTester(a.View, 1200, 800)
 		tt.Frame()
-		a.closeTab(a.workspace.state.ActiveTab)
+		a.closeTab(a.tabsSnapshot().ActiveTab)
 		for i := 0; i < 3; i++ {
 			tt.Frame()
 		}
@@ -962,7 +962,7 @@ func mainSurfaceState(t *testing.T, which string) *App {
 		a.openNoteInTab(path)
 		tt := ui.NewTester(a.View, 1200, 800)
 		tt.Frame()
-		a.closeTab(a.workspace.state.ActiveTab)
+		a.closeTab(a.tabsSnapshot().ActiveTab)
 		for i := 0; i < 3; i++ {
 			tt.Frame()
 		}

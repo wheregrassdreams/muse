@@ -111,7 +111,7 @@ func (a *App) tabByID(tabID workspace.TabID) (workspace.Tab, bool) {
 	if a == nil || tabID == "" {
 		return workspace.Tab{}, false
 	}
-	for _, tab := range a.workspace.state.Tabs {
+	for _, tab := range a.tabsSnapshot().Tabs {
 		if tab.ID == tabID {
 			return tab, true
 		}
@@ -709,7 +709,7 @@ func (a *App) captureAllPlaces() {
 	if a == nil || a.workspace.host == nil || a.windowing.windows == nil {
 		return
 	}
-	for _, tab := range a.workspace.state.Tabs {
+	for _, tab := range a.tabsSnapshot().Tabs {
 		for _, pane := range tab.Panes() {
 			a.capturePlaceForPane(pane.ID)
 		}

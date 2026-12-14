@@ -52,7 +52,7 @@ func paneCommands(t *testing.T, a *App, pane workspace.PaneID) noteeditor.Comman
 // activateTabPane, which is exactly what a click on the other split does.
 func openSplitPane(t *testing.T, a *App, tt *ui.Tester, path string) workspace.PaneID {
 	t.Helper()
-	tabID := a.workspace.state.ActiveTab
+	tabID := a.tabsSnapshot().ActiveTab
 	firstPane := a.focusedPane()
 	if tabID == "" || firstPane == "" {
 		t.Fatalf("active tab/pane unavailable: tab=%q pane=%q", tabID, firstPane)
@@ -65,7 +65,7 @@ func openSplitPane(t *testing.T, a *App, tt *ui.Tester, path string) workspace.P
 	if err := a.workspace.session.SetLayout(tabID, layout); err != nil {
 		t.Fatal(err)
 	}
-	a.workspace.state = a.workspace.session.Snapshot()
+	a.refreshTabs()
 	a.restoreActiveTab()
 	tt.Frame()
 	if a.workspace.host.PaneHandle(secondPane).IsZero() {
@@ -130,7 +130,7 @@ func TestAutosavePersistsTabPaneInBackground(t *testing.T) {
 func TestActivatingTabKeepsUnsavedBackgroundPane(t *testing.T) {
 	a, tt, path := runtimeFixtureWithNotes(t, map[string]string{"second.md": "second original"})
 	second := filepath.Join(filepath.Dir(path), "second.md")
-	firstTab := a.workspace.state.ActiveTab
+	firstTab := a.tabsSnapshot().ActiveTab
 	firstPane := a.focusedPane()
 	if err := a.noteEditor().ReplaceUser("unsaved across tabs"); err != nil {
 		t.Fatal(err)
@@ -284,7 +284,7 @@ func TestBackgroundPaneDeletionIsMarkedBeforeFocus(t *testing.T) {
 		t.Fatalf("background deletion stole focus: got=%q want=%q", got, firstPane)
 	}
 
-	a.activateTabPane(a.workspace.state.ActiveTab, secondPane)
+	a.activateTabPane(a.tabsSnapshot().ActiveTab, secondPane)
 	tt.Frame()
 	if !a.dialogs.documentDialogs.IsConflictOpen() {
 		t.Fatal("deletion conflict did not surface when the pane was focused")
@@ -347,7 +347,7 @@ func TestBackgroundPaneExternalChangeMarksConflictBeforeFocus(t *testing.T) {
 
 	// Switching to it must not save over the external edit; the conflict
 	// dialog appears then, exactly as for the focused pane.
-	a.activateTabPane(a.workspace.state.ActiveTab, secondPane)
+	a.activateTabPane(a.tabsSnapshot().ActiveTab, secondPane)
 	tt.Frame()
 	if !a.dialogs.documentDialogs.IsConflictOpen() {
 		t.Fatal("conflict did not surface when the background pane was focused")

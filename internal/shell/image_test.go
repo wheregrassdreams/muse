@@ -505,10 +505,10 @@ func TestNoteOnlyCommandsAreAbsentOnAnImageTab(t *testing.T) {
 
 	// New is not a note-only command: from a picture tab it opens a note tab
 	// of its own instead of doing nothing for want of an editor.
-	tabsBefore := len(a.workspace.state.Tabs)
+	tabsBefore := len(a.tabsSnapshot().Tabs)
 	a.newDoc()
-	if len(a.workspace.state.Tabs) != tabsBefore+1 {
-		t.Fatalf("New from an image tab left %d tabs, want %d", len(a.workspace.state.Tabs), tabsBefore+1)
+	if len(a.tabsSnapshot().Tabs) != tabsBefore+1 {
+		t.Fatalf("New from an image tab left %d tabs, want %d", len(a.tabsSnapshot().Tabs), tabsBefore+1)
 	}
 	if a.noteEditor() == nil {
 		t.Fatal("New from an image tab opened no editor")
@@ -929,8 +929,8 @@ func TestTrashingAnImageTabClosesIt(t *testing.T) {
 
 	a.trashVaultItem("photo.png")
 
-	if len(a.workspace.state.Tabs) != 0 {
-		t.Fatalf("the trashed picture kept %d tabs: %+v", len(a.workspace.state.Tabs), a.workspace.state.Tabs)
+	if len(a.tabsSnapshot().Tabs) != 0 {
+		t.Fatalf("the trashed picture kept %d tabs: %+v", len(a.tabsSnapshot().Tabs), a.tabsSnapshot().Tabs)
 	}
 	if a.imagePanePath(pane) != "" {
 		t.Fatal("the trashed picture's pane is still live")
@@ -958,8 +958,8 @@ func TestAnAgentTrashClosesTheImageTab(t *testing.T) {
 		Kind: applicationagent.WorkspaceDocumentsTrashed, Trashed: []string{path},
 	})
 
-	if len(a.workspace.state.Tabs) != 0 {
-		t.Fatalf("the deleted picture kept %d tabs: %+v", len(a.workspace.state.Tabs), a.workspace.state.Tabs)
+	if len(a.tabsSnapshot().Tabs) != 0 {
+		t.Fatalf("the deleted picture kept %d tabs: %+v", len(a.tabsSnapshot().Tabs), a.tabsSnapshot().Tabs)
 	}
 	if a.imagePanePath(pane) != "" {
 		t.Fatal("the deleted picture's pane is still live")
@@ -983,8 +983,8 @@ func TestMovingAnImageTabOutOfTheVaultClosesIt(t *testing.T) {
 	}
 	a.applyTreeMoves([]vaultfileapp.FileMove{{Source: path, Target: filepath.Join(outside, "photo.png")}})
 
-	if len(a.workspace.state.Tabs) != 0 {
-		t.Fatalf("the out-of-vault picture kept %d tabs: %+v", len(a.workspace.state.Tabs), a.workspace.state.Tabs)
+	if len(a.tabsSnapshot().Tabs) != 0 {
+		t.Fatalf("the out-of-vault picture kept %d tabs: %+v", len(a.tabsSnapshot().Tabs), a.tabsSnapshot().Tabs)
 	}
 	if a.imagePanePath(pane) != "" {
 		t.Fatal("the out-of-vault picture's pane is still live")
@@ -1063,7 +1063,7 @@ func imageTabPane(t *testing.T, a *App, path string) (workspace.Tab, workspace.P
 	t.Helper()
 	tabID, paneID, ok := a.tabForPath(path)
 	if !ok {
-		t.Fatalf("no tab for %q; tabs=%+v", path, a.workspace.state.Tabs)
+		t.Fatalf("no tab for %q; tabs=%+v", path, a.tabsSnapshot().Tabs)
 	}
 	tab, ok := a.tabByID(tabID)
 	if !ok {
@@ -1107,12 +1107,12 @@ func TestImageNoteFromTheSidebarOpensAsATab(t *testing.T) {
 	tt.ClickAt(ui.Point{X: row.X + 4, Y: row.Y + row.H/2})
 	tt.Frame()
 
-	if got := len(a.workspace.state.Tabs); got != 1 {
-		t.Fatalf("opening an image from the sidebar left %d tabs, want 1: %+v", got, a.workspace.state.Tabs)
+	if got := len(a.tabsSnapshot().Tabs); got != 1 {
+		t.Fatalf("opening an image from the sidebar left %d tabs, want 1: %+v", got, a.tabsSnapshot().Tabs)
 	}
 	tab, pane := imageTabPane(t, a, path)
-	if tab.ID != a.workspace.state.ActiveTab {
-		t.Fatalf("image tab %q is not active; active=%q", tab.ID, a.workspace.state.ActiveTab)
+	if tab.ID != a.tabsSnapshot().ActiveTab {
+		t.Fatalf("image tab %q is not active; active=%q", tab.ID, a.tabsSnapshot().ActiveTab)
 	}
 	if !a.imageDocumentOpen() || a.imageDocumentPath() != path {
 		t.Fatalf("image document open=%v path=%q, want %q", a.imageDocumentOpen(), a.imageDocumentPath(), path)
@@ -1166,7 +1166,7 @@ func TestAnImageTabRestoresAsAnImageTab(t *testing.T) {
 		Workspace: repository, ImageLocalFiles: platform.NewLocalImageFiles(),
 	})
 
-	if got := len(a.workspace.state.Tabs); got != 1 {
+	if got := len(a.tabsSnapshot().Tabs); got != 1 {
 		t.Fatalf("restored %d tabs, want 1", got)
 	}
 	tab, pane := imageTabPane(t, a, path)
@@ -1192,7 +1192,7 @@ func TestAnImageTabRestoresAsAnImageTab(t *testing.T) {
 
 	// An ordinary persist round-trips the image tab: the serialised state keeps
 	// its path and the session restores it again as an image tab.
-	if err := a.workspaceRestorer.Persist(a.workspace.state); err != nil {
+	if err := a.workspaceRestorer.Persist(a.tabsSnapshot()); err != nil {
 		t.Fatalf("persist restored image tab: %v", err)
 	}
 	if got := repository.state.Tabs; len(got) != 1 || got[0].Panes()[0].Document.Path != path {
@@ -1211,20 +1211,20 @@ func TestOpeningTheSameImageTwiceFocusesItsTab(t *testing.T) {
 	a.openNoteInTab(path)
 	first, firstPane := imageTabPane(t, a, path)
 	a.openNoteInTab(other)
-	if a.workspace.state.ActiveTab == first.ID {
+	if a.tabsSnapshot().ActiveTab == first.ID {
 		t.Fatal("opening another image did not move the active tab")
 	}
 	a.openNoteInTab(path)
 
-	if got := len(a.workspace.state.Tabs); got != 2 {
+	if got := len(a.tabsSnapshot().Tabs); got != 2 {
 		t.Fatalf("opening the same image twice left %d tabs, want 2", got)
 	}
 	tab, pane := imageTabPane(t, a, path)
 	if tab.ID != first.ID || pane != firstPane {
 		t.Fatalf("reopening focused tab %q pane %q, want %q %q", tab.ID, pane, first.ID, firstPane)
 	}
-	if a.workspace.state.ActiveTab != first.ID {
-		t.Fatalf("active tab = %q, want the existing image tab %q", a.workspace.state.ActiveTab, first.ID)
+	if a.tabsSnapshot().ActiveTab != first.ID {
+		t.Fatalf("active tab = %q, want the existing image tab %q", a.tabsSnapshot().ActiveTab, first.ID)
 	}
 	if !a.imageDocumentOpen() || a.imageDocumentPath() != path {
 		t.Fatalf("the focused image tab is not showing its picture: open=%v path=%q", a.imageDocumentOpen(), a.imageDocumentPath())
@@ -1274,7 +1274,7 @@ func TestImageTabClosesReordersAndNamesItsWindow(t *testing.T) {
 		t.Fatalf("note pill missing; texts=%v", strip.Texts())
 	}
 	dragBetween(strip, imagePill, ui.Rect{X: notePill.X + 2, Y: notePill.Y, W: 2, H: notePill.H})
-	if tabs := a.workspace.state.Tabs; len(tabs) != 2 || tabs[0].ID != imageTab.ID {
+	if tabs := a.tabsSnapshot().Tabs; len(tabs) != 2 || tabs[0].ID != imageTab.ID {
 		t.Fatalf("after the drag tabs = %+v, want the image tab first", tabs)
 	}
 
@@ -1312,16 +1312,16 @@ func TestTheAssistantImageOpenTakesTheSharedMediaTab(t *testing.T) {
 	if _, err := a.workspace.session.SwitchVault(dir, ""); err != nil {
 		t.Fatal(err)
 	}
-	a.workspace.state = a.workspace.session.Snapshot()
+	a.refreshTabs()
 	a.openNoteInTab(note)
-	noteTab := a.workspace.state.ActiveTab
-	tabsBefore := len(a.workspace.state.Tabs)
+	noteTab := a.tabsSnapshot().ActiveTab
+	tabsBefore := len(a.tabsSnapshot().Tabs)
 
 	a.openImageDocument(path, true)
 	if !a.imageDocumentOpen() || a.imageDocumentPath() != path {
 		t.Fatalf("assistant image open=%v path=%q, want %q", a.imageDocumentOpen(), a.imageDocumentPath(), path)
 	}
-	if got := len(a.workspace.state.Tabs); got != tabsBefore+1 {
+	if got := len(a.tabsSnapshot().Tabs); got != tabsBefore+1 {
 		t.Fatalf("the assistant image open left %d tabs, want %d", got, tabsBefore+1)
 	}
 	if _, ok := a.tabByID(noteTab); !ok {
@@ -1339,7 +1339,7 @@ func TestTheAssistantImageOpenTakesTheSharedMediaTab(t *testing.T) {
 	if a.imageDocumentOpen() {
 		t.Fatal("the closed image tab is still the shown document")
 	}
-	if got := a.workspace.state.ActiveTab; got != noteTab {
+	if got := a.tabsSnapshot().ActiveTab; got != noteTab {
 		t.Fatalf("closing the picture left tab %q active, want the note's %q", got, noteTab)
 	}
 }

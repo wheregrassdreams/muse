@@ -62,13 +62,13 @@ func (a *App) renderWorkspace(session *windowSession) {
 
 func (a *App) renderWorkspaceNow(session *windowSession) {
 	if session == nil {
-		a.workspace.host.RenderSession(a.workspace.session, a.workspace.state,
+		a.workspace.host.RenderSession(a.workspace.session, a.tabsSnapshot(),
 			func(pane workspace.PaneID) { a.workspace.activePane = pane },
-			func(state workspace.State) { a.workspace.state = state; a.invalidate() },
+			func(workspace.State) { a.refreshTabs(); a.invalidate() },
 		)
 		return
 	}
-	state := a.workspace.state
+	state := a.tabsSnapshot()
 	if session.Tab != "" {
 		state.ActiveTab = session.Tab
 	}
@@ -79,7 +79,7 @@ func (a *App) renderWorkspaceNow(session *windowSession) {
 		case workspaceui.SplitRatioChanged:
 			if a.workspace.session != nil {
 				if err := a.workspace.session.SetSplitRatio(action.TabID, action.SplitPath, action.Ratio); err == nil {
-					a.workspace.state = a.workspace.session.Snapshot()
+					a.refreshTabs()
 				}
 			}
 		}

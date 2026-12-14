@@ -1195,7 +1195,7 @@ func (a *App) closeTabsUnder(source string) {
 		return
 	}
 	var closing []workspace.TabID
-	for _, tab := range a.workspace.state.Tabs {
+	for _, tab := range a.tabsSnapshot().Tabs {
 		for _, pane := range tab.Panes() {
 			if pathAtOrInside(source, pane.Document.Path) {
 				closing = append(closing, tab.ID)
@@ -1260,12 +1260,12 @@ func (a *App) closeOtherTabs(keep workspace.TabID) {
 		return
 	}
 	// The range reads the tabs as they are now; closeTab replaces the slice.
-	for _, tab := range a.workspace.state.Tabs {
+	for _, tab := range a.tabsSnapshot().Tabs {
 		if tab.ID != keep {
 			a.closeTab(tab.ID)
 		}
 	}
-	if a.workspace.state.ActiveTab != keep {
+	if a.tabsSnapshot().ActiveTab != keep {
 		a.activateTab(keep)
 	}
 }
