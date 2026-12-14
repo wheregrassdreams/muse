@@ -47,9 +47,12 @@ func TestLayoutComposesSurfacesThroughPorts(t *testing.T) {
 			}
 			order = append(order, "panel")
 		},
-		RenderCanvas:    func(ui.Rect, MainSurface) { order = append(order, "canvas") },
-		RenderInspector: func() { order = append(order, "inspector") },
-		RenderOverlays:  func(ui.Rect) { order = append(order, "overlays") },
+		RenderCanvas: func(ui.Rect, MainSurface) { order = append(order, "canvas") },
+		RenderInspector: func() {
+			order = append(order, "inspector")
+			ui.Box().Label("surface-inspector").Style(s.Width(1), s.Height(1))
+		},
+		RenderOverlays: func(ui.Rect) { order = append(order, "overlays") },
 	})
 	layout.SidebarHost().SetSurface(sidebarhost.Leading, SurfaceAgent)
 	tester := ui.NewTester(layout.Render, 1000, 700)
@@ -57,14 +60,29 @@ func TestLayoutComposesSurfacesThroughPorts(t *testing.T) {
 	if !reflect.DeepEqual(order, []string{"panel", "canvas", "inspector", "overlays"}) {
 		t.Fatalf("surface order = %v", order)
 	}
+	if _, ok := tester.Find("surface-inspector"); !ok {
+		t.Fatal("the open sheet drew no card")
+	}
 
 	// A shut sheet composes nothing: the feature's card would otherwise be
-	// drawn bare beside the canvas on the frame before the slide starts.
+	// drawn bare beside the canvas on the frame before the slide starts. The
+	// shell is retained, so the body that listed the four ports is not run
+	// again for this close; the shut state is what its own scope no longer
+	// composes, not a callback list a per-frame rebuild would rewrite.
 	open.Set(false)
 	tester.Advance(250 * time.Millisecond)
 	tester.Frame()
-	if !reflect.DeepEqual(order, []string{"panel", "canvas", "overlays"}) {
-		t.Fatalf("closed surface order = %v, want the inspector out of it", order)
+	if _, ok := tester.Find("surface-inspector"); ok {
+		t.Fatal("a shut sheet left its card in the composition")
+	}
+
+	// Reopening builds the sheet's scope again, so the card returns: the
+	// close removed the content, not the host's ability to show it.
+	open.Set(true)
+	tester.Advance(250 * time.Millisecond)
+	tester.Frame()
+	if _, ok := tester.Find("surface-inspector"); !ok {
+		t.Fatal("the reopened sheet did not compose its card again")
 	}
 }
 
@@ -79,8 +97,13 @@ func TestPanelResizeHandleDoesNotAddCanvasGap(t *testing.T) {
 	tester := ui.NewTester(layout.Render, 1000, 700)
 	tester.Frame()
 	canvas, ok := tester.Find("canvas-marker")
-	if !ok || canvas.X != 257 {
-		t.Fatalf("canvas x = %+v, want 257px (panel width plus canvas inset and border)", canvas)
+	// 248 is the open panel's width, then the card's half of the one seam and
+	// its hairline: the panel gives the seam's other 4 DIP, so the resize
+	// handle adds no gap of its own (TestTheWindowFrameIsEqualOnEverySide
+	// pins the same seat).
+	want := float32(248) + PaneSeam/2 + appearance.CardBorderWidth
+	if !ok || canvas.X != want {
+		t.Fatalf("canvas x = %+v, want %.0fpx (panel width plus the seam's half and the card's border)", canvas, want)
 	}
 }
 
@@ -665,8 +688,12 @@ func TestPanelToggleHoverInkStepsUp(t *testing.T) {
 		if !(rest.A < mid.A && mid.A < lit.A) {
 			t.Fatalf("dark=%v ink alphas are not monotonic: %d, %d, %d", dark, rest.A, mid.A, lit.A)
 		}
-		if lit.A < 210 || lit.A > 220 {
-			t.Fatalf("dark=%v hover ink alpha = %d, want about 85%% (217)", dark, lit.A)
+		// ControlInk is the chrome control ladder: 80% at rest, lifted to
+		// full ink under the pointer. The old 85% hover step is gone;
+		// TestInspectorToggleIsTheLeftToggleMirrored pins the same endpoints
+		// for the control the two toggles share.
+		if lit.A != 255 {
+			t.Fatalf("dark=%v hover ink alpha = %d, want full ink 255", dark, lit.A)
 		}
 	}
 }
@@ -858,11 +885,15 @@ func TestTabStripKeepsItsBoxAcrossEveryCanvasStyle(t *testing.T) {
 // half, and the window's own inset stays outside the inspector. The card
 // starts on the page's first line instead of over the chrome band.
 func TestInspectorKeepsThePaneSeam(t *testing.T) {
-	open := true
+	// The edge is a signal because the shell is retained: its body runs when
+	// the window is made, and the presence of the pane after that reaches the
+	// trailing host as a binding (Layout.followInspectorOpen), not by the
+	// layout re-reading a plain Go value once per frame.
+	open := ui.NewSignal(true)
 	layout := NewLayout(LayoutPorts{
 		Sidebar:       testSidebar(true, 248),
 		Frame:         func() Frame { return Frame{TabsOutside: true} },
-		InspectorOpen: func() bool { return open },
+		InspectorOpen: open.Get,
 		RenderCanvas: func(_ ui.Rect, _ MainSurface) {
 			// The card's content ends here; an absolute edge marker is the
 			// one box whose x is the content's trailing edge whatever width
@@ -870,9 +901,8 @@ func TestInspectorKeepsThePaneSeam(t *testing.T) {
 			ui.Box().Label("canvas-edge").Style(s.Position(s.Absolute), s.Right(0), s.Top(0), s.Width(1), s.Height(1))
 		},
 		RenderInspector: func() {
-			if !open {
-				return
-			}
+			// The trailing host owns whether the shut sheet is shown; the
+			// feature draws its card whenever it is composed.
 			ui.Box().Label("inspector-card").Style(s.Width(340), s.Height(s.Fill))
 		},
 	})
@@ -900,9 +930,9 @@ func TestInspectorKeepsThePaneSeam(t *testing.T) {
 
 	// Without the inspector the canvas keeps the window's full inset, so the
 	// page does not move when the pane is closed. The close is animated, the
-	// panel's fold's own way: one frame turns the state, the clock then moves
+	// panel's fold's own way: the signal turns the state, the clock then moves
 	// past the motion before the reading.
-	open = false
+	open.Set(false)
 	tester.Frame()
 	tester.Advance(220 * time.Millisecond)
 	closed, ok := tester.Find("canvas-edge")

@@ -27,7 +27,12 @@ func TestDrawerHandleReadsTheSharedGripRamp(t *testing.T) {
 		Sidebar: testSidebar(true, 248),
 		Frame:   func() Frame { return Frame{} },
 		RenderPanel: func(_ Surface) {
-			muted, text = s.Palette.TextMuted, s.Palette.Text
+			// The sampler compares against the ink the painter resolves.
+			// s.Palette's entries are tokens with no RGB of their own until
+			// the theme resolves them, so the resolved theme is what the
+			// drawer actually paints.
+			theme := currentTheme()
+			muted, text = theme.TextMuted, theme.Text
 		},
 	})
 	tester := ui.NewTester(layout.Render, 1000, 700)
