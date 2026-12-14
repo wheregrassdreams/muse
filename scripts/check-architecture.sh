@@ -8,6 +8,10 @@ sh scripts/check-layering.sh
 # The internal/shell design is frozen (docs/shell-design.md). An unauthorized
 # edit must fail the architecture check, not pass silently.
 sh scripts/check-shell-design.sh
+# The frozen design also owns the internal/shell package tree and its
+# vocabulary: package name = directory, no packages outside the target tree,
+# no empty directories, no *host / *_page / root *_adapter names, no shell Page.
+sh scripts/check-shell-packages.sh
 
 edges=$(go list -f '{{$p := .ImportPath}}{{range .Imports}}{{$p}} {{.}}{{"\n"}}{{end}}' \
     ./document/... ./vault/... ./search/... ./platform/... \

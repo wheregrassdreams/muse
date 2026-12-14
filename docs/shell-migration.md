@@ -11,7 +11,8 @@
 - [x] `docs/shell-design.sha256` 锁
 - [x] `scripts/check-shell-design.sh`
 - [x] `scripts/check-architecture.sh` 调用设计锁
-- [ ] `scripts/check-shell-packages.sh`（S6）
+- [x] `scripts/check-shell-packages.sh`（package name = dir、无空目录、目标树之外无包、
+  禁止 `Page*`/`*host`/`*_adapter`）；已接入 `check-architecture.sh`
 
 ## S2 · 词汇与 host 合并（纯移动）
 
