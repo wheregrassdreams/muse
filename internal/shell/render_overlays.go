@@ -9,9 +9,9 @@ import (
 	documentdialogs "github.com/wheregrassdreams/tarn/internal/shell/features/dialogs/document"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/naviconpicker"
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
-	"github.com/wheregrassdreams/tarn/internal/shell/features/sidebar"
-	overlayhost "github.com/wheregrassdreams/tarn/internal/shell/overlay/host"
+	"github.com/wheregrassdreams/tarn/internal/shell/overlay"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	hostingui "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	domainsearch "github.com/wheregrassdreams/tarn/search"
@@ -292,7 +292,7 @@ func (a *App) syncSettingsOverlay() {
 	if a.overlays.Has(settingsOverlayID) {
 		return
 	}
-	err := a.overlays.Open(overlayhost.Request{
+	err := a.overlays.Open(overlay.Request{
 		ID:    settingsOverlayID,
 		Layer: contract.LayerModal,
 		// The dialog is a modal layer: it blocks the page, traps Tab and
@@ -352,7 +352,7 @@ func (a *App) syncNavIconPickerOverlay() {
 	if a.overlays.Has(navIconPickerOverlayID) {
 		return
 	}
-	err := a.overlays.Open(overlayhost.Request{
+	err := a.overlays.Open(overlay.Request{
 		ID:    navIconPickerOverlayID,
 		Layer: contract.LayerPopover,
 		Placement: contract.Placement{

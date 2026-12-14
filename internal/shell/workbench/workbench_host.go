@@ -6,7 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	chromehost "github.com/wheregrassdreams/tarn/internal/shell/chrome"
-	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
 )
 
 type SurfaceRenderer func()
@@ -35,7 +35,7 @@ type Composition struct {
 	RenderOverlays     func(ui.Rect)
 	// Sidebar configures the window's one sidebar host: the persisted default
 	// and the limits. The workbench sets its change callback.
-	Sidebar      sidebarhost.Config
+	Sidebar      sidebar.Config
 	ObserveInput func(ui.InputEvent)
 	Actions      ActionPorts
 }
@@ -102,20 +102,20 @@ func (h *WorkbenchHost) TogglePanel() {
 
 // PanelOpen reports the leading sidebar's state for the chrome slots.
 func (h *WorkbenchHost) PanelOpen() bool {
-	return h != nil && h.composer != nil && h.composer.sidebar.State(sidebarhost.Leading).Open
+	return h != nil && h.composer != nil && h.composer.sidebar.State(sidebar.Leading).Open
 }
 
 // PanelState reports the leading sidebar's state for the application and for
 // tests: open, target width and the animated reveal.
-func (h *WorkbenchHost) PanelState() sidebarhost.State {
+func (h *WorkbenchHost) PanelState() sidebar.State {
 	if h == nil || h.composer == nil {
-		return sidebarhost.State{}
+		return sidebar.State{}
 	}
-	return h.composer.sidebar.State(sidebarhost.Leading)
+	return h.composer.sidebar.State(sidebar.Leading)
 }
 
 // SidebarHost is this window's sidebar host.
-func (h *WorkbenchHost) SidebarHost() *sidebarhost.Host {
+func (h *WorkbenchHost) SidebarHost() *sidebar.Host {
 	if h == nil || h.composer == nil {
 		return nil
 	}
@@ -126,7 +126,7 @@ func (h *WorkbenchHost) SidebarHost() *sidebarhost.Host {
 // the surface; the app's select/toggle paths use TogglePanel or SelectPanel.
 func (h *WorkbenchHost) SetPanelOpen(open bool) {
 	if h != nil && h.composer != nil && h.composer.sidebar != nil {
-		h.composer.sidebar.SetOpen(sidebarhost.Leading, open)
+		h.composer.sidebar.SetOpen(sidebar.Leading, open)
 	}
 }
 
@@ -136,11 +136,11 @@ func (h *WorkbenchHost) SelectPanel(surface Surface) {
 		return
 	}
 	host := h.composer.sidebar
-	host.SetSurface(sidebarhost.Leading, surface)
-	if host.State(sidebarhost.Leading).Open {
+	host.SetSurface(sidebar.Leading, surface)
+	if host.State(sidebar.Leading).Open {
 		return
 	}
-	host.SetOpen(sidebarhost.Leading, true)
+	host.SetOpen(sidebar.Leading, true)
 }
 
 func (h *WorkbenchHost) Render() {

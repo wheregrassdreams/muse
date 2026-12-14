@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
 )
 
@@ -35,7 +35,7 @@ func TestSidebarQueriesReadTheCurrentWindowsHost(t *testing.T) {
 	if host == nil {
 		t.Fatal("the second window has no sidebar host")
 	}
-	host.SetSurface(sidebarhost.Leading, workbench.SurfaceOutline)
+	host.SetSurface(sidebar.Leading, workbench.SurfaceOutline)
 
 	// The first window is the app's window when no other is focused.
 	a.windowing.focused = nil
@@ -51,7 +51,7 @@ func TestSidebarQueriesReadTheCurrentWindowsHost(t *testing.T) {
 	}
 
 	// Focus the second window: the same queries now read its own host.
-	host.SetWidth(sidebarhost.Leading, 300)
+	host.SetWidth(sidebar.Leading, 300)
 	a.windowing.focused = window
 	if got := a.sidebarReveal(); absSidebar(got-300) > 0.5 {
 		t.Fatalf("the focused window's reveal = %.1f, want its own 300", got)
@@ -63,7 +63,7 @@ func TestSidebarQueriesReadTheCurrentWindowsHost(t *testing.T) {
 	if !a.editorOptions().OutlineInSidebar() {
 		t.Fatal("the outline is in the focused window's sidebar but the row says no")
 	}
-	host.SetOpen(sidebarhost.Leading, false)
+	host.SetOpen(sidebar.Leading, false)
 	if a.panelOpen() {
 		t.Fatal("the focused window's folded sidebar reads as open")
 	}
@@ -96,7 +96,7 @@ func TestSurfaceSwitchesLiveInTheWindowHost(t *testing.T) {
 		t.Fatal("the first window has no sidebar host")
 	}
 	a.selectPanel(workbench.SurfaceOutline)
-	if got, _ := host.Surface(sidebarhost.Leading).(workbench.Surface); got != workbench.SurfaceOutline {
+	if got, _ := host.Surface(sidebar.Leading).(workbench.Surface); got != workbench.SurfaceOutline {
 		t.Fatalf("host surface = %v, want the outline", got)
 	}
 	if !a.panelOpen() || a.shellSurface() != workbench.SurfaceOutline {
@@ -108,7 +108,7 @@ func TestSurfaceSwitchesLiveInTheWindowHost(t *testing.T) {
 		t.Fatal("toggling the showing module did not fold the sidebar")
 	}
 	a.selectPanel(workbench.SurfaceFiles)
-	if got, _ := host.Surface(sidebarhost.Leading).(workbench.Surface); got != workbench.SurfaceFiles {
+	if got, _ := host.Surface(sidebar.Leading).(workbench.Surface); got != workbench.SurfaceFiles {
 		t.Fatalf("host surface = %v, want files", got)
 	}
 	if !a.panelOpen() {
@@ -137,7 +137,7 @@ func TestInspectorIsTheWindowsTrailingHost(t *testing.T) {
 	}
 	tester.Advance(260 * time.Millisecond)
 	tester.Frame()
-	trailing := host.State(sidebarhost.Trailing)
+	trailing := host.State(sidebar.Trailing)
 	if !trailing.Open || absSidebar(trailing.Reveal-trailing.Width) > 0.5 {
 		t.Fatalf("open inspector = %+v, want the host open at its width", trailing)
 	}
@@ -151,7 +151,7 @@ func TestInspectorIsTheWindowsTrailingHost(t *testing.T) {
 	a.toggleInspector()
 	tester.Advance(260 * time.Millisecond)
 	tester.Frame()
-	trailing = host.State(sidebarhost.Trailing)
+	trailing = host.State(sidebar.Trailing)
 	if trailing.Open || trailing.Reveal > 0.5 {
 		t.Fatalf("closed inspector = %+v, want the host closed", trailing)
 	}
@@ -183,12 +183,12 @@ func TestTrailingHostsArePerWindow(t *testing.T) {
 	if firstHost == nil || secondHost == nil {
 		t.Fatal("a window has no sidebar host")
 	}
-	secondHost.SetRestWidth(sidebarhost.Trailing, 300)
-	secondHost.SetOpen(sidebarhost.Trailing, true)
-	if firstHost.State(sidebarhost.Trailing).Open {
+	secondHost.SetRestWidth(sidebar.Trailing, 300)
+	secondHost.SetOpen(sidebar.Trailing, true)
+	if firstHost.State(sidebar.Trailing).Open {
 		t.Fatal("the second window's inspector opened the first window's")
 	}
-	if !secondHost.State(sidebarhost.Trailing).Open {
+	if !secondHost.State(sidebar.Trailing).Open {
 		t.Fatal("the second window's inspector did not open")
 	}
 }

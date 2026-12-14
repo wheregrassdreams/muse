@@ -39,7 +39,6 @@ import (
 	editorui "github.com/wheregrassdreams/tarn/internal/editor"
 	inlineui "github.com/wheregrassdreams/tarn/internal/editor/blocks/inline"
 	"github.com/wheregrassdreams/tarn/internal/exporter"
-	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	agentui "github.com/wheregrassdreams/tarn/internal/shell/features/agent"
 	backlinksui "github.com/wheregrassdreams/tarn/internal/shell/features/backlinks"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/commandpalette"
@@ -54,11 +53,11 @@ import (
 	quickopenui "github.com/wheregrassdreams/tarn/internal/shell/features/quickopen"
 	findreplaceui "github.com/wheregrassdreams/tarn/internal/shell/features/search/findreplace"
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
-	"github.com/wheregrassdreams/tarn/internal/shell/features/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/vaulthome"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/viewer"
-	overlayhost "github.com/wheregrassdreams/tarn/internal/shell/overlay/host"
-	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
+	"github.com/wheregrassdreams/tarn/internal/shell/overlay"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/shell/tabsstate"
 	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	commands "github.com/wheregrassdreams/tarn/internal/ui/commands"
@@ -104,7 +103,7 @@ type App struct {
 	// and pickers. It is bound from the window's handler context after the
 	// frame's layers are in place, so the overlay scope's own rebuilds
 	// cannot take it down.
-	overlays *overlayhost.Host
+	overlays *overlay.Host
 	// overlaySyncQueued says a handler pass is already queued to bind the
 	// host and reconcile its entries with the feature state.
 	overlaySyncQueued bool
@@ -356,7 +355,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		workspaceRev:  ui.NewSignal(uint64(0)),
 		editorVisible: ui.NewSignal(true),
 		overlayRev:    ui.NewSignal(uint64(0)),
-		overlays:      overlayhost.New(),
+		overlays:      overlay.New(),
 		navPickerRev:  ui.NewSignal(uint64(0)),
 		agentState:    agentState{events: events.New[applicationagent.WorkspaceMutation]()},
 		sidebar:       sidebarState{scroll: ui.NewScrollState()},
@@ -1129,7 +1128,7 @@ func (a *App) selectPanel(surface workbench.Surface) {
 	if host == nil {
 		return
 	}
-	if current, ok := host.Surface(sidebarhost.Leading).(workbench.Surface); ok && current == surface && a.panelOpen() {
+	if current, ok := host.Surface(sidebar.Leading).(workbench.Surface); ok && current == surface && a.panelOpen() {
 		return
 	}
 	host.SelectPanel(surface)
@@ -1146,7 +1145,7 @@ func (a *App) togglePanel(surface workbench.Surface) {
 	if host == nil {
 		return
 	}
-	current, _ := host.Surface(sidebarhost.Leading).(workbench.Surface)
+	current, _ := host.Surface(sidebar.Leading).(workbench.Surface)
 	if a.panelOpen() && current == surface {
 		host.TogglePanel()
 	} else {
@@ -1162,7 +1161,7 @@ func (a *App) setPanelOpen(open bool) {
 		return
 	}
 	if host := a.sidebarHost(nil); host != nil {
-		host.SetOpen(sidebarhost.Leading, open)
+		host.SetOpen(sidebar.Leading, open)
 	}
 	a.invalidate()
 }

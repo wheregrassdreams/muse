@@ -9,7 +9,7 @@ import (
 	propertypanel "github.com/wheregrassdreams/tarn/internal/shell/features/properties"
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
 	"github.com/wheregrassdreams/tarn/internal/shell/layout"
-	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
@@ -107,8 +107,8 @@ func (a *App) newWorkbench(session *windowSession) *workbench.WorkbenchHost {
 	})
 	// The surface is the host's; the app seeds the opening value once, from
 	// the same union the window starts on. Every later switch is a host call.
-	if sidebar := host.SidebarHost(); sidebar != nil {
-		sidebar.SetSurface(sidebarhost.Leading, workbench.SurfaceFiles)
+	if sidebarHost := host.SidebarHost(); sidebarHost != nil {
+		sidebarHost.SetSurface(sidebar.Leading, workbench.SurfaceFiles)
 	}
 	// One retained title band per window: the app owns the readers its window
 	// follows, the workbench owns the slots and the tab strip, and both read
@@ -122,19 +122,19 @@ func (a *App) newWorkbench(session *windowSession) *workbench.WorkbenchHost {
 // reveal, and the two app decisions the band reserves room for (which dock
 // the strip is in, and whether the inspector toggle stands in the band).
 func (a *App) newChromeHost(host *workbench.WorkbenchHost, session *windowSession) *chromehost.Host {
-	sidebar := host.SidebarHost()
+	sidebarHost := host.SidebarHost()
 	placement := activeInspectorTogglePlacement()
 	window, bar := workbench.ChromeWindow(), workbench.ChromeBar()
 	return chromehost.New(chromehost.Inputs{
 		Window: window, Bar: bar,
-		PanelOpen:            workbench.ChromePanelOpen(sidebar),
-		PanelReveal:          workbench.ChromePanelReveal(sidebar, window, bar),
-		LeadingSidebarWidth:  workbench.ChromeSidebarWidth(sidebar, sidebarhost.Leading),
-		TrailingSidebarWidth: workbench.ChromeSidebarWidth(sidebar, sidebarhost.Trailing),
+		PanelOpen:            workbench.ChromePanelOpen(sidebarHost),
+		PanelReveal:          workbench.ChromePanelReveal(sidebarHost, window, bar),
+		LeadingSidebarWidth:  workbench.ChromeSidebarWidth(sidebarHost, sidebar.Leading),
+		TrailingSidebarWidth: workbench.ChromeSidebarWidth(sidebarHost, sidebar.Trailing),
 		TabsInside: chromeReader[bool](func() bool {
 			return !a.chromeTabsOutside(session)
 		}),
-		InspectorOpen:        workbench.ChromeInspectorOpen(sidebar),
+		InspectorOpen:        workbench.ChromeInspectorOpen(sidebarHost),
 		BandMin:              appearance.ChromeBand,
 		TabHeight:            appearance.ChromeBand,
 		TabGap:               8,
@@ -175,18 +175,18 @@ func (a *App) chromeTabsOutside(session *windowSession) bool {
 
 // sidebarHostConfig is the window's opening sidebar state: the persisted
 // preference, or (with no preference yet) open at the host's fitted width.
-func (a *App) sidebarHostConfig() sidebarhost.Config {
+func (a *App) sidebarHostConfig() sidebar.Config {
 	open, width := true, float64(0)
 	if a != nil && a.features.settings != nil {
 		open, width = a.features.settings.SidebarPreference()
 	}
-	trailing := sidebarhost.DefaultLimits(sidebarhost.Trailing)
+	trailing := sidebar.DefaultLimits(sidebar.Trailing)
 	trailing.Default = layout.InspectorColumnWidth(
 		propertypanel.SheetWidth, appearance.CanvasInset, layout.DefaultSeam, appearance.FrameInsets().Right)
-	return sidebarhost.Config{
-		Leading:  sidebarhost.DefaultLimits(sidebarhost.Leading),
+	return sidebar.Config{
+		Leading:  sidebar.DefaultLimits(sidebar.Leading),
 		Trailing: trailing,
-		Default:  sidebarhost.Persisted{Open: open, Width: float32(width)},
+		Default:  sidebar.Persisted{Open: open, Width: float32(width)},
 	}
 }
 
@@ -467,7 +467,7 @@ func (a *App) ensureVaultSession() {
 
 // sidebarHost is the window's sidebar host: the one owner of open, width,
 // reveal and surface for that window.
-func (a *App) sidebarHost(session *windowSession) *sidebarhost.Host {
+func (a *App) sidebarHost(session *windowSession) *sidebar.Host {
 	w := a.workbenchFor(session)
 	if w == nil {
 		return nil
@@ -476,11 +476,11 @@ func (a *App) sidebarHost(session *windowSession) *sidebarhost.Host {
 }
 
 // sidebarState reads one window's leading sidebar as this frame sees it.
-func (a *App) sidebarState(session *windowSession) sidebarhost.State {
+func (a *App) sidebarState(session *windowSession) sidebar.State {
 	if h := a.sidebarHost(session); h != nil {
-		return h.State(sidebarhost.Leading)
+		return h.State(sidebar.Leading)
 	}
-	return sidebarhost.State{Open: true, Width: 268, Reveal: 268}
+	return sidebar.State{Open: true, Width: 268, Reveal: 268}
 }
 
 // panelOpen reports the current window's sidebar state for the app's own
@@ -558,7 +558,7 @@ func (a *App) fontChoice() config.Font {
 // behind.
 func (a *App) shellSurface() workbench.Surface {
 	if h := a.sidebarHost(a.activeSession()); h != nil {
-		if surface, ok := h.Surface(sidebarhost.Leading).(workbench.Surface); ok {
+		if surface, ok := h.Surface(sidebar.Leading).(workbench.Surface); ok {
 			return surface
 		}
 	}

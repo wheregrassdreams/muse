@@ -4,7 +4,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/shell/contract"
 	"github.com/wheregrassdreams/tarn/internal/shell/layout"
-	"github.com/wheregrassdreams/tarn/internal/shell/titlebar"
 )
 
 // Host is one window's retained title band: the ChromeHost of the model in
@@ -75,7 +74,7 @@ func (h *Host) Render() {
 	}
 	ui.Dynamic(func() {
 		h.followRevision()
-		titlebar.Render(titlebar.Model{
+		RenderBand(Model{
 			Geometry:   h.Geometry(),
 			Leading:    h.leading,
 			Trailing:   h.trailing,
@@ -95,7 +94,7 @@ func (h *Host) RenderSlots() {
 	}
 	ui.Dynamic(func() {
 		h.followRevision()
-		titlebar.RenderSlots(h.Geometry(), h.leading, h.trailing, h.tabs)
+		RenderBandSlots(h.Geometry(), h.leading, h.trailing, h.tabs)
 	})
 }
 

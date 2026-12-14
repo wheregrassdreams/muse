@@ -49,9 +49,9 @@ type backend interface {
 
 // storedHit is one document as the backend stores and returns it.
 type storedHit struct {
-	ID       string  `json:"id"`
-	Path     string  `json:"path"`
+	ID       string            `json:"id"`
+	Path     string            `json:"path"`
 	Revision document.Revision `json:"revision"`
-	Source   string  `json:"source"`
-	Score    float64 `json:"score"`
+	Source   string            `json:"source"`
+	Score    float64           `json:"score"`
 }

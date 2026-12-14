@@ -4,8 +4,8 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	library "github.com/wheregrassdreams/tarn/internal/application/library"
-	"github.com/wheregrassdreams/tarn/internal/shell/features/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/vaulthome"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/transfer"
@@ -15,7 +15,7 @@ import (
 
 // panelState is the page-layout and surface state: which surface the leading
 // sidebar shows, and the pane and page the last frame laid out. The sidebar's
-// open/width/reveal live in each window's sidebarhost, not here. Grouping the
+// open/width/reveal live in each window's sidebar, not here. Grouping the
 // rest keeps the App's layout bookkeeping in one place.
 type panelState struct {
 	// flat 是"Anytype 那种扁平"：编辑器不再是一张浮起的卡片，没有描边、

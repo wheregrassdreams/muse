@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/shell/features/sidebar"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
 )
 
 // folderDropVault writes a vault for the folder-drop tests: a file at the

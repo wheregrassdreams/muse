@@ -20,7 +20,7 @@ These are occasional checks, not separate test entry points.
 
 - `go.sh` — run `go` with the pinned Tantivy library and the macOS SDK setup. Use this instead of a bare `go` command. For example: `sh scripts/go.sh vet ./...`.
 - `check-layering.sh` — enforce the layer direction rules in `docs/architecture-target.md`, including the workbench dependency guard: `sh scripts/check-layering.sh`.
-- `check-workbench.sh` — enforce the workbench dependency boundary from `docs/workbench-roadmap.md` (W4). Production imports of `internal/shell/workbench` may use `internal/shell/{layout,chrome,sidebarhost,overlay,contract}`, `internal/ui/*` and public packages; `internal/shell/features/*` and `internal/shell/editor/*` are rejected. It runs standalone and is also called by `check-layering.sh`.
+- `check-workbench.sh` — enforce the workbench dependency boundary from `docs/workbench-roadmap.md` (W4). Production imports of `internal/shell/workbench` may use `internal/shell/{layout,chrome,sidebar,overlay,contract}`, `internal/ui/*` and public packages; `internal/shell/features/*` and `internal/shell/editor/*` are rejected. It runs standalone and is also called by `check-layering.sh`.
 - `check-shell-design.sh` — verify that the frozen `internal/shell` design (`docs/shell-design.md`) still matches its hash lock. `--update` is owner-only; see the design's change-control section.
 - `check-architecture.sh` — layering (including the workbench guard), the frozen shell-design hash, plus the public-package boundary: `sh scripts/check-architecture.sh`.
 

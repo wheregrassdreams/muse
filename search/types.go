@@ -27,20 +27,20 @@ func DocumentIDForPath(path string) DocID {
 }
 
 type Doc struct {
-	ID DocID
+	ID                  DocID
 	Path, Title, Source string
-	Revision document.Revision
-	Metadata                          types.Metadata
+	Revision            document.Revision
+	Metadata            types.Metadata
 }
 
 // Hit describes a matched document. Start and End are UTF-8 byte offsets into
 // the original Source; Search hits may have no exact source range.
 type Hit struct {
-	ID DocID
+	ID            DocID
 	Path, Snippet string
-	Revision document.Revision
-	Start, End              int
-	Score                   float64
+	Revision      document.Revision
+	Start, End    int
+	Score         float64
 }
 
 // Index is a persistent, backend-backed full-text index. Instances are created

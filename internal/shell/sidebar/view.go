@@ -562,9 +562,9 @@ type navRowOptions struct {
 func sidebarLeadingPad() float32  { return 4 + theme.FrameInsets().Left }
 func sidebarTrailingPad() float32 { return 4 + theme.FrameInsets().Right }
 
-// Render draws the sidebar into the area its parent gives it: the full height
+// RenderView draws the sidebar into the area its parent gives it: the full height
 // of the panel, transparent so the shell's canvas or material shows through.
-func Render(model ViewModel, dispatch func(Action)) {
+func RenderView(model ViewModel, dispatch func(Action)) {
 	c := ui.Current()
 	if c == nil {
 		return

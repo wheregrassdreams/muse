@@ -5,7 +5,7 @@ import (
 
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	applicationwindow "github.com/wheregrassdreams/tarn/internal/application/window"
-	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
 	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	"github.com/wheregrassdreams/tarn/workspace"

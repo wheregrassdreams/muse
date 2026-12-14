@@ -31,7 +31,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/shell/layout"
-	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/ui/band"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
@@ -119,7 +119,7 @@ func (b *inspectorMotionBench) run(t *testing.T, name string, opening bool, flip
 	flip()
 	// The trailing host owns the inspector's reveal. The flip retargets it;
 	// the clock has not moved, so the sheet is still where it was.
-	b.layout.SidebarHost().SetOpen(sidebarhost.Trailing, opening)
+	b.layout.SidebarHost().SetOpen(sidebar.Trailing, opening)
 	b.tester.Frame()
 	b.elapsed = 0
 	frames := []benchFrame{b.sample(name, 0, opening)}

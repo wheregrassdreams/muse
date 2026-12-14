@@ -11,8 +11,8 @@ import (
 	"github.com/wheregrassdreams/tarn/i18n"
 	editormenu "github.com/wheregrassdreams/tarn/internal/editor/menu"
 	"github.com/wheregrassdreams/tarn/internal/fonts"
-	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
 	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
 )
 

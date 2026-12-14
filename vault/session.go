@@ -1298,7 +1298,6 @@ func cloneHits(in []search.Hit) []search.Hit { return append([]search.Hit(nil), 
 
 func cloneLinks(in []vaultlinks.Link) []vaultlinks.Link { return append([]vaultlinks.Link(nil), in...) }
 
-
 func searchDocument(doc vaultindex.Record) search.Doc {
 	return search.Doc{ID: searchDocumentID(doc.Path), Path: doc.Path, Title: doc.Title, Source: doc.Source, Revision: doc.Revision, Metadata: doc.Metadata()}
 }

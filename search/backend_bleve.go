@@ -3,9 +3,9 @@
 package search
 
 import (
-	"github.com/wheregrassdreams/tarn/document"
 	"errors"
 	"fmt"
+	"github.com/wheregrassdreams/tarn/document"
 	"os"
 	"path/filepath"
 	"strings"

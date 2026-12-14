@@ -8,7 +8,7 @@ import (
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/application/library"
 	editorui "github.com/wheregrassdreams/tarn/internal/editor"
-	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"github.com/wheregrassdreams/tarn/platform"
 	vaultfilesapp "github.com/wheregrassdreams/tarn/vault/files"

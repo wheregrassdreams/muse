@@ -6,7 +6,7 @@
 # on feature or editor implementations. Only production imports are checked:
 # workbench tests may still import feature packages to build fixtures.
 #
-# Allowed shell dependencies: layout, chrome, sidebarhost, overlay, contract
+# Allowed shell dependencies: layout, chrome, sidebar, overlay, contract
 # (and their subpackages). Everything under internal/ui and all public packages
 # are allowed as well.
 set -eu
@@ -67,7 +67,7 @@ while IFS='|' read -r dir pkg imports; do
                 rel=${imp#"$module/internal/shell/"}
                 case "$rel" in
                     layout | layout/* | chrome | chrome/* | \
-                        sidebarhost | sidebarhost/* | overlay | overlay/* | \
+                        sidebar | sidebar/* | overlay | overlay/* | \
                         contract | contract/*)
                         ;;
                     *)
@@ -83,7 +83,7 @@ EOF
 
 if [ "$fail" -ne 0 ]; then
     echo "workbench: internal/shell/workbench must not import internal/shell/features/* or internal/shell/editor/*" >&2
-    echo "workbench: allowed shell dependencies are layout, chrome, sidebarhost, overlay and contract" >&2
+    echo "workbench: allowed shell dependencies are layout, chrome, sidebar, overlay and contract" >&2
     exit 1
 fi
 

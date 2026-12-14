@@ -1,4 +1,4 @@
-package host_test
+package overlay_test
 
 import (
 	"image/color"
@@ -7,7 +7,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/shell/contract"
-	overlayhost "github.com/wheregrassdreams/tarn/internal/shell/overlay/host"
+	"github.com/wheregrassdreams/tarn/internal/shell/overlay"
 )
 
 const (
@@ -18,7 +18,7 @@ const (
 // testWindow is one window's page and overlay host. The page is a full-window
 // box that counts pointer input, with a base button and a low anchor over it.
 type testWindow struct {
-	host *overlayhost.Host
+	host *overlay.Host
 
 	// base and low are the page's elements; tests use them as placement
 	// anchors, the way a feature would after its view made them.
@@ -34,7 +34,7 @@ type testWindow struct {
 
 func newTestWindow(t *testing.T) (*testWindow, *ui.Tester) {
 	t.Helper()
-	w := &testWindow{host: overlayhost.New(), panelClicks: map[string]int{}}
+	w := &testWindow{host: overlay.New(), panelClicks: map[string]int{}}
 	tt := ui.NewTester(func() {
 		ui.Box().Label("Page").Style(
 			s.Position(s.Absolute),
@@ -83,7 +83,7 @@ func (w *testWindow) panelFactory(id string) func(ui.Element) {
 	}
 }
 
-func (w *testWindow) open(t *testing.T, req overlayhost.Request) {
+func (w *testWindow) open(t *testing.T, req overlay.Request) {
 	t.Helper()
 	if req.Panel == nil {
 		req.Panel = w.panelFactory(req.ID)
@@ -136,7 +136,7 @@ func TestEmptyHostLeavesHoverAndClickToThePage(t *testing.T) {
 func TestFloatingPanelBlocksOnlyItsOwnRect(t *testing.T) {
 	w, tt := newTestWindow(t)
 	defer tt.Close()
-	w.open(t, overlayhost.Request{
+	w.open(t, overlay.Request{
 		ID:        "palette",
 		Layer:     contract.LayerFloatingPanel,
 		Placement: contract.Placement{Kind: contract.PlacementCentered},
@@ -182,13 +182,13 @@ func TestLayerOrderWinsOverOpenOrder(t *testing.T) {
 	w, tt := newTestWindow(t)
 	defer tt.Close()
 	// Open the higher layer first, then the lower one over the same rect.
-	w.open(t, overlayhost.Request{
+	w.open(t, overlay.Request{
 		ID: "ghost", Layer: contract.LayerDrag,
 		Placement: contract.Placement{Kind: contract.PlacementCentered},
 		Size:      ui.Size{Width: 200, Height: 100},
 	})
 	tt.Frame()
-	w.open(t, overlayhost.Request{
+	w.open(t, overlay.Request{
 		ID: "toast", Layer: contract.LayerToast,
 		Placement: contract.Placement{Kind: contract.PlacementCentered},
 		Size:      ui.Size{Width: 200, Height: 100},
@@ -215,13 +215,13 @@ func TestLayerOrderWinsOverOpenOrder(t *testing.T) {
 func TestEscapeClosesOnlyTheTopEntry(t *testing.T) {
 	w, tt := newTestWindow(t)
 	defer tt.Close()
-	w.open(t, overlayhost.Request{
+	w.open(t, overlay.Request{
 		ID: "first", Layer: contract.LayerPopover,
 		Placement: contract.Placement{Kind: contract.PlacementAtPoint, Offset: ui.Point{X: 100, Y: 100}},
 		Size:      ui.Size{Width: 120, Height: 80},
 		Dismiss:   contract.DismissPolicy{Escape: true},
 	})
-	w.open(t, overlayhost.Request{
+	w.open(t, overlay.Request{
 		ID: "second", Layer: contract.LayerFloatingPanel,
 		Placement: contract.Placement{Kind: contract.PlacementAtPoint, Offset: ui.Point{X: 300, Y: 100}},
 		Size:      ui.Size{Width: 120, Height: 80},
@@ -249,7 +249,7 @@ func TestEscapeClosesOnlyTheTopEntry(t *testing.T) {
 func TestEscapePolicyCanKeepAnEntryOpen(t *testing.T) {
 	w, tt := newTestWindow(t)
 	defer tt.Close()
-	w.open(t, overlayhost.Request{
+	w.open(t, overlay.Request{
 		ID: "sticky", Layer: contract.LayerPopover,
 		Placement: contract.Placement{Kind: contract.PlacementAtPoint, Offset: ui.Point{X: 100, Y: 100}},
 		Size:      ui.Size{Width: 120, Height: 80},
@@ -267,13 +267,13 @@ func TestEscapePolicyCanKeepAnEntryOpen(t *testing.T) {
 func TestOutsidePressClosesTheTopEntryOnly(t *testing.T) {
 	w, tt := newTestWindow(t)
 	defer tt.Close()
-	w.open(t, overlayhost.Request{
+	w.open(t, overlay.Request{
 		ID: "first", Layer: contract.LayerPopover,
 		Placement: contract.Placement{Kind: contract.PlacementAtPoint, Offset: ui.Point{X: 100, Y: 100}},
 		Size:      ui.Size{Width: 120, Height: 80},
 		Dismiss:   contract.DismissPolicy{Outside: true},
 	})
-	w.open(t, overlayhost.Request{
+	w.open(t, overlay.Request{
 		ID: "second", Layer: contract.LayerPopover,
 		Placement: contract.Placement{Kind: contract.PlacementAtPoint, Offset: ui.Point{X: 300, Y: 100}},
 		Size:      ui.Size{Width: 120, Height: 80},
@@ -300,7 +300,7 @@ func TestOutsidePressClosesTheTopEntryOnly(t *testing.T) {
 func TestModalBackdropSwallowsPressesUnderIt(t *testing.T) {
 	w, tt := newTestWindow(t)
 	defer tt.Close()
-	w.open(t, overlayhost.Request{
+	w.open(t, overlay.Request{
 		ID: "dialog", Layer: contract.LayerModal, Modal: true,
 		Placement: contract.Placement{Kind: contract.PlacementCentered},
 		Size:      ui.Size{Width: 260, Height: 140},
@@ -343,7 +343,7 @@ func TestFocusMovesIntoThePanelAndReturnsToTheAnchor(t *testing.T) {
 	if !tt.Focused("Base") {
 		t.Fatal("the base button did not take the focus")
 	}
-	w.open(t, overlayhost.Request{
+	w.open(t, overlay.Request{
 		ID: "menu", Layer: contract.LayerPopover,
 		Placement: contract.Placement{
 			Kind: contract.PlacementAnchored, Anchor: &w.base,
@@ -372,7 +372,7 @@ func TestFocusMovesIntoThePanelAndReturnsToTheAnchor(t *testing.T) {
 func TestAnchoredPanelSitsBelowAndFlipsAbove(t *testing.T) {
 	w, tt := newTestWindow(t)
 	defer tt.Close()
-	w.open(t, overlayhost.Request{
+	w.open(t, overlay.Request{
 		ID: "below", Layer: contract.LayerPopover,
 		Placement: contract.Placement{
 			Kind: contract.PlacementAnchored, Anchor: &w.base,
@@ -388,7 +388,7 @@ func TestAnchoredPanelSitsBelowAndFlipsAbove(t *testing.T) {
 
 	// An anchor at the bottom of the window has no room below; the panel
 	// flips above it.
-	w.open(t, overlayhost.Request{
+	w.open(t, overlay.Request{
 		ID: "flip", Layer: contract.LayerPopover,
 		Placement: contract.Placement{
 			Kind: contract.PlacementAnchored, Anchor: &w.low,
@@ -408,7 +408,7 @@ func TestAnchoredPanelSitsBelowAndFlipsAbove(t *testing.T) {
 func TestAnchorLostClosesWhenThePolicyAllows(t *testing.T) {
 	w, tt := newTestWindow(t)
 	defer tt.Close()
-	w.open(t, overlayhost.Request{
+	w.open(t, overlay.Request{
 		ID: "menu", Layer: contract.LayerPopover,
 		Placement: contract.Placement{
 			Kind: contract.PlacementAnchored, Anchor: &w.base,
@@ -436,7 +436,7 @@ func TestAnchorLostClosesWhenThePolicyAllows(t *testing.T) {
 // TestDragImagePaintsAboveThePageWithoutClipping: a drag ghost entry is a
 // window layer, so a clipped tab band cannot cut it, and it stays on top.
 func TestDragImagePaintsAboveThePageWithoutClipping(t *testing.T) {
-	w := &testWindow{host: overlayhost.New(), panelClicks: map[string]int{}}
+	w := &testWindow{host: overlay.New(), panelClicks: map[string]int{}}
 	tt := ui.NewTester(func() {
 		ui.Box().Label("Page").Style(
 			s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0),
@@ -460,7 +460,7 @@ func TestDragImagePaintsAboveThePageWithoutClipping(t *testing.T) {
 	tt.SetScale(1)
 	tt.Frame()
 
-	w.open(t, overlayhost.Request{
+	w.open(t, overlay.Request{
 		ID: "drag", Layer: contract.LayerDrag,
 		Placement: contract.Placement{Kind: contract.PlacementAtPoint, Offset: ui.Point{X: 200, Y: 20}},
 		Size:      ui.Size{Width: 160, Height: 64},
@@ -500,7 +500,7 @@ func TestCloseCleansUpOnce(t *testing.T) {
 	w, tt := newTestWindow(t)
 	defer tt.Close()
 	for _, id := range []string{"a", "b"} {
-		w.open(t, overlayhost.Request{
+		w.open(t, overlay.Request{
 			ID: id, Layer: contract.LayerFloatingPanel,
 			Placement: contract.Placement{Kind: contract.PlacementCentered},
 			Size:      ui.Size{Width: 120, Height: 80},
@@ -522,7 +522,7 @@ func TestCloseCleansUpOnce(t *testing.T) {
 	if _, ok := tt.Find("Panel a"); ok {
 		t.Fatal("a panel survived Close")
 	}
-	if err := w.host.Open(overlayhost.Request{
+	if err := w.host.Open(overlay.Request{
 		ID: "late", Layer: contract.LayerModal, Panel: func(ui.Element) {},
 	}); err == nil {
 		t.Fatal("Open on a closed host returned nil")
@@ -537,7 +537,7 @@ func colorOf(r, g, b uint8) color.RGBA { return color.RGBA{R: r, G: g, B: b, A: 
 func TestPanelSizesToItsContent(t *testing.T) {
 	w, tt := newTestWindow(t)
 	defer tt.Close()
-	w.open(t, overlayhost.Request{
+	w.open(t, overlay.Request{
 		ID:        "auto",
 		Layer:     contract.LayerPopover,
 		Placement: contract.Placement{Kind: contract.PlacementCentered},
@@ -559,7 +559,7 @@ func TestPanelSizesToItsContent(t *testing.T) {
 // TestEmptyHostLeavesEscapeToTheWindow: the host registers Escape per entry,
 // so an empty layer cannot swallow the key the window's own shortcut needs.
 func TestEmptyHostLeavesEscapeToTheWindow(t *testing.T) {
-	w := &testWindow{host: overlayhost.New(), panelClicks: map[string]int{}}
+	w := &testWindow{host: overlay.New(), panelClicks: map[string]int{}}
 	windowEscapes := 0
 	tt := ui.NewTester(func() {
 		ui.Box().Label("Page").Style(
@@ -577,7 +577,7 @@ func TestEmptyHostLeavesEscapeToTheWindow(t *testing.T) {
 	}
 	// With an entry open the host takes it first and the window does not see
 	// it until the stack is empty.
-	w.open(t, overlayhost.Request{
+	w.open(t, overlay.Request{
 		ID: "card", Layer: contract.LayerPopover,
 		Placement: contract.Placement{Kind: contract.PlacementAtPoint, Offset: ui.Point{X: 100, Y: 100}},
 		Size:      ui.Size{Width: 120, Height: 80},
@@ -600,7 +600,7 @@ func TestEmptyHostLeavesEscapeToTheWindow(t *testing.T) {
 func TestClearBackdropTakesThePressAndClosesOnlyWhenAsked(t *testing.T) {
 	w, tt := newTestWindow(t)
 	defer tt.Close()
-	w.open(t, overlayhost.Request{
+	w.open(t, overlay.Request{
 		ID: "clear", Layer: contract.LayerModal, Modal: true,
 		Placement:       contract.Placement{Kind: contract.PlacementCentered},
 		Size:            ui.Size{Width: 200, Height: 120},
@@ -617,7 +617,7 @@ func TestClearBackdropTakesThePressAndClosesOnlyWhenAsked(t *testing.T) {
 		t.Fatalf("the clear backdrop let the press through: page=%d base=%d", w.mainClicks, w.baseClicks)
 	}
 
-	w.open(t, overlayhost.Request{
+	w.open(t, overlay.Request{
 		ID: "still", Layer: contract.LayerModal, Modal: true,
 		Placement:       contract.Placement{Kind: contract.PlacementCentered},
 		Size:            ui.Size{Width: 200, Height: 120},
@@ -637,7 +637,7 @@ func TestClearBackdropTakesThePressAndClosesOnlyWhenAsked(t *testing.T) {
 func TestCenteredEntryAsksForNoFrames(t *testing.T) {
 	w, tt := newTestWindow(t)
 	defer tt.Close()
-	w.open(t, overlayhost.Request{
+	w.open(t, overlay.Request{
 		ID: "dialog", Layer: contract.LayerModal, Modal: true,
 		Placement: contract.Placement{Kind: contract.PlacementCentered},
 		SizeOf: func(window ui.Size) ui.Size {

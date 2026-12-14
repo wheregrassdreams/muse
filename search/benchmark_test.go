@@ -1,9 +1,9 @@
 package search
 
 import (
-	"github.com/wheregrassdreams/tarn/document"
 	"context"
 	"fmt"
+	"github.com/wheregrassdreams/tarn/document"
 	"path/filepath"
 	"runtime"
 	"sort"

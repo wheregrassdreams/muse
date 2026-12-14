@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
-	editorui "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
+	editorui "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
 	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	"math"
 	"os"

@@ -42,8 +42,8 @@ func TestStoreRoundTripsOneBoundedFilePerVault(t *testing.T) {
 		t.Fatal(err)
 	}
 	var shape struct {
-		Version int                  `json:"version"`
-		Root    string               `json:"root"`
+		Version int                     `json:"version"`
+		Root    string                  `json:"root"`
 		Entries []workspaceapp.Position `json:"entries"`
 	}
 	if err := json.Unmarshal(data, &shape); err != nil {

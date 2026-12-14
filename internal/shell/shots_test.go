@@ -8,7 +8,7 @@ import (
 	agentui "github.com/wheregrassdreams/tarn/internal/shell/features/agent"
 	propertypanel "github.com/wheregrassdreams/tarn/internal/shell/features/properties"
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
-	"github.com/wheregrassdreams/tarn/internal/shell/features/sidebar"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
@@ -650,7 +650,7 @@ func shotSidebarDiscipline(t *testing.T, dir, appearanceName string, dark bool) 
 		tt := ui.NewTesterWith(func() {
 			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 				ui.Column().Style(s.Width(280), s.Height(s.Fill)).Children(func() {
-					sidebar.Render(model, nil)
+					sidebar.RenderView(model, nil)
 				})
 			})
 		}, 560, 760, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})

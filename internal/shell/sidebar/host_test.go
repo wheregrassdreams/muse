@@ -1,4 +1,4 @@
-package sidebarhost
+package sidebar
 
 import (
 	"math"

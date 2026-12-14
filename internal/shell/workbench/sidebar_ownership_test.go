@@ -8,7 +8,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
+	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
@@ -33,22 +33,22 @@ func TestInspectorIsTheTrailingSidebarHost(t *testing.T) {
 	tester.Frame()
 
 	host := layout.SidebarHost()
-	if got := host.State(sidebarhost.Trailing); got.Open || got.Reveal != 0 {
+	if got := host.State(sidebar.Trailing); got.Open || got.Reveal != 0 {
 		t.Fatalf("the closed inspector = %+v, want closed at zero", got)
 	}
 	if _, ok := tester.Find("inspector-probe"); ok {
 		t.Fatal("the closed inspector left its card behind")
 	}
 
-	host.SetOpen(sidebarhost.Trailing, true)
+	host.SetOpen(sidebar.Trailing, true)
 	tester.Frame()
-	mid := host.State(sidebarhost.Trailing)
+	mid := host.State(sidebar.Trailing)
 	if !mid.Open || mid.Reveal <= 0 || mid.Reveal >= mid.Width {
 		t.Fatalf("opening inspector = %+v, want a reveal strictly inside its width", mid)
 	}
 	tester.Advance(260 * time.Millisecond)
 	tester.Frame()
-	settled := host.State(sidebarhost.Trailing)
+	settled := host.State(sidebar.Trailing)
 	if !settled.Open {
 		t.Fatal("the inspector did not stay open")
 	}
@@ -66,10 +66,10 @@ func TestInspectorIsTheTrailingSidebarHost(t *testing.T) {
 		t.Fatalf("inspector card ends at %.1f, want the window inset %.1f", card.X+card.W, want)
 	}
 
-	host.SetOpen(sidebarhost.Trailing, false)
+	host.SetOpen(sidebar.Trailing, false)
 	tester.Advance(260 * time.Millisecond)
 	tester.Frame()
-	closed := host.State(sidebarhost.Trailing)
+	closed := host.State(sidebar.Trailing)
 	if closed.Open || closed.Reveal > 0.5 {
 		t.Fatalf("closing inspector = %+v, want closed at zero", closed)
 	}
@@ -134,7 +134,7 @@ func TestToggleHintFollowsTheHostWithoutABodyRebuild(t *testing.T) {
 
 	// The host gesture rebuilds the band only: the body stays as it was until
 	// the reveal actually hides it, so this frame composes it no anew.
-	layout.SidebarHost().SetOpen(sidebarhost.Leading, false)
+	layout.SidebarHost().SetOpen(sidebar.Leading, false)
 	tester.Frame()
 	if panelBuilds != 1 {
 		t.Fatalf("the fold rebuilt the sidebar body %d times", panelBuilds)
@@ -170,7 +170,7 @@ func TestSurfacesAreSwitchedOnTheHost(t *testing.T) {
 		})
 	}, 800, 600)
 	tester.Frame()
-	layout.SidebarHost().SetSurface(sidebarhost.Leading, SurfaceOutline)
+	layout.SidebarHost().SetSurface(sidebar.Leading, SurfaceOutline)
 	// A surface switch is a handler state change in the app, which asks for
 	// the frame; the layout itself reads the host at build time.
 	revision.Set(1)
