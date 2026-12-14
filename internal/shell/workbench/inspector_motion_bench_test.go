@@ -71,7 +71,7 @@ func TestInspectorMotionFrames(t *testing.T) {
 func newInspectorMotionBench(t *testing.T, open *bool, width, height int, tabsOutside bool) *inspectorMotionBench {
 	t.Helper()
 	b := &inspectorMotionBench{open: open, width: width, height: height}
-	b.layout = NewLayout(LayoutPorts{
+	b.layout = NewComposer(ComposerPorts{
 		Sidebar: testSidebar(true, 248),
 		Frame: func() Frame {
 			return Frame{
@@ -93,7 +93,7 @@ func newInspectorMotionBench(t *testing.T, open *bool, width, height int, tabsOu
 }
 
 type inspectorMotionBench struct {
-	layout  *Layout
+	layout  *Composer
 	tester  *ui.Tester
 	open    *bool
 	width   int

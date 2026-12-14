@@ -47,53 +47,6 @@ const (
 	tabsBarLeadingInset float32 = 12
 )
 
-// sidebarRowContentInset is where a sidebar row's content ends, measured from
-// the panel's trailing edge: the frame's correction + the band pad 4 + the
-// row's own 8. It is a function, not a constant, so a change to FrameInsets
-// moves the panel's anchor with the rows.
-func sidebarRowContentInset() float32 {
-	return appearance.FrameInsets().Right + 4 + 8
-}
-
-// titleBandHeight is the height of the strip's band when the tabs sit outside
-// the card. macOS centres the strip between the window edge and the card, but
-// Windows and Linux centre their caption buttons in TitleBarHeight, so the band
-// must be that height for the strip and the buttons to share one axis.
-func titleBandHeight() float32 {
-	// One band on every platform: the strip, the sidebar's top row and the
-	// caption buttons share a single 44-DIP centre line, so the window is the
-	// same shape on macOS and Windows and the card below keeps its own margin.
-	return TabsHeight
-}
-
-const (
-	// TabsHeight is the global document-tab strip above the editor area. It is
-	// the chrome band, and the band's height lives in theme so the sidebar and
-	// the shell's bands are built from one number.
-	TabsHeight float32 = appearance.ChromeBand
-	// CanvasInset is the floating editor card's margin inside the canvas. It
-	// lives in theme because the completion picker clamps to the same two
-	// numbers; a local copy is how those drift apart.
-	CanvasInset float32 = appearance.CanvasInset
-	// PaneSeam is the air between the panel and the page. It is a seam, so it
-	// is wider than the window's own edge (FrameInsets): an enclosed gap reads
-	// larger than the same gap on the window's rim, and halving the two sides
-	// keeps the page's left edge from drifting as the panel changes.
-	PaneSeam float32 = 8
-	// cardSeat is the card row's half of the seam: the air between the panel
-	// and the card's outline.
-	cardSeat = PaneSeam / 2
-	// CardPageInset is where an editor's page starts inside the canvas column:
-	// the seat plus the card's own 1 DIP outline. The overview's page starts at
-	// the column itself, so the two page columns differ by exactly this. That
-	// is not a fudge to hide: the card is paper set into the canvas, and the
-	// overview is the canvas. Both add the same 12 DIP chrome inset to their
-	// page column, which is why the tab strip and the document header still
-	// stand on one line; TestThePageColumnKeepsTheChromeOnOneLine pins both
-	// facts.
-	CardPageInset = cardSeat + appearance.CardBorderWidth
-)
-
 // Surface identifies the workbench surface currently hosted in the context
 // panel. Feature policy remains with the provider of the surface renderer.
 type Surface uint8
@@ -211,10 +164,10 @@ type Action struct {
 	Surface    Surface
 }
 
-// LayoutPorts are the complete shell-to-application boundary for composing a
+// ComposerPorts are the complete shell-to-application boundary for composing a
 // frame. The shell positions surfaces and owns the panel resize gesture; the
 // root supplies surface renderers and applies resulting geometry actions.
-type LayoutPorts struct {
+type ComposerPorts struct {
 	Frame          func() Frame
 	RenderPanel    func(Surface)
 	RenderTabs     func()
@@ -237,8 +190,8 @@ type LayoutPorts struct {
 	InspectorPlacement func() InspectorTogglePlacement
 	RenderOverlays     func(ui.Rect)
 	// Chrome is the window's retained title-band host. A composition that
-	// already made one passes it in; a bare layout resolves its own in
-	// NewLayout.
+	// already made one passes it in; a bare composer resolves its own in
+	// NewComposer.
 	Chrome *chromehost.Host
 	// Sidebar configures the window's one sidebar host. Its OnChange is set
 	// here, so a completed gesture reaches Dispatch exactly once.
@@ -247,10 +200,10 @@ type LayoutPorts struct {
 	Dispatch     func(Action)
 }
 
-type Layout struct {
-	ports LayoutPorts
+type Composer struct {
+	ports ComposerPorts
 	// sidebar owns this window's open/width/reveal/surface and the divider
-	// drag. The layout only computes rects from the widths it reports.
+	// drag. The composer only computes rects from the widths it reports.
 	sidebar *sidebarhost.Host
 	// chrome is the window's retained title band: the one place the band's
 	// geometry, the toggle slots and the strip rect come from.
@@ -273,12 +226,12 @@ type Layout struct {
 	inspectorSynced bool
 }
 
-func NewLayout(ports LayoutPorts) *Layout {
+func NewComposer(ports ComposerPorts) *Composer {
 	cfg := ports.Sidebar
 	if cfg.Leading == (sidebarhost.Limits{}) && cfg.Trailing == (sidebarhost.Limits{}) &&
 		cfg.Default == (sidebarhost.Persisted{}) {
-		// A layout that configures no sidebar has no panel: the application
-		// always passes its window's config, and a bare Layout is the frame
+		// A composer that configures no sidebar has no panel: the application
+		// always passes its window's config, and a bare Composer is the frame
 		// without features (the canvas, the band, the inspector).
 		cfg.Default = sidebarhost.Persisted{Open: false, Width: 248}
 	}
@@ -301,16 +254,12 @@ func NewLayout(ports LayoutPorts) *Layout {
 			Kind: PanelGeometryChanged, PanelOpen: state.Open, PanelWidth: state.Width,
 		})
 	}
-	l := &Layout{ports: ports}
+	l := &Composer{ports: ports}
 	l.sidebar = sidebarhost.New(cfg)
 	return l
 }
 
-// ensureMotion is gone: the inspector's animated width is the trailing
-// sidebar host's, the same owner as the leading panel's, so the layout keeps no
-// motion of its own.
-
-func (l *Layout) Render() {
+func (l *Composer) Render() {
 	c := ui.Current()
 	if l == nil || c == nil || l.ports.Frame == nil {
 		return
@@ -321,7 +270,7 @@ func (l *Layout) Render() {
 		// No application host was attached: a bare fixture resolves the same
 		// readers for itself. A window's app calls SetChrome before its first
 		// Render, so this is the test and bare-composition path.
-		l.SetChrome(newLayoutChrome(l))
+		l.SetChrome(newComposerChrome(l))
 	}
 	l.applyTheme(frame)
 	row := ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill))
@@ -418,7 +367,7 @@ func (l *Layout) Render() {
 }
 
 // followInspectorOpen applies the application's inspector edge to the trailing
-// host. The port is read as a binding, not once in the view body: the layout
+// host. The port is read as a binding, not once in the view body: the composer
 // body runs when the window is made, so a feature that opens or closes the pane
 // later has to reach the host on its own. Everything downstream — the sheet's
 // column, the canvas's half of the seam and the band's reserve — follows the
@@ -426,7 +375,7 @@ func (l *Layout) Render() {
 // reads no signal (the application keeps plain state and drives its own toggles
 // through the host) leaves this a once-run effect, which is harmless: SetOpen
 // is idempotent and an unchanged edge starts no motion.
-func (l *Layout) followInspectorOpen() {
+func (l *Composer) followInspectorOpen() {
 	if l == nil || l.sidebar == nil || l.ports.InspectorOpen == nil {
 		return
 	}
@@ -450,7 +399,7 @@ func currentTheme() *ui.Theme {
 // currentFrame is the frame as the ports report it now. Handlers made in the
 // retained view read it rather than the frame they were built with: a press
 // can arrive long after the build that made the control.
-func (l *Layout) currentFrame() Frame {
+func (l *Composer) currentFrame() Frame {
 	if l.ports.Frame == nil {
 		return Frame{}
 	}
@@ -459,7 +408,7 @@ func (l *Layout) currentFrame() Frame {
 
 // bandFrame is the frame the band reads: the last view run's snapshot, so a
 // reveal frame re-places the toggles without asking the app for a new frame.
-func (l *Layout) bandFrame() Frame {
+func (l *Composer) bandFrame() Frame {
 	if l == nil {
 		return Frame{}
 	}
@@ -468,7 +417,7 @@ func (l *Layout) bandFrame() Frame {
 
 // inspectorPlacement is where the app puts the right toggle now: the live port
 // when the composition supplies one, else the frame snapshot the band read.
-func (l *Layout) inspectorPlacement() InspectorTogglePlacement {
+func (l *Composer) inspectorPlacement() InspectorTogglePlacement {
 	if l == nil {
 		return 0
 	}
@@ -481,7 +430,7 @@ func (l *Layout) inspectorPlacement() InspectorTogglePlacement {
 // TogglePanel flips this window's leading sidebar, starting its reveal from
 // where it is now. The host owns the state; the application only persists the
 // change it reports.
-func (l *Layout) TogglePanel() {
+func (l *Composer) TogglePanel() {
 	if l == nil || l.sidebar == nil {
 		return
 	}
@@ -490,7 +439,7 @@ func (l *Layout) TogglePanel() {
 
 // SidebarHost is the window's sidebar model, for the application's chrome
 // slots and for tests that ask it for a state instead of a frame's copy.
-func (l *Layout) SidebarHost() *sidebarhost.Host {
+func (l *Composer) SidebarHost() *sidebarhost.Host {
 	if l == nil {
 		return nil
 	}
@@ -500,7 +449,7 @@ func (l *Layout) SidebarHost() *sidebarhost.Host {
 // renderSidebar draws the leading sidebar through the host: the host owns the
 // animated width, the surface and the divider, the workbench supplies the
 // background the sidebar sits on and asks the host which renderer to run.
-func (l *Layout) renderSidebar(frame Frame, out layout.Output) {
+func (l *Composer) renderSidebar(frame Frame, out layout.Output) {
 	if l.sidebar == nil {
 		return
 	}
@@ -528,7 +477,7 @@ func (l *Layout) renderSidebar(frame Frame, out layout.Output) {
 // the leading panel's. The card keeps the properties feature's own width and
 // insets; the host's column reveals it from the window's rim, so a close as
 // well as an open keeps composing the feature until its sheet is gone.
-func (l *Layout) renderInspector(band chrome.Frame, out layout.Output) {
+func (l *Composer) renderInspector(band chrome.Frame, out layout.Output) {
 	if l.sidebar == nil || l.ports.RenderInspector == nil {
 		return
 	}
@@ -545,8 +494,8 @@ func (l *Layout) renderInspector(band chrome.Frame, out layout.Output) {
 }
 
 // inspectorReveal is the trailing sidebar's animated width as the canvas's
-// padding binding reads it. The host owns the value; the layout keeps none.
-func (l *Layout) inspectorReveal() ui.Reader[float32] {
+// padding binding reads it. The host owns the value; the composer keeps none.
+func (l *Composer) inspectorReveal() ui.Reader[float32] {
 	if l == nil || l.sidebar == nil {
 		return fixedReader[float32]{}
 	}
@@ -558,366 +507,6 @@ type fixedReader[T any] struct{ value T }
 
 func (r fixedReader[T]) Get() T  { return r.value }
 func (r fixedReader[T]) Peek() T { return r.value }
-
-// inspectorColumnWidth is the trailing column's open width: half the seam the
-// page gives up, the card, and the window's inset outside it. The card's width
-// is the properties feature's (Frame.InspectorWidth); a fixture that leaves it
-// out stands in for its shipped 340.
-func inspectorColumnWidth(frame Frame, band chrome.Frame) float32 {
-	card := frame.InspectorWidth
-	if card <= 0 {
-		card = 340
-	}
-	return PaneSeam/2 + card + CanvasInset + band.Right
-}
-
-// InspectorColumnWidth is the same open width for a caller that composes the
-// host before the window's first frame (the app's sidebar config): half the
-// seam, the card, and the frame's own trailing correction.
-func InspectorColumnWidth(card float32) float32 {
-	if card <= 0 {
-		card = 340
-	}
-	return PaneSeam/2 + card + CanvasInset + appearance.FrameInsets().Right
-}
-
-// inspectorProgress is how far the trailing sidebar's animated width has
-// travelled from closed (0) to open (1). The canvas's trailing insets and the
-// title band's reserve both read it, so neither invents an animation of its
-// own.
-func inspectorProgress(sheetWidth, full float32) float32 {
-	return clamp(sheetWidth/positive(full, 1), 0, 1)
-}
-
-// contentPane is the rect the canvas content occupies this frame, in window
-// coordinates: layout.Output's pane for the same frame. Features never see the
-// previous frame's committed bounds, so a canvas that appears, moves or gives
-// up the inspector's column is laid out correctly on its first frame.
-func (l *Layout) contentPane(out layout.Output) ui.Rect {
-	return out.PaneArea
-}
-
-// canvasScaffold is the chrome one canvas frame shares: the strip row, and the
-// row the inspector sheet sits on beside the mode's own body. It exists so a
-// mode body states where the strip and the sheet go instead of recomposing the
-// band spec, the fill and the sheet's placement at each call site.
-type canvasScaffold struct {
-	l            *Layout
-	frame        Frame
-	band         chrome.Frame
-	pane         ui.Rect
-	dark         bool
-	trafficInset float32
-	trailing     float32
-	// stripInBand says the window's title band owns the strip this frame:
-	// layout placed it in Output.Tabs and the host draws it. The mode then
-	// reserves the band's floor and draws no row of its own.
-	stripInBand bool
-	// bandFloor is where the band's floor sits in the window: the frame's
-	// optical correction plus layout's band height.
-	bandFloor float32
-	// sheetSpan is the trailing sidebar's open width. The page's trailing
-	// insets divide the reveal by it, so the seam grows with the sheet.
-	sheetSpan float32
-}
-
-// seamPadding is the canvas's share of the seam between the page and the
-// inspector sheet: it follows the trailing host's own reveal frame by frame,
-// with no second animated value to keep in step.
-func (s canvasScaffold) seamPadding() style.Attr {
-	reveal := s.l.inspectorReveal()
-	return style.PaddingRight(func() float32 {
-		return PaneSeam / 2 * inspectorProgress(reveal.Get(), s.sheetSpan)
-	})
-}
-
-// cardRightInset is the card canvas's trailing padding: the window's inset
-// while the sheet is closed, half the seam while it is open, and the whole
-// travel follows the trailing host's reveal.
-func (s canvasScaffold) cardRightInset() style.Attr {
-	closed := CanvasInset + s.band.Right
-	reveal := s.l.inspectorReveal()
-	return style.PaddingRight(func() float32 {
-		return closed + (PaneSeam/2-closed)*inspectorProgress(reveal.Get(), s.sheetSpan)
-	})
-}
-
-// stripSpec is the strip's band whichever constructor places it.
-func (s canvasScaffold) stripSpec(background style.Color, horizontal float32) chrome.Spec {
-	return chrome.Spec{
-		Leading: horizontal, Trailing: s.trailing,
-		Background: background, Drag: true, Center: true,
-	}
-}
-
-// fillStrip fills a band with the strip's rows.
-func (s canvasScaffold) fillStrip(row ui.Element) {
-	row.Style(style.Width(style.Fill)).Children(func() {
-		if s.l.ports.RenderTabs != nil {
-			s.l.ports.RenderTabs()
-			ui.Spacer()
-		}
-	})
-}
-
-// stripRow draws the strip at an explicit top: 0 when another band or the card
-// above supplied the distance, or the mode's own line.
-func (s canvasScaffold) stripRow(background style.Color, top, horizontal float32) {
-	spec := s.stripSpec(background, horizontal)
-	spec.Top = top
-	s.fillStrip(s.band.Row(spec))
-}
-
-// bandSpacer reserves the band's floor in the canvas column when the window's
-// band owns the strip. The band itself is drawn by the retained host above the
-// content, so the mode only states how much room it takes: the frame's
-// correction and layout's band height, the two numbers the host's seat is
-// placed by.
-func (s canvasScaffold) bandSpacer() {
-	ui.Box().Style(style.Height(s.bandFloor), style.NoShrink(true))
-}
-
-// underBand places the mode's own content on one row under the band: the band
-// is the window's chrome, so the page starts on its floor and the top-right of
-// the window stays chrome — draggable, with the toggle's own place. The
-// inspector is the trailing sidebar and is composed beside the canvas by the
-// layout, not inside this row.
-//
-// top is the content line the mode starts on — the card's own canvas inset
-// while the tabs sit on it, zero once the band is the window's.
-func (s canvasScaffold) underBand(top float32, buildBody func()) {
-	ui.Row().Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0), style.Padding(top, 0, 0, 0)).Children(func() {
-		buildBody()
-	})
-}
-
-func (l *Layout) renderCanvas(frame Frame, band chrome.Frame, sheetSpan float32, out layout.Output) {
-	if l.ports.RenderCanvas == nil {
-		return
-	}
-	// The canvas is composed in its own scope so the pane it hands the
-	// features is the layout output of the frame it composes in, not the
-	// output the view was first built with.
-	l.followPane(out, func(live layout.Output) {
-		l.renderCanvasBody(frame, band, sheetSpan, live)
-	})
-}
-
-// followPane runs build in a scope that follows the window's size: a resize
-// reruns it on the frame the size moves, and the geometry is then read afresh
-// so the pane build receives is layout.Output's for that same frame. Only the
-// size is tracked: a sidebar reveal moves the columns through their own
-// bindings and must not remake the feature content beside them.
-func (l *Layout) followPane(out layout.Output, build func(layout.Output)) {
-	ui.Dynamic(func() {
-		live := out
-		if c := ui.Current(); c != nil {
-			c.Size().Get()
-			live = ui.Untrack(func() layout.Output { return l.chrome.Geometry() })
-		}
-		build(live)
-	})
-}
-
-func (l *Layout) renderCanvasBody(frame Frame, band chrome.Frame, sheetSpan float32, out layout.Output) {
-	pane := l.contentPane(out)
-	// The band's leading inset is layout's: the content clears the native
-	// controls while the panel has not reached them, and the panel's own edge
-	// owns that space once it has. The strip row and the flat sheet's row read
-	// it, so a folded panel and the content beside it cannot disagree about
-	// where the lights end.
-	trafficInset := max(out.ContentLeading-out.PaneArea.X, 0)
-	// The strip's trailing air is the window's one trailing inset: the native
-	// controls plus the app's own band slot (the inspector toggle when it
-	// stands in the band). The inspector is the trailing column under the band,
-	// and the band spans the window above it, so the strip keeps no reserve.
-	scaffold := canvasScaffold{
-		l: l, frame: frame, band: band, pane: pane,
-		dark:         currentTheme().Dark,
-		trafficInset: trafficInset,
-		trailing:     out.Trailing,
-		stripInBand:  out.TabsVisible,
-		bandFloor:    appearance.FrameInsets().Top + out.BandHeight,
-		sheetSpan:    sheetSpan,
-	}
-	switch {
-	case frame.Main.Kind == Overview:
-		l.renderHomeCanvas(scaffold)
-	case frame.Main.Flat:
-		l.renderFlatCanvas(scaffold)
-	default:
-		l.renderCardCanvas(scaffold)
-	}
-}
-
-// observeCanvas reports the page column after layout: the canvas the features
-// were built in, inside the card's tabs and seams. The application keeps that
-// rect as its page pane; the renderers themselves receive layout.Output's
-// content pane, which is the column the whole canvas occupies. The callback
-// runs at paint time, so the rect is the frame that is on screen.
-func (l *Layout) observeCanvas(el ui.Element) ui.Element {
-	if l.ports.PageBounds != nil {
-		el.DrawOver(func(_ *ui.Painter, r ui.Rect) { l.ports.PageBounds(r) })
-	}
-	return el
-}
-
-// renderHomeCanvas builds one canvas mode's body on the frame's band. The mode decides
-// where its strip and its own surface go; the scaffold owns the strip row and
-// the sheet's row, so the three bodies never recompose them.
-func (l *Layout) renderHomeCanvas(s canvasScaffold) {
-	frame := s.frame
-	pane := s.pane
-	trafficInset := s.trafficInset
-	underBand := s.underBand
-	home := ui.Column().Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0))
-	home.Children(func() {
-		// The overview draws the editor's own strip line, so a click that
-		// swaps an overview for a note never moves the tabs: with the tabs in
-		// the window band the band itself is that line; in the flat style the
-		// page's row sits at the canvas top; and with the tabs docked in the
-		// page header the row starts below the canvas inset and the card's
-		// outline. Centring a shorter band instead stepped every pill when the
-		// two surfaces swapped.
-		switch {
-		case s.stripInBand:
-			s.bandSpacer()
-		case frame.Main.Flat:
-			// The flat sheet is the window's own material and reaches its
-			// edge; its strip is the page's own row at the top.
-			s.stripRow(style.Color{}, 0, trafficInset)
-		default:
-			top := CanvasInset + appearance.CardBorderWidth
-			s.stripRow(style.Color{}, top, trafficInset+top)
-		}
-		underBand(0, func() {
-			l.observeCanvas(ui.Column().Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0), s.seamPadding())).Children(func() {
-				l.ports.RenderCanvas(pane, frame.Main)
-			})
-		})
-	})
-}
-
-// renderFlatCanvas builds one canvas mode's body on the frame's band. The mode decides
-// where its strip and its own surface go; the scaffold owns the strip row and
-// the sheet's row, so the three bodies never recompose them.
-func (l *Layout) renderFlatCanvas(s canvasScaffold) {
-	frame := s.frame
-	pane := s.pane
-	theme := currentTheme()
-	band := s.band
-	trafficInset := s.trafficInset
-	underBand := s.underBand
-	if !frame.TabsOutside {
-		// Tabs on the editor paper: the whole canvas is one continuous
-		// sheet. The tab row must live *inside* the paper column, not
-		// above it, or the window background shows as a grey band.
-		outer := ui.Column().Key("shell-editor-canvas").Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0))
-		outer.Children(func() {
-			underBand(0, func() {
-				ui.Column().Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0), s.seamPadding()).Children(func() {
-					ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Overflow(style.Clip), style.Background(appearance.Paper(theme.Dark))).Children(func() {
-						band.Row(chrome.Spec{Leading: trafficInset + CanvasInset, Trailing: s.trailing}).Children(func() {
-							if l.ports.RenderTabs != nil {
-								l.ports.RenderTabs()
-								ui.Spacer()
-							}
-						})
-						l.observeCanvas(ui.Column().Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0))).Children(func() {
-							l.ports.RenderCanvas(pane, frame.Main)
-						})
-					})
-				})
-			})
-		})
-		return
-	}
-	// Browser-like strip above a flush editor. The window's band owns the
-	// strip here, so the canvas reserves its floor and the host paints it. The
-	// document header is the main area's first in-flow row, drawn by the
-	// canvas body, so this layer adds no row of its own.
-	outer := ui.Column().Key("shell-editor-canvas").Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0))
-	outer.Children(func() {
-		s.bandSpacer()
-		underBand(0, func() {
-			paper := ui.Column().Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0), s.seamPadding(), style.Overflow(style.Clip), style.Background(appearance.Paper(theme.Dark)))
-			if l.ports.DrawEditorJoin != nil {
-				l.ports.DrawEditorJoin(paper, 0, appearance.Paper(theme.Dark), 0)
-			}
-			paper.Children(func() {
-				l.observeCanvas(ui.Column().Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0))).Children(func() {
-					l.ports.RenderCanvas(pane, frame.Main)
-				})
-			})
-		})
-	})
-	return
-}
-
-// renderCardCanvas builds one canvas mode's body on the frame's band. The mode decides
-// where its strip and its own surface go; the scaffold owns the strip row and
-// the sheet's row, so the three bodies never recompose them.
-func (l *Layout) renderCardCanvas(s canvasScaffold) {
-	frame := s.frame
-	pane := s.pane
-	theme := currentTheme()
-	band := s.band
-	trafficInset := s.trafficInset
-	underBand := s.underBand
-	// Card chrome. Tabs can sit inside the card or on the canvas above it.
-	ui.Column().Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0)).Children(func() {
-		cardTopInset := CanvasInset
-		if s.stripInBand {
-			// The window's band owns the strip: the canvas reserves its floor
-			// and the retained host paints the strip at layout's Tabs rect.
-			// The one deliberate zero: the card takes no top inset of its own
-			// here. The band above already ends on the frame's floor, so the
-			// card starts on that same line and the sidebar's identity row and
-			// the document header meet as one seam across the window.
-			s.bandSpacer()
-			cardTopInset = 0
-		}
-		// The seam between the panel and the page is its own measure, not the
-		// sum of two unrelated insets: each side gives half of PaneSeam, so the
-		// seam stays what it was defined as when either side's padding changes
-		// for another reason. The card's outer edge takes the frame's
-		// correction once, through the frame value, on the right and bottom.
-		underBand(cardTopInset, func() {
-			ui.Row().Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0),
-				style.PaddingTop(0), s.cardRightInset(), style.PaddingBottom(CanvasInset+band.Bottom), style.PaddingLeft(cardSeat)).Children(func() {
-				// The card itself does not clip: the join paints on its
-				// background, under the content, and a card that clipped would
-				// paint its own outline over that join at the end. The content
-				// keeps the same rounded box through an inner clip, inset by the
-				// outline's width.
-				card := appearance.DressCard(ui.Column().Key("shell-editor-card").Style(style.Width(style.Fill), style.Height(style.Fill), style.Radius(appearance.CardRadius)), theme.Dark)
-				// The join's open stroke and the card's outline are one line, so
-				// both take PaperBorder. Only the top span is skipped; the join
-				// strokes it with the tab's sides.
-				card.Style(style.BorderColor(appearance.PaperBorder(theme.Dark)))
-				if l.ports.DrawEditorJoin != nil {
-					l.ports.DrawEditorJoin(card, appearance.CardBorderWidth, appearance.Paper(theme.Dark), appearance.CardRadius)
-				}
-				card.Children(func() {
-					content := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Overflow(style.Clip), style.Radius(appearance.ConcentricRadius(appearance.CardRadius, appearance.CardBorderWidth)))
-					content.Children(func() {
-						if !frame.TabsOutside {
-							band.Row(chrome.Spec{Leading: trafficInset, Trailing: s.trailing, Drag: true}).Children(func() {
-								if l.ports.RenderTabs != nil {
-									l.ports.RenderTabs()
-									ui.Spacer()
-								}
-							})
-						}
-						l.observeCanvas(ui.Column().Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0))).Children(func() {
-							l.ports.RenderCanvas(pane, frame.Main)
-						})
-					})
-				})
-			})
-		})
-	})
-}
 
 // InspectorToggleOptions is what the right-hand toggle needs from the app:
 // its accessible name, the state-dependent tooltip, the mirrored mark, and the
@@ -985,7 +574,7 @@ func panelToggleButton(key, label, tooltip string, icon *ui.SVG, onClick func(),
 	return button
 }
 
-func (l *Layout) applyTheme(frame Frame) {
+func (l *Composer) applyTheme(frame Frame) {
 	c := ui.Current()
 	systemDark := currentTheme().Dark
 	dark := frame.ThemeMode == 2 || frame.ThemeMode == 0 && systemDark
@@ -1039,13 +628,6 @@ func windowOpacity(value float32) float32 {
 		return 0.7
 	}
 	return clamp(value, 0, 1)
-}
-
-func positive(value, fallback float32) float32 {
-	if value > 0 {
-		return value
-	}
-	return fallback
 }
 
 func clamp(value, minValue, maxValue float32) float32 {

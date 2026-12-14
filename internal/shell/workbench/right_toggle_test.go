@@ -53,7 +53,7 @@ func TestInspectorToggleIsTheLeftToggleMirrored(t *testing.T) {
 // edge is the tab strip row's trailing inset, and its top is the same 6 DIP
 // the left toggle uses in the 44 DIP band.
 func TestInspectorToggleSitsOnTheStripTrailingEdge(t *testing.T) {
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar:       testSidebar(true, 248),
 		Frame:         func() Frame { return rightToggleFrame(InspectorToggleTitleBand) },
 		InspectorOpen: func() bool { return false },
@@ -85,7 +85,7 @@ func TestInspectorToggleSitsOnTheStripTrailingEdge(t *testing.T) {
 func TestInspectorToggleStaysPutAtThreeWidthsAndBothStates(t *testing.T) {
 	for _, width := range []int{900, 1200, 1600} {
 		open := false
-		layout := NewLayout(LayoutPorts{
+		layout := NewComposer(ComposerPorts{
 			Sidebar:       testSidebar(true, 248),
 			Frame:         func() Frame { return rightToggleFrame(InspectorToggleTitleBand) },
 			InspectorOpen: func() bool { return open },
@@ -118,7 +118,7 @@ func TestInspectorToggleStaysPutAtThreeWidthsAndBothStates(t *testing.T) {
 func TestInspectorToggleOpensAndClosesTheSheet(t *testing.T) {
 	open := false
 	toggles := 0
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar: testSidebar(true, 248),
 		Frame: func() Frame {
 			frame := rightToggleFrame(InspectorToggleTitleBand)
@@ -169,7 +169,7 @@ func TestInspectorToggleOpensAndClosesTheSheet(t *testing.T) {
 func TestTitleBandToggleReservesTheStripTrailingEdge(t *testing.T) {
 	const width = 1000
 	measure := func(placement InspectorTogglePlacement) float32 {
-		l := NewLayout(LayoutPorts{
+		l := NewComposer(ComposerPorts{
 			Sidebar: testSidebar(true, 248),
 			Frame:   func() Frame { return rightToggleFrame(placement) },
 			RenderTabs: func() {
@@ -214,7 +214,7 @@ func TestTitleBandToggleReservesTheStripTrailingEdge(t *testing.T) {
 func TestInspectorSheetTravelsAndCarriesTheReserve(t *testing.T) {
 	const width = 1000
 	open := ui.NewSignal(false)
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar:       testSidebar(true, 248),
 		Frame:         func() Frame { return rightToggleFrame(InspectorToggleTitleBand) },
 		InspectorOpen: open.Get,
@@ -303,7 +303,7 @@ func TestTheSheetStartsOnTheBandFloor(t *testing.T) {
 	open := ui.NewSignal(true)
 	frame := rightToggleFrame(InspectorTogglePageHeader)
 	frame.TabsOutside = true
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar:       testSidebar(true, 248),
 		Frame:         func() Frame { return frame },
 		InspectorOpen: open.Get,
@@ -362,7 +362,7 @@ func TestTheSheetIsDrawnInEveryCanvasStyle(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			open := true
-			layout := NewLayout(LayoutPorts{
+			layout := NewComposer(ComposerPorts{
 				Sidebar: testSidebar(true, 248),
 				Frame: func() Frame {
 					return Frame{TabsOutside: tc.outside, Main: MainSurface{Flat: tc.flat}}

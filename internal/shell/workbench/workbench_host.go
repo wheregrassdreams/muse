@@ -42,12 +42,12 @@ type Composition struct {
 
 type WorkbenchHost struct {
 	composition Composition
-	layout      *Layout
+	composer    *Composer
 }
 
 func NewWorkbenchHost(composition Composition) *WorkbenchHost {
 	host := &WorkbenchHost{composition: composition}
-	host.layout = NewLayout(LayoutPorts{
+	host.composer = NewComposer(ComposerPorts{
 		Frame: composition.Frame,
 		RenderPanel: func(surface Surface) {
 			if render := composition.Surfaces[surface]; render != nil {
@@ -72,70 +72,70 @@ func NewWorkbenchHost(composition Composition) *WorkbenchHost {
 
 // SetChrome attaches the window's retained title-band host after the
 // composition was built. The app makes the host over its own readers (they
-// belong to its window), then hands it here: the layout registers the toggles
+// belong to its window), then hands it here: the composer registers the toggles
 // and the tab-strip renderer on it and draws it in place of the old
 // hand-computed band.
 func (h *WorkbenchHost) SetChrome(c *chromehost.Host) {
-	if h == nil || h.layout == nil {
+	if h == nil || h.composer == nil {
 		return
 	}
-	h.layout.SetChrome(c)
+	h.composer.SetChrome(c)
 }
 
 // Chrome is the window's title-band host: its Geometry is the one the band,
 // the toggles and the strip are placed by.
 func (h *WorkbenchHost) Chrome() *chromehost.Host {
-	if h == nil || h.layout == nil {
+	if h == nil || h.composer == nil {
 		return nil
 	}
-	return h.layout.Chrome()
+	return h.composer.Chrome()
 }
 
 // TogglePanel flips the leading sidebar. The host owns the state and starts
 // the reveal in the handler; the application only hears the completed change.
 func (h *WorkbenchHost) TogglePanel() {
-	if h == nil || h.layout == nil {
+	if h == nil || h.composer == nil {
 		return
 	}
-	h.layout.TogglePanel()
+	h.composer.TogglePanel()
 }
 
 // PanelOpen reports the leading sidebar's state for the chrome slots.
 func (h *WorkbenchHost) PanelOpen() bool {
-	return h != nil && h.layout != nil && h.layout.sidebar.State(sidebarhost.Leading).Open
+	return h != nil && h.composer != nil && h.composer.sidebar.State(sidebarhost.Leading).Open
 }
 
 // PanelState reports the leading sidebar's state for the application and for
 // tests: open, target width and the animated reveal.
 func (h *WorkbenchHost) PanelState() sidebarhost.State {
-	if h == nil || h.layout == nil {
+	if h == nil || h.composer == nil {
 		return sidebarhost.State{}
 	}
-	return h.layout.sidebar.State(sidebarhost.Leading)
+	return h.composer.sidebar.State(sidebarhost.Leading)
 }
 
 // SidebarHost is this window's sidebar host.
 func (h *WorkbenchHost) SidebarHost() *sidebarhost.Host {
-	if h == nil || h.layout == nil {
+	if h == nil || h.composer == nil {
 		return nil
 	}
-	return h.layout.SidebarHost()
+	return h.composer.SidebarHost()
 }
 
 // SetPanelOpen opens or folds this window's leading sidebar without touching
 // the surface; the app's select/toggle paths use TogglePanel or SelectPanel.
 func (h *WorkbenchHost) SetPanelOpen(open bool) {
-	if h != nil && h.layout != nil && h.layout.sidebar != nil {
-		h.layout.sidebar.SetOpen(sidebarhost.Leading, open)
+	if h != nil && h.composer != nil && h.composer.sidebar != nil {
+		h.composer.sidebar.SetOpen(sidebarhost.Leading, open)
 	}
 }
 
 // SelectPanel brings a surface forward and opens the sidebar.
 func (h *WorkbenchHost) SelectPanel(surface Surface) {
-	if h == nil || h.layout == nil || h.layout.sidebar == nil {
+	if h == nil || h.composer == nil || h.composer.sidebar == nil {
 		return
 	}
-	host := h.layout.sidebar
+	host := h.composer.sidebar
 	host.SetSurface(sidebarhost.Leading, surface)
 	if host.State(sidebarhost.Leading).Open {
 		return
@@ -144,8 +144,8 @@ func (h *WorkbenchHost) SelectPanel(surface Surface) {
 }
 
 func (h *WorkbenchHost) Render() {
-	if h != nil && h.layout != nil {
-		h.layout.Render()
+	if h != nil && h.composer != nil {
+		h.composer.Render()
 	}
 }
 

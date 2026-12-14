@@ -240,11 +240,11 @@ func (r chromeFunc[T]) Get() T {
 
 func (r chromeFunc[T]) Peek() T { return r.Get() }
 
-// newLayoutChrome is the host a bare layout resolves for itself: the readers
+// newComposerChrome is the host a bare layout resolves for itself: the readers
 // are the layout's own sidebar, window, bar and ports. A window's application
 // makes its host over the same inputs in newWorkbench, which is the shipped
 // path; this one keeps a fixture or a test composition whole.
-func newLayoutChrome(l *Layout) *chromehost.Host {
+func newComposerChrome(l *Composer) *chromehost.Host {
 	// The frame states where the app puts the right toggle: a zero frame
 	// declares no band slot, and reserves none.
 	placement := l.bandFrame().InspectorTogglePlacement
@@ -274,7 +274,7 @@ func newLayoutChrome(l *Layout) *chromehost.Host {
 // on it. The slots are the workbench's: the panel toggle on the leading side,
 // the inspector toggle on the trailing side. A window calls this once, before
 // its first Render.
-func (l *Layout) SetChrome(c *chromehost.Host) {
+func (l *Composer) SetChrome(c *chromehost.Host) {
 	if l == nil || c == nil {
 		return
 	}
@@ -283,7 +283,7 @@ func (l *Layout) SetChrome(c *chromehost.Host) {
 }
 
 // Chrome is the host the band, the toggles and the strip are placed by.
-func (l *Layout) Chrome() *chromehost.Host {
+func (l *Composer) Chrome() *chromehost.Host {
 	if l == nil {
 		return nil
 	}
@@ -292,7 +292,7 @@ func (l *Layout) Chrome() *chromehost.Host {
 
 // wireChrome installs the band's content on the host: the two toggle slots and
 // the strip renderer, positioned in the rect the host hands it.
-func (l *Layout) wireChrome() {
+func (l *Composer) wireChrome() {
 	if l.chrome == nil {
 		return
 	}
@@ -316,7 +316,7 @@ func (l *Layout) wireChrome() {
 // chromeSlots is the band's content: one slot per toggle, and no other. Both
 // views place their control inside the rect the host allocated; a slot that
 // does not fit is skipped by the host, not moved by the slot.
-func (l *Layout) chromeSlots() (leading, trailing []contract.Slot) {
+func (l *Composer) chromeSlots() (leading, trailing []contract.Slot) {
 	leading = []contract.Slot{{
 		ID: "panel-toggle", Size: contract.SlotSize{Flex: true},
 		View: l.renderPanelToggleSlot,
@@ -334,7 +334,7 @@ func (l *Layout) chromeSlots() (leading, trailing []contract.Slot) {
 // edge) and never crosses the native controls. The folded zone is the same
 // rule with a fixed width, so the control keeps one home and one path in every
 // state; nothing branches on the open flag.
-func (l *Layout) renderPanelToggleSlot(r ui.Rect) {
+func (l *Composer) renderPanelToggleSlot(r ui.Rect) {
 	frame := l.bandFrame()
 	label, icon := frame.PanelToggleLabel, frame.PanelToggleIcon
 	if label == "" || icon == nil || r.W <= 0 || r.H <= 0 {
@@ -376,7 +376,7 @@ func (l *Layout) renderPanelToggleSlot(r ui.Rect) {
 // Its box trails the window's air inside the zone, so the control sits the
 // same 8 DIP off whatever the native controls report. The header placement
 // owns a different surface and draws nothing here.
-func (l *Layout) renderInspectorToggleSlot(r ui.Rect) {
+func (l *Composer) renderInspectorToggleSlot(r ui.Rect) {
 	frame := l.bandFrame()
 	if l.inspectorPlacement() != InspectorToggleTitleBand {
 		return
@@ -411,7 +411,7 @@ func (l *Layout) renderInspectorToggleSlot(r ui.Rect) {
 // frame inset), so the seat is where that correction is stated, once. The band
 // is drawn after the content: it is chrome above every surface, and its drag
 // regions must win over the card's top row in the page-header dock.
-func (l *Layout) renderChromeBand(out layout.Output) {
+func (l *Composer) renderChromeBand(out layout.Output) {
 	if l.chrome == nil || out.BandHeight <= 0 {
 		return
 	}

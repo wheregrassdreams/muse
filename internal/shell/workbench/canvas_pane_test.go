@@ -29,14 +29,14 @@ func TestCanvasIsLaidOutAgainstTheContentPane(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var canvasRects, overlayRects, pageRects []ui.Rect
 			var lagging []string
-			var layout *Layout
+			var layout *Composer
 			sample := func(kind string, pane ui.Rect) {
 				want := ui.Untrack(func() ui.Rect { return layout.Chrome().Geometry().PaneArea })
 				if pane != want {
 					lagging = append(lagging, fmt.Sprintf("%s got %+v, layout says %+v", kind, pane, want))
 				}
 			}
-			layout = NewLayout(LayoutPorts{
+			layout = NewComposer(ComposerPorts{
 				Sidebar: testSidebar(tc.open, tc.panel),
 				Frame: func() Frame {
 					page := MainSurface{}

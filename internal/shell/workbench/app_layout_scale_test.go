@@ -13,7 +13,7 @@ import (
 // the new density; the unchanged case is covered by the policy's own test.
 func TestWindowScaleFeedsTheDecodePolicy(t *testing.T) {
 	defer imagebitmap.SetDeviceScale(imagebitmap.DefaultDeviceScale)
-	layout := NewLayout(LayoutPorts{Frame: func() Frame { return Frame{} }})
+	layout := NewComposer(ComposerPorts{Frame: func() Frame { return Frame{} }})
 	tester := ui.NewTester(layout.Render, 1000, 700)
 	tester.SetScale(2)
 	tester.Frame()

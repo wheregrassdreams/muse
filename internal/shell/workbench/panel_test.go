@@ -27,14 +27,14 @@ func testSidebarLimits(open bool, width float32, lim sidebarhost.Limits) sidebar
 }
 
 // sidebarState is the leading sidebar's state in a test layout.
-func sidebarState(l *Layout) sidebarhost.State {
+func sidebarState(l *Composer) sidebarhost.State {
 	return l.SidebarHost().State(sidebarhost.Leading)
 }
 
-func TestLayoutComposesSurfacesThroughPorts(t *testing.T) {
+func TestComposerComposesSurfacesThroughPorts(t *testing.T) {
 	var order []string
 	open := ui.NewSignal(true)
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar: testSidebar(true, 248),
 		Frame: func() Frame {
 			order = nil
@@ -87,7 +87,7 @@ func TestLayoutComposesSurfacesThroughPorts(t *testing.T) {
 }
 
 func TestPanelResizeHandleDoesNotAddCanvasGap(t *testing.T) {
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar: testSidebar(true, 248),
 		Frame:   func() Frame { return Frame{} },
 		RenderCanvas: func(_ ui.Rect, _ MainSurface) {
@@ -108,7 +108,7 @@ func TestPanelResizeHandleDoesNotAddCanvasGap(t *testing.T) {
 }
 
 func TestCollapsedHeaderInsetsTabsNotTheCard(t *testing.T) {
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar: testSidebar(true, 248),
 		Frame:   func() Frame { return Frame{TabsOutside: true} },
 		RenderTabs: func() {
@@ -165,7 +165,7 @@ func TestCollapsedHeaderInsetsTabsNotTheCard(t *testing.T) {
 // is a hit target only until a hover or a hold shows its capsule; a second
 // handle on the canvas is what let the two disagree.
 func TestClosedCardPanelKeepsOnePullTarget(t *testing.T) {
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar:      testSidebar(false, 248),
 		Frame:        func() Frame { return Frame{} },
 		RenderCanvas: func(ui.Rect, MainSurface) {},
@@ -184,8 +184,8 @@ func TestClosedCardPanelKeepsOnePullTarget(t *testing.T) {
 	}
 }
 
-func TestLayoutOmitsVerticalSurfaceRail(t *testing.T) {
-	layout := NewLayout(LayoutPorts{
+func TestComposerOmitsVerticalSurfaceRail(t *testing.T) {
+	layout := NewComposer(ComposerPorts{
 		Sidebar:      testSidebar(true, 248),
 		Frame:        func() Frame { return Frame{} },
 		RenderPanel:  func(Surface) {},
@@ -199,7 +199,7 @@ func TestLayoutOmitsVerticalSurfaceRail(t *testing.T) {
 }
 
 func TestPanelResizeDispatchesGeometryChanges(t *testing.T) {
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar: testSidebarLimits(true, 248, sidebarhost.Limits{
 			Min: 220, Max: 560, FoldAt: 120, OpenAt: 36, Default: 268,
 		}),
@@ -225,7 +225,7 @@ func TestPanelResizeDispatchesGeometryChanges(t *testing.T) {
 }
 
 func TestDraggingPastFoldThresholdCollapsesPanel(t *testing.T) {
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar: testSidebar(true, 248),
 		Frame:   func() Frame { return Frame{} },
 	})
@@ -245,7 +245,7 @@ func TestDraggingPastFoldThresholdCollapsesPanel(t *testing.T) {
 }
 
 func TestVisibleResizeGripCanDragPanelClosed(t *testing.T) {
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar: testSidebar(true, 248),
 		Frame:   func() Frame { return Frame{} },
 	})
@@ -275,7 +275,7 @@ func TestVisibleResizeGripCanDragPanelClosed(t *testing.T) {
 }
 
 func TestPanelResizeCanStartBesideVisibleGrip(t *testing.T) {
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar: testSidebar(true, 248),
 		Frame:   func() Frame { return Frame{} },
 	})
@@ -299,7 +299,7 @@ func TestPanelResizeCanStartBesideVisibleGrip(t *testing.T) {
 }
 
 func TestFlatResizeHandleAnchorsToEditorEdge(t *testing.T) {
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar:      testSidebar(true, 248),
 		Frame:        func() Frame { return Frame{Main: MainSurface{Flat: true}} },
 		RenderCanvas: func(ui.Rect, MainSurface) {},
@@ -326,7 +326,7 @@ func TestFlatResizeHandleAnchorsToEditorEdge(t *testing.T) {
 
 func TestFlatPanelContinuousDragTracksEachMove(t *testing.T) {
 	var changes []Action
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar: testSidebarLimits(true, 248, sidebarhost.Limits{
 			Min: 220, Max: 560, FoldAt: 120, OpenAt: 36, Default: 268,
 		}),
@@ -361,7 +361,7 @@ func TestFlatPanelContinuousDragTracksEachMove(t *testing.T) {
 }
 
 func TestFlatPanelSlowLeftDragTracksBeforeFoldThreshold(t *testing.T) {
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar: testSidebarLimits(true, 248, sidebarhost.Limits{
 			Min: 224, Max: 440, FoldAt: 200, OpenAt: 36, Default: 268,
 		}),
@@ -396,7 +396,7 @@ func TestFlatPanelSlowLeftDragTracksBeforeFoldThreshold(t *testing.T) {
 }
 
 func TestFlatPanelSlowDragReopensAtMinAndResumesOneForOne(t *testing.T) {
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar: testSidebarLimits(true, 248, sidebarhost.Limits{
 			Min: 224, Max: 440, FoldAt: 200, OpenAt: 36, Default: 268,
 		}),
@@ -434,7 +434,7 @@ func TestFlatPanelSlowDragReopensAtMinAndResumesOneForOne(t *testing.T) {
 }
 
 func TestCardPanelSlowDragReopensAtMinAndResumesOneForOne(t *testing.T) {
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar: testSidebarLimits(true, 248, sidebarhost.Limits{
 			Min: 224, Max: 440, FoldAt: 200, OpenAt: 36, Default: 268,
 		}),
@@ -477,7 +477,7 @@ func TestCardPanelSlowDragReopensAtMinAndResumesOneForOne(t *testing.T) {
 }
 
 func TestResizeGripExpandsOnHoverAndHold(t *testing.T) {
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar: testSidebar(true, 248),
 		Frame:   func() Frame { return Frame{} },
 	})
@@ -514,7 +514,7 @@ func TestResizeGripExpandsOnHoverAndHold(t *testing.T) {
 func TestPanelToggleTravelsBothWays(t *testing.T) {
 	open := true
 	icon := ui.MustParseSVG([]byte(`<svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 8h12"/></svg>`))
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar: testSidebar(true, 248),
 		Frame: func() Frame {
 			return Frame{PanelToggleLabel: "sidebar", PanelToggleIcon: icon}
@@ -616,7 +616,7 @@ func TestPanelTogglePlacementAndFold(t *testing.T) {
 		trafficRight = float32(66)
 	)
 	icon := ui.MustParseSVG([]byte(`<svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 8h12"/></svg>`))
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar: testSidebar(true, full),
 		Frame: func() Frame {
 			return Frame{PanelToggleLabel: "sidebar", PanelToggleIcon: icon, TabsOutside: true}
@@ -699,7 +699,7 @@ func TestPanelToggleHoverInkStepsUp(t *testing.T) {
 }
 
 func TestPanelResizeClampsWidthToLimits(t *testing.T) {
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar: testSidebarLimits(true, 248, sidebarhost.Limits{
 			Min: 220, Max: 320, FoldAt: 120, OpenAt: 36, Default: 268,
 		}),
@@ -722,7 +722,7 @@ func TestPanelResizeClampsWidthToLimits(t *testing.T) {
 }
 
 func TestCollapsedPanelReopensAfterPullingPastThreshold(t *testing.T) {
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar:      testSidebar(false, 248),
 		Frame:        func() Frame { return Frame{Main: MainSurface{Flat: true}} },
 		RenderCanvas: func(ui.Rect, MainSurface) {},
@@ -750,7 +750,7 @@ func TestCollapsedPanelReopensAfterPullingPastThreshold(t *testing.T) {
 // of the pointer moves the width by one, because the drag's own width was
 // reset to Min when it opened.
 func TestCollapsedDragOpensAtMinWithoutWaitingForTheEdge(t *testing.T) {
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar:      testSidebar(false, 248),
 		Frame:        func() Frame { return Frame{Main: MainSurface{Flat: true}} },
 		RenderCanvas: func(ui.Rect, MainSurface) {},
@@ -781,9 +781,9 @@ func TestCollapsedDragOpensAtMinWithoutWaitingForTheEdge(t *testing.T) {
 	tester.Frame()
 }
 
-func TestLayoutOmitsPanelRendererWhenCollapsed(t *testing.T) {
+func TestComposerOmitsPanelRendererWhenCollapsed(t *testing.T) {
 	panelCalls := 0
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar:     testSidebar(false, 248),
 		Frame:       func() Frame { return Frame{} },
 		RenderPanel: func(Surface) { panelCalls++ },
@@ -797,7 +797,7 @@ func TestLayoutOmitsPanelRendererWhenCollapsed(t *testing.T) {
 
 func TestTabStripKeepsItsLineAcrossHomeAndCard(t *testing.T) {
 	home := false
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar: testSidebar(true, 248),
 		Frame: func() Frame {
 			page := MainSurface{}
@@ -846,7 +846,7 @@ func TestTabStripKeepsItsBoxAcrossEveryCanvasStyle(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			home := false
-			layout := NewLayout(LayoutPorts{
+			layout := NewComposer(ComposerPorts{
 				Sidebar: testSidebar(true, 248),
 				Frame: func() Frame {
 					page := MainSurface{Flat: tc.flat}
@@ -887,10 +887,10 @@ func TestTabStripKeepsItsBoxAcrossEveryCanvasStyle(t *testing.T) {
 func TestInspectorKeepsThePaneSeam(t *testing.T) {
 	// The edge is a signal because the shell is retained: its body runs when
 	// the window is made, and the presence of the pane after that reaches the
-	// trailing host as a binding (Layout.followInspectorOpen), not by the
+	// trailing host as a binding (Composer.followInspectorOpen), not by the
 	// layout re-reading a plain Go value once per frame.
 	open := ui.NewSignal(true)
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar:       testSidebar(true, 248),
 		Frame:         func() Frame { return Frame{TabsOutside: true} },
 		InspectorOpen: open.Get,

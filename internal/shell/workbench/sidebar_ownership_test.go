@@ -16,7 +16,7 @@ import (
 // trailing sidebar, not a second animated sheet. Its open flag, reveal and
 // column are the host's, and the card travels with that one reveal.
 func TestInspectorIsTheTrailingSidebarHost(t *testing.T) {
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar: testSidebar(true, 248),
 		Frame: func() Frame {
 			return Frame{TabsOutside: true, InspectorWidth: 340}
@@ -82,9 +82,9 @@ func TestInspectorIsTheTrailingSidebarHost(t *testing.T) {
 // The trailing sidebar host is the one animated value for the right pane, so
 // there is no sheet target/width pair to drift from it.
 func TestTheInspectorHasNoSecondMotion(t *testing.T) {
-	typ := reflect.TypeOf(Layout{})
+	typ := reflect.TypeOf(Composer{})
 	if _, ok := typ.FieldByName("motion"); ok {
-		t.Fatal("Layout kept a second motion value beside the sidebar host")
+		t.Fatal("Composer kept a second motion value beside the sidebar host")
 	}
 }
 
@@ -93,7 +93,7 @@ func TestTheInspectorHasNoSecondMotion(t *testing.T) {
 // sidebar body is not rebuilt (the open transition hands it the same column).
 func TestToggleHintFollowsTheHostWithoutABodyRebuild(t *testing.T) {
 	panelBuilds := 0
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar: testSidebar(true, 248),
 		Frame: func() Frame {
 			return Frame{
@@ -155,7 +155,7 @@ func TestToggleHintFollowsTheHostWithoutABodyRebuild(t *testing.T) {
 func TestSurfacesAreSwitchedOnTheHost(t *testing.T) {
 	var surfaces []Surface
 	revision := ui.NewSignal(0)
-	layout := NewLayout(LayoutPorts{
+	layout := NewComposer(ComposerPorts{
 		Sidebar: testSidebar(true, 248),
 		Frame:   func() Frame { return Frame{} },
 		RenderPanel: func(surface Surface) {
