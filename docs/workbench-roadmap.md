@@ -85,10 +85,26 @@ workbench 不拥有：
 
 ### W5 · 包身份收尾
 
-- [ ] `internal/shell/workbench` 的 `package shell` → `package workbench`；
-  import alias `shellui` → `workbench`（纯机械）。
-- [ ] 更新 `docs/architecture-target.md`、`docs/mygo-v1-ui-architecture.md` 的包名说明。
+- [x] `internal/shell/workbench` 的 `package shell` → `package workbench`；
+  import alias `shellui` → `workbench`（纯机械）。`3ce2dd19` / merge `331eb79a`。
+- [x] 更新 `docs/architecture-target.md`、`docs/mygo-v1-ui-architecture.md` 的包名说明。
 - 验收：build/vet；全仓无 `shellui`；`go list` 中不再有两个 package `shell`。
+
+### W6 · 复杂度回款
+
+W1–W5 的净增主要来自 W3a 的页面几何 API、测试和守卫脚本；owner 数下降，但 API 面积
+上升。W6 只做“减法”，不再加新抽象。
+
+- [ ] 删除 workbench 的几何别名：`PaneSeam`、`CanvasInset`、`CardPageInset`、
+  `InspectorColumnWidth`、`TabsHeight`；消费者直接读 `internal/shell/layout` / `internal/ui/theme`
+  （`internal/shell/view.go`、`page_test.go`、`integration_test.go`）。
+- [ ] 复核 `layout.PageInput` 的 12 个字段：能合并的收进 `PageInsets` / `Inspector` 子结构，
+  或写明为什么必须保持扁平；目标是调用点更清楚，不是行数更少。
+- [ ] 生产代码预算：搬家/改名/收口类切片生产净增 ≤ 0；新能力切片允许增加，但必须删除旧
+  owner 并报告净变化（本仓库 2026-12-09 删除预算规则的延续）。
+- [ ] 可选：对 `layout.ComputePage` 与 `Composer.Render` 记录/限制函数长度与分支数。
+- 验收：build/vet；workbench/layout 测试绿；guard/layering 绿；workbench 导出几何名只剩
+  layout/theme 一套；`git diff --numstat` 的生产净变化 ≤ 0（W6 范围内）。
 
 ## 4. 非目标
 
