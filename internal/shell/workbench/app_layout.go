@@ -381,13 +381,7 @@ func (l *Layout) Render() {
 	// and starts no motion.
 	inspectorSpan := inspectorColumnWidth(frame, band)
 	l.sidebar.SetRestWidth(sidebarhost.Trailing, inspectorSpan)
-	if l.ports.InspectorOpen != nil {
-		open := l.ports.InspectorOpen()
-		if !l.inspectorSynced || open != l.inspectorOpen {
-			l.inspectorOpen, l.inspectorSynced = open, true
-			l.sidebar.SetOpen(sidebarhost.Trailing, open)
-		}
-	}
+	l.followInspectorOpen()
 	// The band's geometry is the host's, and it is read here without tracking:
 	// the content this frame places must not be remade per reveal frame. The
 	// host's own Render follows the readers that move the band, so the toggles
@@ -421,6 +415,28 @@ func (l *Layout) Render() {
 	} else if frame.Vibrant || vibrant {
 		c.Root().Style(style.Background(style.Transparent))
 	}
+}
+
+// followInspectorOpen applies the application's inspector edge to the trailing
+// host. The port is read as a binding, not once in the view body: the layout
+// body runs when the window is made, so a feature that opens or closes the pane
+// later has to reach the host on its own. Everything downstream — the sheet's
+// column, the canvas's half of the seam and the band's reserve — follows the
+// host's reveal, so this is the only place the edge is applied. A port that
+// reads no signal (the application keeps plain state and drives its own toggles
+// through the host) leaves this a once-run effect, which is harmless: SetOpen
+// is idempotent and an unchanged edge starts no motion.
+func (l *Layout) followInspectorOpen() {
+	if l == nil || l.sidebar == nil || l.ports.InspectorOpen == nil {
+		return
+	}
+	ui.Watch(l.ports.InspectorOpen, func(open bool, _ bool) {
+		if l.inspectorSynced && open == l.inspectorOpen {
+			return
+		}
+		l.inspectorOpen, l.inspectorSynced = open, true
+		l.sidebar.SetOpen(sidebarhost.Trailing, open)
+	})
 }
 
 // currentTheme is the window's theme as this build sees it. The workbench
