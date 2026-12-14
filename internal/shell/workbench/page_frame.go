@@ -17,50 +17,6 @@ func sidebarRowContentInset() float32 {
 	return appearance.FrameInsets().Right + 4 + 8
 }
 
-// titleBandHeight is the height of the strip's band when the tabs sit outside
-// the card. macOS centres the strip between the window edge and the card, but
-// Windows and Linux centre their caption buttons in TitleBarHeight, so the band
-// must be that height for the strip and the buttons to share one axis.
-func titleBandHeight() float32 {
-	// One band on every platform: the strip, the sidebar's top row and the
-	// caption buttons share a single 44-DIP centre line, so the window is the
-	// same shape on macOS and Windows and the card below keeps its own margin.
-	return TabsHeight
-}
-
-// The page's chrome numbers keep one owner each: the band and the canvas inset
-// are theme tokens, and the seam is layout's page-layer constant. The workbench
-// names them because its tests and chrome_host read them in the shell's
-// vocabulary; it does not own them.
-const (
-	// TabsHeight is the global document-tab strip above the editor area. It is
-	// the chrome band, and the band's height lives in theme so the sidebar and
-	// the shell's bands are built from one number.
-	TabsHeight float32 = appearance.ChromeBand
-	// CanvasInset is the floating editor card's margin inside the canvas. It
-	// lives in theme because the completion picker clamps to the same two
-	// numbers; a local copy is how those drift apart.
-	CanvasInset float32 = appearance.CanvasInset
-	// PaneSeam is the air between the panel and the page: layout.DefaultSeam,
-	// the page geometry's one owner. It is a seam, so it is wider than the
-	// window's own edge (FrameInsets): an enclosed gap reads larger than the
-	// same gap on the window's rim, and halving the two sides keeps the page's
-	// left edge from drifting as the panel changes.
-	PaneSeam float32 = layout.DefaultSeam
-	// CardPageInset is where an editor's page starts inside the canvas column:
-	// the seat plus the card's own outline. The overview's page starts at the
-	// column itself, so the two page columns differ by exactly this. Both
-	// numbers belong to layout and theme; this is the sum, not a third owner.
-	CardPageInset = layout.DefaultSeam/2 + appearance.CardBorderWidth
-)
-
-// InspectorColumnWidth is layout's open trailing column for a caller that
-// composes the host before the window's first frame (the app's sidebar
-// config): half the seam, the card, and the frame's own trailing correction.
-func InspectorColumnWidth(card float32) float32 {
-	return layout.InspectorColumnWidth(card, CanvasInset, PaneSeam, appearance.FrameInsets().Right)
-}
-
 // contentPane is the rect the canvas content occupies this frame, in window
 // coordinates: layout.Output's pane for the same frame. Features never see the
 // previous frame's committed bounds, so a canvas that appears, moves or gives
@@ -241,10 +197,10 @@ func (l *Composer) pageInput(frame Frame, frameBand band.Frame, out layout.Outpu
 			Flat:       frame.Main.Flat,
 			Home:       frame.Main.Kind == Overview,
 		},
-		Inset:         CanvasInset,
-		Seam:          PaneSeam,
+		Inset:         appearance.CanvasInset,
+		Seam:          layout.DefaultSeam,
 		Border:        appearance.CardBorderWidth,
-		TabsHeight:    TabsHeight,
+		TabsHeight:    appearance.ChromeBand,
 		InspectorCard: frame.InspectorWidth,
 		FrameTrailing: frameBand.Right,
 		FrameBottom:   frameBand.Bottom,
@@ -356,7 +312,7 @@ func (l *Composer) renderFlatCanvas(s canvasScaffold) {
 			s.underBand(0, func() {
 				ui.Column().Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0), s.pageTrailing()).Children(func() {
 					ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Overflow(style.Clip), style.Background(appearance.Paper(theme.Dark))).Children(func() {
-						frameBand.Row(band.Spec{Leading: s.trafficInset + CanvasInset, Trailing: s.trailing}).Children(func() {
+						frameBand.Row(band.Spec{Leading: s.trafficInset + appearance.CanvasInset, Trailing: s.trailing}).Children(func() {
 							if l.ports.RenderTabs != nil {
 								l.ports.RenderTabs()
 								ui.Spacer()
@@ -411,9 +367,9 @@ func (l *Composer) renderCardCanvas(s canvasScaffold) {
 			s.bandSpacer()
 		}
 		// The seam between the panel and the page is its own measure, not the
-		// sum of two unrelated insets: each side gives half of PaneSeam, so the
-		// seam stays what it was defined as when either side's padding changes
-		// for another reason. The card's outer edge takes the frame's
+		// sum of two unrelated insets: each side gives half of
+		// layout.DefaultSeam, so the seam stays what it was defined as when
+		// either side's padding changes for another reason. The card's outer edge takes the frame's
 		// correction once, through layout's PageOutput, on the right and
 		// bottom.
 		s.underBand(s.cardTop(), func() {

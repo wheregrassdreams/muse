@@ -9,7 +9,7 @@ import (
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/naviconpicker"
 	propertypanel "github.com/wheregrassdreams/tarn/internal/shell/features/properties"
-	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
+	"github.com/wheregrassdreams/tarn/internal/shell/layout"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
@@ -309,7 +309,7 @@ func TestInspectorMotionFrames(t *testing.T) {
 
 	// The settled open position is known from the layout's own arithmetic:
 	// the card, the seam's half and the window's inset on each side.
-	full := workbench.PaneSeam/2 + propertypanel.SheetWidth + appearance.CanvasInset + appearance.FrameInsets().Right
+	full := layout.DefaultSeam/2 + propertypanel.SheetWidth + appearance.CanvasInset + appearance.FrameInsets().Right
 	openSheetX := inspectorMotionWidth - full
 
 	openSamples := measureInspectorMotion(t, "open", tt, func() { a.features.properties.Open() })

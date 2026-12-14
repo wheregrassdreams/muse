@@ -87,28 +87,28 @@ func TestComposerComposesSurfacesThroughPorts(t *testing.T) {
 }
 
 func TestPanelResizeHandleDoesNotAddCanvasGap(t *testing.T) {
-	layout := NewComposer(ComposerPorts{
+	c := NewComposer(ComposerPorts{
 		Sidebar: testSidebar(true, 248),
 		Frame:   func() Frame { return Frame{} },
 		RenderCanvas: func(_ ui.Rect, _ MainSurface) {
 			ui.Box().Key("canvas-marker").Label("canvas-marker").Style(s.Width(1), s.Height(1))
 		},
 	})
-	tester := ui.NewTester(layout.Render, 1000, 700)
+	tester := ui.NewTester(c.Render, 1000, 700)
 	tester.Frame()
 	canvas, ok := tester.Find("canvas-marker")
 	// 248 is the open panel's width, then the card's half of the one seam and
 	// its hairline: the panel gives the seam's other 4 DIP, so the resize
 	// handle adds no gap of its own (TestTheWindowFrameIsEqualOnEverySide
 	// pins the same seat).
-	want := float32(248) + PaneSeam/2 + appearance.CardBorderWidth
+	want := float32(248) + layout.DefaultSeam/2 + appearance.CardBorderWidth
 	if !ok || canvas.X != want {
 		t.Fatalf("canvas x = %+v, want %.0fpx (panel width plus the seam's half and the card's border)", canvas, want)
 	}
 }
 
 func TestCollapsedHeaderInsetsTabsNotTheCard(t *testing.T) {
-	layout := NewComposer(ComposerPorts{
+	c := NewComposer(ComposerPorts{
 		Sidebar: testSidebar(true, 248),
 		Frame:   func() Frame { return Frame{TabsOutside: true} },
 		RenderTabs: func() {
@@ -118,7 +118,7 @@ func TestCollapsedHeaderInsetsTabsNotTheCard(t *testing.T) {
 			ui.Box().Key("canvas-marker").Label("canvas-marker").Style(s.Width(1), s.Height(1))
 		},
 	})
-	tester := ui.NewTester(layout.Render, 1000, 700)
+	tester := ui.NewTester(c.Render, 1000, 700)
 	tester.SetTitleBar(ui.TitleBar{Left: 100})
 	tester.Frame()
 	openedCard, ok := tester.Find("canvas-marker")
@@ -129,15 +129,15 @@ func TestCollapsedHeaderInsetsTabsNotTheCard(t *testing.T) {
 	if !ok {
 		t.Fatal("the open strip did not draw")
 	}
-	openedGeom := layout.Chrome().Geometry()
+	openedGeom := c.Chrome().Geometry()
 	if got := openedTabs.X; got != openedGeom.Tabs.X {
 		t.Fatalf("open strip x = %v, want layout's %v", got, openedGeom.Tabs.X)
 	}
-	if want := openedGeom.MainArea.X + PaneSeam/2 + appearance.CardBorderWidth; openedCard.X != want {
+	if want := openedGeom.MainArea.X + layout.DefaultSeam/2 + appearance.CardBorderWidth; openedCard.X != want {
 		t.Fatalf("open card x = %v, want its pane column %v", openedCard.X, want)
 	}
 
-	layout.SidebarHost().SetOpen(sidebarhost.Leading, false)
+	c.SidebarHost().SetOpen(sidebarhost.Leading, false)
 	tester.Advance(250 * time.Millisecond)
 	tester.Frame()
 	closedCard, cardOK := tester.Find("canvas-marker")
@@ -145,7 +145,7 @@ func TestCollapsedHeaderInsetsTabsNotTheCard(t *testing.T) {
 	if !cardOK || !tabsOK {
 		t.Fatalf("the closed frame lost a surface: card=%v tabs=%v", cardOK, tabsOK)
 	}
-	closedGeom := layout.Chrome().Geometry()
+	closedGeom := c.Chrome().Geometry()
 	// The strip follows the band, and only the band: its x is layout's Tabs.
 	if got := closedTabs.X; got != closedGeom.Tabs.X {
 		t.Fatalf("closed strip x = %v, want layout's %v", got, closedGeom.Tabs.X)
@@ -155,7 +155,7 @@ func TestCollapsedHeaderInsetsTabsNotTheCard(t *testing.T) {
 	}
 	// The card follows its pane column, never the header's inset: the fold
 	// widens the pane, and the card sits on the pane's own seat.
-	if want := closedGeom.MainArea.X + PaneSeam/2 + appearance.CardBorderWidth; closedCard.X != want {
+	if want := closedGeom.MainArea.X + layout.DefaultSeam/2 + appearance.CardBorderWidth; closedCard.X != want {
 		t.Fatalf("closed card x = %v, want its pane column %v (the fold moved the card with the header)", closedCard.X, want)
 	}
 }
@@ -881,7 +881,7 @@ func TestTabStripKeepsItsBoxAcrossEveryCanvasStyle(t *testing.T) {
 }
 
 // TestInspectorKeepsThePaneSeam pins how the optional right pane joins the
-// window: the canvas gives up half of PaneSeam, the inspector gives the other
+// window: the canvas gives up half of layout.DefaultSeam, the inspector gives the other
 // half, and the window's own inset stays outside the inspector. The card
 // starts on the page's first line instead of over the chrome band.
 func TestInspectorKeepsThePaneSeam(t *testing.T) {
@@ -890,7 +890,7 @@ func TestInspectorKeepsThePaneSeam(t *testing.T) {
 	// trailing host as a binding (Composer.followInspectorOpen), not by the
 	// layout re-reading a plain Go value once per frame.
 	open := ui.NewSignal(true)
-	layout := NewComposer(ComposerPorts{
+	c := NewComposer(ComposerPorts{
 		Sidebar:       testSidebar(true, 248),
 		Frame:         func() Frame { return Frame{TabsOutside: true} },
 		InspectorOpen: open.Get,
@@ -906,7 +906,7 @@ func TestInspectorKeepsThePaneSeam(t *testing.T) {
 			ui.Box().Label("inspector-card").Style(s.Width(340), s.Height(s.Fill))
 		},
 	})
-	tester := ui.NewTester(layout.Render, 1000, 700)
+	tester := ui.NewTester(c.Render, 1000, 700)
 	tester.Frame()
 	canvas, ok := tester.Find("canvas-edge")
 	if !ok {
@@ -918,13 +918,13 @@ func TestInspectorKeepsThePaneSeam(t *testing.T) {
 	}
 	// The marker is the card's content edge; the visible sheet ends one
 	// hairline later, on the border the card is drawn with.
-	if seam := inspector.X - (canvas.X + canvas.W + appearance.CardBorderWidth); seam != PaneSeam {
-		t.Fatalf("seam = %v, want PaneSeam %v (canvas %+v, inspector %+v)", seam, PaneSeam, canvas, inspector)
+	if seam := inspector.X - (canvas.X + canvas.W + appearance.CardBorderWidth); seam != layout.DefaultSeam {
+		t.Fatalf("seam = %v, want layout.DefaultSeam %v (canvas %+v, inspector %+v)", seam, layout.DefaultSeam, canvas, inspector)
 	}
-	if inset := 1000 - (inspector.X + inspector.W); inset != CanvasInset+appearance.FrameInsets().Right {
-		t.Fatalf("window inset = %v, want %v", inset, CanvasInset+appearance.FrameInsets().Right)
+	if inset := 1000 - (inspector.X + inspector.W); inset != appearance.CanvasInset+appearance.FrameInsets().Right {
+		t.Fatalf("window inset = %v, want %v", inset, appearance.CanvasInset+appearance.FrameInsets().Right)
 	}
-	if want := titleBandHeight() + appearance.FrameInsets().Top; inspector.Y != want {
+	if want := appearance.ChromeBand + appearance.FrameInsets().Top; inspector.Y != want {
 		t.Fatalf("inspector top = %v, want the page's first line %v", inspector.Y, want)
 	}
 
@@ -939,7 +939,7 @@ func TestInspectorKeepsThePaneSeam(t *testing.T) {
 	if !ok {
 		t.Fatal("the canvas did not draw after the inspector closed")
 	}
-	if inset := 1000 - (closed.X + closed.W + appearance.CardBorderWidth); inset != CanvasInset+appearance.FrameInsets().Right {
-		t.Fatalf("closed canvas inset = %v, want %v", inset, CanvasInset+appearance.FrameInsets().Right)
+	if inset := 1000 - (closed.X + closed.W + appearance.CardBorderWidth); inset != appearance.CanvasInset+appearance.FrameInsets().Right {
+		t.Fatalf("closed canvas inset = %v, want %v", inset, appearance.CanvasInset+appearance.FrameInsets().Right)
 	}
 }

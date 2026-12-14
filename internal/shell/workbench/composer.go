@@ -329,7 +329,8 @@ func (l *Composer) Render() {
 	// page's half of the seam and the window insets it sits in. The host call
 	// is idempotent, so a settled state costs a comparison and starts no
 	// motion.
-	inspectorSpan := layout.InspectorColumnWidth(frame.InspectorWidth, CanvasInset, PaneSeam, frameBand.Right)
+	inspectorSpan := layout.InspectorColumnWidth(
+		frame.InspectorWidth, appearance.CanvasInset, layout.DefaultSeam, frameBand.Right)
 	l.sidebar.SetRestWidth(sidebarhost.Trailing, inspectorSpan)
 	l.followInspectorOpen()
 	// The band's geometry is the host's, and it is read here without tracking:
@@ -487,7 +488,7 @@ func (l *Composer) renderInspector(frameBand band.Frame, out layout.Output) {
 		ui.Column().Style(
 			style.Width(func() float32 { return f.Width.Get() }),
 			style.Height(style.Fill),
-			style.Padding(floor, CanvasInset+frameBand.Right, CanvasInset+frameBand.Bottom, PaneSeam/2),
+			style.Padding(floor, appearance.CanvasInset+frameBand.Right, appearance.CanvasInset+frameBand.Bottom, layout.DefaultSeam/2),
 		).Children(func() {
 			l.ports.RenderInspector()
 		})

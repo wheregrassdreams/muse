@@ -8,6 +8,7 @@ import (
 	chromehost "github.com/wheregrassdreams/tarn/internal/shell/chrome"
 	propertypanel "github.com/wheregrassdreams/tarn/internal/shell/features/properties"
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
+	"github.com/wheregrassdreams/tarn/internal/shell/layout"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
 	"github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
@@ -135,9 +136,9 @@ func (a *App) newChromeHost(host *workbench.WorkbenchHost, session *windowSessio
 		}),
 		InspectorOpen:        workbench.ChromeInspectorOpen(sidebar),
 		BandMin:              appearance.ChromeBand,
-		TabHeight:            workbench.TabsHeight,
+		TabHeight:            appearance.ChromeBand,
 		TabGap:               8,
-		CanvasInset:          workbench.CanvasInset,
+		CanvasInset:          appearance.CanvasInset,
 		LeadingAppWidth:      workbench.ChromeLeadingAppWidth(),
 		TrailingAppWidth:     workbench.ChromeTrailingAppWidth(placement),
 		InspectorToggleWidth: appearance.ToggleSize,
@@ -180,7 +181,8 @@ func (a *App) sidebarHostConfig() sidebarhost.Config {
 		open, width = a.features.settings.SidebarPreference()
 	}
 	trailing := sidebarhost.DefaultLimits(sidebarhost.Trailing)
-	trailing.Default = workbench.InspectorColumnWidth(propertypanel.SheetWidth)
+	trailing.Default = layout.InspectorColumnWidth(
+		propertypanel.SheetWidth, appearance.CanvasInset, layout.DefaultSeam, appearance.FrameInsets().Right)
 	return sidebarhost.Config{
 		Leading:  sidebarhost.DefaultLimits(sidebarhost.Leading),
 		Trailing: trailing,

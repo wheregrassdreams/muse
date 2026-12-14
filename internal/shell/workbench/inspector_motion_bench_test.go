@@ -30,8 +30,10 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/wheregrassdreams/tarn/internal/shell/layout"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
 	"github.com/wheregrassdreams/tarn/internal/ui/band"
+	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // inspectorPaper is the bench card's own colour, far from the window's, so a
@@ -61,9 +63,9 @@ func TestInspectorMotionFrames(t *testing.T) {
 	openFrames := b.run(t, "open", true, func() { open = true })
 	closeFrames := b.run(t, "close", false, func() { open = false })
 
-	wantOpenX := float32(1400) - (PaneSeam/2 + 340 + CanvasInset + band.Window().Right)
-	checkInspectorSlide(t, "open", openFrames, true, wantOpenX+PaneSeam/2)
-	checkInspectorSlide(t, "close", closeFrames, false, wantOpenX+PaneSeam/2)
+	wantOpenX := float32(1400) - (layout.DefaultSeam/2 + 340 + appearance.CanvasInset + band.Window().Right)
+	checkInspectorSlide(t, "open", openFrames, true, wantOpenX+layout.DefaultSeam/2)
+	checkInspectorSlide(t, "close", closeFrames, false, wantOpenX+layout.DefaultSeam/2)
 }
 
 // newInspectorMotionBench builds a layout whose inspector is a magenta card of
@@ -139,7 +141,7 @@ func (b *inspectorMotionBench) sample(name string, step int, opening bool) bench
 	if card, ok := b.tester.Find("bench-inspector-card"); ok {
 		f.CardSeen = true
 		f.CardX = card.X
-		f.SheetX = card.X - PaneSeam/2
+		f.SheetX = card.X - layout.DefaultSeam/2
 	}
 	if img := b.tester.Image(); img != nil {
 		f.Ink = countInspectorInk(img)
