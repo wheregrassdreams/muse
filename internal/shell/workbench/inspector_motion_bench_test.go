@@ -30,8 +30,8 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/shell/features/chrome"
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebarhost"
+	"github.com/wheregrassdreams/tarn/internal/ui/band"
 )
 
 // inspectorPaper is the bench card's own colour, far from the window's, so a
@@ -61,7 +61,7 @@ func TestInspectorMotionFrames(t *testing.T) {
 	openFrames := b.run(t, "open", true, func() { open = true })
 	closeFrames := b.run(t, "close", false, func() { open = false })
 
-	wantOpenX := float32(1400) - (PaneSeam/2 + 340 + CanvasInset + chrome.Window().Right)
+	wantOpenX := float32(1400) - (PaneSeam/2 + 340 + CanvasInset + band.Window().Right)
 	checkInspectorSlide(t, "open", openFrames, true, wantOpenX+PaneSeam/2)
 	checkInspectorSlide(t, "close", closeFrames, false, wantOpenX+PaneSeam/2)
 }

@@ -18,7 +18,7 @@ import (
 
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/i18n"
-	"github.com/wheregrassdreams/tarn/internal/shell/features/chrome"
+	"github.com/wheregrassdreams/tarn/internal/ui/band"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	"github.com/wheregrassdreams/tarn/internal/ui/icons"
@@ -549,7 +549,7 @@ func Render(model ViewModel, dispatch func(Action)) {
 	// gives the other half. The rows' eight DIP then sits inside those, not on
 	// top of them.
 	// The frame's correction is given once to the panel by the shell's root
-	// inset and once to the band that starts on its rim (see chrome.Band). The
+	// inset and once to the band that starts on its rim (see theme.ChromeBand). The
 	// column below keeps its own four DIP on either side plus the correction on
 	// the outside; its bottom takes the frame's rim, the one edge no band
 	// carries.
@@ -646,8 +646,8 @@ func dragRow() {
 	// the identity row starts on the frame's floor rather than on its rim.
 	c := ui.Current()
 	bar := c.TitleBar().Get()
-	band := chrome.Window()
-	band.Rim(chrome.Spec{
+	frameBand := band.Window()
+	frameBand.Rim(band.Spec{
 		Leading: bar.Left, Trailing: bar.Right, Drag: true,
 	})
 }
@@ -678,7 +678,7 @@ func brandRow(model ViewModel, labels Labels, rename *RenameEdit, dispatch func(
 	// no future change to either may paint over the rows below; the
 	// arithmetic above keeps the name inside the row, and the clip is the
 	// guarantee that the row never lends its ink to a neighbour.
-	chrome.Window().Row(chrome.Spec{Center: true}).
+	band.Window().Row(band.Spec{Center: true}).
 		Style(s.Margin(0, -brandTrailingShift, 0, 0), s.Padding(0, 0, 0, brandInset), s.Overflow(s.Clip)).Children(func() {
 		// The badge, the name and the menu are one control, as a vault switcher
 		// is: the pointer anywhere in it lights the whole pill, and a click
@@ -2109,7 +2109,7 @@ func listBar(model ViewModel) {
 	if !show {
 		return
 	}
-	height := c.Size().Get().Height - chrome.Window().Band - footerHeight
+	height := c.Size().Get().Height - band.Window().Band - footerHeight
 	viewport := ui.Rect{Y: 0, H: max(height, 0)}
 	if viewport.H <= 0 {
 		return
