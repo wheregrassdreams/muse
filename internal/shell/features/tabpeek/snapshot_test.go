@@ -6,7 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func TestSamplesKeepTheRecentPagesOnly(t *testing.T) {
+func TestSamplesKeepTheRecentSnapshotsOnly(t *testing.T) {
 	var cache samples
 	tab := func(i int) string { return string(rune('a' + i)) }
 	put := func(i int) {
@@ -16,13 +16,13 @@ func TestSamplesKeepTheRecentPagesOnly(t *testing.T) {
 		put(i)
 	}
 	if got := cache.len(); got != SnapshotLimit {
-		t.Fatalf("cache holds %d pages, want the bound %d", got, SnapshotLimit)
+		t.Fatalf("cache holds %d snapshots, want the bound %d", got, SnapshotLimit)
 	}
 	if got := cache.get(tab(0)); got.Canvas != nil {
-		t.Fatal("the cache kept the page evicted first")
+		t.Fatal("the cache kept the snapshot evicted first")
 	}
 	if got := cache.get(tab(SnapshotLimit + 1)); got.Canvas == nil {
-		t.Fatal("the cache dropped the page it just captured")
+		t.Fatal("the cache dropped the snapshot it just captured")
 	}
 	// Reading the oldest survivor marks it as the most recent: the next
 	// capture evicts its neighbour, not it.
@@ -32,10 +32,10 @@ func TestSamplesKeepTheRecentPagesOnly(t *testing.T) {
 	}
 	put(SnapshotLimit + 2)
 	if got := cache.get(oldest); got.Canvas == nil {
-		t.Fatal("a page read since the last capture was evicted before its neighbour")
+		t.Fatal("a snapshot read since the last capture was evicted before its neighbour")
 	}
 	if got := cache.get(tab(3)); got.Canvas != nil {
-		t.Fatal("the least recently used page survived a capture over the bound")
+		t.Fatal("the least recently used snapshot survived a capture over the bound")
 	}
 }
 

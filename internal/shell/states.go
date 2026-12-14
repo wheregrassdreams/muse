@@ -13,8 +13,8 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
-// panelState is the page-layout and surface state: which surface the leading
-// sidebar shows, and the pane and page the last frame laid out. The sidebar's
+// panelState is the content-layout and surface state: which surface the leading
+// sidebar shows, and the pane and content the last frame laid out. The sidebar's
 // open/width/reveal live in each window's sidebarhost, not here. Grouping the
 // rest keeps the App's layout bookkeeping in one place.
 type panelState struct {
@@ -34,13 +34,13 @@ type panelState struct {
 	headerFadeCache edgefade.FadeCache
 	themeApplied    int
 
-	// paneRect is the page column inside the content pane, measured after
-	// layout by the canvas that painted it (ComposerPorts.PageBounds): the card's
+	// paneRect is the content column inside the content pane, measured after
+	// layout by the canvas that painted it (ComposerPorts.ContentBounds): the card's
 	// canvas below the tabs and inside its seams. The content pane handed to
-	// the feature renderers is layout.Output's; this is the smaller page rect
+	// the feature renderers is layout.Output's; this is the smaller content rect
 	// the shell keeps for its anchors and the overlay clamp.
 	paneRect ui.Rect
-	// drawn is the page surface the canvas actually drew in the last
+	// drawn is the main surface the canvas actually drew in the last
 	// frame: the value the shell handed down, not a second decision. Layout
 	// tests read it to prove the chrome and the content saw one value.
 	drawn workbench.MainSurface
@@ -59,11 +59,11 @@ type panelState struct {
 }
 
 // tabsState owns the host's side of the tab strip: the preview card with the
-// page snapshots it draws. The strip's own scroll, hover, press, drag and
+// document snapshots it draws. The strip's own scroll, hover, press, drag and
 // animation state lives in its per-window tabstrip.Strip.
 type tabsState struct {
 	preview tabPreviewState
-	// snapshots keeps the page canvases of the tab under the pointer and the
+	// snapshots keeps the preview canvases of the tab under the pointer and the
 	// few it just left, so returning to one is one image draw. It is bounded;
 	// a snapshot is only ever taken on a miss, inside the card's paint.
 	snapshots tabPreviewSnapshots

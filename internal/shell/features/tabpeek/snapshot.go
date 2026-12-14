@@ -104,7 +104,7 @@ func canvasSize(canvas *ui.Canvas) [2]int {
 	return [2]int{w, h}
 }
 
-// samples is one window's page-snapshot cache: the tab under the pointer and
+// samples is one window's snapshot cache: the tab under the pointer and
 // the few it just left, newest last. The bound is the point — a canvas is a
 // page-sized texture, so the cache must not grow with the tabs a session
 // visits. The card's own sample is an entry too, so its bytes are counted
@@ -145,7 +145,7 @@ func (c *samples) put(sample MainSample) {
 	}
 }
 
-// len is the number of pages the cache holds.
+// len is the number of snapshots the cache holds.
 func (c *samples) len() int { return len(c.entries) }
 
 // bytes is the pixels the cache holds: one canvas per entry, four bytes a

@@ -120,7 +120,7 @@ func (a *App) editorHeaderModel(flat bool) noteeditor.HeaderModel {
 		live := reads.HeaderReads()
 		model.Reads = &live
 	}
-	if activeInspectorTogglePlacement() == workbench.InspectorTogglePageHeader {
+	if activeInspectorTogglePlacement() == workbench.InspectorToggleMainHeader {
 		model.InspectorToggle = func() {
 			workbench.RenderInspectorToggle(workbench.InspectorToggleOptions{
 				Label:   i18n.PropertyPanelLabel(),

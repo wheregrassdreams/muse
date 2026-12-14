@@ -27,7 +27,7 @@ func TestCanvasIsLaidOutAgainstTheContentPane(t *testing.T) {
 		{"editor-folded", false, false, 248},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			var canvasRects, overlayRects, pageRects []ui.Rect
+			var canvasRects, overlayRects, contentRects []ui.Rect
 			var lagging []string
 			var layout *Composer
 			sample := func(kind string, pane ui.Rect) {
@@ -39,11 +39,11 @@ func TestCanvasIsLaidOutAgainstTheContentPane(t *testing.T) {
 			layout = NewComposer(ComposerPorts{
 				Sidebar: testSidebar(tc.open, tc.panel),
 				Frame: func() Frame {
-					page := MainSurface{}
+					surface := MainSurface{}
 					if tc.home {
-						page.Kind = Overview
+						surface.Kind = Overview
 					}
-					return Frame{Main: page}
+					return Frame{Main: surface}
 				},
 				RenderCanvas: func(pane ui.Rect, _ MainSurface) {
 					sample("canvas", pane)
@@ -54,8 +54,8 @@ func TestCanvasIsLaidOutAgainstTheContentPane(t *testing.T) {
 					sample("overlays", pane)
 					overlayRects = append(overlayRects, pane)
 				},
-				PageBounds: func(page ui.Rect) {
-					pageRects = append(pageRects, page)
+				ContentBounds: func(content ui.Rect) {
+					contentRects = append(contentRects, content)
 				},
 			})
 			tester := ui.NewTester(layout.Render, 1200, 800)
@@ -78,10 +78,10 @@ func TestCanvasIsLaidOutAgainstTheContentPane(t *testing.T) {
 			} else if mounted.X != 0 {
 				t.Fatalf("the folded canvas starts at x=%v, want the window's 0", mounted.X)
 			}
-			if len(pageRects) == 0 {
-				t.Fatal("the mount frame measured no page column")
+			if len(contentRects) == 0 {
+				t.Fatal("the mount frame measured no content column")
 			}
-			assertPageInsidePane(t, "mount", pageRects[len(pageRects)-1], mounted)
+			assertContentInsidePane(t, "mount", contentRects[len(contentRects)-1], mounted)
 
 			// The resize frame is the frame the layout output changes: the
 			// canvas must compose again in it, with the new pane, not a frame
@@ -99,13 +99,13 @@ func TestCanvasIsLaidOutAgainstTheContentPane(t *testing.T) {
 			if resized == mounted {
 				t.Fatalf("the resize frame kept the old pane: %+v", resized)
 			}
-			if len(pageRects) == 0 {
-				t.Fatal("the resize frame measured no page column")
+			if len(contentRects) == 0 {
+				t.Fatal("the resize frame measured no content column")
 			}
-			resizedPage := pageRects[len(pageRects)-1]
-			assertPageInsidePane(t, "resize", resizedPage, resized)
-			if resizedPage == pageRects[0] {
-				t.Fatalf("the page column kept its old rect across the resize: %+v", resizedPage)
+			resizedContent := contentRects[len(contentRects)-1]
+			assertContentInsidePane(t, "resize", resizedContent, resized)
+			if resizedContent == contentRects[0] {
+				t.Fatalf("the content column kept its old rect across the resize: %+v", resizedContent)
 			}
 			if len(overlayRects) != len(canvasRects) {
 				t.Fatalf("the resize frame built %d canvas rects but %d overlay rects", len(canvasRects), len(overlayRects))
@@ -122,19 +122,19 @@ func TestCanvasIsLaidOutAgainstTheContentPane(t *testing.T) {
 	}
 }
 
-// assertPageInsidePane pins the two rects' ownership: the renderers get the
-// content pane, while the page column measured inside it is the smaller rect
+// assertContentInsidePane pins the two rects' ownership: the renderers get the
+// content pane, while the content column measured inside it is the smaller rect
 // the application keeps as paneRect. It may never be empty or escape the pane.
-func assertPageInsidePane(t *testing.T, step string, page, pane ui.Rect) {
+func assertContentInsidePane(t *testing.T, step string, content, pane ui.Rect) {
 	t.Helper()
-	if page.W <= 0 || page.H <= 0 {
-		t.Fatalf("%s: the page column is empty: %+v", step, page)
+	if content.W <= 0 || content.H <= 0 {
+		t.Fatalf("%s: the content column is empty: %+v", step, content)
 	}
-	if page == pane {
-		t.Fatalf("%s: the page column is the content pane, not the canvas inside it: %+v", step, page)
+	if content == pane {
+		t.Fatalf("%s: the content column is the content pane, not the canvas inside it: %+v", step, content)
 	}
-	if page.X < pane.X-0.5 || page.Y < pane.Y-0.5 ||
-		page.X+page.W > pane.X+pane.W+0.5 || page.Y+page.H > pane.Y+pane.H+0.5 {
-		t.Fatalf("%s: the page column %+v escapes the content pane %+v", step, page, pane)
+	if content.X < pane.X-0.5 || content.Y < pane.Y-0.5 ||
+		content.X+content.W > pane.X+pane.W+0.5 || content.Y+content.H > pane.Y+pane.H+0.5 {
+		t.Fatalf("%s: the content column %+v escapes the content pane %+v", step, content, pane)
 	}
 }

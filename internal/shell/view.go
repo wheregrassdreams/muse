@@ -60,22 +60,22 @@ func (a *App) newWorkbench(session *windowSession) *workbench.WorkbenchHost {
 		// the frame it composes in, never against the window: a zero or stale
 		// pane would otherwise let feature content size itself to the whole
 		// window.
-		PageBounds: func(page ui.Rect) {
-			// A zero box is a frame with no page on screen (a closing window,
-			// the canvas scope not yet laid out): keep the last real page
+		ContentBounds: func(content ui.Rect) {
+			// A zero box is a frame with no content on screen (a closing window,
+			// the canvas scope not yet laid out): keep the last real content
 			// rather than lose the anchor it gave.
-			if session == nil && page.W > 0 && page.H > 0 {
-				a.panelState.paneRect = page
+			if session == nil && content.W > 0 && content.H > 0 {
+				a.panelState.paneRect = content
 			}
 		},
-		RenderCanvas: func(pane ui.Rect, page workbench.MainSurface) {
+		RenderCanvas: func(pane ui.Rect, surface workbench.MainSurface) {
 			if a.workspaceRev == nil {
-				a.renderEditorCanvas(pane, page, session)
+				a.renderEditorCanvas(pane, surface, session)
 				return
 			}
 			ui.Dynamic(func() {
 				a.workspaceRev.Get()
-				a.renderEditorCanvas(pane, page, session)
+				a.renderEditorCanvas(pane, surface, session)
 			})
 		},
 		RenderTabs: func() {
@@ -166,11 +166,11 @@ func (r chromeReader[T]) Peek() T { return r.Get() }
 // the same expression workbenchFrame uses, so the band's TabsInside and the
 // canvas's TabsOutside cannot disagree.
 func (a *App) chromeTabsOutside(session *windowSession) bool {
-	page := a.mainSurface(session)
+	surface := a.mainSurface(session)
 	if a.override != nil {
-		page.Kind = *a.override
+		surface.Kind = *a.override
 	}
-	return page.Kind == workbench.Document || !a.panelState.tabsInside
+	return surface.Kind == workbench.Document || !a.panelState.tabsInside
 }
 
 // sidebarHostConfig is the window's opening sidebar state: the persisted
@@ -493,16 +493,16 @@ func (a *App) panelOpen() bool { return a.sidebarState(a.activeSession()).Open }
 func (a *App) sidebarReveal() float32 { return a.sidebarState(a.activeSession()).Reveal }
 
 // workbenchFrame describes the chrome of the window being drawn. Most of it is
-// the app's (the panel, the theme, the tab style); the window and the page
+// the app's (the panel, the theme, the tab style); the window and the main
 // surface are the session's, because a second window shows a note rather than
 // the shared overview and its controls belong to itself.
 func (a *App) workbenchFrame(session *windowSession) workbench.Frame {
 	if a == nil {
 		return workbench.Frame{}
 	}
-	page := a.mainSurface(session)
+	surface := a.mainSurface(session)
 	if a.override != nil {
-		page.Kind = *a.override
+		surface.Kind = *a.override
 	}
 	mode, accent := uint8(0), "red"
 	windowBlur, windowOpacity := false, float32(0.7)
@@ -517,8 +517,8 @@ func (a *App) workbenchFrame(session *windowSession) workbench.Frame {
 		// One value, dressed by the shell and switched on by the canvas: the
 		// overview is the only cardless kind, and it still draws the strip on
 		// the editor's line because the flat dressing travels with it.
-		Main:        page,
-		TabsOutside: page.Kind == workbench.Document || !a.panelState.tabsInside,
+		Main:        surface,
+		TabsOutside: surface.Kind == workbench.Document || !a.panelState.tabsInside,
 		Window:      a.windowOf(session), HideMouseCursor: a.cursor.hidden,
 		CursorUntil:      a.cursor.until,
 		PanelToggleLabel: i18n.SidebarLabel(), PanelToggleHint: toggleTooltip, PanelToggleIcon: toggleIcon,
@@ -536,7 +536,7 @@ func (a *App) workbenchFrame(session *windowSession) workbench.Frame {
 
 // chromeFont is the face the workbench chrome is set in: the user's pick when
 // one is saved, else the document face the app ships, so the sidebar, the
-// tabs and the menus speak the same type as the page.
+// tabs and the menus speak the same type as the document.
 func chromeFont(font config.Font) string {
 	if face := font.Chrome.Family; face != "" {
 		return face
