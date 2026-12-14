@@ -12,6 +12,7 @@ import (
 	editormenu "github.com/wheregrassdreams/tarn/internal/editor/menu"
 	"github.com/wheregrassdreams/tarn/internal/fonts"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/search"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/settings"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
 	"github.com/wheregrassdreams/tarn/internal/shell/window"
 )
@@ -150,7 +151,7 @@ func (a *App) startupFromEnvironment() {
 		a.library.activeCollection, a.home.visible = name, true
 	}
 	if os.Getenv("TARN_SETTINGS") == "1" && a.features.settings != nil {
-		a.features.settings.OpenAt(AppearanceSection)
+		a.features.settings.OpenAt(settings.AppearanceSection)
 	}
 	if offset, err := strconv.Atoi(os.Getenv("TARN_SCROLL")); err == nil && offset >= 0 {
 		if commands := a.noteEditor(); commands != nil {
@@ -254,7 +255,7 @@ func (a *App) installNativeMenu(win *mygo.Window) {
 		{Label: i18n.MenuFlatStyle(), Click: click(func() { a.panelState.flat = !a.panelState.flat; a.configureActiveNote(0) })},
 		{Label: i18n.MenuHeaderFade(), Click: click(func() {
 			enabled := !a.headerFadeEnabled()
-			a.features.settings.Dispatch(Action{Kind: HeaderFadeChanged, Enabled: enabled})
+			a.features.settings.Dispatch(settings.Action{Kind: settings.HeaderFadeChanged, Enabled: enabled})
 		})},
 	}
 	viewItems = append(viewItems, mygo.Separator(),
