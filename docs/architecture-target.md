@@ -171,8 +171,12 @@ e2e/
   → W4 依赖守卫 → W5 package 身份收尾 → W6 复杂度回款。
 
 ### P6.9 internal/shell 收敛（2026-12-14）
-- **包级设计已冻结**：[shell-design.md](shell-design.md)。未经用户授权不得修改该文件或偏离
-  目标树；进度见 [shell-migration.md](shell-migration.md)。
+- **包级设计已冻结（V3）**：[shell-design.md](shell-design.md)。未经用户授权不得修改该文件或
+  偏离目标树；进度见 [shell-migration.md](shell-migration.md)。
+- V3 把 `workbench` + `panes` + window runtime 合并为 `window`；`sidebarhost` + `features/sidebar`
+  合并为 `sidebar`；tabs 全家合并为 `features/tabs`；root 只留 App 与 `wire_*.go`。
+- **Page 是 shell 层禁用词**：`MainArea` 是容器，`Pane` 是 split 叶，`Content` 是叶内内容；
+  `Page` 只允许在 editor/渲染层表示实际文档页/纸张。
 - 本文件 §5 的 `internal/shell` 子树以 `shell-design.md` 为准；两者冲突时以冻结设计为准。
 
 ## 7. 非目标

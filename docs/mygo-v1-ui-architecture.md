@@ -1076,6 +1076,14 @@ Page
 
 **2026-12-14 supersession**：上表早先的 `PageFrame`/`PageSlots`/`RenderPage`/`PageMetadata` 重命名已被取代。包 `internal/ui/pageshell` 改为 `internal/ui/mainarea`，公开名只保留 `MainFrame`/`MainSlots`/`RenderMain`/`MainMetadata`，方法 `PageTop` 改为 `MainTop`；`ContentTop`、`MetadataGap` 和 `MainSlots` 的 `Header/Metadata/Body/Sheet` 字段不变。不再有 `Page*` 名字，也不保留别名。最终决策见 §17.4。
 
+**2026-12-14 补充（W3 回归与 V3 修正）**：W3 的页面几何 API 又引入了
+`layout.PageInput/PageOutput/ComputePage`、`workbench/page_frame.go`、`render_page.go`、
+`PageBounds` 等 shell 层 `Page*` 名字，和本节“不再有 Page* 名字”冲突。冻结设计
+[`shell-design.md`](shell-design.md) V3 已把它们统一改为 `Content*`：
+`ContentInput/ContentOutput/ComputeContent`、`window/content.go`、`render_main.go`、
+`ContentBounds`；`Page` 只保留在 editor/渲染层表示实际文档页/纸张。
+容器仍叫 `MainArea`，split 叶仍叫 `Pane`。
+
 `MainFrame` 字段：
 
 ```go
