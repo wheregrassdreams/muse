@@ -6,10 +6,10 @@ package contract
 
 import "github.com/egoist/mygo/ui"
 
-// Frame is the geometry a component receives. Rect is the box it may paint
+// ComponentFrame is the geometry a component receives. Rect is the box it may paint
 // in; Width follows the box when the host resizes it, so a component that
 // truncates text does not read the window or the sidebar state.
-type Frame struct {
+type ComponentFrame struct {
 	Rect  ui.Rect
 	Width ui.Reader[float32]
 }

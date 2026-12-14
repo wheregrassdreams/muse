@@ -655,7 +655,7 @@ func (h *Host) reflow() {
 }
 
 // window is the window rect overlays use. The host receives no layout state
-// beyond the window size, as contract.Frame's Width reader does.
+// beyond the window size, as contract.ComponentFrame's Width reader does.
 func (h *Host) window() ui.Rect {
 	if h.ctx == nil {
 		return ui.Rect{}

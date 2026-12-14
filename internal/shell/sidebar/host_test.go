@@ -23,7 +23,7 @@ type hostCase struct {
 	host    *Host
 	tester  *ui.Tester
 	out     layout.Output
-	frame   contract.Frame
+	frame   contract.ComponentFrame
 	reveals []float32
 	changes []State
 }
@@ -51,7 +51,7 @@ func newHostCase(t *testing.T, cfg Config) *hostCase {
 			DividerHit:          hc.host.leading.lim.DividerHit,
 		})
 		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-			hc.host.Render(Leading, hc.out, func(frame contract.Frame) {
+			hc.host.Render(Leading, hc.out, func(frame contract.ComponentFrame) {
 				hc.frame = frame
 				ui.Box().Key("sidebar-content").Label("sidebar-content").
 					Style(s.Width(s.Fill), s.Height(s.Fill))
@@ -541,7 +541,7 @@ func TestTheTrailingDividerStaysInsideItsEdge(t *testing.T) {
 	})
 	tester := ui.NewTester(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-			h.Render(Trailing, out, func(contract.Frame) {
+			h.Render(Trailing, out, func(contract.ComponentFrame) {
 				ui.Box().Key("inspector-body").Label("inspector-body").
 					Style(s.Width(s.Fill), s.Height(s.Fill))
 			})

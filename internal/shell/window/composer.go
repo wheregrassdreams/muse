@@ -463,7 +463,7 @@ func (l *Composer) renderSidebar(frame Frame, out layout.Output) {
 	if current, ok := l.sidebar.Surface(sidebar.Leading).(Surface); ok {
 		surface = current
 	}
-	l.sidebar.Render(sidebar.Leading, out, func(contract.Frame) {
+	l.sidebar.Render(sidebar.Leading, out, func(contract.ComponentFrame) {
 		ui.Column().Style(
 			style.Width(style.Fill), style.Height(style.Fill), style.Background(background),
 		).Children(func() {
@@ -484,7 +484,7 @@ func (l *Composer) renderInspector(frameBand band.Frame, out layout.Output) {
 		return
 	}
 	floor := appearance.FrameInsets().Top + out.BandHeight
-	l.sidebar.Render(sidebar.Trailing, out, func(f contract.Frame) {
+	l.sidebar.Render(sidebar.Trailing, out, func(f contract.ComponentFrame) {
 		ui.Column().Style(
 			style.Width(func() float32 { return f.Width.Get() }),
 			style.Height(style.Fill),

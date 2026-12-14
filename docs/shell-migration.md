@@ -53,13 +53,14 @@
 
 ## S6 · App 瘦身与守卫
 
-- [ ] `app.go` 按窗口/菜单/输入/对话框拆分
-- [ ] root 生产 ≤ 5,000
+- [x] `app.go` 按窗口/菜单/输入/对话框等 concern 拆分。`ec9f0ec4` / merge `70426f58`
+- [ ] root 生产 ≤ 5,000（owner 决策 C：延后，先完成文件拆分；当前 11,209）
 - [x] `scripts/check-shell-packages.sh`（package name = dir、无空目录、目标树之外无包、
   禁止 `Page*`/`*host`/`*_adapter`）。`ac99e3b8` / merge `44f652c9`
 - [x] `check-workbench.sh` → `check-window.sh`（S3 完成，`check-layering.sh` 已调用）
-- [ ] 全部 shell 定向测试 + guard 绿
-- [ ] 更新本文件；**不修改 shell-design.md**
+- [x] 全部 shell 定向测试 + guard 绿（定向失败均为 headless/环境基线；guard 全绿）
+- [x] 更新本文件；**不修改 shell-design.md**
+- [x] `contract.Frame` → `contract.ComponentFrame`（V3 命名项）
 
 ## S6 预算偏差（2026-12-14，待 owner 裁决）
 

@@ -676,7 +676,7 @@ func (h *Host) reset(s Side) {
 // reveal as its width, and then its divider. content builds the sidebar body
 // inside a frame whose width is that same reveal, so the body can never be
 // wider than the column that clips it.
-func (h *Host) Render(side Side, out layout.Output, content func(contract.Frame)) {
+func (h *Host) Render(side Side, out layout.Output, content func(contract.ComponentFrame)) {
 	st := h.side(side)
 	h.ensure()
 	rect := column(side, out)
@@ -701,7 +701,7 @@ func (h *Host) Render(side Side, out layout.Output, content func(contract.Frame)
 				}),
 			).Children(func() {
 				if content != nil {
-					content(contract.Frame{
+					content(contract.ComponentFrame{
 						Rect:  ui.Rect{X: rect.X, Y: rect.Y, W: revealOf(st), H: rect.H},
 						Width: h.Width(side),
 					})
