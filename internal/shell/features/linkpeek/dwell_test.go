@@ -14,8 +14,8 @@ func TestASweptLinkNeverShowsItsPreview(t *testing.T) {
 	start := time.Unix(1000, 0)
 	const grace = 220 * time.Millisecond
 	h := handle{state: &state{}}
-	h.state.Hover("Notes/Target", popup.Anchor{Note: "Source.md", From: 10, To: 20}, start, grace)
-	h.state.Hover("", popup.Anchor{}, start.Add(5*time.Millisecond), grace)
+	h.state.Hover("Notes/Target", popup.Anchor{Note: "Source.md", From: 10, To: 20}, start)
+	h.state.Hover("", popup.Anchor{}, start.Add(5*time.Millisecond))
 
 	for _, d := range []time.Duration{0, 10 * time.Millisecond, 100 * time.Millisecond, 200 * time.Millisecond} {
 		active, drawn, _ := h.Tick(start.Add(d))
@@ -37,12 +37,12 @@ func TestADweltPreviewKeepsItsGrace(t *testing.T) {
 	start := time.Unix(2000, 0)
 	const grace = 220 * time.Millisecond
 	h := handle{state: &state{}}
-	h.state.Hover("Notes/Target", popup.Anchor{Note: "Source.md", From: 10, To: 20}, start, grace)
+	h.state.Hover("Notes/Target", popup.Anchor{Note: "Source.md", From: 10, To: 20}, start)
 
 	if _, drawn, _ := h.Tick(start.Add(DwellDelay + 10*time.Millisecond)); !drawn {
 		t.Fatal("a dwelt link did not draw its preview")
 	}
-	h.state.Hover("", popup.Anchor{}, start.Add(DwellDelay+20*time.Millisecond), grace)
+	h.state.Hover("", popup.Anchor{}, start.Add(DwellDelay+20*time.Millisecond))
 	if _, drawn, _ := h.Tick(start.Add(DwellDelay + 100*time.Millisecond)); !drawn {
 		t.Fatal("a shown preview vanished before its grace ended")
 	}

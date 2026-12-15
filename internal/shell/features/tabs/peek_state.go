@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wheregrassdreams/tarn/internal/ui/popup"
 )
 
 // Hover is the pill the strip reports under the pointer, in window
@@ -21,21 +22,14 @@ type Hover struct {
 	Image bool
 }
 
-// phase is one card's lifecycle. It is deliberately small: a visit waits for
-// the dwell, the card shows, the leave grace keeps it, and the fade ends it.
-type phase uint8
+// phase aliases the shared hover lifecycle phases for this feature.
+type phase = popup.HoverPhase
 
 const (
-	phaseIdle phase = iota
-	// phaseWaiting is a pointer resting on a pill that has not met the dwell
-	// yet. Nothing is drawn.
-	phaseWaiting
-	// phaseShown is the card on screen, whether the pointer is still on the
-	// pill or crossing the leave grace.
-	phaseShown
-	// phaseClosing is the leave grace over: the card is fading out and ends at
-	// leaveAt plus ExitDuration.
-	phaseClosing
+	phaseIdle    = popup.HoverIdle
+	phaseWaiting = popup.HoverWaiting
+	phaseShown   = popup.HoverShown
+	phaseClosing = popup.HoverClosing
 )
 
 // change is what one lifecycle advance did, so the controller can move the
@@ -63,166 +57,104 @@ type change struct {
 	// Due is when the card next has to look at the clock, exactly: the dwell
 	// deadline, the grace deadline, or the fade's end. Zero means no timer.
 	Due time.Time
+	// Phase is the shared lifecycle phase after this update.
+	Phase phase
 }
 
-// state is one window's card lifecycle and placement. It holds no pixels and
-// no page: only where the card is, which pill it serves, and when it appears
-// and leaves.
+// state is one window's card lifecycle and placement. The lifecycle itself
+// (dwell, leave grace, fade, mute) lives in the shared popup.HoverMachine;
+// this type keeps only the tab provider's content facts and placed rect.
 type state struct {
-	phase phase
+	machine *popup.HoverMachine
 
 	tabID string
 	path  string
 	title string
 	image bool
 
-	// entered is when the pointer began the current pill visit; opened when
-	// the card's entrance started. Both are read for diagnostics and motion.
-	entered time.Time
-	opened  time.Time
-	// leaveAt is the end of the leave grace, and the start of the fade. Zero
-	// while the pointer is still on the pill.
-	leaveAt time.Time
-
-	target ui.Rect
 	// scroll is the hovered tab's own pane offset in page DIPs: the card shows
 	// what switching to that tab would show, not the top of the file.
 	scroll float32
-
-	// muted is the pill a click just settled, and mutedOff when the pointer was
-	// first seen off it. The visit that began with a click raises no card. The
-	// mute lifts when the pointer rests on another pill, or when it has been
-	// off this one long enough that coming back is a new visit — not on a
-	// single frame without a hover, because switching windows produces exactly
-	// one such frame.
-	muted    string
-	mutedOff time.Time
+	target ui.Rect
 }
 
-// advance applies this build's hover at now. It is the whole lifecycle: the
-// dwell, the leave grace, the fade, and the mute a click leaves behind. The
-// controller arms one timer for the returned deadline, so nothing polls.
+func tabsHoverPolicy() popup.HoverPolicy {
+	return popup.HoverPolicy{
+		Dwell:        Dwell,
+		LeaveGrace:   LeaveGrace,
+		ExitDuration: ExitDuration,
+		UnmuteAfter:  UnmuteAfter,
+	}
+}
+
+func (s *state) ensureMachine() *popup.HoverMachine {
+	if s.machine == nil {
+		s.machine = popup.NewHoverMachine(tabsHoverPolicy())
+	}
+	return s.machine
+}
+
+// advance applies this build's hover at now. Placement and content stay here;
+// the shared machine owns the lifecycle transitions and mute.
 func (s *state) advance(now time.Time, hover Hover, windowW float32) change {
-	var ch change
-
-	// A pill the pointer just clicked is not asking for a preview: the click
-	// already did what the card would describe. The mute lifts as soon as the
-	// pointer rests on another pill, or leaves this one long enough, so an
-	// active pill whose title is truncated can still be previewed by coming
-	// back to it.
-	if s.muted != "" {
-		switch {
-		case hover.Valid && hover.TabID != s.muted:
-			s.muted, s.mutedOff = "", time.Time{}
-		case hover.Valid:
-			// The pointer is back on the clicked pill. It is a new visit only
-			// if it was away long enough; a retained card sees no frames while
-			// the pointer is elsewhere, so the away window is measured from
-			// the first frame without it, kept across builds.
-			if !s.mutedOff.IsZero() && now.Sub(s.mutedOff) > UnmuteAfter {
-				s.muted, s.mutedOff = "", time.Time{}
-			} else {
-				// Back on the pill within the window: this is still the same
-				// visit, so the away time stops counting.
-				s.mutedOff = time.Time{}
-			}
-		case s.mutedOff.IsZero():
-			s.mutedOff = now
-		case now.Sub(s.mutedOff) > UnmuteAfter:
-			s.muted, s.mutedOff = "", time.Time{}
-		}
+	m := s.ensureMachine()
+	in := popup.HoverInput{Target: hover.TabID, Valid: hover.Valid && hover.TabID != ""}
+	hc := m.Update(now, in)
+	ch := change{
+		Entered:   hc.Entered,
+		Opened:    hc.Opened,
+		Returned:  hc.Returned,
+		Fade:      hc.Fade,
+		Dismissed: hc.Dismissed,
+		Showing:   hc.Showing,
+		Due:       hc.Due,
+		Phase:     hc.Phase,
 	}
-	if hover.Valid && hover.TabID == s.muted {
-		hover = Hover{}
+	if hc.Entered {
+		s.tabID, s.path, s.title, s.image = hover.TabID, hover.Path, hover.Title, hover.Image
 	}
-
-	if hover.Valid {
-		if hover.TabID != s.tabID {
-			s.tabID, s.path, s.title, s.image = hover.TabID, hover.Path, hover.Title, hover.Image
-			s.entered = now
-			s.leaveAt = time.Time{}
-			ch.Entered = true
-			// One card travels: a shown card keeps its place in the lifecycle
-			// and only retargets. A card already fading is caught mid-exit.
-			switch s.phase {
-			case phaseClosing:
-				s.phase = phaseShown
-				ch.Returned = true
-			case phaseIdle:
-				s.phase = phaseWaiting
-			}
-		}
-		if !s.leaveAt.IsZero() {
-			// The pointer came back before the grace ended, or during the fade:
-			// the exit stops where it is.
-			s.leaveAt = time.Time{}
-			if s.phase == phaseClosing {
-				s.phase = phaseShown
-				ch.Returned = true
-			}
-		}
+	if hc.Dismissed {
+		s.tabID, s.path, s.title, s.image = "", "", "", false
+		s.scroll = 0
+		s.target = ui.Rect{}
+	}
+	if hc.Input.Valid {
 		previous := s.target
 		s.target = Place(hover.Rect, windowW)
-		if s.phase == phaseWaiting && now.Sub(s.entered) >= Dwell {
-			s.phase = phaseShown
-			s.opened = now
-			ch.Opened = true
-		}
-		if s.phase == phaseShown && s.target != previous {
+		if hc.Showing && s.target != previous {
 			ch.Moved = true
 		}
-		if s.phase == phaseWaiting {
-			ch.Due = s.entered.Add(Dwell)
-		}
-	} else if s.phase != phaseIdle {
-		switch s.phase {
-		case phaseWaiting:
-			// The pointer left before the dwell finished: there is nothing to
-			// fade, and the state must not linger as a card that shows up
-			// after the pointer is gone.
-			s.resetKeepMute()
-			ch.Dismissed = true
-		case phaseShown:
-			if s.leaveAt.IsZero() {
-				s.leaveAt = now.Add(LeaveGrace)
-			}
-			if now.Before(s.leaveAt) {
-				ch.Due = s.leaveAt
-			} else {
-				s.phase = phaseClosing
-				ch.Fade = true
-				ch.Due = s.leaveAt.Add(ExitDuration)
-			}
-		case phaseClosing:
-			if now.Before(s.leaveAt.Add(ExitDuration)) {
-				ch.Due = s.leaveAt.Add(ExitDuration)
-			} else {
-				s.resetKeepMute()
-				ch.Dismissed = true
-			}
-		}
 	}
-
-	ch.Showing = s.phase == phaseShown || s.phase == phaseClosing
 	return ch
 }
 
 // mute suppresses the card for the visit that starts on tabID.
 func (s *state) mute(tabID string, now time.Time) {
-	if tabID == "" {
-		return
+	s.ensureMachine().Mute(tabID, now)
+}
+
+// clear ends the card's life entirely, mute included.
+func (s *state) clear() {
+	s.ensureMachine().Clear()
+	s.tabID, s.path, s.title, s.image = "", "", "", false
+	s.scroll = 0
+	s.target = ui.Rect{}
+}
+
+func (s *state) currentPhase() phase {
+	if s == nil || s.machine == nil {
+		return phaseIdle
 	}
-	s.muted, s.mutedOff = tabID, time.Time{}
+	return s.machine.Phase()
 }
 
-// reset ends the card's life but keeps the pill a click muted, so the reset
-// that ends a cancelled dwell cannot also cancel the mute and let the card
-// appear a dwell later on the same visit.
-func (s *state) resetKeepMute() {
-	muted, off := s.muted, s.mutedOff
-	*s = state{muted: muted, mutedOff: off}
+func (s *state) showing() bool {
+	return s != nil && s.machine != nil && s.machine.Showing()
 }
 
-// clear ends the card's life entirely, mute included. It is the reset for a
-// disabled card: the tooltip is the channel then and no visit is suppressed.
-func (s *state) clear() { *s = state{} }
+func (s *state) openedAt() time.Time {
+	if s == nil || s.machine == nil {
+		return time.Time{}
+	}
+	return s.machine.OpenedAt()
+}

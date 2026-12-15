@@ -44,7 +44,7 @@ func TestStateDwellGraceAndFade(t *testing.T) {
 	// Leaving keeps it through the grace, exactly.
 	leftAt := openedAt.Add(300 * time.Millisecond)
 	ch = st.advance(leftAt, Hover{}, 640)
-	if !ch.Showing || ch.Fade || st.phase != phaseShown {
+	if !ch.Showing || ch.Fade || st.currentPhase() != phaseShown {
 		t.Fatalf("leaving did not start the grace: %+v", ch)
 	}
 	if want := leftAt.Add(LeaveGrace); !ch.Due.Equal(want) {
@@ -57,7 +57,7 @@ func TestStateDwellGraceAndFade(t *testing.T) {
 	// The grace ends: the fade starts, and its end is the next deadline.
 	graceEnd := leftAt.Add(LeaveGrace)
 	ch = st.advance(graceEnd, Hover{}, 640)
-	if !ch.Showing || !ch.Fade || st.phase != phaseClosing {
+	if !ch.Showing || !ch.Fade || st.currentPhase() != phaseClosing {
 		t.Fatalf("the grace ended without a fade: %+v", ch)
 	}
 	if want := graceEnd.Add(ExitDuration); !ch.Due.Equal(want) {
@@ -65,7 +65,7 @@ func TestStateDwellGraceAndFade(t *testing.T) {
 	}
 	// The fade's end dismisses it, and there is no timer left.
 	ch = st.advance(graceEnd.Add(ExitDuration), Hover{}, 640)
-	if ch.Showing || !ch.Dismissed || st.phase != phaseIdle {
+	if ch.Showing || !ch.Dismissed || st.currentPhase() != phaseIdle {
 		t.Fatalf("the fade did not end the card: %+v", ch)
 	}
 	if !ch.Due.IsZero() {
@@ -182,7 +182,7 @@ func TestStateOneCardTravels(t *testing.T) {
 	if !ch.Opened {
 		t.Fatal("the first card did not open")
 	}
-	opened := st.opened
+	opened := st.openedAt()
 	ch = st.advance(now.Add(Dwell+200*time.Millisecond), beta, 640)
 	if !ch.Showing || !ch.Moved || ch.Opened {
 		t.Fatalf("crossing pills did not retarget one card: %+v", ch)
@@ -190,7 +190,7 @@ func TestStateOneCardTravels(t *testing.T) {
 	if st.tabID != "beta" || st.path != "beta.md" {
 		t.Fatalf("the travelling card shows %q", st.path)
 	}
-	if st.opened != opened {
+	if st.openedAt() != opened {
 		t.Fatal("the travelling card restarted its entrance")
 	}
 	if want := (ui.Rect{X: 300, Y: 10 + 30 + CardGap, W: CardWidth, H: CardHeight}); st.target != want {

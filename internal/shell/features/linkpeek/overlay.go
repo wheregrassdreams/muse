@@ -70,8 +70,8 @@ func (h *handle) Snapshot() PreviewSnapshot {
 	}
 	s := h.state
 	return PreviewSnapshot{
-		Target: s.Target, Anchor: s.Anchor,
-		Entered: s.Entered, LeaveAt: s.LeaveAt, OverlayHovered: s.OverlayHovered,
+		Target: s.Target(), Anchor: s.Anchor,
+		Entered: s.Entered(), LeaveAt: s.LeaveAt(), OverlayHovered: s.OverlayHovered(),
 		ImagePath: s.ImagePath(), ImageBitmap: s.ImageBitmap(), HasImageAsset: s.HasImageAsset(),
 	}
 }
@@ -80,14 +80,10 @@ func (h *handle) Hover(target string, anchor popup.Anchor) {
 	if h.state == nil {
 		return
 	}
-	prevTarget, prevAnchor := h.state.Target, h.state.Anchor
-	prevEntered, prevLeave := h.state.Entered, h.state.LeaveAt
-	h.state.Hover(target, anchor, h.clock(), LeaveDelay)
 	// A new link, a moved anchor or a leave that began changes what the card
 	// draws: ask for the build the next frame used to give it. The pointer
 	// moving within the same link changes nothing and asks for nothing.
-	if h.state.Target != prevTarget || h.state.Anchor != prevAnchor ||
-		h.state.Entered != prevEntered || h.state.LeaveAt != prevLeave {
+	if h.state.Hover(target, anchor, h.clock()) {
 		h.bump()
 	}
 }
@@ -104,7 +100,7 @@ func (h *handle) Clear() {
 	if h.state == nil {
 		return
 	}
-	wasActive := h.state.Target != ""
+	wasActive := h.state.Target() != ""
 	h.state.Clear()
 	if wasActive {
 		h.bump()
@@ -122,34 +118,12 @@ func (h *handle) StillImage() *ui.Bitmap {
 	return h.state.StillImage()
 }
 
-// Tick advances the dwell and leave-grace lifecycle. It returns whether the
-// preview remains active, whether it should be drawn, and the delay until the
-// next lifecycle check. The card stays drawn through the leave grace: that is
-// the room the pointer has to cross from the trigger to it.
+// Tick advances the dwell and leave-grace lifecycle for tests and the host.
 func (h *handle) Tick(now time.Time) (active, drawn bool, wait time.Duration) {
-	if h.state == nil || h.state.Target == "" {
+	if h == nil || h.state == nil {
 		return false, false, 0
 	}
-	s := h.state
-	if !s.LeaveAt.IsZero() && !s.OverlayHovered {
-		// The grace keeps a preview that was really shown alive while the
-		// pointer crosses to it. A link that was only swept past never met the
-		// dwell, so there is nothing to keep: drawing it in the grace is what
-		// made a fast pass flash the card.
-		if now.Before(s.Entered.Add(DwellDelay)) {
-			s.Clear()
-			return false, false, 0
-		}
-		if remaining := s.LeaveAt.Sub(now); remaining > 0 {
-			return true, true, min(remaining, 80*time.Millisecond)
-		}
-		s.Clear()
-		return false, false, 0
-	}
-	if remaining := s.Entered.Add(DwellDelay).Sub(now); remaining > 0 {
-		return true, false, remaining
-	}
-	return true, true, 0
+	return h.state.Tick(now)
 }
 
 type NoteTarget struct {
@@ -203,7 +177,8 @@ func (h *handle) drawActive(c *ui.Context, ports Ports) {
 		h.tick.Get()
 	}
 	s := h.state
-	if s.Target == "" || ports.Suppressed != nil && ports.Suppressed() {
+	target := s.Target()
+	if target == "" || ports.Suppressed != nil && ports.Suppressed() {
 		return
 	}
 	active, drawn, wait := h.Tick(h.clock())
@@ -249,7 +224,7 @@ func (h *handle) drawActive(c *ui.Context, ports Ports) {
 	}
 
 	if ports.ResolveImage != nil {
-		if imagePath, ok := ports.ResolveImage(s.Target); ok && imagePath != "" {
+		if imagePath, ok := ports.ResolveImage(target); ok && imagePath != "" {
 			s.EnsureImage(imagePath, ports.LoadImage)
 			// A hover card is a still picture: its first frame is enough, and
 			// its clock would repaint the popover for a frame the reader never
@@ -265,7 +240,7 @@ func (h *handle) drawActive(c *ui.Context, ports Ports) {
 					h.bump()
 				})
 			}
-			linkpreviewRenderImage(imagePath, bitmap, anchor, viewport, s.OverlayHovered, func(hovered bool) {
+			linkpreviewRenderImage(imagePath, bitmap, anchor, viewport, s.OverlayHovered(), func(hovered bool) {
 				h.setOverlayHovered(hovered)
 			})
 			return
@@ -274,7 +249,7 @@ func (h *handle) drawActive(c *ui.Context, ports Ports) {
 	if ports.ResolveNote == nil {
 		return
 	}
-	note, ok := ports.ResolveNote(s.Target)
+	note, ok := ports.ResolveNote(target)
 	if !ok || note.Path == "" {
 		return
 	}
@@ -290,7 +265,7 @@ func (h *handle) drawActive(c *ui.Context, ports Ports) {
 	previewDoc := markdown.Parse(PreviewSource(note.Source, note.Offset))
 	options.BaseDir = filepath.Join(note.Root, filepath.Dir(note.Path))
 	options.AssetRoot = note.Root
-	linkpreviewRenderMarkdown(note, title, previewDoc, options, anchor, viewport, s.OverlayHovered, s.scroll, &s.indicator, &s.geometry, func(action Action) {
+	linkpreviewRenderMarkdown(note, title, previewDoc, options, anchor, viewport, s.OverlayHovered(), s.scroll, &s.indicator, &s.geometry, func(action Action) {
 		switch action.Kind {
 		case HoverChanged:
 			h.setOverlayHovered(action.Hovered)
@@ -313,8 +288,8 @@ func (h *handle) setOverlayHoveredAt(hovered bool, now time.Time) {
 	if h.state == nil {
 		return
 	}
-	if h.state.OverlayHovered != hovered {
-		h.state.SetOverlayHovered(hovered, now, LeaveDelay)
+	if h.state.OverlayHovered() != hovered {
+		h.state.SetOverlayHovered(hovered, now)
 		// Entering or leaving the card changes when the leave grace ends: the
 		// card builds again to arm (or drop) that timer.
 		h.bump()

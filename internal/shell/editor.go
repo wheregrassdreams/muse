@@ -51,7 +51,7 @@ func (a *App) editorOptionsFor(path, source string) editorui.Options {
 		LinkResolver:                LinkResolver{TargetStateFunc: a.resolveWikiLinkStyle, ResolveEmbedFunc: a.resolveWikiEmbed},
 		WikiLinkSuggestionThumbnail: a.wikiSuggestionThumbnail,
 		WikiLinkCreateNote:          a.createWikiLinkNote,
-		OnWikiLinkHover:             a.hoverWikiLinkAt,
+		OnWikiLinkHover:             a.linkHover.HoverRange,
 		OnImagePreview:              a.openImagePreview,
 		OutlineInSidebar:            func() bool { return a.panelOpen() && a.shellSurface() == window.SurfaceOutline },
 		OpenOutlineInSidebar:        func() { a.selectPanel(window.SurfaceOutline) },

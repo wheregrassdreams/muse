@@ -152,7 +152,7 @@ func (c *PeekController) Refresh() {
 // Showing reports whether a card is on screen, including its leave grace and
 // fade. The strip hides pill tooltips while it is.
 func (c *PeekController) Showing() bool {
-	return c != nil && (c.state.phase == phaseShown || c.state.phase == phaseClosing)
+	return c != nil && c.state.showing()
 }
 
 // Card is the card's current view model, read without a frame. It is for the
@@ -244,7 +244,7 @@ func (c *PeekController) build() {
 	if c.disabled {
 		// The tooltip is the channel now: no dwell, no timers, and a card that
 		// was open when the setting flipped closes on this build.
-		if c.state.phase != phaseIdle {
+		if c.state.currentPhase() != phaseIdle {
 			c.state.clear()
 		}
 		c.motion.reset()

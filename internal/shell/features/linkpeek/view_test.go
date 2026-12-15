@@ -33,16 +33,18 @@ func TestPlaceKeepsTriggerVisible(t *testing.T) {
 
 func TestClearReleasesImagePreviewResources(t *testing.T) {
 	previewState := state{
-		Target: "Attachments/photo.png", imagePath: "/vault/Attachments/photo.png",
+		imagePath:  "/vault/Attachments/photo.png",
 		imageAsset: &markdownui.ImageAsset{}, imageBitmap: &ui.Bitmap{},
 	}
+	previewState.ensureMachine().Update(time.Now(), popup.HoverInput{Target: "Attachments/photo.png", Valid: true})
 	previewState.Clear()
-	if previewState.Target != "" || previewState.ImagePath() != "" || previewState.HasImageAsset() || previewState.ImageBitmap() != nil {
+	if previewState.Target() != "" || previewState.ImagePath() != "" || previewState.HasImageAsset() || previewState.ImageBitmap() != nil {
 		t.Fatalf("cleared preview retained image state: %+v", previewState)
 	}
 
-	previewState = state{Target: "Attachments/photo.png", imagePath: "/vault/Attachments/photo.png", imageAsset: &markdownui.ImageAsset{}, imageBitmap: &ui.Bitmap{}}
-	previewState.Hover("Projects/Target", popup.Anchor{Note: "Source.md", From: 1, To: 2}, time.Now(), time.Second)
+	previewState = state{imagePath: "/vault/Attachments/photo.png", imageAsset: &markdownui.ImageAsset{}, imageBitmap: &ui.Bitmap{}}
+	previewState.Hover("Notes/Photo", popup.Anchor{Note: "Source.md", From: 0, To: 1}, time.Now())
+	previewState.Hover("Projects/Target", popup.Anchor{Note: "Source.md", From: 1, To: 2}, time.Now().Add(time.Millisecond))
 	if previewState.ImagePath() != "" || previewState.HasImageAsset() || previewState.ImageBitmap() != nil {
 		t.Fatalf("changing hover target retained previous image resources: %+v", previewState)
 	}

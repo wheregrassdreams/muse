@@ -287,7 +287,7 @@ func TestHoverPreviewClosesWithTheCanvasItWasAnchoredTo(t *testing.T) {
 	tt.Frame()
 	tt.Frame()
 	trigger := ui.Rect{X: 300, Y: 60, W: 120, H: 18}
-	a.hoverWikiLink("Projects/Atlas/Overview#Architecture", trigger.X, trigger.Y)
+	a.linkHover.HoverPoint("Projects/Atlas/Overview#Architecture", trigger.X, trigger.Y)
 	time.Sleep(linkpeek.DwellDelay + 30*time.Millisecond)
 	tt.Frame()
 	before, ok := tt.Find(i18n.LinkPreviewTitle())

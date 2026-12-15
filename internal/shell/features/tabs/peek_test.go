@@ -23,7 +23,7 @@ func TestControllerDwellOpensAndCapturesThePage(t *testing.T) {
 
 	h.advance(600 * time.Millisecond)
 	if !h.card.Showing() {
-		t.Fatalf("the card did not open after the dwell, phase %v", h.card.state.phase)
+		t.Fatalf("the card did not open after the dwell, phase %v", h.card.state.currentPhase())
 	}
 	if source.draws != 1 {
 		t.Fatalf("the opening card painted the page %d times, want 1", source.draws)
@@ -139,8 +139,8 @@ func TestControllerEntranceAndExit(t *testing.T) {
 	}
 	// Cross the grace: the fade starts, still holding the card in the tree.
 	h.advance(100 * time.Millisecond)
-	if !h.card.Showing() || h.card.state.phase != phaseClosing {
-		t.Fatalf("the fade did not begin after the grace: phase %v", h.card.state.phase)
+	if !h.card.Showing() || h.card.state.currentPhase() != phaseClosing {
+		t.Fatalf("the fade did not begin after the grace: phase %v", h.card.state.currentPhase())
 	}
 	h.frame()
 	if a := h.card.Card().Alpha; a <= 0 || a >= 1 {

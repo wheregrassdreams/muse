@@ -18,7 +18,6 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/shell/features/linkpeek"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
-	"github.com/wheregrassdreams/tarn/internal/ui/popup"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 
 	hostingui "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
@@ -164,7 +163,7 @@ func (a *App) linkPreviewPorts() linkpeek.Ports {
 			// reaches the GPU for a picture the card shrinks anyway.
 			return markdownui.LoadImageAssetForDisplay(path, "", imagebitmap.TargetWidth(280), a.storage.imageFiles, a.storage.imageCache, nil, a.invalidate)
 		},
-		ResolveAnchor: a.resolvePreviewAnchor,
+		ResolveAnchor: a.linkAnchor.Resolve,
 		// A preview is bounded by the editor's pane, not the window: it must not
 		// sit over the sidebar, and the pane is also the room the above/below
 		// choice counts.
@@ -198,44 +197,6 @@ func (a *App) linkPreviewPorts() linkpeek.Ports {
 			}
 		},
 	}
-}
-
-// hoverWikiLink opens a preview from a pointer position, for a host that has
-// no link range at hand: the point becomes a document offset now, so the
-// preview still follows the page afterwards.
-func (a *App) hoverWikiLink(target string, x, y float32) {
-	from := 0
-	if e := a.noteEditor(); e != nil {
-		if off := e.NavigationCommands().OffsetAt(x, y); off >= 0 {
-			from = off
-		}
-	}
-	a.hoverWikiLinkAt(target, from, from)
-}
-
-// hoverWikiLinkAt opens a preview on a link's document range. The range is
-// the anchor; the screen rect is derived from it on every frame.
-func (a *App) hoverWikiLinkAt(target string, from, to int) {
-	if a == nil || a.surfaces.linkPreview == nil {
-		return
-	}
-	target = strings.TrimSpace(target)
-	anchor := popup.Anchor{}
-	if target != "" {
-		anchor = popup.Anchor{Note: a.previewAnchorNote(), From: from, To: to}
-	}
-	a.surfaces.linkPreview.Hover(target, anchor)
-	a.invalidate()
-}
-
-// previewAnchorNote names the document a hover preview belongs to. A saved
-// note is its path; a new one has none until its first save, and the pane that
-// holds it is the only identity it has.
-func (a *App) previewAnchorNote() string {
-	if path := a.documentPath(); path != "" {
-		return path
-	}
-	return "pane:" + string(a.focusedPane())
 }
 
 func (a *App) wikiLinkSuggestions(_ string) []string {
@@ -324,21 +285,6 @@ func (a *App) resolveVaultImage(src, base, root string) string {
 func (a *App) resolveWikiEmbed(currentPath, target string) (path, source string, ok bool) {
 	embed, ok := a.linkNavigation().ResolveWikiEmbed(a.workspace.vault, currentPath, target)
 	return embed.Path, embed.Source, ok
-}
-
-// resolvePreviewAnchor turns a preview's document anchor into the rect it
-// covers this frame, through the editor's current layout. A note that is no
-// longer the one on screen has no rect: the preview dismisses rather than
-// keeping the place it opened at.
-func (a *App) resolvePreviewAnchor(anchor popup.Anchor) (ui.Rect, bool) {
-	if a == nil || a.home.visible || anchor.Note == "" || anchor.Note != a.previewAnchorNote() {
-		return ui.Rect{}, false
-	}
-	e := a.noteEditor()
-	if e == nil {
-		return ui.Rect{}, false
-	}
-	return e.NavigationCommands().RangeRect(anchor.From, anchor.To)
 }
 
 func (a *App) resolveWikiLinkStyle(currentPath, target string) inlineui.LinkTargetState {

@@ -144,6 +144,10 @@ type App struct {
 	// workflow never outlives the pane it saves.
 	// surfaceState owns the hosted preview/overlay controllers and their handles.
 	surfaces surfaceState
+	// linkHover bridges editor hover reports to the link preview host;
+	// linkAnchor resolves its document anchors against the live editor.
+	linkHover  *noteeditor.HoverBridge
+	linkAnchor noteeditor.AnchorResolver
 	// typeDisplay is the per-vault icon and label registry of the sidebar's
 	// type rows; rename is the one row being renamed in place, nil when none
 	// is.
@@ -599,6 +603,22 @@ func NewWithDependencies(deps Dependencies) *App {
 		},
 		OnClose: a.invalidate,
 	})
+	a.linkHover = &noteeditor.HoverBridge{
+		Commands: a.noteEditor,
+		Pane:     a.focusedPane,
+		Host: func() noteeditor.HoverHost {
+			if a.surfaces.linkPreview == nil {
+				return nil
+			}
+			return a.surfaces.linkPreview
+		},
+		Invalidate: a.invalidate,
+	}
+	a.linkAnchor = noteeditor.AnchorResolver{
+		Commands: a.noteEditor,
+		Pane:     a.focusedPane,
+		Enabled:  func() bool { return !a.home.visible },
+	}
 	a.surfaces.linkPreview = linkpeek.NewController(linkpeek.ControllerOptions{Ports: a.linkPreviewPorts()})
 	a.initializeWorkspace(deps.Workspace)
 	a.documents.save = noteeditor.NewSaveActions(noteeditor.SaveActionPorts{

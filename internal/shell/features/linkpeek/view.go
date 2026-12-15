@@ -28,19 +28,20 @@ const (
 	Image
 )
 
-// state owns transient hover and dismissal behavior for one preview.
+// state owns this preview's content, scroll/geometry and image resources.
+// Hover lifecycle (dwell, leave grace, card-hover cancellation and quick-pass
+// dismissal) belongs to the shared popup.HoverMachine.
 type state struct {
-	Target string
+	machine *popup.HoverMachine
 	// Anchor is the document place the preview was opened on. The rect is
 	// derived from it again every frame: a popover that kept the rect it
 	// opened with would hang where the page used to be.
-	Anchor         popup.Anchor
-	Entered        time.Time
-	LeaveAt        time.Time
-	OverlayHovered bool
-	imagePath      string
-	imageAsset     *markdownui.ImageAsset
-	imageBitmap    *ui.Bitmap
+	Anchor popup.Anchor
+	// imagePath, imageAsset and imageBitmap belong to the current target's
+	// image preview.
+	imagePath   string
+	imageAsset  *markdownui.ImageAsset
+	imageBitmap *ui.Bitmap
 	// scroll and geometry belong to the markdown card the popover shows,
 	// so its reading position and measured blocks survive between frames.
 	scroll    *ui.ScrollState
@@ -48,34 +49,107 @@ type state struct {
 	geometry  peek.Geometry
 }
 
+func linkHoverPolicy() popup.HoverPolicy {
+	return popup.HoverPolicy{
+		Dwell:               DwellDelay,
+		LeaveGrace:          LeaveDelay,
+		WaitDwellOnRetarget: true,
+	}
+}
+
+func (s *state) ensureMachine() *popup.HoverMachine {
+	if s.machine == nil {
+		s.machine = popup.NewHoverMachine(linkHoverPolicy())
+	}
+	return s.machine
+}
+
 // Hover updates the active link and preserves its dwell timer while the same
 // link remains under the pointer. A re-hover after the page scrolled carries
 // the range the link is at now, never the rect it had when it was last seen.
-func (s *state) Hover(target string, anchor popup.Anchor, now time.Time, leaveDelay time.Duration) {
+// It reports whether anything the card draws changed.
+func (s *state) Hover(target string, anchor popup.Anchor, now time.Time) bool {
+	m := s.ensureMachine()
+	oldTarget, oldAnchor := m.Target(), s.Anchor
+	oldEntered, oldLeave := m.EnteredAt(), m.LeaveAt()
 	target = strings.TrimSpace(target)
-	if target == "" {
-		if s.Target != "" && s.LeaveAt.IsZero() {
-			s.LeaveAt = now.Add(leaveDelay)
-		}
-		return
+	hc := m.Update(now, popup.HoverInput{Target: target, Valid: target != ""})
+	if hc.Entered {
+		s.resetPreview()
 	}
-	if s.Target != target {
-		*s = *newState()
-		s.Target, s.Entered = target, now
+	if hc.Dismissed {
+		s.resetPreview()
+		s.Anchor = popup.Anchor{}
+	} else if target != "" {
+		s.Anchor = anchor
 	}
-	s.Anchor = anchor
-	s.LeaveAt = time.Time{}
+	return m.Target() != oldTarget || s.Anchor != oldAnchor ||
+		m.EnteredAt() != oldEntered || m.LeaveAt() != oldLeave
 }
 
 // SetOverlayHovered starts or cancels the grace period as the pointer enters
 // or leaves the rendered preview card.
-func (s *state) SetOverlayHovered(hovered bool, now time.Time, leaveDelay time.Duration) {
-	s.OverlayHovered = hovered
+func (s *state) SetOverlayHovered(hovered bool, now time.Time) {
+	m := s.ensureMachine()
+	m.SetOverlayHovered(hovered, now)
 	if hovered {
-		s.LeaveAt = time.Time{}
-	} else if !s.LeaveAt.IsZero() || s.Target != "" {
-		s.LeaveAt = now.Add(leaveDelay)
+		// The pointer is on the card, not on the trigger: keep the last input
+		// invalid so leaving the card starts the grace instead of a stale
+		// trigger hover re-opening it.
+		m.Update(now, popup.HoverInput{})
 	}
+}
+
+// Target returns the active link target, empty when idle.
+func (s *state) Target() string { return s.ensureMachine().Target() }
+
+// Entered returns when the current target visit began.
+func (s *state) Entered() time.Time { return s.ensureMachine().EnteredAt() }
+
+// LeaveAt returns when the leave grace ends, zero if none is pending.
+func (s *state) LeaveAt() time.Time { return s.ensureMachine().LeaveAt() }
+
+// OverlayHovered reports whether the pointer is over the rendered card.
+func (s *state) OverlayHovered() bool { return s.ensureMachine().OverlayHovered() }
+
+// Tick advances the dwell and leave-grace lifecycle. It returns whether the
+// preview remains active, whether it should be drawn, and the delay until the
+// next lifecycle check. The card stays drawn through the leave grace: that is
+// the room the pointer has to cross from the trigger to it.
+func (s *state) Tick(now time.Time) (active, drawn bool, wait time.Duration) {
+	m := s.ensureMachine()
+	if m.Target() == "" && m.Phase() == popup.HoverIdle {
+		return false, false, 0
+	}
+	hc := m.Advance(now)
+	if hc.Dismissed {
+		s.resetPreview()
+		s.Anchor = popup.Anchor{}
+		return false, false, 0
+	}
+	switch hc.Phase {
+	case popup.HoverWaiting:
+		wait = hc.Due.Sub(now)
+		if wait < 0 {
+			wait = 0
+		}
+		return true, false, wait
+	case popup.HoverShown, popup.HoverClosing:
+		if !hc.LeaveAt.IsZero() && !m.OverlayHovered() {
+			if remaining := hc.LeaveAt.Sub(now); remaining > 0 {
+				return true, true, min(remaining, 80*time.Millisecond)
+			}
+		}
+		if hc.Phase == popup.HoverClosing && !hc.Due.IsZero() {
+			wait = hc.Due.Sub(now)
+			if wait < 0 {
+				wait = 0
+			}
+			return true, true, wait
+		}
+		return true, true, 0
+	}
+	return false, false, 0
 }
 
 // EnsureImage keeps the image resource associated with the active preview.
@@ -122,10 +196,31 @@ func (s *state) ImageBitmap() *ui.Bitmap { return s.imageBitmap }
 func (s *state) HasImageAsset() bool { return s.imageAsset != nil }
 
 // newState makes a session with the scroll state its card binds.
-func newState() *state { return &state{scroll: ui.NewScrollState()} }
+func newState() *state {
+	s := &state{scroll: ui.NewScrollState()}
+	s.machine = popup.NewHoverMachine(linkHoverPolicy())
+	return s
+}
+
+// resetPreview drops target-owned presentation resources without touching the
+// shared lifecycle or the anchor.
+func (s *state) resetPreview() {
+	s.imagePath = ""
+	s.imageAsset = nil
+	s.imageBitmap = nil
+	s.scroll = ui.NewScrollState()
+	s.indicator = scrollbar.Indicator{}
+	s.geometry = peek.Geometry{}
+}
 
 // Clear ends the transient hover session and releases its image resources.
-func (s *state) Clear() { *s = *newState() }
+func (s *state) Clear() {
+	if s.machine != nil {
+		s.machine.Clear()
+	}
+	s.Anchor = popup.Anchor{}
+	s.resetPreview()
+}
 
 // The popover's own type rule. A preview reads slightly smaller than the page
 // it previews, never larger, and its chrome follows from the body rather than
