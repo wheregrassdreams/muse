@@ -13,9 +13,10 @@ document/ vault/ search/ platform/ config/ i18n/ events/ workspace/
 typography/ markdown/ cache/ agent/        public domain + shared models
 internal/application/{window,documents,library}   use cases + ports (no MyGo)
 internal/shell/                           App, window host, feature views
+editor/                                   public editor facade + ports
+editor/core/                              headless engine (text + markdown)
 internal/shell/features/                  view-only feature packages
-internal/shell/editor/surface/            editor view adapter
-internal/editor/                          text engine (session/render/IME/blocks)
+internal/editor/                          rich editor UI/controller implementation
 internal/ui/                              design system (MyGo)
 internal/boot/                            composition root
 e2e/                                      black-box e2e (build tag e2e)
@@ -362,15 +363,13 @@ The table records the intended owners and their seams. It is the acceptance cont
 
 #### Editor UI ownership and package boundary
 
-The independent `muse-editor` repository is the toolkit-neutral editor engine. It owns document/session semantics, source transactions, history, selection, Vim behavior, navigation, block policies, and backend-neutral layout inputs. It has no MyGo dependency and does not own Muse's widgets or desktop integration. Muse-specific MyGo views, painting, input translation, and feature hosting remain in this repository under `native/nativeui/editor`; do not create a separate `muse-editor-mygo` repository or place toolkit UI in the engine repository.
+The editor engine is the in-tree `editor/core/` tree (moved from the former `muse-editor` module). It owns source-text session semantics, transactions, history, selection, Vim/Helix behavior, navigation, layout inputs, and Markdown parsing/source helpers. It is headless: it must not import MyGo, Tarn `internal/*`, shell, or Tarn domain packages, and `scripts/check-editor-architecture.sh` enforces that boundary. The public `editor/` package is the host-facing facade; Tarn-specific MyGo views, painting, input translation, and feature hosting stay in `internal/editor`, with pane adaptation in `internal/shell/noteeditor`.
 
-Release portability gate: `native/go.mod` must resolve a published `muse-editor` module version without a developer-local workspace. The current `native/go.work` absolute-path replacement is development-only and is intentionally untracked; it does not prove that a clean clone can build. Before calling integration/release complete, verify Muse from a clean checkout with workspace mode disabled against an available immutable module version. The standalone repository currently has no configured Git remote, so publishing that version remains an external release step; do not treat local tests as proof of publishability.
-
-The current `native/nativeui/editor` package is still too broad: many UI subsystems share private `Editor` fields, so relocating files alone cannot create real package boundaries. The next structural step is to make state ownership explicit inside the feature before extracting packages. The intended composition is:
+The `internal/editor` package is still broad: many UI subsystems share private `Editor` fields, so relocating files alone cannot create real package boundaries. The E6b split grouped its state into embedded `editorState` and `editorView` halves; deeper ownership extraction remains incremental. The intended composition is:
 
 | Owner | Owns |
 |---|---|
-| `Session` | The authoritative `muse-editor` session: source, selection, history and Vim/keymap state. Remove duplicate legacy Vim state rather than synchronizing two authorities. |
+| `Session` | The authoritative `editor/core/text/session` session: source, selection, history and Vim/keymap state. Remove duplicate legacy Vim state rather than synchronizing two authorities. |
 | `InputState` | Transient UI interaction state: pointer/drag selection, block selection and movement goals. It must not mirror document or Vim state. |
 | `DocumentProjection` | Parser-facing leaves, arena and source revision used to project the current document into visible UI blocks. |
 | `LayoutState` | Views, visible/virtualized block indexes, typography inputs and layout caches. |

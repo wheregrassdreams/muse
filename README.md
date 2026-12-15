@@ -65,8 +65,8 @@ portability fallback: no performance or maintenance parity. See
 [search backends](docs/search-backends.md).
 No Node, no pnpm, no vite — there is no frontend build at all.
 
-A clone of this repo is enough: the editor engine (`muse-editor`) is a private
-module, so fresh-clone builds need `GOPRIVATE` and git credentials for it. See
+A clone of this repo is enough: the editor engine lives in-tree under
+`editor/core`, so no private modules or credentials are needed. See
 [building from a fresh clone](docs/building.md).
 
 ## Project layout
@@ -82,11 +82,12 @@ config/                application settings and theme configuration
 events/                typed, instance-scoped application events
 workspace/             persisted session state and repository contract
 markdown/              Markdown syntax, rendering, images, math and diagrams
+editor/                public editor facade; editor/core is the headless engine
 typography/ cache/ i18n/
 internal/
 ├── application/       window, document and library use cases (no MyGo)
 ├── shell/             App, window host and feature views
-├── editor/            WYSIWYG editing, block systems and text layout
+├── editor/            WYSIWYG editor UI/controller implementation
 ├── ui/                shared design system: theme, icons, widgets, motion, drag and preview
 ├── exporter/          Markdown -> HTML/PDF export
 └── boot/              composition root and platform adapter wiring

@@ -91,7 +91,7 @@ type commandSpec struct {
 ### 2.5 CRDT 分层（只定边界，不实现）
 引擎 `Session` 已是所有编辑的唯一事务出口，`Change{BeforeRevision,Revision,Before,After,Edits}` 是天然更新日志。当前缺口：
 1. `Change` 没有 Seq/ID；2. origin 被硬编码为 `muse.user`；3. undo/redo 只发一条合成 diff；4. `SetChangeHook` 单订阅者；5. `ResetSource` 绕过日志。
-短期不改进外部模块；编辑器侧只保证**没有旁路写入**（所有修改经 `Session` 事务），并保留 `Change` 消费点单一。等 `muse-editor` 出带 Seq/Origin 的 tag 后，再把 parser/save/CRDT 拆成三个订阅者，按 (c)→(b′)/(b)→(a) 推进。
+短期不改进外部模块；编辑器侧只保证**没有旁路写入**（所有修改经 `Session` 事务），并保留 `Change` 消费点单一。等 `editor/core` 的引擎事务补上 Seq/Origin 后，再把 parser/save/CRDT 拆成三个订阅者，按 (c)→(b′)/(b)→(a) 推进。
 
 ## 3. P8 清单
 
@@ -144,7 +144,7 @@ type commandSpec struct {
 
 ### 外部模块边界（CRDT）
 - 引擎 `text/session.Change` 已经是唯一提交记录：`Kind`、`BeforeRevision/Revision`、`Before/After`、`Edits`。
-- 缺 `Seq`/`ID`/`Origin`，undo/redo 仍合成单条 `sourceDiff`，`SetChangeHook` 单订阅者。这些必须在 `muse-editor` 出 tag 后改，P8 不在本地伪造。
+- 缺 `Seq`/`ID`/`Origin`，undo/redo 仍合成单条 `sourceDiff`，`SetChangeHook` 单订阅者。这些必须在 `editor/core` 的引擎层补上 Seq/Origin 后改，P8 不在本地伪造。
 - 编辑器侧已用 `change_journal_test.go` 钉住“一次编辑一条 Change、选中不改内容修订”。
 
 ### 后续可选（不属于 P8 验收）

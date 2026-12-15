@@ -1,10 +1,12 @@
 # internal/editor 独立化：调研与目标设计
 
-> 状态：E0–E6 已实施，E7 独立 module 未做（可选）（2026-12-15）。**不是冻结设计**；
-> 冻结的是 [`shell-design.md`](shell-design.md)，本文只针对编辑器。
+> 状态：E0–E6 已实施，E7 独立 module 未做（可选）；原私有 `muse-editor` 引擎已内联为
+> `editor/core/`（2026-12-15）。**不是冻结设计**；冻结的是
+> [`shell-design.md`](shell-design.md)，本文只针对编辑器。
 >
 > 范围：`internal/editor` 是否/如何独立成一个基于 MyGo 的 Markdown 编辑器；
-> 对照 ArcMD 与 MyGo `ui/editor`。§1–§6 是只读调研（2026-12-14），实施进展见 §12。
+> 对照 ArcMD 与 MyGo `ui/editor`。§1–§6 是只读调研（2026-12-14），实施进展见
+> §12 与 §13。
 
 ## 0. 结论
 
@@ -280,9 +282,10 @@ type Host interface {
 
 | 包 | 可以 import | 禁止 import |
 |---|---|---|
-| 公开 `editor` | MyGo、`muse-editor`、公共 markdown/images/math、theme/text/assets 契约 | `internal/shell`、`internal/application`、`workspace`、`vault`、`search`、`config`、`agent`、`platform` |
-| `editor/internal/*` | 公开 editor、MyGo、engine、公共库 | 同上 |
-| 独立 module | MyGo、engine、公开 UI/theme | Tarn `internal/*`、Tarn 领域包（除非改成端口） |
+| 公开 `editor` | MyGo、`editor/ports`、`internal/editor`（facade 适配） | `editor/core` 除外的 Tarn 领域包、shell、application（由守卫约束） |
+| `editor/core/*` | 自身子包、标准库、`gse`/`goldmark`/`go-text`/`sketch` | 其他 Tarn 包（含 `README` 中的 facade）、MyGo、`internal/*`、Tarn 领域包 |
+| `internal/editor/*` | `editor/core`、`editor/ports`、MyGo、`internal/ui`、公共 markdown/images/math | `internal/shell`、`internal/application`、Tarn 领域包、`panes/hosting` |
+| 独立 module（E7 可选） | MyGo、engine、公开 UI/theme | Tarn `internal/*`、Tarn 领域包（除非改成端口） |
 
 ### 7.7 与 shell 的关系
 
@@ -312,7 +315,7 @@ E1–E4 是“可嵌入的 Tarn 编辑器”；E5 是“复用 MyGo 成熟组件
 - text-first 与 model-first 的路线冲突：不引入 ArcMD 全局 model；只做块级局部模型。
 - MyGo editor 不能替代 WYSIWYG；混用两个编辑器时，焦点/IME/undo/选区要统一。
 - 21 个 `internal/ui` 包是独立 module 的硬阻塞；先做同仓库公开包更现实。
-- 私有 `muse-editor` 必须发布或内置，否则外部无法构建。
+- ~~私有 `muse-editor` 必须发布或内置，否则外部无法构建。~~ 已解决：引擎内联为 `editor/core`（2026-12-15）。
 - Options/Host 迁移会影响所有调用点；需要分阶段、保持兼容 shim。
 
 **非目标**
@@ -344,13 +347,39 @@ E1–E4 是“可嵌入的 Tarn 编辑器”；E5 是“复用 MyGo 成熟组件
 | E5 | 试点 | `d6b7d938`：`editor.Diff` 封装 MyGo `DiffView`（AI/历史 diff），`editor.Source` 封装 MyGo 代码编辑器（Buffer/State/View、查找条、折叠）；示例与单测覆盖，shell 集成仍待推进 |
 | E6a | 完成 | `e9c459b1`：核心移除 `hosting.Content`，改为 `View`/`DrawPageChrome`/`Dispose`；`internal/shell/noteeditor` 做 pane 适配 |
 | E6b | 完成 | 本次：`Editor` 顶层字段 201→18，拆出内嵌 `editorState`（104 字段：解析/选区/表格/rail/wiki/搜索缓存）与 `editorView`（79 字段：布局/滚动/光标/指针/绘制）；行为不变。公开方法面未变（109），E6 后续可把仅 shell 通过嵌入使用的命令方法收进 noteeditor 适配 |
-| E7 | 未做 | 独立 module / 公开 UI / `muse-editor` 发布（可选）；当前剩 20 个 `internal/ui` 包（44 条边）与 4 个公共库（6 条边） |
+| E7 | 未做 | 独立 module / 公开 UI（可选）；引擎已内联在 `editor/core`，当前剩 20 个 `internal/ui` 包（44 条边）与 4 个公共库（6 条边） |
 
 说明：E6b 后 `internal/shell/editor/surface` 已折回 shell 根包
 （`internal/shell/editor_ports.go`），因为冻结的 shell 目标树不允许该子包；
 `sh scripts/check-architecture.sh` 恢复全绿。
 
-## 11. 参考
+
+## 13. 引擎内联：editor/core（2026-12-15）
+
+原私有模块 `github.com/wheregrassdreams/muse-editor` 已内联为本仓库的 `editor/core/` 目录：
+
+```text
+editor/
+├── editor.go / view.go / options.go / diff.go / source.go   # 公开 facade
+├── ports/                                                    # 宿主扩展契约
+└── core/                                                     # headless 引擎
+    ├── text/                                                 # buffer/session/vim/layout/navigation
+    ├── markdown/                                             # syntax/source/table/inline/paragraph/render...
+    └── testdata/commonmark/spec.json                         # 一致性测试夹具
+```
+
+- 只搬了 Tarn 实际使用的 `text/` 与 `markdown/*` 子包；原引擎里的结构化块引擎根包
+  `editor`、`block/*` 和 `markdown` 根 codec 没有被 Tarn import，未搬入，避免多出第二套
+  闲置文档模型。
+- 根 `go.mod` 删除 `github.com/wheregrassdreams/muse-editor`；`gse`/`goldmark`/`sketch`
+  提升为直接依赖，版本与原引擎一致。`GOWORK=off` 可直接构建，不再需要私有仓库凭证。
+- `scripts/check-editor-architecture.sh` 新增 headless 守卫：`editor/core` 在 Tarn 内只能
+  import 自身子包，且不能 import MyGo；`scripts/check-architecture.sh` 把 `./editor/core/...`
+  纳入公开包无 `internal` 依赖检查。
+- `editor/core/README.md` 记录来源、边界和许可证；`markdown/syntax/internal/incremental/LICENSE`
+  随其 parser fork 一起保留。原引擎的 `markdown/codec.go`/`codec_test.go` 及块模型未搬入。
+
+## 14. 参考
 
 - ArcMD: <https://github.com/Ciao1019/ArcMD>（MIT；v0.9.0，HEAD `e500e09`）
 - ArcMD `AGENTS.md`（明确禁止 MyGo `ui/richtext`/`ui/editor` 做富文本）

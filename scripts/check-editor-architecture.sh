@@ -6,16 +6,17 @@
 # import Tarn's migrated domain packages: document, vault, search, i18n, cache,
 # platform or internal/copy. After E6a they must not import Tarn's pane hosting
 # contract (`internal/ui/panes/hosting`): pane adaptation lives in the shell
-# noteeditor adapter. Concrete domain adapters live in the shell
-# (`internal/shell/editor/surface`). The script also prints the remaining
-# allowed edges — Tarn's internal UI packages and the public markdown/images,
-# markdown/render and typography libraries — so the independence debt stays
-# visible until E7.
+# noteeditor adapter. The in-tree engine (`editor/core/...`) is headless: it
+# may import only itself within Tarn and no MyGo package. Concrete domain
+# adapters live in the shell root (`editor_ports.go`, `editor_text.go`). The
+# script also prints the remaining allowed edges — Tarn's internal UI packages
+# and the public markdown/images, markdown/render and typography libraries —
+# so the independence debt stays visible until E7.
 set -eu
 cd "$(dirname "$0")/.."
 
 tmp=${TMPDIR:-/tmp}/editor-architecture.$$
-trap 'rm -f "$tmp.imports" "$tmp.allowed" "$tmp.forbidden" "$tmp.unexpected"' EXIT
+trap 'rm -f "$tmp.imports" "$tmp.allowed" "$tmp.forbidden" "$tmp.unexpected" "$tmp.core"' EXIT
 mkdir -p "${tmp%/*}"
 
 patterns="./internal/editor/..."
@@ -39,6 +40,21 @@ if [ -s "$tmp.forbidden" ]; then
 fi
 echo "editor-architecture: ok (internal/editor and editor/ have no domain, internal/shell, internal/application or pane hosting imports)"
 
+# The in-tree engine is headless: within Tarn it may import only editor/core
+# packages (its own subpackages), and it must not import MyGo/UI packages.
+awk '
+    $1 ~ /^github\.com\/wheregrassdreams\/tarn\/editor\/core(\/|$)/ &&
+    (($2 ~ /^github\.com\/wheregrassdreams\/tarn\// &&
+      $2 !~ /^github\.com\/wheregrassdreams\/tarn\/editor\/core(\/|$)/) ||
+     $2 ~ /^github\.com\/egoist\/mygo(\/|$)/) { print }
+' "$tmp.imports" | sort -u >"$tmp.core"
+if [ -s "$tmp.core" ]; then
+    echo "editor-architecture: editor/core must stay headless (no Tarn packages outside editor/core, no MyGo):" >&2
+    cat "$tmp.core" >&2
+    exit 1
+fi
+echo "editor-architecture: ok (editor/core is headless: no other Tarn packages, no MyGo)"
+
 # Allowlist every remaining Tarn edge. Own editor packages, the public facade
 # and its port package, internal UI, and the public markdown/images,
 # markdown/render (including math) and typography libraries are allowed.
@@ -57,8 +73,8 @@ if [ -s "$tmp.unexpected" ]; then
     exit 1
 fi
 
-# Tarn edges other than the editor's own packages. MyGo and muse-editor are
-# allowed library dependencies and are not part of this report.
+# Tarn edges other than the editor's own packages. MyGo and external
+# libraries are allowed dependencies and are not part of this report.
 awk '
     $1 ~ /^github\.com\/wheregrassdreams\/tarn\/internal\/editor(\/|$)/ &&
     $2 ~ /^github\.com\/wheregrassdreams\/tarn\// &&

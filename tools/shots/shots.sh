@@ -18,8 +18,8 @@
 # for pixel.
 #
 # Environment:
-#   TARN_DEPS        module mirror directory (default: the checkout's go.work,
-#                    then any sibling worktree that has native/.mygo/deps)
+#   TARN_DEPS        MyGo mirror directory (default: the checkout's go.work,
+#                    then any sibling worktree that has .mygo/deps/mygo-src)
 #   TARN_SHOT_TEST_ARGS extra args passed to the test run
 set -eu
 
@@ -89,29 +89,30 @@ cleanup() {
 trap cleanup EXIT INT TERM HUP
 
 # find_deps mirrors scripts/worktree.sh: TARN_DEPS wins, then this checkout's
-# own mirrors, then the paths this checkout's go.work already points at, then
-# any sibling worktree that has fetched them.
+# own MyGo mirror, then the path this checkout's go.work already points at,
+# then any sibling worktree that has fetched it. The editor engine is in-tree
+# (`editor/core`), so only MyGo has a local mirror.
 find_deps() {
   if [ -n "${TARN_DEPS:-}" ]; then
     printf '%s\n' "$TARN_DEPS"
     return 0
   fi
-  if [ -d "$muse_root/.mygo/deps/muse-editor-src" ] && [ -d "$muse_root/.mygo/deps/mygo-src" ]; then
+  if [ -d "$muse_root/.mygo/deps/mygo-src" ]; then
     printf '%s\n' "$muse_root/.mygo/deps"
     return 0
   fi
   if [ -f "$muse_root/go.work" ]; then
-    editor=$(awk '$1 == "replace" && $2 == "github.com/wheregrassdreams/muse-editor" && $3 == "=>" { print $4 }' "$muse_root/go.work" | tail -n 1)
-    if [ -n "$editor" ] && [ -d "$editor" ] && [ -d "$(dirname "$editor")/mygo-src" ]; then
-      printf '%s\n' "$(dirname "$editor")"
+    mygo=$(awk '$1 == "replace" && $2 == "github.com/egoist/mygo" && $3 == "=>" { print $4 }' "$muse_root/go.work" | tail -n 1)
+    if [ -n "$mygo" ] && [ -d "$mygo" ] && [ "$(basename "$mygo")" = "mygo-src" ]; then
+      printf '%s\n' "$(dirname "$mygo")"
       return 0
     fi
   fi
   for tree in $(git -C "$muse_root" worktree list --porcelain | awk '$1 == "worktree" { print $2 }'); do
-    if [ -d "$tree/.mygo/deps/muse-editor-src" ] && [ -d "$tree/.mygo/deps/mygo-src" ]; then
+    if [ -d "$tree/.mygo/deps/mygo-src" ]; then
       printf '%s\n' "$tree/.mygo/deps"
       return 0
-    elif [ -d "$tree/native/.mygo/deps/muse-editor-src" ] && [ -d "$tree/native/.mygo/deps/mygo-src" ]; then
+    elif [ -d "$tree/native/.mygo/deps/mygo-src" ]; then
       printf '%s\n' "$tree/native/.mygo/deps"
       return 0
     fi
@@ -153,8 +154,6 @@ render() {
 go 1.27.3
 
 use .
-
-replace github.com/wheregrassdreams/muse-editor => $deps/muse-editor-src
 
 replace github.com/egoist/mygo => $deps/mygo-src
 EOF

@@ -55,7 +55,6 @@ require (
 	github.com/tdewolff/minify/v2 v2.24.11 // indirect
 	github.com/tdewolff/parse/v2 v2.8.11 // indirect
 	github.com/vcaesar/cedar v0.50.1 // indirect
-	github.com/wheregrassdreams/muse-editor v0.1.0-muse.1.0.20261207131234-bb0197db6cf4 // indirect
 	github.com/yuin/goldmark v1.8.6 // indirect
 	go.etcd.io/bbolt v1.4.0 // indirect
 	golang.org/x/image v0.46.0 // indirect
@@ -72,7 +71,5 @@ require (
 // The product module and its two local mirrors resolve the same way the
 // root go.work does; the tool stays buildable with the workspace absent.
 replace github.com/wheregrassdreams/tarn => ../..
-
-replace github.com/wheregrassdreams/muse-editor => ../../.mygo/deps/muse-editor-src
 
 replace github.com/egoist/mygo => /home/zane/Workspace/code/projects/muse-lab-inset-scale/native/.mygo/deps/mygo-src

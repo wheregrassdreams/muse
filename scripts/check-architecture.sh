@@ -16,7 +16,7 @@ sh scripts/check-shell-packages.sh
 edges=$(go list -f '{{$p := .ImportPath}}{{range .Imports}}{{$p}} {{.}}{{"\n"}}{{end}}' \
     ./document/... ./vault/... ./search/... ./platform/... \
     ./config/... ./i18n/... ./cache/... ./workspace/... ./events/... \
-    ./typography/... ./markdown/... ./agent/... 2>/dev/null |
+    ./typography/... ./markdown/... ./agent/... ./editor/core/... 2>/dev/null |
     awk '$2 ~ /tarn\/internal\//')
 if [ -n "$edges" ]; then
     echo "architecture: public packages must not import internal:" >&2
