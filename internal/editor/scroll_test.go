@@ -253,7 +253,7 @@ func TestScrollAnchorIndexAt(t *testing.T) {
 // reveal, and a reveal outranks the anchor's compensation. A cause may only
 // claim the frame when nothing more important already has.
 func TestScrollCausePriority(t *testing.T) {
-	e := &Editor{frame: 1, scroll: ui.NewScrollState()}
+	e := &Editor{editorView: editorView{frame: 1, scroll: ui.NewScrollState()}}
 	e.beginScrollFrame()
 
 	if !e.claimScrollCause(scrollCompensate) {
@@ -281,7 +281,7 @@ func TestScrollCausePriority(t *testing.T) {
 // survive beginScrollFrame. The frame after it starts clean, so the claim can
 // never suppress a later reveal.
 func TestScrollCauseReaderClaimCrossesTheInputGap(t *testing.T) {
-	e := &Editor{frame: 5, scroll: ui.NewScrollState()}
+	e := &Editor{editorView: editorView{frame: 5, scroll: ui.NewScrollState()}}
 	e.claimReaderScroll()
 
 	e.frame = 6
@@ -309,7 +309,7 @@ func TestScrollCauseReaderClaimCrossesTheInputGap(t *testing.T) {
 func TestScrollCompensationSurvivesReveal(t *testing.T) {
 	// A document taller than the viewport, so revealTarget's clamp to the
 	// scroll range does not swallow the correction under test.
-	e := &Editor{frame: 1, scroll: ui.NewScrollState(), docH: 1000, viewH: 500}
+	e := &Editor{editorView: editorView{frame: 1, scroll: ui.NewScrollState(), docH: 1000, viewH: 500}}
 	e.beginScrollFrame()
 
 	const correction = float32(37)
@@ -335,7 +335,7 @@ func TestScrollCompensationSurvivesReveal(t *testing.T) {
 // path therefore claims the reader even when scroll.Y did not move here, for
 // the frame that the event is about to build.
 func TestScrollInputClaimsTheComingFrame(t *testing.T) {
-	e := &Editor{frame: 3, scroll: ui.NewScrollState()}
+	e := &Editor{editorView: editorView{frame: 3, scroll: ui.NewScrollState()}}
 	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	e.scrollInput(ui.ScrollEvent{DY: 12})
 
@@ -355,7 +355,7 @@ func TestScrollInputClaimsTheComingFrame(t *testing.T) {
 // TestScrollCompensationClampsAtTheTop: a correction that would put the view
 // above the document's start stops at zero, as the anchor's own write does.
 func TestScrollCompensationClampsAtTheTop(t *testing.T) {
-	e := &Editor{frame: 1, scroll: ui.NewScrollState()}
+	e := &Editor{editorView: editorView{frame: 1, scroll: ui.NewScrollState()}}
 	e.beginScrollFrame()
 	if !e.claimScrollCompensation(-50) {
 		t.Fatal("the anchor could not claim the frame")

@@ -39,4 +39,9 @@
 //     View) for source mode and code files with syntax highlighting, folds,
 //     keymap bindings and the built-in find bar. Markdown WYSIWYG stays with
 //     this editor's core, not MyGo's line editor.
+//   - E6 (surface split): the core exposes View, DrawPageChrome and Dispose;
+//     the shell noteeditor adapter implements the pane hosting contract. The
+//     core Editor is a controller over embedded editorState (parsed document,
+//     selection presentation and feature caches) and editorView (frame,
+//     layout, scroll, caret and pointer state).
 package editor
