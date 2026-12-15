@@ -416,20 +416,21 @@ func TestFlatPanelSlowDragReopensAtMinAndResumesOneForOne(t *testing.T) {
 	if st := sidebarState(layout); st.Open {
 		t.Fatal("slow left drag did not fold at the configured threshold")
 	}
-	// Reverse past OpenAt: the panel reopens at Min, not at the pointer's x.
-	tester.MoveTo(ui.Point{X: x - 210, Y: y})
+	// Reverse the drag rightward: the panel reopens at Min, not at the
+	// pointer's x.
+	tester.MoveTo(ui.Point{X: x - 12, Y: y})
 	tester.Frame()
 	st := sidebarState(layout)
 	if !st.Open || st.Width != 224 {
 		t.Fatalf("reverse open = %+v, want open at Min 224", st)
 	}
 	// The reopen reset the drag width to Min; the next DIP moves 1:1.
-	tester.MoveTo(ui.Point{X: x - 209, Y: y})
+	tester.MoveTo(ui.Point{X: x - 11, Y: y})
 	tester.Frame()
 	if got := sidebarState(layout).Width; got != 225 {
 		t.Fatalf("after the reopen the edge did not track 1:1: width=%v", got)
 	}
-	tester.Release(ui.Point{X: x - 209, Y: y})
+	tester.Release(ui.Point{X: x - 11, Y: y})
 	tester.Frame()
 }
 

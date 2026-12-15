@@ -36,7 +36,11 @@ func (a *App) openImagePreview(source string) {
 		if a.surfaces.linkPreview != nil {
 			a.surfaces.linkPreview.Clear()
 		}
-		_ = a.surfaces.imagePreview.Open(source)
+		if err := a.surfaces.imagePreview.Open(source); err == nil {
+			// The viewer paints inside the overlay revision's Dynamic.
+			a.refreshOverlays()
+			a.invalidate()
+		}
 	}
 }
 
@@ -46,12 +50,17 @@ func (a *App) openMermaidPreview(source string, result diagrams.Result) {
 	}
 	if err := a.surfaces.mermaidPreview.Open(viewer.MermaidRequest{Source: source, Model: result}); err != nil {
 		a.notice(err.Error())
+		return
 	}
+	a.refreshOverlays()
+	a.invalidate()
 }
 
 func (a *App) closeImagePreview() {
 	if a != nil && a.surfaces.imagePreview != nil {
 		a.surfaces.imagePreview.Close()
+		a.refreshOverlays()
+		a.invalidate()
 	}
 }
 
@@ -74,7 +83,10 @@ func (a *App) openTablePreview(snapshot editorui.TableSnapshot) {
 	})
 	if err != nil {
 		a.notice(err.Error())
+		return
 	}
+	a.refreshOverlays()
+	a.invalidate()
 }
 
 // tablePreviewFont is the document's body type when the preview opens. The

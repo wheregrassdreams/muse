@@ -652,10 +652,12 @@ func (a *App) openTypeRenameEverywhere(collectionID string) {
 		// A type named by no note has nothing to rewrite; the dialog still
 		// offers the display-only rename.
 		st.count = 0
+		a.refreshOverlays()
 		a.invalidate()
 		return
 	}
 	st.checking = true
+	a.refreshOverlays()
 	a.invalidate()
 	go a.scanTypeRenameReferences(st)
 }
@@ -674,6 +676,7 @@ func (a *App) scanTypeRenameReferences(st *typeRenameEverywhere) {
 		st.checking = false
 		if err != nil {
 			st.errText = typeRenameErrorText(err)
+			a.refreshOverlays()
 			a.invalidate()
 			return
 		}
@@ -682,6 +685,7 @@ func (a *App) scanTypeRenameReferences(st *typeRenameEverywhere) {
 			st.paths = append(st.paths, location.Path)
 		}
 		st.count = len(locations)
+		a.refreshOverlays()
 		a.invalidate()
 	})
 }
@@ -708,16 +712,19 @@ func (a *App) confirmTypeRenameEverywhere(name string) {
 	st.newName = name
 	if a.workspace.vault != st.session || a.root != st.root {
 		st.errText = i18n.TypeRenameEverywhereVaultChanged()
+		a.refreshOverlays()
 		a.invalidate()
 		return
 	}
 	switch {
 	case name == "":
 		st.errText = i18n.TypeRenameEverywhereEmptyName()
+		a.refreshOverlays()
 		a.invalidate()
 		return
 	case name == st.oldValue:
 		st.errText = i18n.TypeRenameEverywhereNoChange()
+		a.refreshOverlays()
 		a.invalidate()
 		return
 	}
@@ -730,6 +737,7 @@ func (a *App) confirmTypeRenameEverywhere(name string) {
 	st.cancel = cancel
 	st.errText = ""
 	st.done, st.total = 0, st.count
+	a.refreshOverlays()
 	a.invalidate()
 	go a.runTypeRenameEverywhere(ctx, st, name)
 }
@@ -779,6 +787,7 @@ func (a *App) finishTypeRenameEverywhere(st *typeRenameEverywhere, edit vaultmig
 	if err != nil {
 		st.errText = typeRenameErrorText(err)
 		a.notice(st.errText)
+		a.refreshOverlays()
 		a.invalidate()
 		return
 	}
@@ -814,6 +823,7 @@ func (a *App) finishTypeRenameEverywhere(st *typeRenameEverywhere, edit vaultmig
 		st.newName = migration.NewName
 	}
 	a.notice(completion)
+	a.refreshOverlays()
 	a.invalidate()
 }
 
@@ -837,6 +847,7 @@ func (a *App) closeTypeRenameEverywhere() {
 		return
 	}
 	a.renameState.everywhere = nil
+	a.refreshOverlays()
 	a.invalidate()
 }
 
@@ -857,6 +868,7 @@ func (a *App) dispatchTypeRenameEverywhere(action sidebar.TypeRenameEverywhereAc
 		}
 		collectionID := a.renameState.everywhere.collectionID
 		a.renameState.everywhere = nil
+		a.refreshOverlays()
 		a.beginTypeRename(collectionID)
 	case sidebar.TypeRenameEverywhereUndo:
 		a.undoTypeRename()

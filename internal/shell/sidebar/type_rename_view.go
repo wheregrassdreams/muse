@@ -70,6 +70,7 @@ func RenderTypeRenameEverywhere(model TypeRenameEverywhereModel, dispatch func(T
 		ui.Column().Style(s.Width(480), s.Padding(20), s.Gap(12), s.Background(s.Palette.Background), s.Radius(12)).Children(func() {
 			ui.Text(i18n.TypeRenameEverywhereTitle()).Style(s.FontWeight(700))
 			ui.Text(model.OldLabel).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+			var draft *ui.Signal[string]
 			switch {
 			case model.Checking:
 				ui.Text(i18n.TypeRenameEverywhereChecking())
@@ -84,7 +85,7 @@ func RenderTypeRenameEverywhere(model TypeRenameEverywhereModel, dispatch func(T
 				ui.Text(i18n.TypeRenameEverywhereNoReferences())
 			default:
 				ui.Text(i18n.TypeRenameEverywhereCount(model.Count))
-				draft := ui.NewSignal(model.NewName)
+				draft = ui.NewSignal(model.NewName)
 				ui.TextInput(draft).
 					Placeholder(model.OldLabel).OnSubmit(func() {
 					dispatch(TypeRenameEverywhereAction{Kind: TypeRenameEverywhereConfirm, Name: draft.Get()})
@@ -113,7 +114,11 @@ func RenderTypeRenameEverywhere(model TypeRenameEverywhereModel, dispatch func(T
 					})
 				default:
 					ui.Button(i18n.TypeRenameEverywhereConfirm()).OnClick(func() {
-						dispatch(TypeRenameEverywhereAction{Kind: TypeRenameEverywhereConfirm, Name: model.NewName})
+						name := model.NewName
+						if draft != nil {
+							name = draft.Get()
+						}
+						dispatch(TypeRenameEverywhereAction{Kind: TypeRenameEverywhereConfirm, Name: name})
 					})
 				}
 				if !model.Running {

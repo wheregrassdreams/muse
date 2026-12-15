@@ -1103,6 +1103,14 @@ func render(state *workspaceState, view WorkspaceView, dispatch func(WorkspaceAc
 			_, opacity := surfacePose(p.Get(), state.closing)
 			return s.RGBA(0, 0, 0, backdropAlpha(t.Dark)*opacity)
 		}))
+		// The wheel scope below gives the backdrop layer root an OnScroll
+		// handler, which makes MyGo's generic dialog outside-press test treat
+		// every point on the scrim as inside the layer. Handle the scrim
+		// click explicitly: a click on the scrim refuses the dismissal into
+		// the exit motion above, and a blank click on the pane itself is
+		// consumed by the pane so only the scrim cancels.
+		backdrop.OnClick(func() { state.visibleSig.Set(false) })
+		panel.OnClick(func() {})
 		panel.Style(s.Width(surface.paneW), s.Height(surface.paneH),
 			s.MaxWidth(s.Percent(94)), s.MaxHeight(s.Percent(90)), s.Padding(0), s.Gap(0), s.Radius(surface.paneRadius),
 			s.Background(paneFill(t.Dark)), s.BorderWidth(1), s.BorderColor(paneBorder(t.Dark)),

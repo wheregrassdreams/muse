@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/document"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
@@ -168,10 +169,51 @@ func (a *App) invalidate() {
 // revision would re-run the overlay scope from inside the build that is
 // reading it, which is the self-waking effect MyGo reports.
 func (a *App) refreshOverlays() {
-	if a == nil || a.overlayRev == nil || a.building {
+	if a == nil || a.overlayRev == nil {
+		return
+	}
+	if a.building {
+		// The overlay scope is being made from this build: writing the
+		// revision now would re-run it inside itself. Post one handler pass
+		// for the next frame so an overlay opened or closed by a handler
+		// that ran while building still shows immediately afterwards. A
+		// build run outside any window (a state-level test) has no context
+		// to post to; its explicit refresh after end() still moves the
+		// revision.
+		a.postOverlayRefresh()
 		return
 	}
 	a.overlayRev.Update(func(v uint64) uint64 { return v + 1 })
+}
+
+// postOverlayRefresh queues one overlay revision bump after the current
+// build, coalescing multiple requests into one pass.
+func (a *App) postOverlayRefresh() {
+	if a == nil || a.overlayRefreshQueued {
+		return
+	}
+	c := shellCurrentContext()
+	if c == nil {
+		return
+	}
+	a.overlayRefreshQueued = true
+	c.Post(func() {
+		a.overlayRefreshQueued = false
+		if a.overlayRev != nil {
+			a.overlayRev.Update(func(v uint64) uint64 { return v + 1 })
+		}
+	})
+}
+
+// shellCurrentContext is ui.Current with a nil answer outside a window, as a
+// state-level test or a standalone helper calling refreshOverlays.
+func shellCurrentContext() (c *ui.Context) {
+	defer func() {
+		if recover() != nil {
+			c = nil
+		}
+	}()
+	return ui.Current()
 }
 
 // beginBuild marks the window's view as building and returns the function

@@ -566,3 +566,248 @@ func TestTheTrailingDividerStaysInsideItsEdge(t *testing.T) {
 		t.Fatalf("trailing divider top %.1f is inside the title band", divider.Y)
 	}
 }
+
+// TestDividerPointerDragFoldsOnRealPointerEvents drives the divider through
+// window pointer events, as a user does: the pointer leaves the 12 DIP strip
+// while the press is held, crosses FoldAt, and keeps moving narrower through
+// the hysteresis band before release. It must stay folded, not reopen just
+// because the tracked width is still above OpenAt.
+func TestDividerPointerDragFoldsOnRealPointerEvents(t *testing.T) {
+	hc := newHostCase(t, Config{
+		Leading: Limits{Min: 216, Max: 440, FoldAt: 120, OpenAt: 36, Default: 264},
+		Default: Persisted{Open: true, Width: 264},
+	})
+	hc.tester.Frame()
+	edge, ok := hc.tester.Find("调整面板宽度")
+	if !ok {
+		t.Fatal("the divider is missing")
+	}
+	start := ui.Point{X: edge.X + edge.W - 1, Y: edge.Y + edge.H/2}
+	hc.tester.PressButton(start, 0, 1)
+	if !hc.host.Dragging() {
+		t.Fatal("pressing the divider did not begin a drag")
+	}
+	for _, x := range []float32{230, 180, 140, 100, 80, 40} {
+		hc.tester.MoveTo(ui.Point{X: x, Y: start.Y})
+		if got := hc.host.State(Leading); x == 230 && math.Abs(float64(got.Width-231)) > 1 {
+			t.Fatalf("drag did not follow one-for-one: width %.1f at x=230, want about 231", got.Width)
+		}
+		if got := hc.host.State(Leading); x <= 100 && got.Open {
+			t.Fatalf("pointer drag at x=%v folded then reopened: %+v", x, got)
+		}
+	}
+	hc.tester.ReleaseButton(ui.Point{X: 40, Y: start.Y}, 0)
+	if hc.host.Dragging() {
+		t.Fatal("release left the drag held")
+	}
+	hc.tester.Advance(250 * time.Millisecond)
+	hc.tester.Frame()
+	st := hc.host.State(Leading)
+	if st.Open || st.Reveal != 0 || st.Width != 216 {
+		t.Fatalf("folded state after drag = %+v, want closed at Min 216", st)
+	}
+	if len(hc.changes) != 1 || hc.changes[0].Open || hc.changes[0].Width != 216 {
+		t.Fatalf("release changes = %+v, want one closed 216 change", hc.changes)
+	}
+}
+
+// TestDividerPointerDragReopensAtOpenAt starts from a folded sidebar and
+// drags its divider wider through window pointer events: it stays folded
+// below OpenAt and opens at Min once the widening drag reaches it.
+func TestDividerPointerDragReopensAtOpenAt(t *testing.T) {
+	hc := newHostCase(t, Config{
+		Leading: Limits{Min: 216, Max: 440, FoldAt: 120, OpenAt: 36, Default: 264},
+		Default: Persisted{Open: false, Width: 264},
+	})
+	hc.tester.Frame()
+	edge, ok := hc.tester.Find("调整面板宽度")
+	if !ok {
+		t.Fatal("a folded sidebar has no divider")
+	}
+	start := edge.Center()
+	hc.tester.PressButton(start, 0, 1)
+	hc.tester.MoveTo(ui.Point{X: start.X + 14, Y: start.Y})
+	if got := hc.host.State(Leading); got.Open {
+		t.Fatalf("reopened below OpenAt: %+v", got)
+	}
+	hc.tester.MoveTo(ui.Point{X: start.X + 35, Y: start.Y})
+	if got := hc.host.State(Leading); got.Open {
+		t.Fatalf("reopened just below OpenAt: %+v", got)
+	}
+	hc.tester.MoveTo(ui.Point{X: start.X + 38, Y: start.Y})
+	if got := hc.host.State(Leading); !got.Open || got.Width != 216 {
+		t.Fatalf("reopen at OpenAt = %+v, want open at Min 216", got)
+	}
+	hc.tester.ReleaseButton(ui.Point{X: start.X + 38, Y: start.Y}, 0)
+	if len(hc.changes) != 1 || !hc.changes[0].Open || hc.changes[0].Width != 216 {
+		t.Fatalf("reopen changes = %+v, want one open 216 change", hc.changes)
+	}
+}
+
+// TestDividerPointerCancelRestoresGesture sends PointerCancel through the
+// toolkit and checks the sidebar returns to the width and open state the drag
+// began from, with no persisted change.
+func TestDividerPointerCancelRestoresGesture(t *testing.T) {
+	hc := newHostCase(t, Config{
+		Leading: Limits{Min: 216, Max: 440, FoldAt: 120, OpenAt: 36, Default: 264},
+		Default: Persisted{Open: true, Width: 264},
+	})
+	hc.tester.Frame()
+	edge, _ := hc.tester.Find("调整面板宽度")
+	start := ui.Point{X: edge.X + edge.W - 1, Y: edge.Y + edge.H/2}
+	hc.tester.PressButton(start, 0, 1)
+	hc.tester.MoveTo(ui.Point{X: 180, Y: start.Y})
+	hc.tester.MoveTo(ui.Point{X: 80, Y: start.Y})
+	if hc.host.State(Leading).Open {
+		t.Fatal("drag did not fold before cancel")
+	}
+	hc.tester.CancelPress()
+	if hc.host.Dragging() {
+		t.Fatal("cancel left the drag held")
+	}
+	if got := hc.host.State(Leading); !got.Open || got.Width != 264 {
+		t.Fatalf("cancelled drag left %+v, want open 264", got)
+	}
+	if len(hc.changes) != 0 {
+		t.Fatalf("cancelled drag reported changes: %+v", hc.changes)
+	}
+	hc.tester.Advance(250 * time.Millisecond)
+	hc.tester.Frame()
+	if got := hc.host.State(Leading); !got.Open || math.Abs(float64(got.Reveal-264)) > 0.5 {
+		t.Fatalf("cancelled drag settled at %+v, want open 264", got)
+	}
+}
+
+// TestTrailingDividerPointerDragFoldsAndReopens covers the shared drag machine
+// from the right-hand sidebar: dragging right narrows and folds, continuing
+// right through the hysteresis band stays folded, and dragging left past
+// OpenAt reopens at Min.
+func TestTrailingDividerPointerDragFoldsAndReopens(t *testing.T) {
+	host := New(Config{
+		Leading:  Limits{Min: 216, Max: 440, FoldAt: 120, OpenAt: 36, Default: 268},
+		Trailing: Limits{Min: 240, Max: 640, FoldAt: 160, OpenAt: 48, Default: 340},
+		Default:  Persisted{Open: false, Width: 268},
+	})
+	var changes []State
+	host.SetRestWidth(Trailing, 340)
+	host.SetOpen(Trailing, true)
+	host.cfg.OnChange = func(_ Side, st State) { changes = append(changes, st) }
+	const windowW, windowH = testWindowW, testWindowH
+	var out layout.Output
+	tester := ui.NewTester(func() {
+		st := host.State(Trailing)
+		out = layout.Compute(layout.Input{
+			WindowW: windowW, WindowH: windowH, BandMin: 44,
+			TrailingSidebarWidth: st.Reveal,
+			DividerHit:           host.Limits(Trailing).DividerHit,
+		})
+		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			host.Render(Trailing, out, func(contract.ComponentFrame) {
+				ui.Box().Key("inspector-body").Label("inspector-body").
+					Style(s.Width(s.Fill), s.Height(s.Fill))
+			})
+		})
+	}, windowW, windowH)
+	tester.Frame()
+	edge, ok := tester.Find("调整面板宽度")
+	if !ok {
+		t.Fatal("trailing divider is missing")
+	}
+	start := edge.Center()
+	tester.PressButton(start, 0, 1)
+	for _, x := range []float32{900, 950, 1020, 1070, 1100} {
+		tester.MoveTo(ui.Point{X: x, Y: start.Y})
+		if x >= 1070 {
+			if got := host.State(Trailing); got.Open {
+				t.Fatalf("trailing drag at x=%v folded then reopened: %+v", x, got)
+			}
+		}
+	}
+	tester.ReleaseButton(ui.Point{X: 1100, Y: start.Y}, 0)
+	if st := host.State(Trailing); st.Open || st.Width != 240 {
+		t.Fatalf("trailing folded state = %+v, want closed at Min 240", st)
+	}
+	if len(changes) != 1 || changes[0].Open || changes[0].Width != 240 {
+		t.Fatalf("trailing release changes = %+v, want one closed 240 change", changes)
+	}
+	// Folded, pull the trailing divider left past OpenAt: reopen at Min.
+	edge, _ = tester.Find("调整面板宽度")
+	start = edge.Center()
+	tester.PressButton(start, 0, 1)
+	for _, x := range []float32{start.X - 10, start.X - 34} {
+		tester.MoveTo(ui.Point{X: x, Y: start.Y})
+		if host.State(Trailing).Open {
+			t.Fatalf("trailing reopened below OpenAt at x=%v", x)
+		}
+	}
+	tester.MoveTo(ui.Point{X: start.X - 60, Y: start.Y})
+	if st := host.State(Trailing); !st.Open || st.Width != 240 {
+		t.Fatalf("trailing reopen = %+v, want open at Min 240", st)
+	}
+	tester.ReleaseButton(ui.Point{X: start.X - 60, Y: start.Y}, 0)
+	if len(changes) != 2 || !changes[1].Open || changes[1].Width != 240 {
+		t.Fatalf("trailing reopen changes = %+v, want open 240", changes)
+	}
+}
+
+// TestDividerGripIsCenteredInTheWindow pins the capsule's vertical center to
+// the window's midpoint for both sidebars, at the default and a taller
+// window, while the hit strip stays below the title band.
+func TestDividerGripIsCenteredInTheWindow(t *testing.T) {
+	for _, side := range []Side{Leading, Trailing} {
+		for _, windowH := range []float32{testWindowH, 900} {
+			name := side.String() + "-" + string(rune('0'+int(windowH/100)))
+			t.Run(name, func(t *testing.T) {
+				host := New(Config{
+					Leading:  Limits{Min: 216, Max: 440, FoldAt: 120, OpenAt: 36, Default: 264},
+					Trailing: Limits{Min: 240, Max: 640, FoldAt: 160, OpenAt: 48, Default: 354},
+					Default:  Persisted{Open: false, Width: 264},
+				})
+				if side == Trailing {
+					host.SetRestWidth(Trailing, 354)
+					host.SetOpen(Trailing, true)
+				} else {
+					host.SetOpen(Leading, true)
+				}
+				var out layout.Output
+				tester := ui.NewTester(func() {
+					st := host.State(side)
+					in := layout.Input{
+						WindowW: testWindowW, WindowH: windowH, BandMin: 44,
+						PanelOpen:  side == Leading && st.Open,
+						DividerHit: host.Limits(side).DividerHit,
+					}
+					if side == Leading {
+						in.PanelReveal = st.Reveal
+						in.LeadingSidebarWidth = st.Reveal
+					} else {
+						in.TrailingSidebarWidth = st.Reveal
+					}
+					out = layout.Compute(in)
+					ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+						host.Render(side, out, func(contract.ComponentFrame) {
+							ui.Box().Key("sidebar-content").Label("sidebar-content").
+								Style(s.Width(s.Fill), s.Height(s.Fill))
+						})
+					})
+				}, testWindowW, windowH)
+				tester.Frame()
+				divider, ok := tester.Find("调整面板宽度")
+				if !ok {
+					t.Fatal("divider is missing")
+				}
+				if divider.Y < out.BandHeight {
+					t.Fatalf("divider top %.1f is inside the title band %.1f", divider.Y, out.BandHeight)
+				}
+				grip, ok := tester.Find("侧栏把手")
+				if !ok {
+					t.Fatal("grip is missing")
+				}
+				center := grip.Y + grip.H/2
+				if want := windowH / 2; math.Abs(float64(center-want)) > 0.75 {
+					t.Fatalf("grip center y = %.2f, want window center %.2f (grip=%+v)", center, want, grip)
+				}
+			})
+		}
+	}
+}

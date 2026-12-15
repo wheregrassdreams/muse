@@ -48,12 +48,19 @@ func (a *App) openQuickOpen() {
 	}
 	if err := a.surfaces.quickOpen.Open(); err != nil {
 		a.notice(err.Error())
+		return
 	}
+	// Quick Open paints inside the overlay revision's Dynamic, so its opener
+	// must request that pass just as the settings/search openers do.
+	a.refreshOverlays()
+	a.invalidate()
 }
 
 func (a *App) closeQuickOpen() {
 	if a != nil && a.surfaces.quickOpen != nil {
 		_ = a.surfaces.quickOpen.Close()
+		a.refreshOverlays()
+		a.invalidate()
 	}
 }
 

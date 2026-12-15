@@ -73,6 +73,7 @@ func (a *App) openCommandPalette() {
 		return
 	}
 	a.dialogs.commandPalette.Open(a.paletteCatalog())
+	a.refreshOverlays()
 	a.invalidate()
 }
 
@@ -84,7 +85,12 @@ func (a *App) dispatchCommandPaletteAction(action palette.CommandPaletteAction) 
 	switch routed.Kind {
 	case palette.CommandPaletteExecute:
 		a.runPaletteCommand(routed.ID)
+		// Executing closes the palette in the controller and may open another
+		// overlay or document state; rebuild the overlay pass once for both.
+		a.refreshOverlays()
+		a.invalidate()
 	case palette.CommandPaletteDismiss:
+		a.refreshOverlays()
 		a.invalidate()
 	case 0:
 		if action.Kind == palette.CommandPaletteQueryChanged || action.Kind == palette.CommandPaletteMoveSelection {

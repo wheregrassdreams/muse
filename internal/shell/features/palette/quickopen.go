@@ -458,6 +458,9 @@ func RenderQuickOpen(model QuickOpenView, dispatch func(QuickOpenAction)) {
 			selected = list.Select(index)
 			dispatch(QuickOpenAction{Kind: QuickOpenOpenSelection, Index: index})
 		},
+		OnDismiss: func() {
+			dispatch(QuickOpenAction{Kind: QuickOpenDismiss})
+		},
 		Row: func(index int, _ bool) {
 			row := model.Rows.At(index)
 			// TODO(mygo 1.0): .TextColor(model.IconTint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})

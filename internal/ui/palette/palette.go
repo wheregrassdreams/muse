@@ -71,6 +71,10 @@ type Shell struct {
 	OnTextKey func(key ui.TextKey) bool
 	// OnRowClick is called with the row's index when it is clicked.
 	OnRowClick func(index int)
+	// OnDismiss runs when the dimmed scrim outside the card is clicked. The
+	// card itself consumes blank clicks so a press inside it never reaches
+	// the scrim. Nil leaves the scrim inert.
+	OnDismiss func()
 	// Row draws one row's content. The shell has already painted its height,
 	// radius, padding, gap, hover and selection.
 	Row func(index int, selected bool)
@@ -81,10 +85,27 @@ func Render(s Shell) {
 	c := ui.Current()
 	t := c.Theme()
 	selected := NewList(s.RowCount, s.Selected).Selected()
-	ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGBA(0, 0, 0, ScrimAlpha))).Children(func() {
-		ui.Column().Style(style.Width(Width), style.Margin(topMargin, style.AutoMargin, 0, style.AutoMargin), style.Radius(cardRadius), style.Background(style.Palette.
+	// The scrim fills the window above the page even when the palette is
+	// composed as a sibling after the shell's root row; Position Absolute
+	// keeps it out of that row's flow and anchored to the window origin.
+	scrim := ui.Box().Style(
+		style.Position(style.Absolute),
+		style.Left(0), style.Top(0), style.Right(0), style.Bottom(0),
+		style.Background(style.RGBA(0, 0, 0, ScrimAlpha)),
+	)
+	if s.OnDismiss != nil {
+		scrim = scrim.OnClick(s.OnDismiss)
+	}
+	scrim.Children(func() {
+		card := ui.Column().Style(style.Width(Width), style.Margin(topMargin, style.AutoMargin, 0, style.AutoMargin), style.Radius(cardRadius), style.Background(style.Palette.
 			Background), style.BorderWidth(1), style.BorderColor(style.Palette.
-			Border), style.Shadow(style.BoxShadow{X: 0, Y: 12, Blur: 32, Spread: -6, Color: style.RGBA(0, 0, 0, 0.28)}), style.Padding(10), style.Gap(8)).Children(func() {
+			Border), style.Shadow(style.BoxShadow{X: 0, Y: 12, Blur: 32, Spread: -6, Color: style.RGBA(0, 0, 0, 0.28)}), style.Padding(10), style.Gap(8))
+		if s.OnDismiss != nil {
+			// A blank press in the card must not fall through to the scrim's
+			// dismiss handler: the card is a click target of its own.
+			card = card.OnClick(func() {})
+		}
+		card.Children(func() {
 			query := ui.NewSignal(s.Query)
 			input := ui.TextInput(query).
 				Placeholder(s.Placeholder).

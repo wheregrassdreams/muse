@@ -165,6 +165,9 @@ func RenderCommandPalette(model CommandPaletteView, dispatch func(CommandPalette
 		OnRowClick: func(index int) {
 			dispatchAction(dispatch, CommandPaletteAction{Kind: CommandPaletteExecute, ID: model.Commands[index].ID})
 		},
+		OnDismiss: func() {
+			dispatchAction(dispatch, CommandPaletteAction{Kind: CommandPaletteDismiss})
+		},
 		Row: func(index int, _ bool) {
 			command := model.Commands[index]
 			ui.Text(command.Name).Style(style.FontSize(12.5), style.TextColor(style.Palette.Text), style.SingleLine(true), style.Ellipsis("…"))

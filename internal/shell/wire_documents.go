@@ -264,6 +264,7 @@ func (a *App) surfacePaneConflict(pane *paneDocument, path, text string) {
 		text = i18n.DocumentExternalChangedAutosavePaused()
 	}
 	a.notice(text)
+	a.refreshOverlays()
 	a.invalidate()
 }
 

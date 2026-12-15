@@ -175,12 +175,14 @@ func (a *App) dispatchEditorHeader(action noteeditor.HeaderAction) {
 		if commands := a.noteEditor(); commands != nil {
 			if entries, err := commands.ListHistory(a.documentPath()); err == nil {
 				a.dialogs.documentDialogs.OpenHistory(a.documentPath(), entries)
+				a.refreshOverlays()
 			}
 		}
 	case noteeditor.HeaderOpenRecovery:
 		if commands := a.noteEditor(); commands != nil {
 			if drafts, err := commands.ListDrafts(); err == nil {
 				a.dialogs.documentDialogs.OpenRecovery(drafts)
+				a.refreshOverlays()
 			}
 		}
 	case noteeditor.HeaderOpenBacklinks:

@@ -80,6 +80,9 @@ type App struct {
 	// overlaySyncQueued says a handler pass is already queued to bind the
 	// host and reconcile its entries with the feature state.
 	overlaySyncQueued bool
+	// overlayRefreshQueued says a refresh asked for during a build is queued
+	// to bump overlayRev once that build ends.
+	overlayRefreshQueued bool
 	// navPickerRev is the picker's content revision: its virtualized rows
 	// follow the scroll and the asynchronous results without remaking the
 	// whole overlay layer.
@@ -500,10 +503,13 @@ func NewWithDependencies(deps Dependencies) *App {
 				_ = a.workspace.vault.Refresh(path)
 			}
 		},
-		Go:         func(work func()) { go work() },
-		OnMain:     a.onMain,
-		Notify:     a.notice,
-		Invalidate: a.invalidate,
+		Go:     func(work func()) { go work() },
+		OnMain: a.onMain,
+		Notify: a.notice,
+		Invalidate: func() {
+			a.refreshOverlays()
+			a.invalidate()
+		},
 		Applied: func() {
 			if a.noteEditor() != nil {
 				a.configureActiveNote(0)
@@ -601,7 +607,10 @@ func NewWithDependencies(deps Dependencies) *App {
 			a.sidebar.selectedPath = path
 			a.openNoteInTab(path)
 		},
-		OnClose: a.invalidate,
+		OnClose: func() {
+			a.refreshOverlays()
+			a.invalidate()
+		},
 	})
 	anchorNote := func() string { return noteeditor.AnchorNote(a.noteEditor(), a.focusedPane()) }
 	a.hoverBridge = &popup.HoverBridge{

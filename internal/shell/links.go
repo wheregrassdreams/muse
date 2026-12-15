@@ -109,6 +109,7 @@ func (a *App) openLinks() {
 				a.workspace.vaultSnapshot = session.Snapshot()
 			}
 			a.surfaces.backlinksHandle = hostingui.Handle{}
+			a.refreshOverlays()
 			a.invalidate()
 		},
 	})
@@ -119,6 +120,7 @@ func (a *App) openLinks() {
 	}
 	a.workspace.vaultSnapshot = session.Snapshot()
 	a.surfaces.backlinksHandle = handle
+	a.refreshOverlays()
 	a.invalidate()
 }
 
@@ -128,11 +130,15 @@ func (a *App) closeLinks() {
 	}
 	if a.windowing.windows != nil && a.windowing.windows.Contains(a.surfaces.backlinksHandle) {
 		_ = a.windowing.windows.Close(a.surfaces.backlinksHandle)
+		a.refreshOverlays()
+		a.invalidate()
 		return
 	}
 	if a.workspace.vault != nil {
 		_ = a.workspace.vault.CloseLinks()
 		a.workspace.vaultSnapshot = a.workspace.vault.Snapshot()
+		a.refreshOverlays()
+		a.invalidate()
 	}
 }
 

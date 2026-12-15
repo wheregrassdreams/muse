@@ -223,7 +223,10 @@ type dragState struct {
 	// direction; it is not clamped until it is drawn, so a fold keeps the
 	// number a reverse drag has to cross back over.
 	width float32
-	open  bool
+	// startWidth is the width target the gesture began from, restored when
+	// the pointer cancels the drag.
+	startWidth float32
+	open       bool
 	// moved tells that the pointer actually moved, so a press or a double
 	// click on an inserted content does not emit a drag change.
 	moved bool
@@ -557,7 +560,11 @@ func (h *Host) BeginDrag(s Side, x float32) {
 		return
 	}
 	st := h.side(s)
-	h.drag = &dragState{side: s, pointer: x, open: st.open}
+	startWidth := st.width
+	if startWidth <= 0 {
+		startWidth = st.restWidth()
+	}
+	h.drag = &dragState{side: s, pointer: x, open: st.open, startWidth: startWidth}
 	if st.open {
 		h.drag.width = revealPeek(st)
 	}
@@ -581,29 +588,44 @@ func (h *Host) DragTo(x float32) {
 		dx = -dx
 	}
 	d.width += dx
-	h.applyDrag(st, d)
+	h.applyDrag(st, d, dx)
 }
 
 // applyDrag is the fold/reopen machine. Fold and reopen are thresholds on the
 // drag's own width, not on the drawn one: a reopen at OpenAt starts the width
 // at Min, so reversing the hand immediately does not fold it again.
-func (h *Host) applyDrag(st *sideState, d *dragState) {
+//
+// delta is the move in the sidebar's own direction (positive widens). A folded
+// sidebar may only reopen on a widening move that reaches OpenAt: continuing
+// to drag narrower past FoldAt keeps it folded even while the tracked width is
+// still above OpenAt.
+func (h *Host) applyDrag(st *sideState, d *dragState, delta float32) {
 	if st.open && d.width < st.lim.FoldAt {
 		st.open = false
+		h.setOpenSignal(st, false)
 		h.jump(st, 0)
 		return
 	}
 	if !st.open {
-		if d.width < st.lim.OpenAt {
+		if delta <= 0 || d.width < st.lim.OpenAt {
 			h.jump(st, 0)
 			return
 		}
 		st.open = true
+		h.setOpenSignal(st, true)
 		st.width = st.lim.Min
 		d.width = st.lim.Min
 	}
 	st.width = clampWidth(st.lim, d.width)
 	h.jump(st, st.width)
+}
+
+// setOpenSignal keeps a built open-reader in step with a direct state change,
+// as a drag's fold, reopen or cancel.
+func (h *Host) setOpenSignal(st *sideState, open bool) {
+	if st != nil && st.openSig != nil {
+		st.openSig.Set(open)
+	}
 }
 
 // EndDrag finishes the active drag and reports it once. The width it settles
@@ -638,8 +660,11 @@ func (h *Host) CancelDrag() {
 	}
 	h.drag = nil
 	st := h.side(d.side)
-	// A cancelled gesture leaves the sidebar as it found it, fold included.
+	// A cancelled gesture leaves the sidebar as it found it, fold, width and
+	// open-reader included.
 	st.open = d.open
+	st.width = d.startWidth
+	h.setOpenSignal(st, d.open)
 	h.retarget(st)
 }
 
@@ -797,7 +822,14 @@ func (h *Host) divider(st *sideState, out layout.Output, rect ui.Rect) {
 		}
 	})
 	handle.Children(func() {
-		ui.Box().Style(s.Grow(0.9))
+		// Center the capsule on the window's vertical axis, not on the hit
+		// strip: the strip starts below the title band while the grip reads as
+		// the window's midpoint. The top spacer follows the animated capsule
+		// height so the center stays fixed as the grip grows.
+		centerY := bottom / 2
+		ui.Box().Style(s.Height(func() float32 {
+			return max(centerY-top-g.h.Get()/2, 0)
+		}), s.NoShrink(true))
 		held := func() bool { return g.held.Get() }
 		hovered := func() bool { return g.hover.Get() }
 		// A folded sidebar shows no capsule at rest (its only visible part is
@@ -825,12 +857,12 @@ func (h *Host) divider(st *sideState, out layout.Output, rect ui.Rect) {
 			return color.Alpha(opacity * visible())
 		}
 		ui.Box().Key("shell-sidebar-grip-"+st.side.String()).Label("侧栏把手").Style(
-			s.Radius(2),
+			s.Radius(2), s.NoShrink(true),
 			s.Width(func() float32 { return g.w.Get() }),
 			s.Height(func() float32 { return g.h.Get() }),
 			s.Background(func() s.Color { return gripInk() }),
 		)
-		ui.Box().Style(s.Grow(1.1))
+		ui.Box().Style(s.Grow(1))
 	})
 }
 

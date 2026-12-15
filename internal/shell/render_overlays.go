@@ -93,8 +93,8 @@ func (a *App) renderWorkspaceSearch() {
 				_ = a.features.workspaceSearch.CloseSearch(port, input)
 			} else {
 				a.features.workspaceSearch.ClosePanel()
-				a.refreshOverlays()
 			}
+			a.refreshOverlays()
 		case search.WorkspaceOpenRecent:
 			if a.workspace.vault != nil {
 				_ = a.features.workspaceSearch.CloseSearch(port, input)
@@ -201,6 +201,7 @@ func (a *App) dispatchDocumentAction(action dialogs.DocumentDialogAction) {
 	if closeConflict {
 		a.dialogs.documentDialogs.Apply(dialogs.DocumentDialogAction{Kind: dialogs.CloseConflict})
 	}
+	a.refreshOverlays()
 	a.invalidate()
 }
 
