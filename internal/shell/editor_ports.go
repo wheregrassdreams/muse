@@ -1,8 +1,10 @@
-// Package surface holds the shell-side implementations of the editor's
-// optional domain ports. The editor core depends only on editor/ports; this
-// adapter is where Tarn's concrete vault, quick-open, frontmatter, document
-// type and i18n-backed capabilities are wired back in.
-package surface
+// Shell-side implementations of the editor's optional domain ports. The
+// editor core depends only on editor/ports; this file is where Tarn's
+// concrete vault, quick-open, frontmatter and document-type capabilities are
+// wired back in. It lives in the shell root like editor_text.go: the frozen
+// shell tree has no separate editor adapter subpackage.
+
+package shell
 
 import (
 	"strings"

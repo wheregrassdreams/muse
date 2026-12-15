@@ -9,7 +9,6 @@ import (
 	"github.com/wheregrassdreams/tarn/document"
 	"github.com/wheregrassdreams/tarn/i18n"
 	editorui "github.com/wheregrassdreams/tarn/internal/editor"
-	"github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	explorer "github.com/wheregrassdreams/tarn/internal/shell/features/explorer"
 	outlineui "github.com/wheregrassdreams/tarn/internal/shell/features/outline"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
@@ -42,14 +41,14 @@ func (a *App) editorOptionsFor(path, source string) editorui.Options {
 		Placeholder:             i18n.DocumentStartWriting(),
 		Label:                   i18n.DocumentDefaultLabel(),
 		Text:                    editorTextProvider(),
-		SourceFilter:            surface.SourceFilter{},
-		FileKindResolver:        surface.FileKinds{},
-		SuggestionRanker:        surface.SuggestionRanker{},
+		SourceFilter:            SourceFilter{},
+		FileKindResolver:        FileKinds{},
+		SuggestionRanker:        SuggestionRanker{},
 		ImageCacheStore:         a.storage.imageCache, ImageLocalFiles: a.storage.imageFiles,
 		Invalidate: a.invalidate, OnLink: a.openLink, LinkNavigates: a.linkNavigates,
 		ResolveImage:                a.resolveVaultImage,
-		WikiLinkProvider:            surface.NewWikiLinkProvider(a.wikiLinkSuggestionDetails),
-		LinkResolver:                surface.LinkResolver{TargetStateFunc: a.resolveWikiLinkStyle, ResolveEmbedFunc: a.resolveWikiEmbed},
+		WikiLinkProvider:            NewWikiLinkProvider(a.wikiLinkSuggestionDetails),
+		LinkResolver:                LinkResolver{TargetStateFunc: a.resolveWikiLinkStyle, ResolveEmbedFunc: a.resolveWikiEmbed},
 		WikiLinkSuggestionThumbnail: a.wikiSuggestionThumbnail,
 		WikiLinkCreateNote:          a.createWikiLinkNote,
 		OnWikiLinkHover:             a.hoverWikiLinkAt,
@@ -102,7 +101,7 @@ func (a *App) editorOptionsFor(path, source string) editorui.Options {
 	options.VimYankFlash = runtime.Editor.VimYankFlash
 	options.SearchMatchPulse = runtime.Editor.SearchMatchPulse
 	options.BaseDir, options.AssetRoot = a.docDirFor(path), a.root
-	markdown := path != "" && (surface.FileKinds{}).IsMarkdownPath(path)
+	markdown := path != "" && (FileKinds{}).IsMarkdownPath(path)
 	if path != "" {
 		options.CurrentPath = path
 		if !markdown {
