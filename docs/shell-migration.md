@@ -3,7 +3,7 @@
 > 设计源：[shell-design.md](shell-design.md)（FROZEN v3.0，未经用户授权不得修改）。
 > 本文件只记录进度、偏差和遗留项，可以更新；不要在这里改设计。
 
-状态：S1–S6 完成（2026-12-14）；root 5k 预算按 owner 决策 C 延后（当前 11,374）。
+状态：S1–S6 完成（2026-12-14）；S7 启动（2026-12-15）：root 生产 11,347 行 / 27 文件，目标 ≤5,000 行 / 冻结目标 13 文件 + `harness_e2e.go`。
 
 ## S1 · 冻结与守卫
 
@@ -144,3 +144,75 @@ S5b 后 root 生产行数 **11,209**，设计预算是 **≤5,000**，缺口约 
 ## 后续
 
 结构收敛之外的遗留项见 [shell-backlog.md](shell-backlog.md)。
+
+## S7 · root 收口与通用 hover→弹窗（2026-12-15 启动）
+
+> 提案已获 owner 批准（默认值：冻结预算不预先放宽、目标包超预算停下请示、
+> hover 保留各 provider 现有策略值、root 文件对齐冻结目标树 + harness_e2e 例外、
+> cluster 顺序 C1→C2→C3→C4）。
+
+### S7.0 基线
+
+- 生产计数口径：`internal/shell` 默认构建 Go 文件，排除 `*_test.go` 与 e2e 的
+  `harness_e2e.go`；root **11,347 行 / 27 文件**（含 harness 为 11,618 / 28）。
+- 目标 root 文件：`app.go`、`app_types.go`、`wire_hosts.go`、`wire_features.go`、
+  `wire_documents.go`、`render.go`、`render_main.go`、`render_panel.go`、
+  `render_overlays.go`、`render_chrome.go`、`input.go`、`menu.go`、`run.go`，
+  外加设计允许的 `harness_e2e.go`。
+- 当前 root 越界生产文件 15 个：`assistant.go`、`diagnostics_memory_diagnostics.go`、
+  `dialogs.go`、`documents.go`、`editor.go`、`editor_ports.go`、`editor_text.go`、
+  `links.go`、`previews.go`、`properties.go`、`search.go`、`session.go`、`vault.go`、
+  `view.go`、`window.go`。
+- 预算报告：`scripts/check-shell-budgets.sh`（当前 report 模式；S7.6 接入
+  `check-architecture.sh` 强制模式）。当前只有 root 超预算（11,347 / 5,000），
+  其余包均在冻结预算内；需要注意的近上限包：noteeditor 2,179/2,500（余 321）、
+  sidebar 3,548/4,000（余 452）、properties 2,594/3,000（余 406）、overlay
+  1,304/1,500（余 196）、layout 1,170/1,500（余 330）。
+- 测试基线（S7.0 固化）：headless 环境下 shell/root/feature/e2e 既有失败沿用
+  [shell-backlog.md](shell-backlog.md) 记录；每次阶段验收逐项比较，不新增失败。
+- 死代码审计：`diagnostics_memory_diagnostics.go` 的 `Start`/`Log` 与 `app.go`
+  `memoryDiagnosticsSnapshot` 无调用点，计划在 S7.2 删除（除非发现外部引用）。
+
+### S7.1 通用 hover→弹窗框架 + link hover
+
+- [ ] `internal/ui/popup/hover.go`：Trigger（DocumentAnchor / Rect）、Policy、
+  Controller 生命周期、Host/Content 端口；单测覆盖 dwell/leave grace/card hover/
+  anchor 重解析/滚动/取消。
+- [ ] `features/linkpeek` 改为 DocumentAnchor provider；`features/tabs` peek 改为
+  Rect provider；保留各自现有 dwell/grace/mute/travel/snapshot 策略值。
+- [ ] `editor`/`noteeditor` 提供文档 anchor 身份与 pointer→offset fallback；
+  `internal/shell/links.go` 删除 hover 适配/锚点拼接，只留 domain wiring。
+- [ ] 验收：linkpeek/tabs peek/root linkpreview 测试通过、像素/golden 无预期 diff。
+
+### S7.2 低风险适配器归位
+
+- [ ] `editor_ports.go` + `editor_text.go` → `noteeditor`（预计 2,179→2,412，
+  ≤2,500）；root 调用点改为 `noteeditor` 导出入口，测试随 owner。
+- [ ] 删除无调用的 `diagnostics_memory_diagnostics.go` 与
+  `app.memoryDiagnosticsSnapshot`（确认无外部引用后）。
+- [ ] root 预计下降约 350–450 行。
+
+### S7.3 Feature clusters
+
+- [ ] C1 tabs / image / strip / preview → `features/tabs`、`features/viewer`
+  （root 目标削减 1,200–1,800）。
+- [ ] C2 sidebar / explorer / home / library / rename → `sidebar`、
+  `features/explorer`、`features/vaulthome`、`features/properties`
+  （root 目标削减 1,500–2,200；sidebar/properties 超预算即停）。
+- [ ] C3 overlays / search / palette / dialogs / settings / agent / properties /
+  preview wiring → 对应 feature + `overlay`（root 目标削减 1,000–1,500；
+  overlay 余量仅 196）。
+- [ ] C4 session / window / workspace / documents / pane / place → `window`
+  （+ `noteeditor` 必要 adapter）（root 目标削减 1,500–2,200）。
+
+### S7.4 渲染 adapter 收口与 root 文件树对齐
+
+- [ ] 剩余 render 逻辑按 owner 归位，剩余 wiring 合并进冻结目标 13 文件；
+- [ ] 复核 root 生产 ≤5,000 行；如果做不到，停下报告差额与取舍方案，
+  不修改 `shell-design.md`。
+
+### S7.5 守卫固化与验收
+
+- [ ] `scripts/check-shell-budgets.sh --check` 接入 `scripts/check-architecture.sh`；
+- [ ] 更新本文件与 `shell-backlog.md`（不修改冻结设计/哈希锁）；
+- [ ] 全量 gate：build/vet、架构守卫、定向/基线测试、必要像素/e2e。

@@ -3,12 +3,14 @@
 > 这不是设计文档；设计见 [shell-design.md](shell-design.md)（FROZEN v3.0）。
 > 本文件只记录 S1–S6 之后**不属于结构收敛**的遗留项，避免它们和包边界工作混在一起。
 
-## 1. Root ≤5k（S7 ports）
+## 1. Root ≤5k（S7 ports，2026-12-15 启动）
 
-- 现状：root 生产 **11,374 行**；设计预算是 ≤5,000。
-- Owner 决策 C（2026-12-14）：先完成文件拆分，预算延后。
-- 继续压到 5k 需要把 App 私有状态/回调拆成 ports，让 feature controller 独立；属于行为/边界重构。
-- 建议：只在出现真实维护痛点时做；先选一个 cluster（sidebar 或 document）做 spike，测 LOC/测试/风险后再推广。
+- 现状（S7.0 口径）：root 生产 **11,347 行 / 27 文件**（含 e2e harness 为 11,618/28）；
+  设计预算 ≤5,000 行，目标 root 文件为冻结目标树 13 文件 + `harness_e2e.go`。
+- S7 已获 owner 批准并启动，阶段、预算、hover 框架与 cluster 计划见
+  [shell-migration.md](shell-migration.md) 的 S7 章节；量具为
+  `scripts/check-shell-budgets.sh`。
+- 目标包预算不得静默超限：超出冻结预算时停止并请求 owner 授权，不先做后改设计。
 
 ## 2. E2E 基线失败（3）
 
