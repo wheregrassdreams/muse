@@ -1,4 +1,4 @@
-package shell
+package noteeditor
 
 import (
 	"testing"
@@ -7,7 +7,7 @@ import (
 )
 
 func TestEditorTextProviderUsesShellI18nCatalog(t *testing.T) {
-	tx := editorTextProvider()
+	tx := EditorTextProvider()
 	if got, want := tx.CommonCopyAction(), i18n.CommonCopyAction(); got != want {
 		t.Fatalf("CommonCopyAction = %q, want i18n %q", got, want)
 	}

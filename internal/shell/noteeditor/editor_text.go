@@ -1,14 +1,14 @@
-package shell
+package noteeditor
 
 import (
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/editor/provider"
 )
 
-// editorTextProvider supplies the shell's i18n-backed Text labels to the
+// EditorTextProvider supplies the shell's i18n-backed Text labels to the
 // editor core, preserving the app's localized UI. The standalone facade core
 // falls back to its own self-contained source-language defaults.
-func editorTextProvider() provider.Text {
+func EditorTextProvider() provider.Text {
 	return provider.Text{
 		CollapseOverride:               i18n.CommonCollapse(),
 		CopiedCodeOverride:             i18n.CommonCopiedCode(),

@@ -1,4 +1,4 @@
-package shell
+package noteeditor
 
 import (
 	"reflect"

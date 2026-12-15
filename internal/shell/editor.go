@@ -40,15 +40,15 @@ func (a *App) editorOptionsFor(path, source string) editorui.Options {
 		PreserveTypedLineBreaks: true,
 		Placeholder:             i18n.DocumentStartWriting(),
 		Label:                   i18n.DocumentDefaultLabel(),
-		Text:                    editorTextProvider(),
-		SourceFilter:            SourceFilter{},
-		FileKindResolver:        FileKinds{},
-		SuggestionRanker:        SuggestionRanker{},
+		Text:                    noteeditor.EditorTextProvider(),
+		SourceFilter:            noteeditor.SourceFilter{},
+		FileKindResolver:        noteeditor.FileKinds{},
+		SuggestionRanker:        noteeditor.SuggestionRanker{},
 		ImageCacheStore:         a.storage.imageCache, ImageLocalFiles: a.storage.imageFiles,
 		Invalidate: a.invalidate, OnLink: a.openLink, LinkNavigates: a.linkNavigates,
 		ResolveImage:                a.resolveVaultImage,
-		WikiLinkProvider:            NewWikiLinkProvider(a.wikiLinkSuggestionDetails),
-		LinkResolver:                LinkResolver{TargetStateFunc: a.resolveWikiLinkStyle, ResolveEmbedFunc: a.resolveWikiEmbed},
+		WikiLinkProvider:            noteeditor.NewWikiLinkProvider(a.wikiLinkSuggestionDetails),
+		LinkResolver:                noteeditor.LinkResolver{TargetStateFunc: a.resolveWikiLinkStyle, ResolveEmbedFunc: a.resolveWikiEmbed},
 		WikiLinkSuggestionThumbnail: a.wikiSuggestionThumbnail,
 		WikiLinkCreateNote:          a.createWikiLinkNote,
 		OnWikiLinkHover:             a.linkHover.HoverRange,
@@ -101,7 +101,7 @@ func (a *App) editorOptionsFor(path, source string) editorui.Options {
 	options.VimYankFlash = runtime.Editor.VimYankFlash
 	options.SearchMatchPulse = runtime.Editor.SearchMatchPulse
 	options.BaseDir, options.AssetRoot = a.docDirFor(path), a.root
-	markdown := path != "" && (FileKinds{}).IsMarkdownPath(path)
+	markdown := path != "" && (noteeditor.FileKinds{}).IsMarkdownPath(path)
 	if path != "" {
 		options.CurrentPath = path
 		if !markdown {

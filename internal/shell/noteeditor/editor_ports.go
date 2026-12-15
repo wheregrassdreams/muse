@@ -1,10 +1,9 @@
-// Shell-side implementations of the editor's optional domain ports. The
+// Note editor implementations of the editor's optional domain ports. The
 // editor core depends only on editor/ports; this file is where Tarn's
 // concrete vault, quick-open, frontmatter and document-type capabilities are
-// wired back in. It lives in the shell root like editor_text.go: the frozen
-// shell tree has no separate editor adapter subpackage.
+// wired back in for the shell's note editor.
 
-package shell
+package noteeditor
 
 import (
 	"strings"

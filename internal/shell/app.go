@@ -45,9 +45,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/shell/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/shell/window"
 	commands "github.com/wheregrassdreams/tarn/internal/ui/commands"
-	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
-	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 	"github.com/wheregrassdreams/tarn/markdown/images"
 	mdoc "github.com/wheregrassdreams/tarn/markdown/render"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
@@ -798,42 +796,6 @@ func (a *App) setHeaderStatus(text string) {
 	}
 	if reads, ok := commands.(noteeditor.HeaderReadCommands); ok {
 		reads.SetHeaderStatus(text)
-	}
-}
-
-// memoryDiagnosticsSnapshot composes measurements from the active editor and
-// shared Markdown renderer for the opt-in diagnostics service. It is part of
-// application assembly because only App knows which hosted feature is active.
-func (a *App) memoryDiagnosticsSnapshot() MemorySnapshot {
-	if a == nil {
-		return MemorySnapshot{}
-	}
-	a.mainMu.Lock()
-	var editor EditorSnapshot
-	if note := a.noteEditor(); note != nil {
-		state := note.MemorySnapshot()
-		editor = EditorSnapshot{
-			SourceBytes: state.SourceBytes, Leaves: state.Leaves, VirtualLayout: state.VirtualLayout,
-			ImageCandidateLeaves: state.ImageCandidateLeaves, ImageAssetViews: state.ImageAssetViews,
-			ImageAssets: state.ImageAssets, LoadedImageAssets: state.LoadedImageAssets,
-			ImagePixelBytes: state.ImagePixelBytes,
-		}
-	}
-	vaultReady := a.workspace.vault != nil && a.workspace.vaultSnapshot.Ready
-	a.mainMu.Unlock()
-	pending, active := markdownui.ImageDecodeQueueStats()
-	cacheEntries, cacheBytes := markdownui.ImageAssetCacheStats()
-	bitmapEntries, bitmapBytes := imagebitmap.Stats()
-	io := images.LocalIOStats()
-	encodedEntries, encodedBytes := images.EncodedCacheStats()
-	return MemorySnapshot{
-		VaultReady: vaultReady, Editor: editor,
-		ImageCacheEntries: cacheEntries, ImageCacheEstimatedBytes: cacheBytes,
-		ImageBitmapEntries: bitmapEntries, ImageBitmapBytes: bitmapBytes,
-		ImageIOCalls: io.Stats + io.Evals + io.Reads, ImageIOHits: io.StatHits + io.EvalHits,
-		ImageIOTime:         int64(io.StatTime + io.EvalTime + io.ReadTime),
-		ImageEncodedEntries: encodedEntries, ImageEncodedBytes: encodedBytes,
-		ImageDecodePending: pending, ImageDecodeActive: active,
 	}
 }
 
