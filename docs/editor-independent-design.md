@@ -1,10 +1,10 @@
 # internal/editor 独立化：调研与目标设计
 
-> 状态：调研完成，方案待实施（2026-12-14）。**不是冻结设计**；冻结的是
-> [`shell-design.md`](shell-design.md)，本文只针对编辑器。
+> 状态：E0–E6 已实施，E7 独立 module 未做（可选）（2026-12-15）。**不是冻结设计**；
+> 冻结的是 [`shell-design.md`](shell-design.md)，本文只针对编辑器。
 >
 > 范围：`internal/editor` 是否/如何独立成一个基于 MyGo 的 Markdown 编辑器；
-> 对照 ArcMD 与 MyGo `ui/editor`。只读调研，未改编辑器代码。
+> 对照 ArcMD 与 MyGo `ui/editor`。§1–§6 是只读调研（2026-12-14），实施进展见 §12。
 
 ## 0. 结论
 
@@ -331,6 +331,24 @@ E1–E4 是“可嵌入的 Tarn 编辑器”；E5 是“复用 MyGo 成熟组件
 5. 做 `Theme`/`Text` 注入 spike，先替换 editor 的全局 theme/i18n 各一处。
 6. 建 `examples/editor`：一个 MyGo 窗口只 import 公开 `editor`，打开/编辑/保存 Markdown。
 7. 再决定是否进入 E7 独立 module。
+
+## 12. 实施进展（2026-12-15）
+
+| 阶段 | 状态 | 提交 / 说明 |
+|---|---|---|
+| E0 | 完成 | `0c0216a7`：`scripts/check-editor-architecture.sh` 禁 shell/application；E4/E6a 后进一步禁领域包、`internal/copy` 与 `panes/hosting`，并打印允许边 |
+| E1 | 完成 | `0c0216a7`：公开 `editor/` facade（`New`/`Source`/`SetSource`/`Replace`/`View`/`Close`）、分组 `Options`、`examples/editor`；内部实现仍在 `internal/editor` |
+| E2 | 完成 | `d72e1cf2`：`provider.Theme`/`provider.Text` 注入，核心不再直接读全局主题/文案；零值回退内置默认 |
+| E3 | 部分 | `0c0216a7`/`bf35b079`：`Behavior/Theme/Text/Assets/Links/Host` 六组，Assets/Links/Host 端口已映射；Header/Edge/Outline/Capabilities 仍由 shell 直接接线，未进入公开 facade |
+| E4 | 完成 | `bf35b079`：`editor/ports` 公开领域契约；核心不再 import `cache/document/i18n/platform/search/vault/internal/copy`；shell 侧适配在根包 `editor_ports.go`/`editor_text.go` |
+| E5 | 试点 | `d6b7d938`：`editor.Diff` 封装 MyGo `DiffView`（AI/历史 diff），`editor.Source` 封装 MyGo 代码编辑器（Buffer/State/View、查找条、折叠）；示例与单测覆盖，shell 集成仍待推进 |
+| E6a | 完成 | `e9c459b1`：核心移除 `hosting.Content`，改为 `View`/`DrawPageChrome`/`Dispose`；`internal/shell/noteeditor` 做 pane 适配 |
+| E6b | 完成 | 本次：`Editor` 顶层字段 201→18，拆出内嵌 `editorState`（104 字段：解析/选区/表格/rail/wiki/搜索缓存）与 `editorView`（79 字段：布局/滚动/光标/指针/绘制）；行为不变。公开方法面未变（109），E6 后续可把仅 shell 通过嵌入使用的命令方法收进 noteeditor 适配 |
+| E7 | 未做 | 独立 module / 公开 UI / `muse-editor` 发布（可选）；当前剩 20 个 `internal/ui` 包（44 条边）与 4 个公共库（6 条边） |
+
+说明：E6b 后 `internal/shell/editor/surface` 已折回 shell 根包
+（`internal/shell/editor_ports.go`），因为冻结的 shell 目标树不允许该子包；
+`sh scripts/check-architecture.sh` 恢复全绿。
 
 ## 11. 参考
 
