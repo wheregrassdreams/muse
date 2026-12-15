@@ -33,6 +33,25 @@ func NewEditorSurface(editor *editorui.Editor) hosting.Content {
 	return &editorSurfaceAdapter{Editor: editor}
 }
 
+// Render paints one pane frame: the editor's document view followed by the
+// editor-owned page chrome. Render is the shell's hosting.Content adapter
+// method; the editor core no longer implements the hosting contract.
+func (e *editorSurfaceAdapter) Render() {
+	if e == nil || e.Editor == nil {
+		return
+	}
+	e.Editor.View()
+	e.Editor.DrawPageChrome()
+}
+
+// Close releases the pane surface through the editor core's Dispose.
+func (e *editorSurfaceAdapter) Close() {
+	if e == nil || e.Editor == nil {
+		return
+	}
+	e.Editor.Dispose()
+}
+
 func (e *editorSurfaceAdapter) ResetForDocumentOpen() {
 	e.Editor.ResetForDocumentOpen()
 }

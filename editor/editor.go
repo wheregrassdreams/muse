@@ -61,7 +61,7 @@ func (e *Editor) Close() {
 	if e == nil || e.core == nil {
 		return
 	}
-	e.core.Close()
+	e.core.Dispose()
 }
 
 // View returns the editor as a MyGo element using the options most recently

@@ -4,7 +4,9 @@
 # The editor implementation (`internal/editor`) and the public facade (`editor/`)
 # must never import the shell or the application wiring, and after E4 must not
 # import Tarn's migrated domain packages: document, vault, search, i18n, cache,
-# platform or internal/copy. Concrete domain adapters live in the shell
+# platform or internal/copy. After E6a they must not import Tarn's pane hosting
+# contract (`internal/ui/panes/hosting`): pane adaptation lives in the shell
+# noteeditor adapter. Concrete domain adapters live in the shell
 # (`internal/shell/editor/surface`). The script also prints the remaining
 # allowed edges — Tarn's internal UI packages and the public markdown/images,
 # markdown/render and typography libraries — so the independence debt stays
@@ -27,14 +29,15 @@ go list -f '{{$p := .ImportPath}}{{range .Imports}}{{$p}} {{.}}{{"\n"}}{{end}}{{
 awk '
     $2 ~ /^github\.com\/wheregrassdreams\/tarn\/internal\/(shell|application)(\/|$)/ ||
     $2 ~ /^github\.com\/wheregrassdreams\/tarn\/internal\/copy(\/|$)/ ||
+    $2 ~ /^github\.com\/wheregrassdreams\/tarn\/internal\/ui\/panes\/hosting(\/|$)/ ||
     $2 ~ /^github\.com\/wheregrassdreams\/tarn\/(cache|document|i18n|platform|search|vault)(\/|$)/ { print }
 ' "$tmp.imports" | sort -u >"$tmp.forbidden"
 if [ -s "$tmp.forbidden" ]; then
-    echo "editor-architecture: forbidden imports (domain packages or internal/shell/application):" >&2
+    echo "editor-architecture: forbidden imports (domain packages, internal/shell/application or pane hosting):" >&2
     cat "$tmp.forbidden" >&2
     exit 1
 fi
-echo "editor-architecture: ok (internal/editor and editor/ have no domain, internal/shell or internal/application imports)"
+echo "editor-architecture: ok (internal/editor and editor/ have no domain, internal/shell, internal/application or pane hosting imports)"
 
 # Allowlist every remaining Tarn edge. Own editor packages, the public facade
 # and its port package, internal UI, and the public markdown/images,

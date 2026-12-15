@@ -31,7 +31,6 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/editor/render"
 	"github.com/wheregrassdreams/tarn/internal/editor/textlayout"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
-	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 	"github.com/wheregrassdreams/tarn/internal/ui/zlayers"
 	"github.com/wheregrassdreams/tarn/markdown/images"
@@ -194,7 +193,7 @@ type Options struct {
 	// OnChange is called after every change of the source, the user's and
 	// the app's.
 	OnChange func()
-	// OnClose runs once when the editor surface releases its UI resources.
+	// OnClose runs once when Dispose releases the editor surface UI resources.
 	OnClose func()
 	// OnCopied reports what a successful copy put on the clipboard, for the
 	// app's "已复制图片" toast. The label is already localized.
@@ -2013,13 +2012,13 @@ type diagramPainterCacheEntry struct {
 	used    uint64
 }
 
-// Render makes the production editor a generic pane content surface. The
-// Editor remains the sole owner of its virtualized render and input state.
-func (e *Editor) Render() {
+// DrawPageChrome draws the editor-owned chrome that sits over the document
+// view in a pane frame: the heading rail and the inline math preview. It runs
+// after View has built the frame; the pane adapter owns hosting.Content.Render.
+func (e *Editor) DrawPageChrome() {
 	if e == nil || e.closed {
 		return
 	}
-	e.View()
 	viewport := e.ViewportBounds()
 	bounds := ui.Rect{X: viewport.X, Y: viewport.Y, W: viewport.W, H: viewport.H}
 	frame := e.HeadingRailSnapshot(navigationrail.ViewportSize{Width: bounds.W, Height: bounds.H})
@@ -2078,7 +2077,9 @@ func (e *Editor) diagramVisual(model *diagrams.Model) markdownui.Diagram {
 	return painter
 }
 
-func (e *Editor) Close() {
+// Dispose releases the editor's presentation resources and notifies OnClose
+// once. It is the core's lifecycle method; the pane adapter's Close calls it.
+func (e *Editor) Dispose() {
 	if e == nil || e.closed {
 		return
 	}
@@ -2093,5 +2094,3 @@ func (e *Editor) Close() {
 		e.opts.OnClose()
 	}
 }
-
-var _ hosting.Content = (*Editor)(nil)

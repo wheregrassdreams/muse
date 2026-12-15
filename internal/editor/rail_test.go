@@ -236,11 +236,12 @@ func TestAJumpSurvivesTheClicksOwnCaretPlacement(t *testing.T) {
 	}
 }
 
-// The heading rail is page chrome. Editor.Render draws it after View has
+// The heading rail is page chrome. DrawPageChrome draws it after View has
 // closed the page's clip box, so it must reopen that box for the rail:
 // otherwise the rail falls back to the window layer and paints over the
 // page's floating header, outside the card. These tests go through the real
-// Render path (not the rail component's own scene) to keep that wiring.
+// View + DrawPageChrome path (not the rail component's own scene) to keep
+// that wiring.
 
 var (
 	railScopeCanvas = color.RGBA{210, 214, 220, 255}
@@ -266,7 +267,7 @@ func railScopeScene(t *testing.T, headerH float32) (*Editor, *ui.Tester, func(x,
 		// TODO(mygo 1.0): .Background(s.RGB(railScopeCanvas.R, railScopeCanvas.G, railScopeCanvas.B)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(railScopeCanvas.R, railScopeCanvas.G, railScopeCanvas.B))).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(40)).Children(func() {
-				value.Render()
+				renderEditorFrame(value)
 			})
 		})
 		viewport := value.ViewportBounds()

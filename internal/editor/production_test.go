@@ -10,7 +10,6 @@ import (
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
 	"github.com/wheregrassdreams/tarn/internal/editor/navigationrail"
 	"github.com/wheregrassdreams/tarn/internal/editor/provider"
-	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	texmath "github.com/wheregrassdreams/tarn/markdown/render/math"
 	"image/png"
 	"io/fs"
@@ -20,15 +19,19 @@ import (
 	"testing"
 )
 
-func TestProductionEditorContentHostsVirtualizedEditorAndClosesOnce(t *testing.T) {
+func renderEditorFrame(e *Editor) {
+	e.View()
+	e.DrawPageChrome()
+}
+
+func TestProductionEditorViewRendersAndDisposesOnce(t *testing.T) {
 	closed := 0
 	value := New("hello", Options{OnClose: func() { closed++ }})
 	if err := value.Session.SetSelection(editormodel.Selection{Anchor: len(value.Source()), Head: len(value.Source())}); err != nil {
 		t.Fatal(err)
 	}
-	var pane hosting.Content = value
 	tester := ui.NewTester(func() {
-		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { pane.Render() })
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { renderEditorFrame(value) })
 	}, 1000, 700)
 	tester.Frame()
 	value.Focus()
@@ -38,8 +41,8 @@ func TestProductionEditorContentHostsVirtualizedEditorAndClosesOnce(t *testing.T
 	if got, want := value.Session.Source(), "hello!"; got != want {
 		t.Fatalf("production editor source = %q, want %q", got, want)
 	}
-	pane.Close()
-	pane.Close()
+	value.Dispose()
+	value.Dispose()
 	tester.Frame()
 	if closed != 1 {
 		t.Fatalf("OnClose calls = %d, want 1", closed)
@@ -51,7 +54,7 @@ func TestProductionEditorContentTranslatesVimInputThroughSession(t *testing.T) {
 	value.SetKeymap("vim")
 	content := value
 	tester := ui.NewTester(func() {
-		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { content.Render() })
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { renderEditorFrame(content) })
 	}, 1000, 700)
 	tester.Frame()
 	value.Focus()
@@ -74,7 +77,7 @@ func TestProductionEditorContentPaintsNeutralDiagramModel(t *testing.T) {
 	}
 	content := value
 	tester := ui.NewTester(func() {
-		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { content.Render() })
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { renderEditorFrame(content) })
 	}, 1000, 700)
 	tester.Frame()
 	tester.Frame()
@@ -99,7 +102,7 @@ func TestProductionEditorContentRendersNeutralMathRaster(t *testing.T) {
 		media.DrawMathRaster(p, r, raster, dark, font)
 	})
 	tester := ui.NewTester(func() {
-		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { content.Render() })
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { renderEditorFrame(content) })
 	}, 1000, 700)
 	tester.Frame()
 	tester.Frame()
@@ -118,7 +121,7 @@ func TestProductionEditorContentPaintsInlineMathPreviewFromNeutralFrame(t *testi
 	content := value
 	tester := ui.NewTester(func() {
 		// TODO(mygo 1.0): .Background(theme.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Themed(theme).Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Background)).Children(func() { content.Render() })
+		ui.Themed(theme).Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Background)).Children(func() { renderEditorFrame(content) })
 	}, 1000, 700)
 	tester.Frame()
 	value.Focus()
@@ -195,7 +198,7 @@ func TestProductionHeadingRailOwnsHoverScrollAndJump(t *testing.T) {
 	}
 	content := value
 	tester := ui.NewTester(func() {
-		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { content.Render() })
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { renderEditorFrame(content) })
 	}, 900, 420)
 	tester.Frame()
 	rail := content.rail.Snapshot()
@@ -238,7 +241,7 @@ func TestProductionHeadingRailOwnsHoverScrollAndJump(t *testing.T) {
 	narrow := New(text, Options{})
 	narrowContent := narrow
 	narrowTester := ui.NewTester(func() {
-		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { narrowContent.Render() })
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { renderEditorFrame(narrowContent) })
 	}, 48, 180)
 	narrowTester.Frame()
 	if rail := narrowContent.rail.Snapshot(); rail.Rect.W != 0 {

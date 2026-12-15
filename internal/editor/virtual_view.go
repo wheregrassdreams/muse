@@ -647,8 +647,11 @@ const (
 )
 
 // View builds the editor: a scroll view of the document as one surface
-// the user writes on.
+// the user writes on. Page chrome drawn over the view is DrawPageChrome.
 func (e *Editor) View() ui.Element {
+	if e == nil || e.closed {
+		return ui.Element{}
+	}
 	c := ui.Current()
 	t := c.Theme()
 	e.setLook(t)
