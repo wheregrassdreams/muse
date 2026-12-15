@@ -296,7 +296,7 @@ func TestWikiLinkHoverPreviewDelayAndDismissal(t *testing.T) {
 		_, ok := a.workspace.vault.Document("Projects/Atlas/Target.md")
 		return ok
 	})
-	a.linkHover.HoverPoint("Projects/Atlas/Target#Preview-section", 120, 80)
+	a.hoverBridge.HoverPoint("Projects/Atlas/Target#Preview-section", 120, 80)
 	tt.Frame()
 	if tt.HasText("Preview body that should appear in the hover card.") {
 		t.Fatal("wiki link preview appeared before the hover delay")
@@ -307,7 +307,7 @@ func TestWikiLinkHoverPreviewDelayAndDismissal(t *testing.T) {
 		t.Fatalf("wiki preview missing after delay; text=%q", tt.Texts())
 	}
 	runtimeShot(t, tt, "wiki-link-preview")
-	a.linkHover.HoverPoint("", 0, 0)
+	a.hoverBridge.HoverPoint("", 0, 0)
 	time.Sleep(linkpeek.LeaveDelay + 30*time.Millisecond)
 	tt.Frame()
 	if tt.HasText("Preview body that should appear in the hover card.") {
@@ -324,7 +324,7 @@ func TestWorkspaceSearchModalCoversWikiPreview(t *testing.T) {
 		return ok
 	})
 	trigger := ui.Rect{X: 1000, Y: 700, W: 80, H: 20}
-	a.linkHover.HoverPoint("Target", trigger.X, trigger.Y)
+	a.hoverBridge.HoverPoint("Target", trigger.X, trigger.Y)
 	time.Sleep(linkpeek.DwellDelay + 20*time.Millisecond)
 	a.openWorkspaceSearch()
 	tt.Frame()
@@ -349,7 +349,7 @@ func TestWikiPreviewClosesAfterScrolledExit(t *testing.T) {
 		return ok
 	})
 	trigger := ui.Rect{X: 300, Y: 80, W: 140, H: 20}
-	a.linkHover.HoverPoint("Projects/Atlas/Overview", trigger.X, trigger.Y)
+	a.hoverBridge.HoverPoint("Projects/Atlas/Overview", trigger.X, trigger.Y)
 	time.Sleep(linkpeek.DwellDelay + 20*time.Millisecond)
 	tt.Frame()
 	card, ok := tt.Find("链接预览")
@@ -400,7 +400,7 @@ func TestWikiHoverPreviewRendersMarkdownAndRelativeImage(t *testing.T) {
 	if !strong || !link {
 		t.Fatalf("hover markdown lost emphasis or link: %#v", doc.Blocks)
 	}
-	a.linkHover.HoverPoint("Projects/Atlas/Overview#Architecture", 150, 90)
+	a.hoverBridge.HoverPoint("Projects/Atlas/Overview#Architecture", 150, 90)
 	time.Sleep(linkpeek.DwellDelay + 30*time.Millisecond)
 	tt.Frame()
 	if !tt.HasText("Architecture") || !tt.HasText("rendered section") || !tt.HasText("link") {
@@ -413,7 +413,7 @@ func TestWikiHoverPreviewRendersMarkdownAndRelativeImage(t *testing.T) {
 		t.Fatalf("relative image block did not reach Markdown renderer: %#v", doc.Blocks)
 	}
 	runtimeShot(t, tt, "wiki-link-preview-rendered-markdown")
-	a.linkHover.HoverPoint("", 0, 0)
+	a.hoverBridge.HoverPoint("", 0, 0)
 	time.Sleep(linkpeek.LeaveDelay + 30*time.Millisecond)
 	tt.Frame()
 	if tt.HasText("rendered section") {
@@ -656,7 +656,7 @@ func TestWikiImageHoverShowsThumbnailBeforeFullPreviewClick(t *testing.T) {
 		_, ok := a.workspace.vault.Document("Home.md")
 		return ok
 	})
-	a.linkHover.HoverPoint("Attachments/diagram.png", 120, 80)
+	a.hoverBridge.HoverPoint("Attachments/diagram.png", 120, 80)
 	time.Sleep(linkpeek.DwellDelay + 30*time.Millisecond)
 	tt.Frame()
 	if a.surfaces.linkPreview.Snapshot().ImageBitmap == nil || !tt.HasText("diagram.png") {
@@ -678,7 +678,7 @@ func TestWikiAnimatedImageHoverAdvancesThumbnailFrames(t *testing.T) {
 		_, ok := a.workspace.vault.Document("Home.md")
 		return ok
 	})
-	a.linkHover.HoverPoint("Attachments/animation.gif", 120, 80)
+	a.hoverBridge.HoverPoint("Attachments/animation.gif", 120, 80)
 	time.Sleep(linkpeek.DwellDelay + 30*time.Millisecond)
 	deadline := time.Now().Add(2 * time.Second)
 	for a.surfaces.linkPreview.Snapshot().ImageBitmap == nil && time.Now().Before(deadline) {

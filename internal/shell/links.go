@@ -163,7 +163,7 @@ func (a *App) linkPreviewPorts() linkpeek.Ports {
 			// reaches the GPU for a picture the card shrinks anyway.
 			return markdownui.LoadImageAssetForDisplay(path, "", imagebitmap.TargetWidth(280), a.storage.imageFiles, a.storage.imageCache, nil, a.invalidate)
 		},
-		ResolveAnchor: a.linkAnchor.Resolve,
+		ResolveAnchor: a.hoverAnchor.Resolve,
 		// A preview is bounded by the editor's pane, not the window: it must not
 		// sit over the sidebar, and the pane is also the room the above/below
 		// choice counts.

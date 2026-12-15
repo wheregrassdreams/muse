@@ -46,6 +46,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/shell/window"
 	commands "github.com/wheregrassdreams/tarn/internal/ui/commands"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
+	"github.com/wheregrassdreams/tarn/internal/ui/popup"
 	"github.com/wheregrassdreams/tarn/markdown/images"
 	mdoc "github.com/wheregrassdreams/tarn/markdown/render"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
@@ -142,10 +143,11 @@ type App struct {
 	// workflow never outlives the pane it saves.
 	// surfaceState owns the hosted preview/overlay controllers and their handles.
 	surfaces surfaceState
-	// linkHover bridges editor hover reports to the link preview host;
-	// linkAnchor resolves its document anchors against the live editor.
-	linkHover  *noteeditor.HoverBridge
-	linkAnchor noteeditor.AnchorResolver
+	// hoverBridge turns editor hover reports into document anchors for a
+	// hover popup host; hoverAnchor resolves those anchors against the live
+	// editor. Both are generic hover-popup infrastructure, not link-specific.
+	hoverBridge *popup.HoverBridge
+	hoverAnchor popup.AnchorResolver
 	// typeDisplay is the per-vault icon and label registry of the sidebar's
 	// type rows; rename is the one row being renamed in place, nil when none
 	// is.
@@ -601,10 +603,11 @@ func NewWithDependencies(deps Dependencies) *App {
 		},
 		OnClose: a.invalidate,
 	})
-	a.linkHover = &noteeditor.HoverBridge{
-		Commands: a.noteEditor,
-		Pane:     a.focusedPane,
-		Host: func() noteeditor.HoverHost {
+	anchorNote := func() string { return noteeditor.AnchorNote(a.noteEditor(), a.focusedPane()) }
+	a.hoverBridge = &popup.HoverBridge{
+		Note:     anchorNote,
+		OffsetAt: func(x, y float32) int { return noteeditor.PointerOffset(a.noteEditor(), x, y) },
+		Host: func() popup.HoverHost {
 			if a.surfaces.linkPreview == nil {
 				return nil
 			}
@@ -612,10 +615,10 @@ func NewWithDependencies(deps Dependencies) *App {
 		},
 		Invalidate: a.invalidate,
 	}
-	a.linkAnchor = noteeditor.AnchorResolver{
-		Commands: a.noteEditor,
-		Pane:     a.focusedPane,
-		Enabled:  func() bool { return !a.home.visible },
+	a.hoverAnchor = popup.AnchorResolver{
+		Note:      anchorNote,
+		RangeRect: func(from, to int) (ui.Rect, bool) { return noteeditor.RangeRectFor(a.noteEditor(), from, to) },
+		Enabled:   func() bool { return !a.home.visible },
 	}
 	a.surfaces.linkPreview = linkpeek.NewController(linkpeek.ControllerOptions{Ports: a.linkPreviewPorts()})
 	a.initializeWorkspace(deps.Workspace)

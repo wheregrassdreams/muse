@@ -3,7 +3,7 @@
 > 设计源：[shell-design.md](shell-design.md)（FROZEN v3.0，未经用户授权不得修改）。
 > 本文件只记录进度、偏差和遗留项，可以更新；不要在这里改设计。
 
-状态：S1–S6 完成（2026-12-14）；S7 启动（2026-12-15）：root 生产 11,347 行 / 27 文件，目标 ≤5,000 行 / 冻结目标 13 文件 + `harness_e2e.go`。
+状态：S1–S6 完成（2026-12-14）；S7 进行中：S7.0–S7.2 完成（2026-12-15），root 生产 10,896 行 / 24 文件，目标 ≤5,000 行 / 冻结目标 13 文件 + `harness_e2e.go`。
 
 ## S1 · 冻结与守卫
 
@@ -173,24 +173,42 @@ S5b 后 root 生产行数 **11,209**，设计预算是 **≤5,000**，缺口约 
 - 死代码审计：`diagnostics_memory_diagnostics.go` 的 `Start`/`Log` 与 `app.go`
   `memoryDiagnosticsSnapshot` 无调用点，计划在 S7.2 删除（除非发现外部引用）。
 
-### S7.1 通用 hover→弹窗框架 + link hover
+### S7.1 通用 hover→弹窗框架 + link hover（完成，534bf067 + 后续预算修正）
 
-- [ ] `internal/ui/popup/hover.go`：Trigger（DocumentAnchor / Rect）、Policy、
-  Controller 生命周期、Host/Content 端口；单测覆盖 dwell/leave grace/card hover/
-  anchor 重解析/滚动/取消。
-- [ ] `features/linkpeek` 改为 DocumentAnchor provider；`features/tabs` peek 改为
-  Rect provider；保留各自现有 dwell/grace/mute/travel/snapshot 策略值。
-- [ ] `editor`/`noteeditor` 提供文档 anchor 身份与 pointer→offset fallback；
-  `internal/shell/links.go` 删除 hover 适配/锚点拼接，只留 domain wiring。
-- [ ] 验收：linkpeek/tabs peek/root linkpreview 测试通过、像素/golden 无预期 diff。
+- [x] `internal/ui/popup/hover.go`：通用 `HoverMachine` 生命周期（dwell / leave
+  grace / card hover 取消 / quick-pass / mute / closing fade）、`HoverPolicy`
+  （含 `WaitDwellOnRetarget` 与 `ExitDuration`）及 `HoverInput/HoverChange`；
+  单测覆盖 lifecycle 与策略差异。
+- [x] 通用触发桥 `internal/ui/popup/hover_bridge.go`：`HoverBridge`（文档
+  range/point → `popup.Anchor`）、`AnchorResolver`、`HoverHost`；不依赖
+  shell/App/linkpeek；App 字段命名为 `hoverBridge` / `hoverAnchor`。
+- [x] `features/linkpeek` 改为 DocumentAnchor provider；`features/tabs` peek 改为
+  Rect provider；保留各自现有 dwell/grace/mute/travel/snapshot 策略值（link
+  450/220ms；tabs 700/220/110ms + mute）。两套独立生命状态机收敛为 1 套。
+- [x] `internal/shell/links.go` 删除 `hoverWikiLink`/`hoverWikiLinkAt`/
+  `previewAnchorNote`/`resolvePreviewAnchor`；App 只通过 `hoverBridge`/
+  `hoverAnchor` 与 `linkPreview` 接线；noteeditor 提供
+  `AnchorNote`/`PointerOffset`/`RangeRectFor` 小 helper。
+- [x] 验收：`internal/ui/popup`、`linkpeek` 全绿；`tabs` 行为测试通过（完整
+  包保留基线 2 个 parity 失败）；root 编译通过；root linkpreview 失败集与基线
+  一致（headless timer/clock 基线）。root 生产 11,347 → 11,313（S7.1 单独）。
 
-### S7.2 低风险适配器归位
+> 预算偏差记录：S7.1 曾把 `HoverBridge`/`AnchorResolver` 放 noteeditor（153 行）；
+> 叠加 S7.2 迁入的 editor port/text adapter 后 noteeditor 达到 2,564 > 2,500，
+> 因此把通用 hover bridge 下沉到 `internal/ui/popup`（通用 UI 层），noteeditor
+> 只保留约 50 行 anchor/offset/range helper，最终 2,458 ≤ 2,500。未修改冻结设计预算。
 
-- [ ] `editor_ports.go` + `editor_text.go` → `noteeditor`（预计 2,179→2,412，
-  ≤2,500）；root 调用点改为 `noteeditor` 导出入口，测试随 owner。
-- [ ] 删除无调用的 `diagnostics_memory_diagnostics.go` 与
-  `app.memoryDiagnosticsSnapshot`（确认无外部引用后）。
-- [ ] root 预计下降约 350–450 行。
+### S7.2 低风险适配器归位（完成，7559b544）
+
+- [x] `editor_ports.go` + `editor_text.go` + 对应测试 → `noteeditor`
+  （`EditorTextProvider` 导出；root 调用点改用 `noteeditor.*`）。
+- [x] 删除无调用的 `diagnostics_memory_diagnostics.go` 与
+  `app.memoryDiagnosticsSnapshot`（全仓 grep 无引用）及对应无用 import。
+- [x] 验收：build/vet/`check-architecture.sh` 绿；moved adapter tests 全过；
+  noteeditor 失败集与基线 4 条一致；root 编译通过。
+- [x] 行数：S7.2 单独 root 11,347 → 10,927（−420）；noteeditor 2,179 → 2,411；
+      叠加 S7.1 通用 bridge 重排后最终 root 10,896 / noteeditor 2,458 /
+      linkpeek 1,026。
 
 ### S7.3 Feature clusters
 
