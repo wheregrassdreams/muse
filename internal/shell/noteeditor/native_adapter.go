@@ -1,8 +1,8 @@
 package noteeditor
 
 import (
-	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
 	"github.com/wheregrassdreams/tarn/document"
+	editormodel "github.com/wheregrassdreams/tarn/editor/core/text/session"
 	editorui "github.com/wheregrassdreams/tarn/internal/editor"
 	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	"github.com/wheregrassdreams/tarn/workspace"

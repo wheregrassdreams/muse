@@ -3,7 +3,7 @@ package viewer
 
 import (
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
+	"github.com/wheregrassdreams/tarn/editor/core/markdown/diagrams"
 	"github.com/wheregrassdreams/tarn/i18n"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"

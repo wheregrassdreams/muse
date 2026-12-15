@@ -2,10 +2,10 @@ package editor
 
 import (
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/muse-editor/markdown/paragraph"
-	"github.com/wheregrassdreams/muse-editor/text/input"
-	"github.com/wheregrassdreams/muse-editor/text/layout"
-	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
+	"github.com/wheregrassdreams/tarn/editor/core/markdown/paragraph"
+	"github.com/wheregrassdreams/tarn/editor/core/text/input"
+	"github.com/wheregrassdreams/tarn/editor/core/text/layout"
+	editormodel "github.com/wheregrassdreams/tarn/editor/core/text/session"
 	mygoinputadapter "github.com/wheregrassdreams/tarn/internal/editor/inputadapter"
 	editormenu "github.com/wheregrassdreams/tarn/internal/editor/menu"
 	"strings"

@@ -1,13 +1,13 @@
 package editor
 
 import (
-	mdedit "github.com/wheregrassdreams/muse-editor/markdown/edit"
-	inlineblock "github.com/wheregrassdreams/muse-editor/markdown/inline"
-	"github.com/wheregrassdreams/muse-editor/markdown/paragraph"
-	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
-	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
-	mdtext "github.com/wheregrassdreams/muse-editor/text"
-	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
+	mdedit "github.com/wheregrassdreams/tarn/editor/core/markdown/edit"
+	inlineblock "github.com/wheregrassdreams/tarn/editor/core/markdown/inline"
+	"github.com/wheregrassdreams/tarn/editor/core/markdown/paragraph"
+	syntax "github.com/wheregrassdreams/tarn/editor/core/markdown/syntax"
+	tablemodel "github.com/wheregrassdreams/tarn/editor/core/markdown/table"
+	mdtext "github.com/wheregrassdreams/tarn/editor/core/text"
+	editormodel "github.com/wheregrassdreams/tarn/editor/core/text/session"
 	tableui "github.com/wheregrassdreams/tarn/internal/editor/blocks/table"
 	"sort"
 	"strings"

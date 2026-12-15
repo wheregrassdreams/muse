@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	editfind "github.com/wheregrassdreams/muse-editor/text/findreplace"
+	editfind "github.com/wheregrassdreams/tarn/editor/core/text/findreplace"
 )
 
 type fakeEditor struct {

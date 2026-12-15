@@ -1,9 +1,9 @@
 package tableui
 
 import (
-	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
-	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
-	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
+	syntax "github.com/wheregrassdreams/tarn/editor/core/markdown/syntax"
+	tablemodel "github.com/wheregrassdreams/tarn/editor/core/markdown/table"
+	editormodel "github.com/wheregrassdreams/tarn/editor/core/text/session"
 	"strings"
 )
 

@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/muse-editor/text"
+	"github.com/wheregrassdreams/tarn/editor/core/text"
 )
 
 func TestKeyEventMapsLogicalKeysAndModifiers(t *testing.T) {

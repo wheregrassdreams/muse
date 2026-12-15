@@ -4,7 +4,7 @@ import (
 	"fmt"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	helix "github.com/wheregrassdreams/muse-editor/text/helix"
+	helix "github.com/wheregrassdreams/tarn/editor/core/text/helix"
 	inputadapter "github.com/wheregrassdreams/tarn/internal/editor/inputadapter"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"image"

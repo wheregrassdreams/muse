@@ -1,19 +1,19 @@
 package editor
 
 import (
-	"github.com/wheregrassdreams/muse-editor/markdown/paragraph"
-	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
-	textengine "github.com/wheregrassdreams/muse-editor/text"
-	helix "github.com/wheregrassdreams/muse-editor/text/helix"
-	"github.com/wheregrassdreams/muse-editor/text/input"
-	textvim "github.com/wheregrassdreams/muse-editor/text/vim"
+	"github.com/wheregrassdreams/tarn/editor/core/markdown/paragraph"
+	tablemodel "github.com/wheregrassdreams/tarn/editor/core/markdown/table"
+	textengine "github.com/wheregrassdreams/tarn/editor/core/text"
+	helix "github.com/wheregrassdreams/tarn/editor/core/text/helix"
+	"github.com/wheregrassdreams/tarn/editor/core/text/input"
+	textvim "github.com/wheregrassdreams/tarn/editor/core/text/vim"
 	tableui "github.com/wheregrassdreams/tarn/internal/editor/blocks/table"
 	"strings"
 	"time"
 )
 
 // modalText is the UI host for the keymap controller. Vim printable-key
-// grammar lives in muse-editor/text/vim; Helix remains host-owned.
+// grammar lives in editor/core/text/vim; Helix remains host-owned.
 func (e *Editor) modalText(text string) bool {
 	previousNavigation := e.smoothCursorNavigation
 	controller := e.vimController()
@@ -92,7 +92,7 @@ func (e *Editor) modalText(text string) bool {
 				return true
 			}
 		}
-		// muse-editor owns text operators, while a table column selection is a
+		// editor/core owns text operators, while a table column selection is a
 		// host structural operation. Its block-change path must establish the
 		// table's multi-insert session before the text engine sees printable c.
 		if text == "c" && mode == helix.ModeBlockVisual && e.tableSelection != nil &&

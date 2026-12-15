@@ -4,7 +4,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
-	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
+	syntax "github.com/wheregrassdreams/tarn/editor/core/markdown/syntax"
 	"github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"github.com/wheregrassdreams/tarn/internal/ui/widgets/actionbutton"

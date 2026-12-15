@@ -2,9 +2,9 @@ package editor
 
 import (
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/muse-editor/markdown/paragraph"
-	editorprojection "github.com/wheregrassdreams/muse-editor/markdown/render"
-	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
+	"github.com/wheregrassdreams/tarn/editor/core/markdown/paragraph"
+	editorprojection "github.com/wheregrassdreams/tarn/editor/core/markdown/render"
+	syntax "github.com/wheregrassdreams/tarn/editor/core/markdown/syntax"
 	paragraphui "github.com/wheregrassdreams/tarn/internal/editor/blocks/paragraph"
 	render "github.com/wheregrassdreams/tarn/internal/editor/render"
 )

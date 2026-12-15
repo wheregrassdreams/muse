@@ -10,7 +10,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
+	tablemodel "github.com/wheregrassdreams/tarn/editor/core/markdown/table"
 	"github.com/wheregrassdreams/tarn/i18n"
 	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	uiviewer "github.com/wheregrassdreams/tarn/internal/ui/preview/viewer"

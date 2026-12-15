@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
+	"github.com/wheregrassdreams/tarn/editor/core/markdown/diagrams"
 	"github.com/wheregrassdreams/tarn/internal/testutil/scrollcheck"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	"github.com/wheregrassdreams/tarn/markdown/images"

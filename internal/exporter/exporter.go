@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/wheregrassdreams/muse-editor/markdown/render"
+	"github.com/wheregrassdreams/tarn/editor/core/markdown/render"
 	"github.com/wheregrassdreams/tarn/document"
 )
 

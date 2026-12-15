@@ -7,8 +7,8 @@ import (
 
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
-	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
+	"github.com/wheregrassdreams/tarn/editor/core/markdown/diagrams"
+	tablemodel "github.com/wheregrassdreams/tarn/editor/core/markdown/table"
 	"github.com/wheregrassdreams/tarn/editor/ports"
 	core "github.com/wheregrassdreams/tarn/internal/editor"
 )

@@ -3,8 +3,8 @@ package editor
 import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/muse-editor/markdown/source"
-	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
+	"github.com/wheregrassdreams/tarn/editor/core/markdown/source"
+	"github.com/wheregrassdreams/tarn/editor/core/markdown/syntax"
 	"math"
 	"math/rand/v2"
 	"slices"

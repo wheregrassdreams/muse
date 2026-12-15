@@ -11,10 +11,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	editorinput "github.com/wheregrassdreams/muse-editor/text/input"
-	editor "github.com/wheregrassdreams/muse-editor/text/session"
 	"github.com/wheregrassdreams/tarn/document"
 	"github.com/wheregrassdreams/tarn/document/frontmatter"
+	editorinput "github.com/wheregrassdreams/tarn/editor/core/text/input"
+	editor "github.com/wheregrassdreams/tarn/editor/core/text/session"
 	"github.com/wheregrassdreams/tarn/events"
 	"github.com/wheregrassdreams/tarn/internal/editor/provider"
 	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"

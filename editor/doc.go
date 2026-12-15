@@ -7,11 +7,12 @@
 //	defer ed.Close()
 //	el := editor.View(ed, editor.Options{})
 //
-// The core implementation still lives in internal/editor. The facade keeps
-// that internal package private: every exported identifier here describes the
-// editor in public types (MyGo's ui/style/transfer and standard library types
-// only). Hosts that need a persistence or shell adapter use
-// internal/shell/noteeditor, not this package.
+// The headless engine it builds on is the in-tree editor/core/... tree
+// (text and markdown packages); the interactive editor implementation lives
+// in internal/editor. The facade keeps those implementation packages private:
+// every exported identifier here describes the editor in public types (MyGo's
+// ui/style/transfer and standard library types only). Hosts that need a
+// persistence or shell adapter use internal/shell/noteeditor, not this package.
 //
 // Options are grouped into Behavior, Theme, Text, Assets, Links and Host. The
 // zero value is valid and produces a usable editor.

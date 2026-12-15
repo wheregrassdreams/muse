@@ -3,8 +3,8 @@ package editor
 import (
 	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
-	helix "github.com/wheregrassdreams/muse-editor/text/helix"
+	syntax "github.com/wheregrassdreams/tarn/editor/core/markdown/syntax"
+	helix "github.com/wheregrassdreams/tarn/editor/core/text/helix"
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
 	paragraphui "github.com/wheregrassdreams/tarn/internal/editor/blocks/paragraph"
 	"github.com/wheregrassdreams/tarn/internal/editor/feedback"

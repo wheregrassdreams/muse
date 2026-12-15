@@ -3,7 +3,7 @@ package media
 import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
+	"github.com/wheregrassdreams/tarn/editor/core/markdown/diagrams"
 	"github.com/wheregrassdreams/tarn/internal/editor/provider"
 	"github.com/wheregrassdreams/tarn/internal/ui/mathvisual"
 	"github.com/wheregrassdreams/tarn/internal/ui/zlayers"

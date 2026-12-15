@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/muse-editor/text/input"
+	"github.com/wheregrassdreams/tarn/editor/core/text/input"
 	"github.com/wheregrassdreams/tarn/internal/editor/provider"
 	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"

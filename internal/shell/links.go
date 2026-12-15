@@ -9,9 +9,9 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	markdownsyntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	"github.com/wheregrassdreams/tarn/document"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	markdownsyntax "github.com/wheregrassdreams/tarn/editor/core/markdown/syntax"
 	"github.com/wheregrassdreams/tarn/i18n"
 	inlineui "github.com/wheregrassdreams/tarn/internal/editor/blocks/inline"
 	backlinksui "github.com/wheregrassdreams/tarn/internal/shell/features/backlinks"

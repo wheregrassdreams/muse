@@ -1,7 +1,7 @@
 package shell
 
 import (
-	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
+	"github.com/wheregrassdreams/tarn/editor/core/markdown/diagrams"
 	editorui "github.com/wheregrassdreams/tarn/internal/editor"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/viewer"
 )

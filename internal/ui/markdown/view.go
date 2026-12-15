@@ -6,8 +6,8 @@ import (
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	mdrender "github.com/wheregrassdreams/muse-editor/markdown/render"
-	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
+	mdrender "github.com/wheregrassdreams/tarn/editor/core/markdown/render"
+	"github.com/wheregrassdreams/tarn/editor/core/markdown/syntax"
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"

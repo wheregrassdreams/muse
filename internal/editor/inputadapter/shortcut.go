@@ -1,6 +1,6 @@
 package inputadapter
 
-import "github.com/wheregrassdreams/muse-editor/text"
+import "github.com/wheregrassdreams/tarn/editor/core/text"
 
 // ShortcutCommand identifies a reusable rich-editor action. Hosts register
 // these IDs with their own command implementation.

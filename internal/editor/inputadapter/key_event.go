@@ -4,7 +4,7 @@ package inputadapter
 
 import (
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/muse-editor/text"
+	"github.com/wheregrassdreams/tarn/editor/core/text"
 )
 
 // KeyEvent converts a physical MyGo key event to the toolkit-neutral editor

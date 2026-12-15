@@ -8,15 +8,17 @@ require (
 	github.com/blevesearch/bleve/v2 v2.6.4
 	github.com/egoist/mygo v1.0.0-beta.12
 	github.com/fsnotify/fsnotify v1.9.0
+	github.com/go-ego/gse v1.3.1
 	github.com/go-text/typesetting v0.3.5
 	github.com/gofrs/flock v0.13.0
 	github.com/luo-studio/go-tex v0.0.0-20260508062349-60635a3613c5
 	github.com/m8rge/go-scaled-png v1.0.0
 	github.com/tdewolff/canvas v0.0.0-20260406091912-5d4f7059846e
-	github.com/wheregrassdreams/muse-editor v0.1.0-muse.1.0.20261207131234-bb0197db6cf4
+	github.com/yuin/goldmark v1.8.6
 	golang.org/x/image v0.46.0
 	golang.org/x/sys v0.50.0
 	gopkg.in/yaml.v3 v3.0.1
+	tuios.dev/sketch v0.4.0
 )
 
 require (
@@ -53,7 +55,6 @@ require (
 	github.com/cloudflare/circl v1.6.2 // indirect
 	github.com/dlclark/regexp2 v1.12.0 // indirect
 	github.com/ebitengine/purego v0.11.1 // indirect
-	github.com/go-ego/gse v1.3.1 // indirect
 	github.com/go-fonts/latin-modern v0.3.3 // indirect
 	github.com/golang/freetype v0.0.0-20170609003504-e2365dfdc4a0 // indirect
 	github.com/golang/snappy v1.0.0 // indirect
@@ -68,7 +69,6 @@ require (
 	github.com/tdewolff/parse/v2 v2.8.11 // indirect
 	github.com/ulikunitz/xz v0.5.15 // indirect
 	github.com/vcaesar/cedar v0.50.1 // indirect
-	github.com/yuin/goldmark v1.8.6 // indirect
 	go.digitalxero.dev/rpm v0.3.4 // indirect
 	go.etcd.io/bbolt v1.4.0 // indirect
 	golang.org/x/crypto v0.57.0 // indirect
@@ -78,7 +78,6 @@ require (
 	modernc.org/knuth v0.5.5 // indirect
 	modernc.org/token v1.1.0 // indirect
 	star-tex.org/x/tex v0.7.1 // indirect
-	tuios.dev/sketch v0.4.0 // indirect
 )
 
 tool github.com/egoist/mygo/cmd/mygo

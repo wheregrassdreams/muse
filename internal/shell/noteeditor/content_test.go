@@ -10,8 +10,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	editor "github.com/wheregrassdreams/muse-editor/text/session"
 	"github.com/wheregrassdreams/tarn/document"
+	editor "github.com/wheregrassdreams/tarn/editor/core/text/session"
 	editorui "github.com/wheregrassdreams/tarn/internal/editor"
 	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	"github.com/wheregrassdreams/tarn/platform"

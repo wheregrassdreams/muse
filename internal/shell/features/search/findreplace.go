@@ -3,7 +3,7 @@ package search
 import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	editfind "github.com/wheregrassdreams/muse-editor/text/findreplace"
+	editfind "github.com/wheregrassdreams/tarn/editor/core/text/findreplace"
 	"github.com/wheregrassdreams/tarn/i18n"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"

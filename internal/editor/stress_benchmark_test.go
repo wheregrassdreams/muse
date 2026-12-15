@@ -19,8 +19,8 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
-	"github.com/wheregrassdreams/muse-editor/text/navigation"
+	syntax "github.com/wheregrassdreams/tarn/editor/core/markdown/syntax"
+	"github.com/wheregrassdreams/tarn/editor/core/text/navigation"
 	"github.com/wheregrassdreams/tarn/markdown/images"
 )
 

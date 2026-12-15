@@ -1,6 +1,6 @@
 // Package navigation adapts the standalone text-navigation engine to the
 // UTF-16 coordinates used by MyGo's text layout. Tokenization and word
-// semantics remain owned by muse-editor/text/navigation.
+// semantics remain owned by editor/core/text/navigation.
 package navigation
 
 import (
@@ -9,7 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	textnav "github.com/wheregrassdreams/muse-editor/text/navigation"
+	textnav "github.com/wheregrassdreams/tarn/editor/core/text/navigation"
 )
 
 const (

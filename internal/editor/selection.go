@@ -2,10 +2,10 @@ package editor
 
 import (
 	"github.com/egoist/mygo/transfer"
-	"github.com/wheregrassdreams/muse-editor/markdown/paragraph"
-	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
-	"github.com/wheregrassdreams/muse-editor/text/helix"
-	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
+	"github.com/wheregrassdreams/tarn/editor/core/markdown/paragraph"
+	syntax "github.com/wheregrassdreams/tarn/editor/core/markdown/syntax"
+	"github.com/wheregrassdreams/tarn/editor/core/text/helix"
+	editormodel "github.com/wheregrassdreams/tarn/editor/core/text/session"
 	"github.com/wheregrassdreams/tarn/internal/editor/blockcaps"
 	blockcopy "github.com/wheregrassdreams/tarn/internal/editor/blockcopy"
 	tableui "github.com/wheregrassdreams/tarn/internal/editor/blocks/table"

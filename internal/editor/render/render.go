@@ -5,7 +5,7 @@ import (
 	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	uieditor "github.com/egoist/mygo/ui/editor"
-	coordinates "github.com/wheregrassdreams/muse-editor/text/coordinates"
+	coordinates "github.com/wheregrassdreams/tarn/editor/core/text/coordinates"
 	"github.com/wheregrassdreams/tarn/typography"
 	"sort"
 )

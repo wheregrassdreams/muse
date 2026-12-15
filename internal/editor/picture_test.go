@@ -3,7 +3,7 @@ package editor
 import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	helix "github.com/wheregrassdreams/muse-editor/text/helix"
+	helix "github.com/wheregrassdreams/tarn/editor/core/text/helix"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"math"
 	"os"

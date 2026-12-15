@@ -6,7 +6,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
-	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
+	editormodel "github.com/wheregrassdreams/tarn/editor/core/text/session"
 	"sort"
 	"strings"
 	"testing"

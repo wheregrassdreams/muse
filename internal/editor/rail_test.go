@@ -4,7 +4,7 @@ import (
 	"fmt"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/muse-editor/text/layout"
+	"github.com/wheregrassdreams/tarn/editor/core/text/layout"
 	"github.com/wheregrassdreams/tarn/internal/editor/navigationrail"
 	"github.com/wheregrassdreams/tarn/internal/ui/zlayers"
 	"image"

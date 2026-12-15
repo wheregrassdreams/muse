@@ -3,8 +3,8 @@ package editor
 import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	inlineblock "github.com/wheregrassdreams/muse-editor/markdown/inline"
-	"github.com/wheregrassdreams/muse-editor/markdown/source"
+	inlineblock "github.com/wheregrassdreams/tarn/editor/core/markdown/inline"
+	"github.com/wheregrassdreams/tarn/editor/core/markdown/source"
 	"github.com/wheregrassdreams/tarn/editor/ports"
 	inlineui "github.com/wheregrassdreams/tarn/internal/editor/blocks/inline"
 	"image"

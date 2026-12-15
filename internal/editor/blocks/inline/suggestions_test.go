@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/muse-editor/text/input"
+	"github.com/wheregrassdreams/tarn/editor/core/text/input"
 )
 
 func TestPopupEmitsTypedNavigationActionsAndDetachedFrames(t *testing.T) {

@@ -5,7 +5,7 @@ import (
 	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/muse-editor/text/navigation"
+	"github.com/wheregrassdreams/tarn/editor/core/text/navigation"
 	"os"
 	"os/exec"
 	"strings"

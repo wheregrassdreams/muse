@@ -11,7 +11,7 @@ import (
 	texparser "github.com/luo-studio/go-tex/tex/parser"
 	"github.com/tdewolff/canvas"
 	"github.com/tdewolff/canvas/renderers/rasterizer"
-	editormath "github.com/wheregrassdreams/muse-editor/markdown/math"
+	editormath "github.com/wheregrassdreams/tarn/editor/core/markdown/math"
 
 	"github.com/wheregrassdreams/tarn/markdown/render/math/texcanvas"
 )

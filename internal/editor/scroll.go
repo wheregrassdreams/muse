@@ -2,7 +2,7 @@ package editor
 
 import (
 	"github.com/egoist/mygo/ui"
-	editorlayout "github.com/wheregrassdreams/muse-editor/text/layout"
+	editorlayout "github.com/wheregrassdreams/tarn/editor/core/text/layout"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 	"math"
 	"sort"

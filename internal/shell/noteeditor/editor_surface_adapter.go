@@ -1,7 +1,7 @@
 package noteeditor
 
 import (
-	layoutindex "github.com/wheregrassdreams/muse-editor/text/layout"
+	layoutindex "github.com/wheregrassdreams/tarn/editor/core/text/layout"
 	editorui "github.com/wheregrassdreams/tarn/internal/editor"
 	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 )

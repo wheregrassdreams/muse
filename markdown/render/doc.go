@@ -4,9 +4,9 @@
 package markdown
 
 import (
-	editormath "github.com/wheregrassdreams/muse-editor/markdown/math"
-	"github.com/wheregrassdreams/muse-editor/markdown/render"
-	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
+	editormath "github.com/wheregrassdreams/tarn/editor/core/markdown/math"
+	"github.com/wheregrassdreams/tarn/editor/core/markdown/render"
+	"github.com/wheregrassdreams/tarn/editor/core/markdown/syntax"
 	"github.com/wheregrassdreams/tarn/typography"
 )
 

@@ -2,9 +2,9 @@ package editor
 
 import (
 	"fmt"
-	inlineblock "github.com/wheregrassdreams/muse-editor/markdown/inline"
-	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
-	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
+	inlineblock "github.com/wheregrassdreams/tarn/editor/core/markdown/inline"
+	"github.com/wheregrassdreams/tarn/editor/core/markdown/syntax"
+	editormodel "github.com/wheregrassdreams/tarn/editor/core/text/session"
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
 	"path"
 	"path/filepath"

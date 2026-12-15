@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wheregrassdreams/muse-editor/markdown/inline"
+	"github.com/wheregrassdreams/tarn/editor/core/markdown/inline"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
 )
 

@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	editorsource "github.com/wheregrassdreams/muse-editor/markdown/source"
 	"github.com/wheregrassdreams/tarn/document"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	editorsource "github.com/wheregrassdreams/tarn/editor/core/markdown/source"
 	"github.com/wheregrassdreams/tarn/i18n"
 	applicationdocuments "github.com/wheregrassdreams/tarn/internal/application/documents"
 	"github.com/wheregrassdreams/tarn/internal/shell/window"

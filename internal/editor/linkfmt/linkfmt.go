@@ -9,7 +9,7 @@ import (
 	"path"
 	"strings"
 
-	inline "github.com/wheregrassdreams/muse-editor/markdown/inline"
+	inline "github.com/wheregrassdreams/tarn/editor/core/markdown/inline"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
 )
 

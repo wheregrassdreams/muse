@@ -4,7 +4,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
-	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
+	editormodel "github.com/wheregrassdreams/tarn/editor/core/text/session"
 	inlineui "github.com/wheregrassdreams/tarn/internal/editor/blocks/inline"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"

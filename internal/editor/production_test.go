@@ -5,7 +5,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
-	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
+	editormodel "github.com/wheregrassdreams/tarn/editor/core/text/session"
 	"github.com/wheregrassdreams/tarn/editor/ports"
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
 	"github.com/wheregrassdreams/tarn/internal/editor/navigationrail"

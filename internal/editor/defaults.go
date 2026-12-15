@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	inlineblock "github.com/wheregrassdreams/muse-editor/markdown/inline"
+	inlineblock "github.com/wheregrassdreams/tarn/editor/core/markdown/inline"
 	"github.com/wheregrassdreams/tarn/editor/ports"
 )
 

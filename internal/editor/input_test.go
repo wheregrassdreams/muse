@@ -5,7 +5,7 @@ import (
 
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
-	helix "github.com/wheregrassdreams/muse-editor/text/helix"
+	helix "github.com/wheregrassdreams/tarn/editor/core/text/helix"
 	"os"
 	"strings"
 	"testing"

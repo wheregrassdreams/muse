@@ -13,9 +13,9 @@ import (
 	mygotransfer "github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 
-	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
-	"github.com/wheregrassdreams/muse-editor/text/input"
-	"github.com/wheregrassdreams/muse-editor/text/layout"
+	syntax "github.com/wheregrassdreams/tarn/editor/core/markdown/syntax"
+	"github.com/wheregrassdreams/tarn/editor/core/text/input"
+	"github.com/wheregrassdreams/tarn/editor/core/text/layout"
 	blockcopy "github.com/wheregrassdreams/tarn/internal/editor/blockcopy"
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
 	editormenu "github.com/wheregrassdreams/tarn/internal/editor/menu"

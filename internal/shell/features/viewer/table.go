@@ -10,7 +10,7 @@ import (
 
 	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
+	tablemodel "github.com/wheregrassdreams/tarn/editor/core/markdown/table"
 
 	"github.com/wheregrassdreams/tarn/i18n"
 	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
@@ -220,7 +220,7 @@ var _ uiviewer.Content = (*TableContent)(nil)
 // The preview's inline vocabulary reuses the editor's document parser rather
 // than growing a second parser: muse/markdown.Parse (native/markdown/doc.go:
 // Parse) returns the editor's syntax.Span model (a facade alias of
-// muse-editor/markdown/syntax.Span), the exact model the page renderer
+// editor/core/markdown/syntax.Span), the exact model the page renderer
 // consumes. The lighter markdown.InlineRuns projection was considered, but it
 // keeps backslash escapes and does not apply CommonMark delimiter rules
 // (intraword underscores, arithmetic asterisks, multi-backtick code), so cell
@@ -385,7 +385,7 @@ func spanText(spans []inlineSpan) string {
 // clipboard. Pairing skips code, links and math, so "==" inside a URL or a
 // code span survives; an unmatched pair stays literal and is harmless.
 //
-// The editor's highlight extension (muse-editor/markdown/inline.HighlightRanges)
+// The editor's highlight extension (editor/core/markdown/inline.HighlightRanges)
 // pairs the same delimiters, but it consumes []syntax.IncrementalInline, while
 // this layout holds []syntax.Span from the document parser. Reusing it would
 // require a second, incremental parse model for every cell; the marker pass

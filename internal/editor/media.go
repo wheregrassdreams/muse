@@ -2,9 +2,9 @@ package editor
 
 import (
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
-	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
-	helix "github.com/wheregrassdreams/muse-editor/text/helix"
+	"github.com/wheregrassdreams/tarn/editor/core/markdown/diagrams"
+	"github.com/wheregrassdreams/tarn/editor/core/markdown/syntax"
+	helix "github.com/wheregrassdreams/tarn/editor/core/text/helix"
 	"github.com/wheregrassdreams/tarn/internal/editor/blockcaps"
 	blockcopy "github.com/wheregrassdreams/tarn/internal/editor/blockcopy"
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"

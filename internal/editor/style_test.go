@@ -3,7 +3,7 @@ package editor
 import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
+	syntax "github.com/wheregrassdreams/tarn/editor/core/markdown/syntax"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"github.com/wheregrassdreams/tarn/markdown/render"
