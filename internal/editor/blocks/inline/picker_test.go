@@ -11,7 +11,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/text/input"
-	"github.com/wheregrassdreams/tarn/i18n"
+	"github.com/wheregrassdreams/tarn/internal/editor/provider"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
@@ -208,7 +208,7 @@ func TestCreateStateOffersTheQueryAndDispatchesCreate(t *testing.T) {
 		Render(frame, func(a Action) { actions = append(actions, a) })
 	}, 900, 700, ui.TesterOptions{Dark: true})
 	tt.Frame()
-	if !tt.HasText(i18n.EditorLinkSuggestionCreate("Rendering Notes")) {
+	if !tt.HasText(provider.Text{}.EditorLinkSuggestionCreate("Rendering Notes")) {
 		t.Fatalf("create row is missing: %q", tt.Texts())
 	}
 	bounds := frame.bounds

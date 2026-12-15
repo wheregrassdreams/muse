@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/i18n"
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
 	"github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
@@ -98,11 +97,11 @@ func TestImageActionsSitInOneRightAlignedRow(t *testing.T) {
 	h, hit := pictureHarness(t, "![flat](flat.png)", flatPicture(t, color.RGBA{R: 90, G: 120, B: 150, A: 255}))
 	hoverPicture(h, hit)
 
-	preview, ok := h.tt.Find(i18n.ImagePreviewTitle())
+	preview, ok := h.tt.Find(testText.ImagePreviewTitle())
 	if !ok {
 		t.Fatalf("the preview action is missing; labels=%v", h.tt.Texts())
 	}
-	source, ok := h.tt.Find(i18n.EditorSourceAction())
+	source, ok := h.tt.Find(testText.EditorSourceAction())
 	if !ok {
 		t.Fatalf("the source action is missing; labels=%v", h.tt.Texts())
 	}
@@ -132,11 +131,11 @@ func TestImageActionButtonsPaintTheSharedToken(t *testing.T) {
 	picture := color.RGBA{R: 90, G: 120, B: 150, A: 255}
 	h, hit := pictureHarness(t, "![flat](flat.png)", flatPicture(t, picture))
 	hoverPicture(h, hit)
-	preview, ok := h.tt.Find(i18n.ImagePreviewTitle())
+	preview, ok := h.tt.Find(testText.ImagePreviewTitle())
 	if !ok {
 		t.Fatal("the preview action is missing")
 	}
-	source, ok := h.tt.Find(i18n.EditorSourceAction())
+	source, ok := h.tt.Find(testText.EditorSourceAction())
 	if !ok {
 		t.Fatal("the source action is missing")
 	}
@@ -232,7 +231,7 @@ func TestImageActionPlateClearsTheInkFloorOverAWhitePicture(t *testing.T) {
 			h.tt.SetDark(dark)
 			h.frame()
 			hoverPicture(h, hit)
-			action, ok := h.tt.Find(i18n.ImagePreviewTitle())
+			action, ok := h.tt.Find(testText.ImagePreviewTitle())
 			if !ok {
 				t.Fatalf("the image action is missing; labels=%v", h.tt.Texts())
 			}
@@ -281,10 +280,10 @@ func TestImageHasNoAlignActionAndNoClickTurnsItLeft(t *testing.T) {
 	h, hit := pictureHarness(t, "![flat](flat.png)", flatPicture(t, picture))
 	hoverPicture(h, hit)
 
-	if _, ok := h.tt.Find(i18n.ImagePreviewTitle()); !ok {
+	if _, ok := h.tt.Find(testText.ImagePreviewTitle()); !ok {
 		t.Fatal("the preview action is missing")
 	}
-	source, ok := h.tt.Find(i18n.EditorSourceAction())
+	source, ok := h.tt.Find(testText.EditorSourceAction())
 	if !ok {
 		t.Fatal("the source action is missing")
 	}
@@ -339,7 +338,7 @@ func TestImageActionsRunThePreviewAndSource(t *testing.T) {
 	}
 	hoverPicture(h, h.e.imageHits[0])
 
-	preview, ok := h.tt.Find(i18n.ImagePreviewTitle())
+	preview, ok := h.tt.Find(testText.ImagePreviewTitle())
 	if !ok {
 		t.Fatal("the preview action is missing")
 	}
@@ -355,7 +354,7 @@ func TestImageActionsRunThePreviewAndSource(t *testing.T) {
 		t.Fatal("the preview action left the keyboard on the button")
 	}
 
-	source, ok := h.tt.Find(i18n.EditorSourceAction())
+	source, ok := h.tt.Find(testText.EditorSourceAction())
 	if !ok {
 		t.Fatal("the source action is missing")
 	}
@@ -1830,7 +1829,7 @@ func TestClickingAPictureSelectsTheBlockWithoutOpeningItsSource(t *testing.T) {
 	}
 	hit = h.e.imageHits[0]
 	hoverPicture(h, hit)
-	source, ok := h.tt.Find(i18n.EditorSourceAction())
+	source, ok := h.tt.Find(testText.EditorSourceAction())
 	if !ok {
 		t.Fatalf("the source action is missing; labels=%v", h.tt.Texts())
 	}

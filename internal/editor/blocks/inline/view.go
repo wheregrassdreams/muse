@@ -4,9 +4,11 @@ import (
 	"path/filepath"
 	"strings"
 
+	inlineblock "github.com/wheregrassdreams/muse-editor/markdown/inline"
+
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/editor/ports"
 	"github.com/wheregrassdreams/tarn/internal/editor/provider"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
@@ -15,14 +17,14 @@ import (
 	keycapui "github.com/wheregrassdreams/tarn/internal/ui/widgets/keycap"
 )
 
-// LinkTargetState reports whether a wiki target resolves in the current vault
-// snapshot. Unknown means the index has not supplied a result yet.
-type LinkTargetState uint8
+// LinkTargetState is the public link-target status contract, re-exported for
+// the editor's presentation packages.
+type LinkTargetState = ports.LinkTargetState
 
 const (
-	LinkTargetUnknown LinkTargetState = iota
-	LinkTargetValid
-	LinkTargetInvalid
+	LinkTargetUnknown = ports.LinkTargetUnknown
+	LinkTargetValid   = ports.LinkTargetValid
+	LinkTargetInvalid = ports.LinkTargetInvalid
 )
 
 // Render paints the popup from immutable view values. Selection and acceptance
@@ -264,7 +266,7 @@ func renderHints(t *ui.Theme, tx provider.Text) {
 // SuggestionIcon selects a file-type glyph. The colour is the surface's, not
 // the type's: both marks take the quiet icon ink where they are drawn.
 func SuggestionIcon(target string) *ui.SVG {
-	if doctypes.IsImagePath(target) {
+	if inlineblock.IsImageName(target) {
 		return componenticons.WikiImage()
 	}
 	return componenticons.WikiNote()

@@ -8,13 +8,10 @@ import (
 	"github.com/wheregrassdreams/muse-editor/markdown/paragraph"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	"github.com/wheregrassdreams/muse-editor/text/input"
-	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/editor/ports"
 	"github.com/wheregrassdreams/tarn/internal/editor/blockcaps"
 	inlineui "github.com/wheregrassdreams/tarn/internal/editor/blocks/inline"
-	"github.com/wheregrassdreams/tarn/search/quickopen"
-	vaultlinks "github.com/wheregrassdreams/tarn/vault/links"
 	"path/filepath"
-	"sort"
 	"strings"
 )
 
@@ -521,7 +518,7 @@ func (e *Editor) Paste(plain bool) {
 			if files, err := data.Files(); err == nil && len(files) > 0 {
 				var parts []string
 				for _, f := range files {
-					if !isImagePath(f) {
+					if !e.isImagePath(f) {
 						continue
 					}
 					if e.opts.ImageLocalFiles == nil {
@@ -575,7 +572,7 @@ func richHTML(html string) bool {
 func (e *Editor) dropFiles(paths []string) {
 	var images, others []string
 	for _, p := range paths {
-		if isImagePath(p) {
+		if e.isImagePath(p) {
 			images = append(images, p)
 		} else {
 			others = append(others, p)
@@ -609,10 +606,6 @@ func linkDest(p string) string {
 	}
 	return p
 }
-
-// isImagePath reports whether a dropped or pasted path is a picture: the
-// renderer's own list, so a drop embeds exactly what an embed draws.
-func isImagePath(p string) bool { return doctypes.IsImagePath(p) }
 
 // insertText inserts pasted text at the selection, its lines continuing
 // the containers the caret is in, as one step of undo.
@@ -684,7 +677,7 @@ func (e *Editor) wikiTokenAt(caret int) (start, end int, query string, ok bool) 
 // candidates to the detached inline suggestion view model.
 func (e *Editor) updateWikiSuggestions() {
 	close := func() { e.wikiPopup.Close() }
-	if e.opts.WikiLinkSuggestions == nil && e.opts.WikiLinkSuggestionDetails == nil || e.opts.Code != "" ||
+	if e.opts.WikiLinkSuggestions == nil && e.opts.WikiLinkProvider == nil || e.opts.Code != "" ||
 		e.Session.Selection().Anchor != e.Caret() || e.compositionText() != "" || e.phantom != nil || e.block != nil || e.tableSelection != nil {
 		close()
 		return
@@ -699,18 +692,11 @@ func (e *Editor) updateWikiSuggestions() {
 		return
 	}
 
-	var suggestions []vaultlinks.Suggestion
-	if e.opts.WikiLinkSuggestionDetails != nil {
-		suggestions = e.opts.WikiLinkSuggestionDetails(query)
-	} else {
-		for _, target := range e.opts.WikiLinkSuggestions(query) {
-			suggestions = append(suggestions, vaultlinks.Suggestion{Target: target})
-		}
-	}
+	suggestions := e.wikiSuggestions(query)
 	seen := make(map[string]struct{}, len(suggestions))
 	order := make(map[string]int, len(suggestions))
-	candidates := make([]quickopen.Candidate, 0, len(suggestions))
-	details := make(map[string]vaultlinks.Suggestion, len(suggestions))
+	candidates := make([]ports.SuggestionCandidate, 0, len(suggestions))
+	details := make(map[string]ports.WikiSuggestion, len(suggestions))
 	for _, suggestion := range suggestions {
 		target := strings.TrimSpace(suggestion.Target)
 		if target == "" {
@@ -723,27 +709,22 @@ func (e *Editor) updateWikiSuggestions() {
 		order[target] = len(candidates)
 		suggestion.Target = target
 		details[target] = suggestion
-		candidates = append(candidates, quickopen.Candidate{
+		candidates = append(candidates, ports.SuggestionCandidate{
 			Path: target, PathText: target, Title: suggestion.Title, Aliases: suggestion.Aliases,
 		})
 	}
-	matches := quickopen.Rank(query, candidates)
+	matches := e.rankSuggestions(query, candidates)
 	// Quick Open uses path order to break score ties, and sorts an empty query
 	// alphabetically. Wiki suggestions are already ordered by the vault's
 	// catalogue; keep that order for ties so keyboard selection accepts the row
 	// the user sees at that index.
-	sort.SliceStable(matches, func(i, j int) bool {
-		if matches[i].Score != matches[j].Score {
-			return matches[i].Score < matches[j].Score
-		}
-		return order[matches[i].Path] < order[matches[j].Path]
-	})
+	sortRankedSuggestions(matches, order)
 	items := make([]inlineui.Suggestion, 0, min(len(matches), inlineui.SuggestionLimit))
 	catalogue := make([]string, 0, len(candidates))
 	for _, candidate := range candidates {
 		catalogue = append(catalogue, candidate.Path)
 	}
-	linkTexts := vaultlinks.LinkTexts(catalogue)
+	linkTexts := e.wikiLinkTexts(catalogue)
 	for i := 0; i < len(matches) && i < inlineui.SuggestionLimit; i++ {
 		detail := details[matches[i].Path]
 		var picture *ui.Bitmap
@@ -757,6 +738,15 @@ func (e *Editor) updateWikiSuggestions() {
 	}
 	e.wikiPopup.Replace(query, start, end, items)
 	e.wikiStamp.set(e.Session.Revision())
+}
+
+// rankSuggestions applies the host's SuggestionRanker, or the core's simple
+// order-preserving fallback when no ranker is installed.
+func (e *Editor) rankSuggestions(query string, candidates []ports.SuggestionCandidate) []ports.RankedSuggestion {
+	if e.opts.SuggestionRanker != nil {
+		return e.opts.SuggestionRanker.Rank(query, candidates)
+	}
+	return defaultRankSuggestions(query, candidates)
 }
 
 func oddBacktickRun(s string) bool {
@@ -917,19 +907,9 @@ func (e *Editor) wikiInsertionRange(frame inlineui.Frame) (start, end int, ok bo
 // for an empty one, as both callbacks document.
 func (e *Editor) wikiCatalogue() []string {
 	var targets []string
-	if e.opts.WikiLinkSuggestionDetails != nil {
-		for _, suggestion := range e.opts.WikiLinkSuggestionDetails("") {
-			if target := strings.TrimSpace(suggestion.Target); target != "" {
-				targets = append(targets, target)
-			}
-		}
-		return targets
-	}
-	if e.opts.WikiLinkSuggestions != nil {
-		for _, target := range e.opts.WikiLinkSuggestions("") {
-			if target = strings.TrimSpace(target); target != "" {
-				targets = append(targets, target)
-			}
+	for _, suggestion := range e.wikiSuggestions("") {
+		if target := strings.TrimSpace(suggestion.Target); target != "" {
+			targets = append(targets, target)
 		}
 	}
 	return targets
@@ -992,7 +972,7 @@ func (e *Editor) createWikiSuggestion() {
 	// existing note answers to is the reading form, and a collision keeps the
 	// path the host returned.
 	catalogue := append(e.wikiCatalogue(), target)
-	target = vaultlinks.LinkText(target, catalogue)
+	target = e.wikiLinkText(target, catalogue)
 	insert := target
 	if !strings.HasPrefix(e.Source()[end:], "]]") {
 		insert += "]]"

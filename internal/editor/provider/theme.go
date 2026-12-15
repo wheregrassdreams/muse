@@ -1,7 +1,8 @@
 // Package provider defines the editor core's Theme and Text injection
 // contracts. Their zero values resolve to the editor's historical defaults:
-// internal/ui/theme colors and the global i18n catalog. Hosts that want to
-// replace either supply values through editor.Options or the core Options.
+// internal/ui/theme colors and the built-in source-language Text labels.
+// Hosts that want to replace either supply values through editor.Options or
+// the core Options; the shell injects the i18n-backed Text provider.
 package provider
 
 import (

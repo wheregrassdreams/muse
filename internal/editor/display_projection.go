@@ -767,7 +767,7 @@ func (b *builder) wiki(w inlineblock.WikiLink, st istyle) {
 	inner := st
 	inner.link = true
 	inner.linkLift = b.e.linkGlowAt(Range{Start: w.From, End: w.To})
-	if b.e.opts.ResolveWikiLink != nil && b.e.opts.ResolveWikiLink(b.e.opts.CurrentPath, w.Target) == inlineui.LinkTargetInvalid {
+	if b.e.wikiTargetState(w.Target) == inlineui.LinkTargetInvalid {
 		inner.linkInvalid = true
 	}
 	// An embed of a picture is the picture, as Obsidian draws it. A note

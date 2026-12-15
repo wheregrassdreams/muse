@@ -4,7 +4,6 @@ import (
 	"fmt"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/i18n"
 	paragraphui "github.com/wheregrassdreams/tarn/internal/editor/blocks/paragraph"
 	"github.com/wheregrassdreams/tarn/internal/editor/feedback"
 	"github.com/wheregrassdreams/tarn/internal/editor/render"
@@ -316,7 +315,7 @@ func pressCodeLabel(h *harness) bool {
 	if l == nil {
 		return false
 	}
-	name := l.language() + " · " + i18n.EditorSourceAction()
+	name := l.language() + " · " + testText.EditorSourceAction()
 	r, ok := h.tt.Find(name)
 	if !ok {
 		return false
@@ -361,9 +360,9 @@ func pressDiagram(h *harness) bool {
 	if mermaidLeaf(h) == nil {
 		return false
 	}
-	label := "mermaid · " + i18n.EditorSourceAction()
+	label := "mermaid · " + testText.EditorSourceAction()
 	if h.e.sourceOpen(mermaidLeaf(h)) {
-		label = "mermaid · " + i18n.EditorChartAction()
+		label = "mermaid · " + testText.EditorChartAction()
 	}
 	r, ok := h.tt.Find(label)
 	if !ok {
@@ -386,7 +385,7 @@ func pressTableTag(h *harness) bool {
 	}
 	h.tt.MoveTo(ui.Point{X: l.x + 40, Y: l.y + 20 - h.e.scroll.Y()})
 	h.frame()
-	r, ok := h.tt.Find(i18n.EditorSourceAction())
+	r, ok := h.tt.Find(testText.EditorSourceAction())
 	if !ok {
 		return false
 	}
@@ -404,7 +403,7 @@ func pictureSourceAction(h *harness, p *leaf) (ui.Rect, bool) {
 		}
 		h.tt.MoveTo(ui.Point{X: hit.box.X + hit.box.W/2, Y: hit.box.Y + hit.box.H/2 - h.e.scroll.Y()})
 		h.frame()
-		return h.tt.Find(i18n.EditorSourceAction())
+		return h.tt.Find(testText.EditorSourceAction())
 	}
 	return ui.Rect{}, false
 }

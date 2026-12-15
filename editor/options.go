@@ -87,8 +87,11 @@ type Behavior struct {
 	// HideFrontmatter omits the YAML frontmatter leaf from the layout while
 	// keeping it in the source, parser offsets, and undo history.
 	HideFrontmatter bool
+	// SourceFilter finds the note's frontmatter span. A nil filter uses the
+	// core's self-contained delimiter scan.
+	SourceFilter SourceFilter
 	// Code makes the document code rather than Markdown, as a .json or a .go
-	// file is. Empty means Markdown. File-kind resolution is an E4 follow-up.
+	// file is. Empty means Markdown. Assets.FileKindResolver classifies paths.
 	Code string
 	// OnChange is called after every change of the source, the user's and the
 	// host's. OnClose runs once when Close releases the editor. OnCopied
@@ -193,8 +196,8 @@ type Theme struct {
 }
 
 // Text holds user-visible strings supplied by the host. Any zero field or nil
-// callback falls back to the current global i18n catalog, so the zero value
-// keeps the editor's localized defaults.
+// callback falls back to the editor's self-contained source-language labels,
+// so the zero value renders without any host wiring or global catalog.
 type Text struct {
 	// Placeholder shows in an empty document.
 	Placeholder string
@@ -411,14 +414,17 @@ type Assets struct {
 	// tests and embedding hosts do.
 	ReadClipboard  func() transfer.Data
 	WriteClipboard func(transfer.Data)
+	// FileKindResolver classifies paths for picture, Markdown and code
+	// presentation. A nil resolver uses the core's built-in classification.
+	FileKindResolver FileKindResolver
 }
 
 // Links holds link and wiki-link integration settings.
 //
-// The fields here map directly to the core's public-signature link hooks.
-// WikiLinkSuggestionDetails (needs vault/links.Suggestion) and
-// ResolveWikiLink (needs the core's internal link-target state enum) stay in
-// the core for now; exposing them as public link contracts is E4.
+// The callback fields map directly to the core's public-signature link hooks,
+// while WikiLinkProvider, LinkResolver and SuggestionRanker expose the E4
+// domain extension ports. A nil port keeps the editor usable with degraded
+// wiki features.
 type Links struct {
 	// Wikilinks writes a dropped item as [[target]] rather than a Markdown
 	// link.
@@ -444,8 +450,16 @@ type Links struct {
 	// empty target ends the hover.
 	OnWikiLinkHover func(target string, from, to int)
 	// ResolveWikiEmbed loads a target note using the source document's path as
-	// its resolution context.
+	// its resolution context. LinkResolver.ResolveEmbed takes precedence when
+	// both are set.
 	ResolveWikiEmbed func(currentPath, target string) (path, source string, ok bool)
+	// WikiLinkProvider supplies wiki suggestion details and the link-text
+	// policy that chooses a short stem or a full target.
+	WikiLinkProvider WikiLinkProvider
+	// LinkResolver resolves wiki-link target state and embedded note content.
+	LinkResolver LinkResolver
+	// SuggestionRanker filters and orders wiki-link suggestion candidates.
+	SuggestionRanker SuggestionRanker
 }
 
 // PreviewKind identifies the payload passed to Host.Preview.
@@ -785,6 +799,7 @@ func coreOptions(opts Options) core.Options {
 		PadX:                        b.PadX,
 		TopInset:                    b.TopInset,
 		HideFrontmatter:             b.HideFrontmatter,
+		SourceFilter:                b.SourceFilter,
 		Code:                        b.Code,
 		OnChange:                    b.OnChange,
 		OnClose:                     b.OnClose,
@@ -797,6 +812,7 @@ func coreOptions(opts Options) core.Options {
 		ResolveImage:                opts.Assets.ResolveImage,
 		ReadClipboard:               opts.Assets.ReadClipboard,
 		WriteClipboard:              opts.Assets.WriteClipboard,
+		FileKindResolver:            opts.Assets.FileKindResolver,
 		Wikilinks:                   opts.Links.Wikilinks,
 		CurrentPath:                 opts.Links.CurrentPath,
 		LinkContext:                 opts.Links.LinkContext,
@@ -807,6 +823,9 @@ func coreOptions(opts Options) core.Options {
 		WikiLinkCreateNote:          opts.Links.WikiLinkCreateNote,
 		OnWikiLinkHover:             opts.Links.OnWikiLinkHover,
 		ResolveWikiEmbed:            opts.Links.ResolveWikiEmbed,
+		WikiLinkProvider:            opts.Links.WikiLinkProvider,
+		LinkResolver:                opts.Links.LinkResolver,
+		SuggestionRanker:            opts.Links.SuggestionRanker,
 	}
 	if opts.Assets.ImageCache != nil {
 		co.ImageCacheStore = opts.Assets.ImageCache

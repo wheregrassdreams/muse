@@ -4,109 +4,50 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
-func TestZeroTextMatchesI18nCatalog(t *testing.T) {
+func TestZeroTextUsesSelfContainedDefaults(t *testing.T) {
 	tx := Text{}
 	checks := []struct {
 		name string
 		got  string
 		want string
 	}{
-		{"CommonCollapse", tx.CommonCollapse(), i18n.CommonCollapse()},
-		{"CommonCopiedCode", tx.CommonCopiedCode(), i18n.CommonCopiedCode()},
-		{"CommonCopiedImage", tx.CommonCopiedImage(), i18n.CommonCopiedImage()},
-		{"CommonCopiedTable", tx.CommonCopiedTable(), i18n.CommonCopiedTable()},
-		{"CommonCopiedText", tx.CommonCopiedText(), i18n.CommonCopiedText()},
-		{"CommonCopyAction", tx.CommonCopyAction(), i18n.CommonCopyAction()},
-		{"CommonCopyAsMarkdown", tx.CommonCopyAsMarkdown(), i18n.CommonCopyAsMarkdown()},
-		{"CommonCopyAsPlainText", tx.CommonCopyAsPlainText(), i18n.CommonCopyAsPlainText()},
-		{"CommonCopyLinkAddress", tx.CommonCopyLinkAddress(), i18n.CommonCopyLinkAddress()},
-		{"CommonCutAction", tx.CommonCutAction(), i18n.CommonCutAction()},
-		{"CommonOpenLinkAction", tx.CommonOpenLinkAction(), i18n.CommonOpenLinkAction()},
-		{"CommonPasteAction", tx.CommonPasteAction(), i18n.CommonPasteAction()},
-		{"CommonPastePlainText", tx.CommonPastePlainText(), i18n.CommonPastePlainText()},
-		{"CommonSelectAllAction", tx.CommonSelectAllAction(), i18n.CommonSelectAllAction()},
-		{"DocumentLabel", tx.DocumentLabel(), i18n.DocumentLabel()},
-		{"DocumentMissingImage", tx.DocumentMissingImage(), i18n.DocumentMissingImage()},
-		{"DocumentMissingImageNamed", tx.DocumentMissingImageNamed("sample"), i18n.DocumentMissingImageNamed("sample")},
-		{"EditorAddColumnRight", tx.EditorAddColumnRight(), i18n.EditorAddColumnRight()},
-		{"EditorAddRowBelow", tx.EditorAddRowBelow(), i18n.EditorAddRowBelow()},
-		{"EditorAlignCenter", tx.EditorAlignCenter(), i18n.EditorAlignCenter()},
-		{"EditorAlignCenterColumn", tx.EditorAlignCenterColumn(), i18n.EditorAlignCenterColumn()},
-		{"EditorAlignLeft", tx.EditorAlignLeft(), i18n.EditorAlignLeft()},
-		{"EditorAlignLeftColumn", tx.EditorAlignLeftColumn(), i18n.EditorAlignLeftColumn()},
-		{"EditorAlignRight", tx.EditorAlignRight(), i18n.EditorAlignRight()},
-		{"EditorAlignRightColumn", tx.EditorAlignRightColumn(), i18n.EditorAlignRightColumn()},
-		{"EditorChartAction", tx.EditorChartAction(), i18n.EditorChartAction()},
-		{"EditorCircularEmbedBlocked", tx.EditorCircularEmbedBlocked("sample"), i18n.EditorCircularEmbedBlocked("sample")},
-		{"EditorCopyAsMarkdown", tx.EditorCopyAsMarkdown(), i18n.EditorCopyAsMarkdown()},
-		{"EditorCopyAsPlainText", tx.EditorCopyAsPlainText(), i18n.EditorCopyAsPlainText()},
-		{"EditorCopyBlockAction", tx.EditorCopyBlockAction(), i18n.EditorCopyBlockAction()},
-		{"EditorDeleteColumn", tx.EditorDeleteColumn(), i18n.EditorDeleteColumn()},
-		{"EditorDeleteRow", tx.EditorDeleteRow(), i18n.EditorDeleteRow()},
-		{"EditorDeleteTable", tx.EditorDeleteTable(), i18n.EditorDeleteTable()},
-		{"EditorDiagramPreviewAction", tx.EditorDiagramPreviewAction(), i18n.EditorDiagramPreviewAction()},
-		{"EditorDragBlock", tx.EditorDragBlock(), i18n.EditorDragBlock()},
-		{"EditorFormatMenu", tx.EditorFormatMenu(), i18n.EditorFormatMenu()},
-		{"EditorHeadingLevelLabel", tx.EditorHeadingLevelLabel(2, "sample"), i18n.EditorHeadingLevelLabel(2, "sample")},
-		{"EditorHeadingNavigation", tx.EditorHeadingNavigation(), i18n.EditorHeadingNavigation()},
-		{"EditorImageLoading", tx.EditorImageLoading(), i18n.EditorImageLoading()},
-		{"EditorInsertColumnLeft", tx.EditorInsertColumnLeft(), i18n.EditorInsertColumnLeft()},
-		{"EditorInsertColumnRight", tx.EditorInsertColumnRight(), i18n.EditorInsertColumnRight()},
-		{"EditorInsertRowAbove", tx.EditorInsertRowAbove(), i18n.EditorInsertRowAbove()},
-		{"EditorInsertRowBelow", tx.EditorInsertRowBelow(), i18n.EditorInsertRowBelow()},
-		{"EditorLinkSuggestionClose", tx.EditorLinkSuggestionClose(), i18n.EditorLinkSuggestionClose()},
-		{"EditorLinkSuggestionCreate", tx.EditorLinkSuggestionCreate("sample"), i18n.EditorLinkSuggestionCreate("sample")},
-		{"EditorLinkSuggestionInsert", tx.EditorLinkSuggestionInsert(), i18n.EditorLinkSuggestionInsert()},
-		{"EditorLinkSuggestionLabel", tx.EditorLinkSuggestionLabel("sample"), i18n.EditorLinkSuggestionLabel("sample")},
-		{"EditorLinkSuggestionMove", tx.EditorLinkSuggestionMove(), i18n.EditorLinkSuggestionMove()},
-		{"EditorMathRenderError", tx.EditorMathRenderError(), i18n.EditorMathRenderError()},
-		{"EditorParagraphMenu", tx.EditorParagraphMenu(), i18n.EditorParagraphMenu()},
-		{"EditorRailOpenSidebar", tx.EditorRailOpenSidebar(), i18n.EditorRailOpenSidebar()},
-		{"EditorRailOutlineShown", tx.EditorRailOutlineShown(), i18n.EditorRailOutlineShown()},
-		{"EditorSelectColumn", tx.EditorSelectColumn(2), i18n.EditorSelectColumn(2)},
-		{"EditorSelectRow", tx.EditorSelectRow(2), i18n.EditorSelectRow(2)},
-		{"EditorSourceAction", tx.EditorSourceAction(), i18n.EditorSourceAction()},
-		{"EditorTableCellAlignment", tx.EditorTableCellAlignment(2, 2), i18n.EditorTableCellAlignment(2, 2)},
-		{"EditorTableClearCells", tx.EditorTableClearCells(), i18n.EditorTableClearCells()},
-		{"EditorTableColumnAlignment", tx.EditorTableColumnAlignment(), i18n.EditorTableColumnAlignment()},
-		{"EditorTableInsertHorizontal", tx.EditorTableInsertHorizontal(), i18n.EditorTableInsertHorizontal()},
-		{"EditorTableInsertVertical", tx.EditorTableInsertVertical(), i18n.EditorTableInsertVertical()},
-		{"EditorTableMenu", tx.EditorTableMenu(), i18n.EditorTableMenu()},
-		{"EditorTablePreviewAction", tx.EditorTablePreviewAction(), i18n.EditorTablePreviewAction()},
-		{"EditorVimSearch", tx.EditorVimSearch(), i18n.EditorVimSearch()},
-		{"EditorWikiLinkSuggestions", tx.EditorWikiLinkSuggestions(), i18n.EditorWikiLinkSuggestions()},
-		{"FormatBold", tx.FormatBold(), i18n.FormatBold()},
-		{"FormatHighlight", tx.FormatHighlight(), i18n.FormatHighlight()},
-		{"FormatInlineCode", tx.FormatInlineCode(), i18n.FormatInlineCode()},
-		{"FormatItalic", tx.FormatItalic(), i18n.FormatItalic()},
-		{"FormatLink", tx.FormatLink(), i18n.FormatLink()},
-		{"FormatStrike", tx.FormatStrike(), i18n.FormatStrike()},
-		{"FormatUnderline", tx.FormatUnderline(), i18n.FormatUnderline()},
-		{"ImagePreviewTitle", tx.ImagePreviewTitle(), i18n.ImagePreviewTitle()},
-		{"ImageTooLarge", tx.ImageTooLarge(), i18n.ImageTooLarge()},
-		{"ParagraphBody", tx.ParagraphBody(), i18n.ParagraphBody()},
-		{"ParagraphCodeBlock", tx.ParagraphCodeBlock(), i18n.ParagraphCodeBlock()},
-		{"ParagraphHeading1", tx.ParagraphHeading1(), i18n.ParagraphHeading1()},
-		{"ParagraphHeading2", tx.ParagraphHeading2(), i18n.ParagraphHeading2()},
-		{"ParagraphHeading3", tx.ParagraphHeading3(), i18n.ParagraphHeading3()},
-		{"ParagraphHeading4", tx.ParagraphHeading4(), i18n.ParagraphHeading4()},
-		{"ParagraphHeading5", tx.ParagraphHeading5(), i18n.ParagraphHeading5()},
-		{"ParagraphHeading6", tx.ParagraphHeading6(), i18n.ParagraphHeading6()},
-		{"ParagraphMathBlock", tx.ParagraphMathBlock(), i18n.ParagraphMathBlock()},
-		{"ParagraphOrderedList", tx.ParagraphOrderedList(), i18n.ParagraphOrderedList()},
-		{"ParagraphQuote", tx.ParagraphQuote(), i18n.ParagraphQuote()},
-		{"ParagraphRule", tx.ParagraphRule(), i18n.ParagraphRule()},
-		{"ParagraphTable", tx.ParagraphTable(), i18n.ParagraphTable()},
-		{"ParagraphTaskList", tx.ParagraphTaskList(), i18n.ParagraphTaskList()},
-		{"ParagraphUnorderedList", tx.ParagraphUnorderedList(), i18n.ParagraphUnorderedList()},
+		{"CommonCollapse", tx.CommonCollapse(), "收起"},
+		{"CommonCopiedCode", tx.CommonCopiedCode(), "已复制代码"},
+		{"CommonCopiedImage", tx.CommonCopiedImage(), "已复制图片"},
+		{"CommonCopiedTable", tx.CommonCopiedTable(), "已复制表格"},
+		{"CommonCopiedText", tx.CommonCopiedText(), "已复制"},
+		{"CommonCopyAction", tx.CommonCopyAction(), "复制"},
+		{"CommonCopyAsMarkdown", tx.CommonCopyAsMarkdown(), "复制为 Markdown"},
+		{"CommonCopyAsPlainText", tx.CommonCopyAsPlainText(), "复制为纯文本"},
+		{"CommonCopyLinkAddress", tx.CommonCopyLinkAddress(), "复制链接地址"},
+		{"CommonCutAction", tx.CommonCutAction(), "剪切"},
+		{"CommonOpenLinkAction", tx.CommonOpenLinkAction(), "打开链接"},
+		{"CommonPasteAction", tx.CommonPasteAction(), "粘贴"},
+		{"CommonPastePlainText", tx.CommonPastePlainText(), "粘贴为纯文本"},
+		{"CommonSelectAllAction", tx.CommonSelectAllAction(), "全选"},
+		{"DocumentLabel", tx.DocumentLabel(), "文档"},
+		{"DocumentMissingImage", tx.DocumentMissingImage(), "找不到图片。"},
+		{"DocumentMissingImageNamed", tx.DocumentMissingImageNamed("sample"), "找不到“sample”。"},
+		{"EditorCircularEmbedBlocked", tx.EditorCircularEmbedBlocked("sample"), "循环嵌入已阻止：sample"},
+		{"EditorHeadingLevelLabel", tx.EditorHeadingLevelLabel(2, "Title"), "H2 · Title"},
+		{"EditorLinkSuggestionCreate", tx.EditorLinkSuggestionCreate("Title"), "新建“Title”"},
+		{"EditorLinkSuggestionLabel", tx.EditorLinkSuggestionLabel("Title"), "链接建议：Title"},
+		{"EditorParagraphMenu", tx.EditorParagraphMenu(), "段落"},
+		{"EditorSelectColumn", tx.EditorSelectColumn(2), "选择第 2 列"},
+		{"EditorSelectRow", tx.EditorSelectRow(2), "选择第 2 行"},
+		{"EditorSourceAction", tx.EditorSourceAction(), "源码"},
+		{"EditorTableCellAlignment", tx.EditorTableCellAlignment(2, 3), "第 2 行第 3 列对齐"},
+		{"EditorWikiLinkSuggestions", tx.EditorWikiLinkSuggestions(), "笔记链接建议"},
+		{"FormatBold", tx.FormatBold(), "加粗"},
+		{"ImagePreviewTitle", tx.ImagePreviewTitle(), "图片预览"},
+		{"ParagraphBody", tx.ParagraphBody(), "正文"},
 	}
 	for _, c := range checks {
 		if c.got != c.want {
-			t.Errorf("zero Text.%s = %q, want i18n %q", c.name, c.got, c.want)
+			t.Errorf("zero Text.%s = %q, want %q", c.name, c.got, c.want)
 		}
 	}
 }
@@ -116,8 +57,8 @@ func TestTextOverridesAndFallsBackPerField(t *testing.T) {
 	if got := tx.CommonCopyAction(); got != "Copy it" {
 		t.Fatalf("Copy override = %q", got)
 	}
-	if got := tx.CommonCutAction(); got != i18n.CommonCutAction() {
-		t.Fatalf("untouched Cut = %q, want i18n default", got)
+	if got := tx.CommonCutAction(); got != "剪切" {
+		t.Fatalf("untouched Cut = %q, want built-in default", got)
 	}
 	if got := tx.EditorSelectRow(3); got != "row" {
 		t.Fatalf("SelectRow override = %q", got)

@@ -21,10 +21,10 @@ type wikiEmbedCache struct {
 // Its editor owns a separate parser/layout; it never shares source offsets with
 // the host and is never attached to an input handler.
 func (e *Editor) wikiNoteObject(target string, width float32) *object {
-	if e.opts.ResolveWikiEmbed == nil {
+	if !e.hasWikiEmbedResolver() {
 		return nil
 	}
-	path, source, ok := e.opts.ResolveWikiEmbed(e.opts.CurrentPath, target)
+	path, source, ok := e.resolveWikiEmbed(e.opts.CurrentPath, target)
 	if !ok || strings.TrimSpace(path) == "" {
 		return nil
 	}
@@ -72,6 +72,11 @@ func (e *Editor) wikiNoteObject(target string, width float32) *object {
 			Invalidate:             e.invalidateEmbeddedLayout,
 			ResolveWikiEmbed:       e.opts.ResolveWikiEmbed,
 			ResolveWikiLink:        e.opts.ResolveWikiLink,
+			SourceFilter:           e.opts.SourceFilter,
+			FileKindResolver:       e.opts.FileKindResolver,
+			WikiLinkProvider:       e.opts.WikiLinkProvider,
+			LinkResolver:           e.opts.LinkResolver,
+			SuggestionRanker:       e.opts.SuggestionRanker,
 			CurrentPath:            path,
 			LinkRevision:           e.opts.LinkRevision,
 			LinkContext:            path,

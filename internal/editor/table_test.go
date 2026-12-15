@@ -8,7 +8,6 @@ import (
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	helix "github.com/wheregrassdreams/muse-editor/text/helix"
-	"github.com/wheregrassdreams/tarn/i18n"
 	tableui "github.com/wheregrassdreams/tarn/internal/editor/blocks/table"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"image"
@@ -90,7 +89,7 @@ func plateClusterCentres(cs []image.Rectangle) (columns, rows map[int]bool) {
 func TestCellMenuDrawsAKebabWhileHandlesKeepTheGrip(t *testing.T) {
 	h := newHarness(t, "| A | B |\n| --- | --- |\n| one | two |")
 	h.frame()
-	menu, ok := h.tt.Find(i18n.EditorTableCellAlignment(2, 1))
+	menu, ok := h.tt.Find(testText.EditorTableCellAlignment(2, 1))
 	if !ok {
 		t.Fatalf("the cell menu is missing; texts=%v", h.tt.Texts())
 	}
@@ -99,7 +98,7 @@ func TestCellMenuDrawsAKebabWhileHandlesKeepTheGrip(t *testing.T) {
 	}
 	h.tt.MoveTo(ui.Point{X: menu.X + menu.W/2, Y: menu.Y + menu.H/2})
 	h.frame()
-	menu, _ = h.tt.Find(i18n.EditorTableCellAlignment(2, 1))
+	menu, _ = h.tt.Find(testText.EditorTableCellAlignment(2, 1))
 	img := h.tt.Image()
 	left, top := int(math.Round(float64(menu.X))), int(math.Round(float64(menu.Y)))
 	area := image.Rect(left, top, left+12, top+24).Inset(2)
@@ -119,13 +118,13 @@ func TestCellMenuDrawsAKebabWhileHandlesKeepTheGrip(t *testing.T) {
 
 	// A row handle keeps the six-dot grip: its 10×24 plate shows two columns
 	// of three dots.
-	row, ok := h.tt.Find(i18n.EditorSelectRow(1))
+	row, ok := h.tt.Find(testText.EditorSelectRow(1))
 	if !ok {
 		t.Fatalf("the first row handle is missing; texts=%v", h.tt.Texts())
 	}
 	h.tt.MoveTo(ui.Point{X: row.X + row.W/2, Y: row.Y + row.H/2})
 	h.frame()
-	row, _ = h.tt.Find(i18n.EditorSelectRow(1))
+	row, _ = h.tt.Find(testText.EditorSelectRow(1))
 	img = h.tt.Image()
 	cx, cy := row.X+row.W/2, row.Y+row.H/2
 	rowPlate := image.Rect(int(math.Round(float64(cx-5))), int(math.Round(float64(cy-12))),
@@ -140,13 +139,13 @@ func TestCellMenuDrawsAKebabWhileHandlesKeepTheGrip(t *testing.T) {
 	}
 
 	// A column handle does too: three columns of two dots on its 24×10 plate.
-	column, ok := h.tt.Find(i18n.EditorSelectColumn(1))
+	column, ok := h.tt.Find(testText.EditorSelectColumn(1))
 	if !ok {
 		t.Fatalf("the first column handle is missing; texts=%v", h.tt.Texts())
 	}
 	h.tt.MoveTo(ui.Point{X: column.X + column.W/2, Y: column.Y + column.H/2})
 	h.frame()
-	column, _ = h.tt.Find(i18n.EditorSelectColumn(1))
+	column, _ = h.tt.Find(testText.EditorSelectColumn(1))
 	img = h.tt.Image()
 	cx, cy = column.X+column.W/2, column.Y+column.H/2
 	columnPlate := image.Rect(int(math.Round(float64(cx-12))), int(math.Round(float64(cy-5))),
@@ -363,7 +362,7 @@ func TestTablePreviewActionOpensTheWholeTableFromTheHoverRow(t *testing.T) {
 	table := documentTestTable(t, h.e)
 	h.tt.MoveTo(ui.Point{X: h.e.colX + 40, Y: table.y + 20 - h.e.scroll.Y()})
 	h.frame()
-	action, ok := h.tt.Find(i18n.EditorTablePreviewAction())
+	action, ok := h.tt.Find(testText.EditorTablePreviewAction())
 	if !ok {
 		t.Fatalf("the table hover row has no preview action; texts=%v", h.tt.Texts())
 	}
@@ -547,7 +546,7 @@ func TestCellAlignmentMenuTargetsDisplayedColumnAndKeepsTextSelection(t *testing
 	e.Select(a, a+len("outside"))
 	h.frame()
 	beforeScroll := e.scroll.Y()
-	if err := h.tt.Click(i18n.EditorTableCellAlignment(2, 2)); err != nil {
+	if err := h.tt.Click(testText.EditorTableCellAlignment(2, 2)); err != nil {
 		t.Fatal(err)
 	}
 	h.frame()
@@ -3374,7 +3373,7 @@ func TestPointerTableSourceActionPressDoesNotStartCellDrag(t *testing.T) {
 	cellY := table.y + (table.geom.rowY[1]+table.geom.rowY[2])/2 - h.e.scroll.Y()
 	h.tt.MoveTo(ui.Point{X: cellX, Y: cellY})
 	h.frame() // reveal the table's source action
-	action, ok := h.tt.Find(i18n.EditorSourceAction())
+	action, ok := h.tt.Find(testText.EditorSourceAction())
 	if !ok {
 		t.Fatalf("the table's source action is missing; texts=%v", h.tt.Texts())
 	}
@@ -3873,11 +3872,11 @@ func TestTableScrollViewportKeepsGridTextAndColumnControlsAligned(t *testing.T) 
 	if _, ok := h.tt.Find("选择第 5 列"); !ok {
 		t.Fatal("hovering visible header did not expose its column handle")
 	}
-	menuRect, ok := h.tt.Find(i18n.EditorTableCellAlignment(1, 5))
+	menuRect, ok := h.tt.Find(testText.EditorTableCellAlignment(1, 5))
 	if !ok || menuRect.X < table.x || menuRect.X+menuRect.W > table.x+tableViewportWidth(table)+1 {
 		t.Fatalf("visible cell alignment control is missing or outside viewport: %+v", menuRect)
 	}
-	if err := h.tt.Click(i18n.EditorTableCellAlignment(1, 5)); err != nil {
+	if err := h.tt.Click(testText.EditorTableCellAlignment(1, 5)); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.tt.ChooseMenuItem("居中（此列）"); err != nil {

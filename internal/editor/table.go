@@ -7,8 +7,8 @@ import (
 	helix "github.com/wheregrassdreams/muse-editor/text/helix"
 	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
 	tableui "github.com/wheregrassdreams/tarn/internal/editor/blocks/table"
-	"github.com/wheregrassdreams/tarn/internal/editor/provider"
 	"github.com/wheregrassdreams/tarn/internal/editor/floattoolbar"
+	"github.com/wheregrassdreams/tarn/internal/editor/provider"
 	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 	"time"
 )

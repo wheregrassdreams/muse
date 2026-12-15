@@ -10,7 +10,6 @@ import (
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	"github.com/wheregrassdreams/muse-editor/text/input"
 	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
-	"github.com/wheregrassdreams/tarn/document/frontmatter"
 	"github.com/wheregrassdreams/tarn/internal/editor/linkfmt"
 	"github.com/wheregrassdreams/tarn/internal/editor/render"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
@@ -290,7 +289,7 @@ func (e *Editor) resetParserForSource(source string) {
 func (e *Editor) resetParserForChange(source string, revision uint64) {
 	// The span owns both conventions: End is where the parser's mask stops,
 	// BodyStart is where the page's body begins.
-	frontmatterEnd := frontmatter.SpanOf(source).End
+	frontmatterEnd := e.sourceSpan(source).End
 	var imageInlines []syntax.IncrementalInline
 	if frontmatterEnd == 0 {
 		imageInlines, _ = syntax.LargeDataImageOnlySource(source)

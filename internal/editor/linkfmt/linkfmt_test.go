@@ -1,12 +1,10 @@
 package linkfmt
 
 import (
-	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/wheregrassdreams/muse-editor/markdown/inline"
-	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
 )
 
@@ -113,9 +111,6 @@ func TestLinkWritesNothingForAPlace(t *testing.T) {
 // the same name. They disagreed on .heic/.heif versus .ico/.tiff, which drew a
 // picture for one surface and a link for another.
 func TestDropAndRenderAgreeOnImages(t *testing.T) {
-	if app, engine := doctypes.ImageExtensions(), inline.ImageExtensions(); !reflect.DeepEqual(app, engine) {
-		t.Fatalf("extension lists disagree: app=%v engine=%v", app, engine)
-	}
 	cases := []struct {
 		name  string
 		image bool
@@ -130,12 +125,8 @@ func TestDropAndRenderAgreeOnImages(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			app, engine := doctypes.IsImagePath(tc.name), inline.IsImageName(tc.name)
-			if app != engine {
-				t.Fatalf("predicates disagree on %q: app=%v engine=%v", tc.name, app, engine)
-			}
-			if app != tc.image {
-				t.Fatalf("IsImagePath(%q) = %v, want %v", tc.name, app, tc.image)
+			if got := inline.IsImageName(tc.name); got != tc.image {
+				t.Fatalf("IsImageName(%q) = %v, want %v", tc.name, got, tc.image)
 			}
 			// The drop writer's call is the renderer's: only a File embeds.
 			item := dnd.Item{Kind: dnd.File, ID: tc.name, Label: "file"}

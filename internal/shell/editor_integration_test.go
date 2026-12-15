@@ -298,13 +298,13 @@ func TestEditorOptionsResolveWikiLinksFromCurrentVaultContext(t *testing.T) {
 	a, tt, _ := runtimeFixtureAt(t, root, filepath.Join(root, "one/current.md"))
 	waitDocument(t, tt, func() bool { return a.workspace.vaultSnapshot.Ready })
 	opts := a.editorOptions()
-	if got := opts.ResolveWikiLink(opts.CurrentPath, "target"); got != inlineui.LinkTargetValid {
+	if got := opts.LinkResolver.TargetState(opts.CurrentPath, "target"); got != inlineui.LinkTargetValid {
 		t.Fatalf("target state=%v", got)
 	}
-	if got := opts.ResolveWikiLink(opts.CurrentPath, "missing"); got != inlineui.LinkTargetInvalid {
+	if got := opts.LinkResolver.TargetState(opts.CurrentPath, "missing"); got != inlineui.LinkTargetInvalid {
 		t.Fatalf("missing target state=%v", got)
 	}
-	if got := opts.ResolveWikiLink(opts.CurrentPath, "#Local"); got != inlineui.LinkTargetValid {
+	if got := opts.LinkResolver.TargetState(opts.CurrentPath, "#Local"); got != inlineui.LinkTargetValid {
 		t.Fatalf("local heading state=%v", got)
 	}
 	firstContext, revision := opts.LinkContext, opts.LinkRevision
@@ -314,10 +314,10 @@ func TestEditorOptionsResolveWikiLinksFromCurrentVaultContext(t *testing.T) {
 	if opts.LinkContext == firstContext || opts.LinkRevision != revision {
 		t.Fatalf("document context changed incorrectly: %+v", opts)
 	}
-	if got := opts.ResolveWikiLink(opts.CurrentPath, "target"); got != inlineui.LinkTargetValid {
+	if got := opts.LinkResolver.TargetState(opts.CurrentPath, "target"); got != inlineui.LinkTargetValid {
 		t.Fatalf("vault-wide target state=%v", got)
 	}
-	if got := opts.ResolveWikiLink(opts.CurrentPath, "#Local"); got != inlineui.LinkTargetInvalid {
+	if got := opts.LinkResolver.TargetState(opts.CurrentPath, "#Local"); got != inlineui.LinkTargetInvalid {
 		t.Fatalf("second-document local heading state=%v", got)
 	}
 
@@ -333,8 +333,8 @@ func TestEditorOptionsResolveWikiLinksFromCurrentVaultContext(t *testing.T) {
 	})
 	a.workspace.vaultSnapshot = a.workspace.vault.Snapshot()
 	opts = a.editorOptions()
-	if opts.LinkRevision <= revision || opts.ResolveWikiLink(opts.CurrentPath, "target") != inlineui.LinkTargetInvalid {
-		t.Fatalf("updated vault snapshot did not refresh link style: revision=%d state=%v", opts.LinkRevision, opts.ResolveWikiLink(opts.CurrentPath, "target"))
+	if opts.LinkRevision <= revision || opts.LinkResolver.TargetState(opts.CurrentPath, "target") != inlineui.LinkTargetInvalid {
+		t.Fatalf("updated vault snapshot did not refresh link style: revision=%d state=%v", opts.LinkRevision, opts.LinkResolver.TargetState(opts.CurrentPath, "target"))
 	}
 }
 
@@ -372,6 +372,15 @@ func TestEditorOptionsKeepProductionCapabilitiesAndFrameInsets(t *testing.T) {
 	}
 	if opts.SaveImage == nil || opts.OnDropFiles == nil || opts.OnVaultItemDragOver == nil {
 		t.Fatalf("production editor callbacks missing: save=%v drop=%v drag-over=%v", opts.SaveImage != nil, opts.OnDropFiles != nil, opts.OnVaultItemDragOver != nil)
+	}
+	if opts.SourceFilter == nil || opts.FileKindResolver == nil || opts.SuggestionRanker == nil ||
+		opts.WikiLinkProvider == nil || opts.LinkResolver == nil {
+		t.Fatalf("editor domain ports missing: source=%v kind=%v ranker=%v wiki=%v link=%v",
+			opts.SourceFilter != nil, opts.FileKindResolver != nil, opts.SuggestionRanker != nil,
+			opts.WikiLinkProvider != nil, opts.LinkResolver != nil)
+	}
+	if got, want := opts.Text.CommonCopyAction(), i18n.CommonCopyAction(); got != want {
+		t.Fatalf("editor Text provider = %q, want shell i18n %q", got, want)
 	}
 	imagePath, err := opts.SaveImage([]byte("image bytes"), ".png")
 	if err != nil {

@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
+	"github.com/wheregrassdreams/tarn/editor/ports"
 	core "github.com/wheregrassdreams/tarn/internal/editor"
 )
 
@@ -23,6 +24,38 @@ type testLocalFiles struct{}
 func (testLocalFiles) Stat(string) (fs.FileInfo, error)    { return nil, nil }
 func (testLocalFiles) ReadFile(string) ([]byte, error)     { return nil, nil }
 func (testLocalFiles) EvalSymlinks(string) (string, error) { return "", nil }
+
+type testSourceFilter struct{}
+
+func (testSourceFilter) SpanOf(string) ports.SourceSpan { return ports.SourceSpan{} }
+
+type testFileKindResolver struct{}
+
+func (testFileKindResolver) IsImagePath(string) bool            { return false }
+func (testFileKindResolver) IsMarkdownDocumentPath(string) bool { return true }
+func (testFileKindResolver) IsMarkdownPath(string) bool         { return true }
+func (testFileKindResolver) CodeLanguageFor(string) string      { return "text" }
+
+type testWikiLinkProvider struct{}
+
+func (testWikiLinkProvider) Suggestions(string) []ports.WikiSuggestion { return nil }
+func (testWikiLinkProvider) LinkText(string, []string) string          { return "" }
+func (testWikiLinkProvider) LinkTexts([]string) map[string]string      { return nil }
+
+type testLinkResolver struct{}
+
+func (testLinkResolver) TargetState(string, string) ports.LinkTargetState {
+	return ports.LinkTargetUnknown
+}
+func (testLinkResolver) ResolveEmbed(string, string) (string, string, bool) {
+	return "", "", false
+}
+
+type testSuggestionRanker struct{}
+
+func (testSuggestionRanker) Rank(string, []ports.SuggestionCandidate) []ports.RankedSuggestion {
+	return nil
+}
 
 func TestCoreOptionsMapsAllGroups(t *testing.T) {
 	noop := func() {}
@@ -65,6 +98,7 @@ func TestCoreOptionsMapsAllGroups(t *testing.T) {
 			PadX:                    24,
 			TopInset:                48,
 			HideFrontmatter:         true,
+			SourceFilter:            testSourceFilter{},
 			Code:                    "go",
 			OnChange:                onChange,
 			OnClose:                 onClose,
@@ -76,13 +110,14 @@ func TestCoreOptionsMapsAllGroups(t *testing.T) {
 			Label:       "label",
 		},
 		Assets: Assets{
-			BaseDir:        "base",
-			AssetRoot:      "root",
-			ResolveImage:   resolve,
-			ImageCache:     testImageCache{},
-			LocalFiles:     testLocalFiles{},
-			ReadClipboard:  readClip,
-			WriteClipboard: writeClip,
+			BaseDir:          "base",
+			AssetRoot:        "root",
+			ResolveImage:     resolve,
+			ImageCache:       testImageCache{},
+			LocalFiles:       testLocalFiles{},
+			ReadClipboard:    readClip,
+			WriteClipboard:   writeClip,
+			FileKindResolver: testFileKindResolver{},
 		},
 		Links: Links{
 			Wikilinks:                   true,
@@ -95,6 +130,9 @@ func TestCoreOptionsMapsAllGroups(t *testing.T) {
 			WikiLinkCreateNote:          createNote,
 			OnWikiLinkHover:             hover,
 			ResolveWikiEmbed:            embed,
+			WikiLinkProvider:            testWikiLinkProvider{},
+			LinkResolver:                testLinkResolver{},
+			SuggestionRanker:            testSuggestionRanker{},
 		},
 		Host: HostFuncs{
 			InvalidateFunc: noop,
@@ -117,7 +155,7 @@ func TestCoreOptionsMapsAllGroups(t *testing.T) {
 		co.BodyWeight != 500 || co.MonoWeight != 400 ||
 		co.HeadingWeightH12 != 600 || co.HeadingWeightH36 != 700 ||
 		co.MaxWidth != 800 || co.PadX != 24 || co.TopInset != 48 ||
-		!co.HideFrontmatter || co.Code != "go" {
+		!co.HideFrontmatter || co.SourceFilter == nil || co.Code != "go" {
 		t.Fatalf("Behavior typography/layout mapping mismatch: %+v", co)
 	}
 	if co.OnChange == nil || co.OnClose == nil || co.OnCopied == nil {
@@ -131,14 +169,16 @@ func TestCoreOptionsMapsAllGroups(t *testing.T) {
 	}
 	if co.BaseDir != "base" || co.AssetRoot != "root" ||
 		co.ResolveImage == nil || co.ImageCacheStore == nil ||
-		co.ImageLocalFiles == nil || co.ReadClipboard == nil || co.WriteClipboard == nil {
+		co.ImageLocalFiles == nil || co.ReadClipboard == nil || co.WriteClipboard == nil ||
+		co.FileKindResolver == nil {
 		t.Fatal("Assets mapping is incomplete")
 	}
 	if !co.Wikilinks || co.CurrentPath != "/note.md" || co.LinkContext != "context" ||
 		co.LinkRevision != 7 || co.LinkNavigates == nil ||
 		co.WikiLinkSuggestions == nil || co.WikiLinkSuggestionThumbnail == nil ||
 		co.WikiLinkCreateNote == nil || co.OnWikiLinkHover == nil ||
-		co.ResolveWikiEmbed == nil {
+		co.ResolveWikiEmbed == nil || co.WikiLinkProvider == nil ||
+		co.LinkResolver == nil || co.SuggestionRanker == nil {
 		t.Fatal("Links mapping is incomplete")
 	}
 	if co.Invalidate == nil || co.OnLink == nil || co.SaveImage == nil || co.OnDropFiles == nil ||
@@ -156,6 +196,10 @@ func TestZeroOptionsAndPartialHostLeaveCallbacksUnset(t *testing.T) {
 		zero.OnDropFiles != nil || zero.OnImagePreview != nil ||
 		zero.OnDiagramPreview != nil || zero.OnTablePreview != nil {
 		t.Fatal("zero Options mapped host callbacks")
+	}
+	if zero.SourceFilter != nil || zero.FileKindResolver != nil ||
+		zero.WikiLinkProvider != nil || zero.LinkResolver != nil || zero.SuggestionRanker != nil {
+		t.Fatal("zero Options mapped domain ports")
 	}
 
 	host := coreOptions(Options{Host: HostFuncs{InvalidateFunc: func() {}}})

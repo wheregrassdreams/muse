@@ -7,7 +7,7 @@ import (
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
 	"github.com/wheregrassdreams/tarn/internal/editor/render"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
-		"strings"
+	"strings"
 	"sync"
 	"time"
 )

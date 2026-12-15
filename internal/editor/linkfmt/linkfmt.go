@@ -9,7 +9,7 @@ import (
 	"path"
 	"strings"
 
-	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	inline "github.com/wheregrassdreams/muse-editor/markdown/inline"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
 )
 
@@ -41,7 +41,7 @@ func Link(item dnd.Item, format Format, from string) string {
 	if title == "" {
 		title = stem(id)
 	}
-	image := item.Kind == dnd.File && doctypes.IsImagePath(id)
+	image := item.Kind == dnd.File && inline.IsImageName(id)
 	switch format {
 	case Markdown:
 		target := relativeTo(from, id)

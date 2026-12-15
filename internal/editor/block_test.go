@@ -6,7 +6,6 @@ import (
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
-	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/editor/blockcaps"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"github.com/wheregrassdreams/tarn/internal/ui/widgets/actionbutton"
@@ -73,19 +72,19 @@ func TestEveryBlockActionIsOneRank(t *testing.T) {
 		}
 		h.tt.MoveTo(ui.Point{X: tbl.x + 40, Y: tbl.y + 20 - h.e.scroll.Y()})
 		h.frame()
-		checkBlockAction(t, h, i18n.EditorSourceAction(), h.e.tableSourceBounds(tbl))
+		checkBlockAction(t, h, testText.EditorSourceAction(), h.e.tableSourceBounds(tbl))
 	})
 	t.Run("code", func(t *testing.T) {
 		h := newHarness(t, "```go\nx := 1\n```\n")
 		l := plainCodeLeaf(h)
 		h.frame()
-		checkBlockAction(t, h, "go · "+i18n.EditorSourceAction(), ui.Rect{X: l.x, Y: l.y, W: l.w, H: l.h})
+		checkBlockAction(t, h, "go · "+testText.EditorSourceAction(), ui.Rect{X: l.x, Y: l.y, W: l.w, H: l.h})
 	})
 	t.Run("mermaid", func(t *testing.T) {
 		h := newHarness(t, "```mermaid\ngraph TD\n A --> B\n```\n")
 		l := mermaidLeaf(h)
 		h.frame()
-		checkBlockAction(t, h, "mermaid · "+i18n.EditorSourceAction(), ui.Rect{X: l.x, Y: l.y, W: l.w, H: l.h})
+		checkBlockAction(t, h, "mermaid · "+testText.EditorSourceAction(), ui.Rect{X: l.x, Y: l.y, W: l.w, H: l.h})
 	})
 	t.Run("math", func(t *testing.T) {
 		h := newHarness(t, "before\n\n$$\nx^2 + 1\n$$\n")
@@ -93,15 +92,15 @@ func TestEveryBlockActionIsOneRank(t *testing.T) {
 		l := mathLeaf(h)
 		h.tt.MoveTo(ui.Point{X: l.x + 40, Y: l.y + l.h/2 - h.e.scroll.Y()})
 		h.frame()
-		checkBlockAction(t, h, i18n.EditorSourceAction(), ui.Rect{X: l.x, Y: l.y, W: l.w, H: l.h})
+		checkBlockAction(t, h, testText.EditorSourceAction(), ui.Rect{X: l.x, Y: l.y, W: l.w, H: l.h})
 	})
 	t.Run("image", func(t *testing.T) {
 		h, hit := pictureHarness(t, "![flat](flat.png)", flatPicture(t, color.RGBA{R: 90, G: 120, B: 150, A: 255}))
 		hoverPicture(h, hit)
 		// The picture's first action is nearest the corner; its source sits
 		// one step (24 + 4) to the left, both on the same row.
-		preview := checkBlockAction(t, h, i18n.ImagePreviewTitle(), hit.box)
-		source, ok := h.tt.Find(i18n.EditorSourceAction())
+		preview := checkBlockAction(t, h, testText.ImagePreviewTitle(), hit.box)
+		source, ok := h.tt.Find(testText.EditorSourceAction())
 		if !ok {
 			t.Fatalf("the picture's source action is missing; labels=%v", h.tt.Texts())
 		}
@@ -182,7 +181,7 @@ func TestBlockActionShots(t *testing.T) {
 	render(t, "block-code", "Before the fence.\n\n```go\nfunc add(a, b int) int {\n\treturn a + b\n}\n```\n\nAfter the fence.\n", nil)
 	render(t, "block-mermaid-rest", "Before the diagram.\n\n```mermaid\ngraph LR\n  A[Start] --> B[Parse]\n  B --> C[Draw]\n```\n\nAfter the diagram.\n", nil)
 	render(t, "block-mermaid-source", "Before the diagram.\n\n```mermaid\ngraph LR\n  A[Start] --> B[Parse]\n```\n\nAfter the diagram.\n", func(h *harness) {
-		label := "mermaid · " + i18n.EditorSourceAction()
+		label := "mermaid · " + testText.EditorSourceAction()
 		if r, ok := h.tt.Find(label); ok {
 			h.tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 			h.frame()
@@ -716,14 +715,14 @@ func TestSourceMenuItemCheckedWhenTableSourceOpens(t *testing.T) {
 	}
 	if item := sourceItem(); item.ID != blockcaps.MenuItemToggleExpand || item.Checked {
 		t.Fatalf("a closed table's source item = %+v, want unchecked", item)
-	} else if item.Label != i18n.EditorSourceAction() {
+	} else if item.Label != testText.EditorSourceAction() {
 		t.Fatalf("the closed table's source item is labelled %q, want the source toggle", item.Label)
 	}
 	h.e.toggleSource(grid)
 	h.frame()
 	if item := sourceItem(); item.ID != blockcaps.MenuItemToggleExpand || !item.Checked {
 		t.Fatalf("an open table's source item = %+v, want checked", item)
-	} else if item.Label != i18n.CommonCollapse() {
+	} else if item.Label != testText.CommonCollapse() {
 		t.Fatalf("the open table's source item is labelled %q, want the collapse side of the toggle", item.Label)
 	}
 	h.e.toggleSource(grid)
@@ -766,18 +765,18 @@ func TestBlockMenuAsksTheRegisteredProvider(t *testing.T) {
 	// copy words, so the proof is their count and the words only a block item
 	// carries.
 	menu := openBlockMenu(t, h, grid)
-	if !slices.Contains(menu, i18n.CommonCopyAction()) {
+	if !slices.Contains(menu, testText.CommonCopyAction()) {
 		t.Fatalf("the default menu lost its generic Copy: %v", menu)
 	}
 	for _, label := range []string{
-		i18n.EditorCopyBlockAction(), i18n.EditorSourceAction(),
+		testText.EditorCopyBlockAction(), testText.EditorSourceAction(),
 	} {
 		if slices.Contains(menu, label) {
 			t.Fatalf("without a provider the menu showed %q: %v", label, menu)
 		}
 	}
 	for _, label := range []string{
-		i18n.EditorCopyAsMarkdown(), i18n.EditorCopyAsPlainText(),
+		testText.EditorCopyAsMarkdown(), testText.EditorCopyAsPlainText(),
 	} {
 		if got := labelCount(menu, label); got != 1 {
 			t.Fatalf("without a provider %q appeared %d times: %v", label, got, menu)
@@ -789,8 +788,8 @@ func TestBlockMenuAsksTheRegisteredProvider(t *testing.T) {
 	registerCapabilities(h)
 	menu = openBlockMenu(t, h, grid)
 	for _, label := range []string{
-		i18n.EditorCopyBlockAction(), i18n.EditorCopyAsMarkdown(),
-		i18n.EditorCopyAsPlainText(), i18n.EditorSourceAction(),
+		testText.EditorCopyBlockAction(), testText.EditorCopyAsMarkdown(),
+		testText.EditorCopyAsPlainText(), testText.EditorSourceAction(),
 	} {
 		if !slices.Contains(menu, label) {
 			t.Fatalf("the registered provider did not reach the menu: %v", menu)
@@ -810,7 +809,7 @@ func TestBlockMenuCopyWritesTheFlavourTheItemNames(t *testing.T) {
 		}
 	}
 	openBlockMenu(t, h, grid)
-	if err := h.tt.ChooseMenuItem(i18n.EditorCopyAsPlainText()); err != nil {
+	if err := h.tt.ChooseMenuItem(testText.EditorCopyAsPlainText()); err != nil {
 		t.Fatalf("choose the plain-text copy: %v", err)
 	}
 	data, err := h.clip.Read(transfer.Text)
@@ -822,7 +821,7 @@ func TestBlockMenuCopyWritesTheFlavourTheItemNames(t *testing.T) {
 	}
 
 	openBlockMenu(t, h, grid)
-	if err := h.tt.ChooseMenuItem(i18n.EditorCopyBlockAction()); err != nil {
+	if err := h.tt.ChooseMenuItem(testText.EditorCopyBlockAction()); err != nil {
 		t.Fatalf("choose the block copy: %v", err)
 	}
 	if _, err := h.clip.Read(transfer.HTML); err != nil {
@@ -2691,7 +2690,7 @@ func TestCodeFenceLanguageIsANamedChip(t *testing.T) {
 	if l == nil {
 		t.Fatal("the source made no code fence")
 	}
-	name := "go · " + i18n.EditorSourceAction()
+	name := "go · " + testText.EditorSourceAction()
 	rect, ok := h.tt.Find(name)
 	if !ok {
 		t.Fatalf("the language chip is missing by name %q; labels=%v", name, h.tt.Texts())

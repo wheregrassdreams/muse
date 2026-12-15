@@ -5,7 +5,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/source"
 	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
-	"github.com/wheregrassdreams/tarn/document/frontmatter"
 	"math"
 	"math/rand/v2"
 	"slices"
@@ -479,22 +478,14 @@ func TestHideEmptyFrontmatterWithEmptyBody(t *testing.T) {
 
 func TestFrontmatterParseErrorKeepsSourceVisible(t *testing.T) {
 	invalid := "---\ntitle: [unterminated\n---\n# Body\n"
-	parsed := frontmatter.Parse(invalid)
-	if parsed.Err == nil {
-		t.Fatal("fixture should have invalid YAML")
-	}
-	e := New(invalid, Options{HideFrontmatter: parsed.Err == nil})
+	e := New(invalid, Options{})
 	if !hasFrontmatterLeaf(e.leaves) {
-		t.Fatal("parse error should keep frontmatter source visible")
+		t.Fatal("visible malformed frontmatter should remain a display leaf")
 	}
 
 	unclosed := "---\ntitle: note\n# Body\n"
-	parsed = frontmatter.Parse(unclosed)
-	if parsed.Err == nil {
-		t.Fatal("fixture should have an unclosed frontmatter error")
-	}
 	e = New(unclosed, Options{HideFrontmatter: true})
-	if e.Source() != unclosed || len(e.leaves) == 0 || e.leaves[0].lineStart != 0 {
+	if e.BodyStart() != 0 || e.Source() != unclosed || len(e.leaves) == 0 || e.leaves[0].lineStart != 0 {
 		t.Fatal("unclosed frontmatter source should remain visible")
 	}
 }

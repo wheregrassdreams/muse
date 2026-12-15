@@ -16,6 +16,7 @@ import (
 	"github.com/wheregrassdreams/tarn/document"
 	"github.com/wheregrassdreams/tarn/document/frontmatter"
 	"github.com/wheregrassdreams/tarn/events"
+	"github.com/wheregrassdreams/tarn/internal/editor/provider"
 	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	"github.com/wheregrassdreams/tarn/workspace"
 )
@@ -213,6 +214,9 @@ type PresentationSettings struct {
 	CurrentPath, Code        string
 	LinkRevision             uint64
 	LinkContext              string
+	// Text, when non-nil, replaces the editor's Text provider so a locale
+	// change refreshes labels on an already-open note.
+	Text *provider.Text
 }
 
 type PresentationCommands interface {

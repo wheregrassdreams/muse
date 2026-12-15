@@ -17,7 +17,7 @@ import (
 	layoutindex "github.com/wheregrassdreams/muse-editor/text/layout"
 	textnav "github.com/wheregrassdreams/muse-editor/text/navigation"
 	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
-	"github.com/wheregrassdreams/tarn/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/editor/ports"
 	"github.com/wheregrassdreams/tarn/internal/editor/blockcaps"
 	inlineui "github.com/wheregrassdreams/tarn/internal/editor/blocks/inline"
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
@@ -25,9 +25,9 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/editor/feedback"
 	"github.com/wheregrassdreams/tarn/internal/editor/floattoolbar"
 	"github.com/wheregrassdreams/tarn/internal/editor/ime"
-	"github.com/wheregrassdreams/tarn/internal/editor/provider"
 	editornavigation "github.com/wheregrassdreams/tarn/internal/editor/navigation"
 	"github.com/wheregrassdreams/tarn/internal/editor/navigationrail"
+	"github.com/wheregrassdreams/tarn/internal/editor/provider"
 	"github.com/wheregrassdreams/tarn/internal/editor/render"
 	"github.com/wheregrassdreams/tarn/internal/editor/textlayout"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
@@ -36,7 +36,6 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/ui/zlayers"
 	"github.com/wheregrassdreams/tarn/markdown/images"
 	texmath "github.com/wheregrassdreams/tarn/markdown/render/math"
-	vaultlinks "github.com/wheregrassdreams/tarn/vault/links"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -139,8 +138,17 @@ type Options struct {
 	// TopInset reserves space for an overlaid header, in DIPs.
 	TopInset float32
 	// HideFrontmatter omits the YAML frontmatter leaf from the layout while
-	// keeping it in the source, parser offsets, and undo history.
+	// keeping it in the source, parser offsets, and undo history. SourceFilter
+	// finds the span; a nil filter uses the core's built-in delimiter scan.
 	HideFrontmatter bool
+	// SourceFilter finds and masks the note's frontmatter span.
+	SourceFilter ports.SourceFilter
+	// FileKindResolver classifies paths for image, Markdown and code
+	// presentation. A nil resolver uses the core's built-in classification.
+	FileKindResolver ports.FileKindResolver
+	// SuggestionRanker filters and orders wiki-link suggestion candidates. A nil
+	// ranker keeps matching candidates in their original order.
+	SuggestionRanker ports.SuggestionRanker
 	// Wikilinks writes a dropped item as the vault's own link, [[target]],
 	// rather than as a Markdown [title](path). It is the editor's half of the
 	// global preference Obsidian calls "Use [[Wikilinks]]".
@@ -202,9 +210,10 @@ type Options struct {
 	// WikiLinkSuggestions returns vault-relative targets for the partial
 	// text after [[. The editor owns filtering presentation and selection.
 	WikiLinkSuggestions func(query string) []string
-	// WikiLinkSuggestionDetails optionally adds display titles and aliases while
-	// keeping Target as the stable text inserted into the source.
-	WikiLinkSuggestionDetails func(query string) []vaultlinks.Suggestion
+	// WikiLinkProvider supplies wiki-link completion details and link text
+	// policy. A nil provider falls back to WikiLinkSuggestions and the core's
+	// built-in link-text rule.
+	WikiLinkProvider ports.WikiLinkProvider
 	// WikiLinkSuggestionThumbnail supplies a ready picture for an image
 	// candidate at the picker's indicator edge. A nil result keeps the type
 	// glyph, so a loading or undecodable picture never empties the tile.
@@ -226,8 +235,11 @@ type Options struct {
 	// CurrentPath is the absolute path of this editor's Markdown source.
 	CurrentPath string
 	// ResolveWikiLink reports the current index status of a wiki link target.
-	// A nil callback or an unavailable index means inlineui.LinkTargetUnknown.
-	ResolveWikiLink func(currentPath, target string) inlineui.LinkTargetState
+	// A nil callback or an unavailable index means LinkTargetUnknown.
+	ResolveWikiLink func(currentPath, target string) ports.LinkTargetState
+	// LinkResolver resolves wiki targets and embedded note content. When set it
+	// takes precedence over ResolveWikiLink and ResolveWikiEmbed.
+	LinkResolver ports.LinkResolver
 	// LinkRevision changes when the target index changes; it refreshes cached link styles.
 	LinkRevision uint64
 	// LinkContext identifies the current document/workspace context for relative wiki resolution.
@@ -370,7 +382,7 @@ type Editor struct {
 	// frontmatter is the note's canonical span. The parser's mask, the paint
 	// filter, the body caret and every clamp derive from it; sync refreshes
 	// it with the source, so there is no second scan in the editor.
-	frontmatter frontmatter.Span
+	frontmatter ports.SourceSpan
 	// largeDataImageCache keeps a source-backed synthetic inline projection for
 	// one parsed block. The source module owns its revision lifetime.
 	largeDataImageCache source.ImageInlineCache
@@ -838,7 +850,7 @@ func (e *Editor) SetOptions(opts Options) {
 	linkRevisionChanged := opts.LinkRevision != e.opts.LinkRevision
 	linkContextChanged := opts.LinkContext != e.opts.LinkContext
 	currentPathChanged := opts.CurrentPath != e.opts.CurrentPath
-	embedResolverChanged := (opts.ResolveWikiEmbed == nil) != (e.opts.ResolveWikiEmbed == nil)
+	embedResolverChanged := (opts.ResolveWikiEmbed == nil) != (e.opts.ResolveWikiEmbed == nil) || (opts.LinkResolver == nil) != (e.opts.LinkResolver == nil)
 	headingWeightChanged := opts.HeadingWeightH12 != e.opts.HeadingWeightH12 || opts.HeadingWeightH36 != e.opts.HeadingWeightH36
 	headingMarkerRevealChanged := opts.HeadingMarkerReveal != e.opts.HeadingMarkerReveal
 	if codeChanged || frontmatterChanged {
@@ -891,6 +903,93 @@ func (e *Editor) SetOptions(opts Options) {
 
 // Options returns the editor's options.
 func (e *Editor) Options() Options { return e.opts }
+
+// sourceSpan returns the frontmatter span through the host's SourceFilter, or
+// the core's self-contained default when no filter is installed.
+func (e *Editor) sourceSpan(src string) ports.SourceSpan {
+	if e != nil && e.opts.SourceFilter != nil {
+		return e.opts.SourceFilter.SpanOf(src)
+	}
+	return defaultSourceFilter{}.SpanOf(src)
+}
+
+// fileKinds returns the host's FileKindResolver or the conservative default.
+func (e *Editor) fileKinds() ports.FileKindResolver {
+	if e != nil && e.opts.FileKindResolver != nil {
+		return e.opts.FileKindResolver
+	}
+	return defaultFileKinds{}
+}
+
+// isImagePath reports whether p names a picture.
+func (e *Editor) isImagePath(p string) bool { return e.fileKinds().IsImagePath(p) }
+
+// isMarkdownVaultItem reports whether p names an existing Markdown note.
+func (e *Editor) isMarkdownVaultItem(p string) bool {
+	return e.fileKinds().IsMarkdownDocumentPath(p)
+}
+
+// wikiTargetState reports the link status through the host's LinkResolver,
+// then the legacy callback, or unknown when neither is installed.
+func (e *Editor) wikiTargetState(target string) ports.LinkTargetState {
+	if e.opts.LinkResolver != nil {
+		return e.opts.LinkResolver.TargetState(e.opts.CurrentPath, target)
+	}
+	if e.opts.ResolveWikiLink != nil {
+		return e.opts.ResolveWikiLink(e.opts.CurrentPath, target)
+	}
+	return ports.LinkTargetUnknown
+}
+
+// hasWikiEmbedResolver reports whether a resolver can load embedded notes.
+func (e *Editor) hasWikiEmbedResolver() bool {
+	return e.opts.LinkResolver != nil || e.opts.ResolveWikiEmbed != nil
+}
+
+// resolveWikiEmbed asks the LinkResolver, then the legacy callback, for an
+// embedded note's path and source.
+func (e *Editor) resolveWikiEmbed(currentPath, target string) (path, source string, ok bool) {
+	if e.opts.LinkResolver != nil {
+		return e.opts.LinkResolver.ResolveEmbed(currentPath, target)
+	}
+	if e.opts.ResolveWikiEmbed != nil {
+		return e.opts.ResolveWikiEmbed(currentPath, target)
+	}
+	return "", "", false
+}
+
+// wikiSuggestions returns the provider's candidates, the simple target
+// callback's candidates, or empty when no wiki source is installed.
+func (e *Editor) wikiSuggestions(query string) []ports.WikiSuggestion {
+	if e.opts.WikiLinkProvider != nil {
+		return e.opts.WikiLinkProvider.Suggestions(query)
+	}
+	if e.opts.WikiLinkSuggestions == nil {
+		return nil
+	}
+	targets := e.opts.WikiLinkSuggestions(query)
+	out := make([]ports.WikiSuggestion, 0, len(targets))
+	for _, target := range targets {
+		out = append(out, ports.WikiSuggestion{Target: target})
+	}
+	return out
+}
+
+// wikiLinkTexts chooses the write form of every target in catalogue.
+func (e *Editor) wikiLinkTexts(catalogue []string) map[string]string {
+	if e.opts.WikiLinkProvider != nil {
+		return e.opts.WikiLinkProvider.LinkTexts(catalogue)
+	}
+	return defaultWikiLinkTexts(catalogue)
+}
+
+// wikiLinkText chooses the write form of one target among catalogue.
+func (e *Editor) wikiLinkText(target string, catalogue []string) string {
+	if e.opts.WikiLinkProvider != nil {
+		return e.opts.WikiLinkProvider.LinkText(target, catalogue)
+	}
+	return defaultWikiLinkText(target, catalogue)
+}
 
 // actCaretStill runs an action that is not the text — a control on a block,
 // a box of a task — without asking the view to follow the caret: the person
@@ -996,7 +1095,7 @@ func (e *Editor) ResetForDocumentOpen() {
 // sync parses the source again when it changed, and makes the leaves.
 func (e *Editor) sync() {
 	e.drainSessionChanges()
-	e.frontmatter = frontmatter.SpanOf(e.Source())
+	e.frontmatter = e.sourceSpan(e.Source())
 	e.dataImageAssets.ResetForRevision(e.Session.Revision())
 	e.largeDataImageCache.ResetForRevision(e.Session.Revision())
 	if e.parsed.is(e.Session.Revision()) && e.leaves != nil {

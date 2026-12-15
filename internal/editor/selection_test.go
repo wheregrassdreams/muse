@@ -9,8 +9,7 @@ import (
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	helix "github.com/wheregrassdreams/muse-editor/text/helix"
-	"github.com/wheregrassdreams/tarn/i18n"
-	blockcopy "github.com/wheregrassdreams/tarn/internal/copy"
+	blockcopy "github.com/wheregrassdreams/tarn/internal/editor/blockcopy"
 	tableui "github.com/wheregrassdreams/tarn/internal/editor/blocks/table"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"image"
@@ -1718,7 +1717,7 @@ func TestCopyReportsLocalizedLabel(t *testing.T) {
 	if !h.e.Copy() {
 		t.Fatal("copy failed")
 	}
-	if want := i18n.CommonCopiedText(); label != want {
+	if want := testText.CommonCopiedText(); label != want {
 		t.Fatalf("label = %q, want %q", label, want)
 	}
 }
@@ -1747,12 +1746,12 @@ func TestImageContextMenuCopyAsMarkdownNarrows(t *testing.T) {
 	menu := h.tt.Menu()
 	found := false
 	for _, item := range menu {
-		found = found || item == i18n.CommonCopyAsMarkdown()
+		found = found || item == testText.CommonCopyAsMarkdown()
 	}
 	if !found {
 		t.Fatalf("image context menu = %#v, missing Copy as Markdown", menu)
 	}
-	if err := h.tt.ChooseMenuItem(i18n.CommonCopyAsMarkdown()); err != nil {
+	if err := h.tt.ChooseMenuItem(testText.CommonCopyAsMarkdown()); err != nil {
 		t.Fatal(err)
 	}
 	if got := h.clip.Formats(); len(got) != 1 || got[0] != transfer.Markdown {

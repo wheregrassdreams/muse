@@ -1,10 +1,9 @@
-// Code generated from the editor i18n call sites; regenerate when sites change.
+// Built-in body. Labels come from defaults.go unless the host overrides them.
 package provider
 
-import "github.com/wheregrassdreams/tarn/i18n"
-
 // Text holds optional UI string overrides. A zero field or nil callback falls
-// back to the current i18n catalog, so the zero Text keeps existing labels.
+// back to the editor's self-contained default labels, so the zero Text keeps
+// the source-language defaults without importing Tarn i18n.
 type Text struct {
 	CollapseOverride               string
 	CopiedCodeOverride             string
@@ -99,7 +98,7 @@ func (tx Text) CommonCollapse() string {
 	if tx.CollapseOverride != "" {
 		return tx.CollapseOverride
 	}
-	return i18n.CommonCollapse()
+	return defaultCommonCollapse()
 }
 
 // CommonCopiedCode returns the label for CopiedCode, falling back to i18n.CommonCopiedCode.
@@ -107,7 +106,7 @@ func (tx Text) CommonCopiedCode() string {
 	if tx.CopiedCodeOverride != "" {
 		return tx.CopiedCodeOverride
 	}
-	return i18n.CommonCopiedCode()
+	return defaultCommonCopiedCode()
 }
 
 // CommonCopiedImage returns the label for CopiedImage, falling back to i18n.CommonCopiedImage.
@@ -115,7 +114,7 @@ func (tx Text) CommonCopiedImage() string {
 	if tx.CopiedImageOverride != "" {
 		return tx.CopiedImageOverride
 	}
-	return i18n.CommonCopiedImage()
+	return defaultCommonCopiedImage()
 }
 
 // CommonCopiedTable returns the label for CopiedTable, falling back to i18n.CommonCopiedTable.
@@ -123,7 +122,7 @@ func (tx Text) CommonCopiedTable() string {
 	if tx.CopiedTableOverride != "" {
 		return tx.CopiedTableOverride
 	}
-	return i18n.CommonCopiedTable()
+	return defaultCommonCopiedTable()
 }
 
 // CommonCopiedText returns the label for CopiedText, falling back to i18n.CommonCopiedText.
@@ -131,7 +130,7 @@ func (tx Text) CommonCopiedText() string {
 	if tx.CopiedTextOverride != "" {
 		return tx.CopiedTextOverride
 	}
-	return i18n.CommonCopiedText()
+	return defaultCommonCopiedText()
 }
 
 // CommonCopyAction returns the label for Copy, falling back to i18n.CommonCopyAction.
@@ -139,7 +138,7 @@ func (tx Text) CommonCopyAction() string {
 	if tx.CopyOverride != "" {
 		return tx.CopyOverride
 	}
-	return i18n.CommonCopyAction()
+	return defaultCommonCopyAction()
 }
 
 // CommonCopyAsMarkdown returns the label for CopyAsMarkdown, falling back to i18n.CommonCopyAsMarkdown.
@@ -147,7 +146,7 @@ func (tx Text) CommonCopyAsMarkdown() string {
 	if tx.CopyAsMarkdownOverride != "" {
 		return tx.CopyAsMarkdownOverride
 	}
-	return i18n.CommonCopyAsMarkdown()
+	return defaultCommonCopyAsMarkdown()
 }
 
 // CommonCopyAsPlainText returns the label for CopyAsPlainText, falling back to i18n.CommonCopyAsPlainText.
@@ -155,7 +154,7 @@ func (tx Text) CommonCopyAsPlainText() string {
 	if tx.CopyAsPlainTextOverride != "" {
 		return tx.CopyAsPlainTextOverride
 	}
-	return i18n.CommonCopyAsPlainText()
+	return defaultCommonCopyAsPlainText()
 }
 
 // CommonCopyLinkAddress returns the label for CopyLinkAddress, falling back to i18n.CommonCopyLinkAddress.
@@ -163,7 +162,7 @@ func (tx Text) CommonCopyLinkAddress() string {
 	if tx.CopyLinkAddressOverride != "" {
 		return tx.CopyLinkAddressOverride
 	}
-	return i18n.CommonCopyLinkAddress()
+	return defaultCommonCopyLinkAddress()
 }
 
 // CommonCutAction returns the label for Cut, falling back to i18n.CommonCutAction.
@@ -171,7 +170,7 @@ func (tx Text) CommonCutAction() string {
 	if tx.CutOverride != "" {
 		return tx.CutOverride
 	}
-	return i18n.CommonCutAction()
+	return defaultCommonCutAction()
 }
 
 // CommonOpenLinkAction returns the label for OpenLink, falling back to i18n.CommonOpenLinkAction.
@@ -179,7 +178,7 @@ func (tx Text) CommonOpenLinkAction() string {
 	if tx.OpenLinkOverride != "" {
 		return tx.OpenLinkOverride
 	}
-	return i18n.CommonOpenLinkAction()
+	return defaultCommonOpenLinkAction()
 }
 
 // CommonPasteAction returns the label for Paste, falling back to i18n.CommonPasteAction.
@@ -187,7 +186,7 @@ func (tx Text) CommonPasteAction() string {
 	if tx.PasteOverride != "" {
 		return tx.PasteOverride
 	}
-	return i18n.CommonPasteAction()
+	return defaultCommonPasteAction()
 }
 
 // CommonPastePlainText returns the label for PastePlainText, falling back to i18n.CommonPastePlainText.
@@ -195,7 +194,7 @@ func (tx Text) CommonPastePlainText() string {
 	if tx.PastePlainTextOverride != "" {
 		return tx.PastePlainTextOverride
 	}
-	return i18n.CommonPastePlainText()
+	return defaultCommonPastePlainText()
 }
 
 // CommonSelectAllAction returns the label for SelectAll, falling back to i18n.CommonSelectAllAction.
@@ -203,7 +202,7 @@ func (tx Text) CommonSelectAllAction() string {
 	if tx.SelectAllOverride != "" {
 		return tx.SelectAllOverride
 	}
-	return i18n.CommonSelectAllAction()
+	return defaultCommonSelectAllAction()
 }
 
 // DocumentLabel returns the label for DocumentLabel, falling back to i18n.DocumentLabel.
@@ -211,7 +210,7 @@ func (tx Text) DocumentLabel() string {
 	if tx.DocumentLabelOverride != "" {
 		return tx.DocumentLabelOverride
 	}
-	return i18n.DocumentLabel()
+	return defaultDocumentLabel()
 }
 
 // DocumentMissingImage returns the label for MissingImage, falling back to i18n.DocumentMissingImage.
@@ -219,7 +218,7 @@ func (tx Text) DocumentMissingImage() string {
 	if tx.MissingImageOverride != "" {
 		return tx.MissingImageOverride
 	}
-	return i18n.DocumentMissingImage()
+	return defaultDocumentMissingImage()
 }
 
 // DocumentMissingImageNamed returns the label for MissingImageNamed, falling back to i18n.DocumentMissingImageNamed.
@@ -227,7 +226,7 @@ func (tx Text) DocumentMissingImageNamed(source string) string {
 	if tx.MissingImageNamedOverride != nil {
 		return tx.MissingImageNamedOverride(source)
 	}
-	return i18n.DocumentMissingImageNamed(source)
+	return defaultDocumentMissingImageNamed(source)
 }
 
 // EditorAddColumnRight returns the label for AddColumnRight, falling back to i18n.EditorAddColumnRight.
@@ -235,7 +234,7 @@ func (tx Text) EditorAddColumnRight() string {
 	if tx.AddColumnRightOverride != "" {
 		return tx.AddColumnRightOverride
 	}
-	return i18n.EditorAddColumnRight()
+	return defaultEditorAddColumnRight()
 }
 
 // EditorAddRowBelow returns the label for AddRowBelow, falling back to i18n.EditorAddRowBelow.
@@ -243,7 +242,7 @@ func (tx Text) EditorAddRowBelow() string {
 	if tx.AddRowBelowOverride != "" {
 		return tx.AddRowBelowOverride
 	}
-	return i18n.EditorAddRowBelow()
+	return defaultEditorAddRowBelow()
 }
 
 // EditorAlignCenter returns the label for AlignCenter, falling back to i18n.EditorAlignCenter.
@@ -251,7 +250,7 @@ func (tx Text) EditorAlignCenter() string {
 	if tx.AlignCenterOverride != "" {
 		return tx.AlignCenterOverride
 	}
-	return i18n.EditorAlignCenter()
+	return defaultEditorAlignCenter()
 }
 
 // EditorAlignCenterColumn returns the label for AlignCenterColumn, falling back to i18n.EditorAlignCenterColumn.
@@ -259,7 +258,7 @@ func (tx Text) EditorAlignCenterColumn() string {
 	if tx.AlignCenterColumnOverride != "" {
 		return tx.AlignCenterColumnOverride
 	}
-	return i18n.EditorAlignCenterColumn()
+	return defaultEditorAlignCenterColumn()
 }
 
 // EditorAlignLeft returns the label for AlignLeft, falling back to i18n.EditorAlignLeft.
@@ -267,7 +266,7 @@ func (tx Text) EditorAlignLeft() string {
 	if tx.AlignLeftOverride != "" {
 		return tx.AlignLeftOverride
 	}
-	return i18n.EditorAlignLeft()
+	return defaultEditorAlignLeft()
 }
 
 // EditorAlignLeftColumn returns the label for AlignLeftColumn, falling back to i18n.EditorAlignLeftColumn.
@@ -275,7 +274,7 @@ func (tx Text) EditorAlignLeftColumn() string {
 	if tx.AlignLeftColumnOverride != "" {
 		return tx.AlignLeftColumnOverride
 	}
-	return i18n.EditorAlignLeftColumn()
+	return defaultEditorAlignLeftColumn()
 }
 
 // EditorAlignRight returns the label for AlignRight, falling back to i18n.EditorAlignRight.
@@ -283,7 +282,7 @@ func (tx Text) EditorAlignRight() string {
 	if tx.AlignRightOverride != "" {
 		return tx.AlignRightOverride
 	}
-	return i18n.EditorAlignRight()
+	return defaultEditorAlignRight()
 }
 
 // EditorAlignRightColumn returns the label for AlignRightColumn, falling back to i18n.EditorAlignRightColumn.
@@ -291,7 +290,7 @@ func (tx Text) EditorAlignRightColumn() string {
 	if tx.AlignRightColumnOverride != "" {
 		return tx.AlignRightColumnOverride
 	}
-	return i18n.EditorAlignRightColumn()
+	return defaultEditorAlignRightColumn()
 }
 
 // EditorChartAction returns the label for ChartAction, falling back to i18n.EditorChartAction.
@@ -299,7 +298,7 @@ func (tx Text) EditorChartAction() string {
 	if tx.ChartActionOverride != "" {
 		return tx.ChartActionOverride
 	}
-	return i18n.EditorChartAction()
+	return defaultEditorChartAction()
 }
 
 // EditorCircularEmbedBlocked returns the label for CircularEmbedBlocked, falling back to i18n.EditorCircularEmbedBlocked.
@@ -307,7 +306,7 @@ func (tx Text) EditorCircularEmbedBlocked(name string) string {
 	if tx.CircularEmbedBlockedOverride != nil {
 		return tx.CircularEmbedBlockedOverride(name)
 	}
-	return i18n.EditorCircularEmbedBlocked(name)
+	return defaultEditorCircularEmbedBlocked(name)
 }
 
 // EditorCopyAsMarkdown returns the label for CopyAsMarkdown, falling back to i18n.EditorCopyAsMarkdown.
@@ -315,7 +314,7 @@ func (tx Text) EditorCopyAsMarkdown() string {
 	if tx.CopyAsMarkdownOverride != "" {
 		return tx.CopyAsMarkdownOverride
 	}
-	return i18n.EditorCopyAsMarkdown()
+	return defaultEditorCopyAsMarkdown()
 }
 
 // EditorCopyAsPlainText returns the label for CopyAsPlainText, falling back to i18n.EditorCopyAsPlainText.
@@ -323,7 +322,7 @@ func (tx Text) EditorCopyAsPlainText() string {
 	if tx.CopyAsPlainTextOverride != "" {
 		return tx.CopyAsPlainTextOverride
 	}
-	return i18n.EditorCopyAsPlainText()
+	return defaultEditorCopyAsPlainText()
 }
 
 // EditorCopyBlockAction returns the label for CopyBlockAction, falling back to i18n.EditorCopyBlockAction.
@@ -331,7 +330,7 @@ func (tx Text) EditorCopyBlockAction() string {
 	if tx.CopyBlockActionOverride != "" {
 		return tx.CopyBlockActionOverride
 	}
-	return i18n.EditorCopyBlockAction()
+	return defaultEditorCopyBlockAction()
 }
 
 // EditorDeleteColumn returns the label for DeleteColumn, falling back to i18n.EditorDeleteColumn.
@@ -339,7 +338,7 @@ func (tx Text) EditorDeleteColumn() string {
 	if tx.DeleteColumnOverride != "" {
 		return tx.DeleteColumnOverride
 	}
-	return i18n.EditorDeleteColumn()
+	return defaultEditorDeleteColumn()
 }
 
 // EditorDeleteRow returns the label for DeleteRow, falling back to i18n.EditorDeleteRow.
@@ -347,7 +346,7 @@ func (tx Text) EditorDeleteRow() string {
 	if tx.DeleteRowOverride != "" {
 		return tx.DeleteRowOverride
 	}
-	return i18n.EditorDeleteRow()
+	return defaultEditorDeleteRow()
 }
 
 // EditorDeleteTable returns the label for DeleteTable, falling back to i18n.EditorDeleteTable.
@@ -355,7 +354,7 @@ func (tx Text) EditorDeleteTable() string {
 	if tx.DeleteTableOverride != "" {
 		return tx.DeleteTableOverride
 	}
-	return i18n.EditorDeleteTable()
+	return defaultEditorDeleteTable()
 }
 
 // EditorDiagramPreviewAction returns the label for DiagramPreviewAction, falling back to i18n.EditorDiagramPreviewAction.
@@ -363,7 +362,7 @@ func (tx Text) EditorDiagramPreviewAction() string {
 	if tx.DiagramPreviewActionOverride != "" {
 		return tx.DiagramPreviewActionOverride
 	}
-	return i18n.EditorDiagramPreviewAction()
+	return defaultEditorDiagramPreviewAction()
 }
 
 // EditorDragBlock returns the label for DragBlock, falling back to i18n.EditorDragBlock.
@@ -371,7 +370,7 @@ func (tx Text) EditorDragBlock() string {
 	if tx.DragBlockOverride != "" {
 		return tx.DragBlockOverride
 	}
-	return i18n.EditorDragBlock()
+	return defaultEditorDragBlock()
 }
 
 // EditorFormatMenu returns the label for FormatMenu, falling back to i18n.EditorFormatMenu.
@@ -379,7 +378,7 @@ func (tx Text) EditorFormatMenu() string {
 	if tx.FormatMenuOverride != "" {
 		return tx.FormatMenuOverride
 	}
-	return i18n.EditorFormatMenu()
+	return defaultEditorFormatMenu()
 }
 
 // EditorHeadingLevelLabel returns the label for HeadingLevelLabel, falling back to i18n.EditorHeadingLevelLabel.
@@ -387,7 +386,7 @@ func (tx Text) EditorHeadingLevelLabel(level int, heading string) string {
 	if tx.HeadingLevelLabelOverride != nil {
 		return tx.HeadingLevelLabelOverride(level, heading)
 	}
-	return i18n.EditorHeadingLevelLabel(level, heading)
+	return defaultEditorHeadingLevelLabel(level, heading)
 }
 
 // EditorHeadingNavigation returns the label for HeadingNavigation, falling back to i18n.EditorHeadingNavigation.
@@ -395,7 +394,7 @@ func (tx Text) EditorHeadingNavigation() string {
 	if tx.HeadingNavigationOverride != "" {
 		return tx.HeadingNavigationOverride
 	}
-	return i18n.EditorHeadingNavigation()
+	return defaultEditorHeadingNavigation()
 }
 
 // EditorImageLoading returns the label for ImageLoading, falling back to i18n.EditorImageLoading.
@@ -403,7 +402,7 @@ func (tx Text) EditorImageLoading() string {
 	if tx.ImageLoadingOverride != "" {
 		return tx.ImageLoadingOverride
 	}
-	return i18n.EditorImageLoading()
+	return defaultEditorImageLoading()
 }
 
 // EditorInsertColumnLeft returns the label for InsertColumnLeft, falling back to i18n.EditorInsertColumnLeft.
@@ -411,7 +410,7 @@ func (tx Text) EditorInsertColumnLeft() string {
 	if tx.InsertColumnLeftOverride != "" {
 		return tx.InsertColumnLeftOverride
 	}
-	return i18n.EditorInsertColumnLeft()
+	return defaultEditorInsertColumnLeft()
 }
 
 // EditorInsertColumnRight returns the label for InsertColumnRight, falling back to i18n.EditorInsertColumnRight.
@@ -419,7 +418,7 @@ func (tx Text) EditorInsertColumnRight() string {
 	if tx.InsertColumnRightOverride != "" {
 		return tx.InsertColumnRightOverride
 	}
-	return i18n.EditorInsertColumnRight()
+	return defaultEditorInsertColumnRight()
 }
 
 // EditorInsertRowAbove returns the label for InsertRowAbove, falling back to i18n.EditorInsertRowAbove.
@@ -427,7 +426,7 @@ func (tx Text) EditorInsertRowAbove() string {
 	if tx.InsertRowAboveOverride != "" {
 		return tx.InsertRowAboveOverride
 	}
-	return i18n.EditorInsertRowAbove()
+	return defaultEditorInsertRowAbove()
 }
 
 // EditorInsertRowBelow returns the label for InsertRowBelow, falling back to i18n.EditorInsertRowBelow.
@@ -435,7 +434,7 @@ func (tx Text) EditorInsertRowBelow() string {
 	if tx.InsertRowBelowOverride != "" {
 		return tx.InsertRowBelowOverride
 	}
-	return i18n.EditorInsertRowBelow()
+	return defaultEditorInsertRowBelow()
 }
 
 // EditorLinkSuggestionClose returns the label for LinkSuggestionClose, falling back to i18n.EditorLinkSuggestionClose.
@@ -443,7 +442,7 @@ func (tx Text) EditorLinkSuggestionClose() string {
 	if tx.LinkSuggestionCloseOverride != "" {
 		return tx.LinkSuggestionCloseOverride
 	}
-	return i18n.EditorLinkSuggestionClose()
+	return defaultEditorLinkSuggestionClose()
 }
 
 // EditorLinkSuggestionCreate returns the label for LinkSuggestionCreate, falling back to i18n.EditorLinkSuggestionCreate.
@@ -451,7 +450,7 @@ func (tx Text) EditorLinkSuggestionCreate(title string) string {
 	if tx.LinkSuggestionCreateOverride != nil {
 		return tx.LinkSuggestionCreateOverride(title)
 	}
-	return i18n.EditorLinkSuggestionCreate(title)
+	return defaultEditorLinkSuggestionCreate(title)
 }
 
 // EditorLinkSuggestionInsert returns the label for LinkSuggestionInsert, falling back to i18n.EditorLinkSuggestionInsert.
@@ -459,7 +458,7 @@ func (tx Text) EditorLinkSuggestionInsert() string {
 	if tx.LinkSuggestionInsertOverride != "" {
 		return tx.LinkSuggestionInsertOverride
 	}
-	return i18n.EditorLinkSuggestionInsert()
+	return defaultEditorLinkSuggestionInsert()
 }
 
 // EditorLinkSuggestionLabel returns the label for LinkSuggestionLabel, falling back to i18n.EditorLinkSuggestionLabel.
@@ -467,7 +466,7 @@ func (tx Text) EditorLinkSuggestionLabel(item string) string {
 	if tx.LinkSuggestionLabelOverride != nil {
 		return tx.LinkSuggestionLabelOverride(item)
 	}
-	return i18n.EditorLinkSuggestionLabel(item)
+	return defaultEditorLinkSuggestionLabel(item)
 }
 
 // EditorLinkSuggestionMove returns the label for LinkSuggestionMove, falling back to i18n.EditorLinkSuggestionMove.
@@ -475,7 +474,7 @@ func (tx Text) EditorLinkSuggestionMove() string {
 	if tx.LinkSuggestionMoveOverride != "" {
 		return tx.LinkSuggestionMoveOverride
 	}
-	return i18n.EditorLinkSuggestionMove()
+	return defaultEditorLinkSuggestionMove()
 }
 
 // EditorMathRenderError returns the label for MathRenderError, falling back to i18n.EditorMathRenderError.
@@ -483,7 +482,7 @@ func (tx Text) EditorMathRenderError() string {
 	if tx.MathRenderErrorOverride != "" {
 		return tx.MathRenderErrorOverride
 	}
-	return i18n.EditorMathRenderError()
+	return defaultEditorMathRenderError()
 }
 
 // EditorParagraphMenu returns the label for ParagraphMenu, falling back to i18n.EditorParagraphMenu.
@@ -491,7 +490,7 @@ func (tx Text) EditorParagraphMenu() string {
 	if tx.ParagraphMenuOverride != "" {
 		return tx.ParagraphMenuOverride
 	}
-	return i18n.EditorParagraphMenu()
+	return defaultEditorParagraphMenu()
 }
 
 // EditorRailOpenSidebar returns the label for RailOpenSidebar, falling back to i18n.EditorRailOpenSidebar.
@@ -499,7 +498,7 @@ func (tx Text) EditorRailOpenSidebar() string {
 	if tx.RailOpenSidebarOverride != "" {
 		return tx.RailOpenSidebarOverride
 	}
-	return i18n.EditorRailOpenSidebar()
+	return defaultEditorRailOpenSidebar()
 }
 
 // EditorRailOutlineShown returns the label for RailOutlineShown, falling back to i18n.EditorRailOutlineShown.
@@ -507,7 +506,7 @@ func (tx Text) EditorRailOutlineShown() string {
 	if tx.RailOutlineShownOverride != "" {
 		return tx.RailOutlineShownOverride
 	}
-	return i18n.EditorRailOutlineShown()
+	return defaultEditorRailOutlineShown()
 }
 
 // EditorSelectColumn returns the label for SelectColumn, falling back to i18n.EditorSelectColumn.
@@ -515,7 +514,7 @@ func (tx Text) EditorSelectColumn(index int) string {
 	if tx.SelectColumnOverride != nil {
 		return tx.SelectColumnOverride(index)
 	}
-	return i18n.EditorSelectColumn(index)
+	return defaultEditorSelectColumn(index)
 }
 
 // EditorSelectRow returns the label for SelectRow, falling back to i18n.EditorSelectRow.
@@ -523,7 +522,7 @@ func (tx Text) EditorSelectRow(index int) string {
 	if tx.SelectRowOverride != nil {
 		return tx.SelectRowOverride(index)
 	}
-	return i18n.EditorSelectRow(index)
+	return defaultEditorSelectRow(index)
 }
 
 // EditorSourceAction returns the label for SourceAction, falling back to i18n.EditorSourceAction.
@@ -531,7 +530,7 @@ func (tx Text) EditorSourceAction() string {
 	if tx.SourceActionOverride != "" {
 		return tx.SourceActionOverride
 	}
-	return i18n.EditorSourceAction()
+	return defaultEditorSourceAction()
 }
 
 // EditorTableCellAlignment returns the label for TableCellAlignment, falling back to i18n.EditorTableCellAlignment.
@@ -539,7 +538,7 @@ func (tx Text) EditorTableCellAlignment(row int, column int) string {
 	if tx.TableCellAlignmentOverride != nil {
 		return tx.TableCellAlignmentOverride(row, column)
 	}
-	return i18n.EditorTableCellAlignment(row, column)
+	return defaultEditorTableCellAlignment(row, column)
 }
 
 // EditorTableClearCells returns the label for TableClearCells, falling back to i18n.EditorTableClearCells.
@@ -547,7 +546,7 @@ func (tx Text) EditorTableClearCells() string {
 	if tx.TableClearCellsOverride != "" {
 		return tx.TableClearCellsOverride
 	}
-	return i18n.EditorTableClearCells()
+	return defaultEditorTableClearCells()
 }
 
 // EditorTableColumnAlignment returns the label for TableColumnAlignment, falling back to i18n.EditorTableColumnAlignment.
@@ -555,7 +554,7 @@ func (tx Text) EditorTableColumnAlignment() string {
 	if tx.TableColumnAlignmentOverride != "" {
 		return tx.TableColumnAlignmentOverride
 	}
-	return i18n.EditorTableColumnAlignment()
+	return defaultEditorTableColumnAlignment()
 }
 
 // EditorTableInsertHorizontal returns the label for TableInsertHorizontal, falling back to i18n.EditorTableInsertHorizontal.
@@ -563,7 +562,7 @@ func (tx Text) EditorTableInsertHorizontal() string {
 	if tx.TableInsertHorizontalOverride != "" {
 		return tx.TableInsertHorizontalOverride
 	}
-	return i18n.EditorTableInsertHorizontal()
+	return defaultEditorTableInsertHorizontal()
 }
 
 // EditorTableInsertVertical returns the label for TableInsertVertical, falling back to i18n.EditorTableInsertVertical.
@@ -571,7 +570,7 @@ func (tx Text) EditorTableInsertVertical() string {
 	if tx.TableInsertVerticalOverride != "" {
 		return tx.TableInsertVerticalOverride
 	}
-	return i18n.EditorTableInsertVertical()
+	return defaultEditorTableInsertVertical()
 }
 
 // EditorTableMenu returns the label for TableMenu, falling back to i18n.EditorTableMenu.
@@ -579,7 +578,7 @@ func (tx Text) EditorTableMenu() string {
 	if tx.TableMenuOverride != "" {
 		return tx.TableMenuOverride
 	}
-	return i18n.EditorTableMenu()
+	return defaultEditorTableMenu()
 }
 
 // EditorTablePreviewAction returns the label for TablePreviewAction, falling back to i18n.EditorTablePreviewAction.
@@ -587,7 +586,7 @@ func (tx Text) EditorTablePreviewAction() string {
 	if tx.TablePreviewActionOverride != "" {
 		return tx.TablePreviewActionOverride
 	}
-	return i18n.EditorTablePreviewAction()
+	return defaultEditorTablePreviewAction()
 }
 
 // EditorVimSearch returns the label for VimSearch, falling back to i18n.EditorVimSearch.
@@ -595,7 +594,7 @@ func (tx Text) EditorVimSearch() string {
 	if tx.VimSearchOverride != "" {
 		return tx.VimSearchOverride
 	}
-	return i18n.EditorVimSearch()
+	return defaultEditorVimSearch()
 }
 
 // EditorWikiLinkSuggestions returns the label for WikiLinkSuggestions, falling back to i18n.EditorWikiLinkSuggestions.
@@ -603,7 +602,7 @@ func (tx Text) EditorWikiLinkSuggestions() string {
 	if tx.WikiLinkSuggestionsOverride != "" {
 		return tx.WikiLinkSuggestionsOverride
 	}
-	return i18n.EditorWikiLinkSuggestions()
+	return defaultEditorWikiLinkSuggestions()
 }
 
 // FormatBold returns the label for FormatBold, falling back to i18n.FormatBold.
@@ -611,7 +610,7 @@ func (tx Text) FormatBold() string {
 	if tx.FormatBoldOverride != "" {
 		return tx.FormatBoldOverride
 	}
-	return i18n.FormatBold()
+	return defaultFormatBold()
 }
 
 // FormatHighlight returns the label for FormatHighlight, falling back to i18n.FormatHighlight.
@@ -619,7 +618,7 @@ func (tx Text) FormatHighlight() string {
 	if tx.FormatHighlightOverride != "" {
 		return tx.FormatHighlightOverride
 	}
-	return i18n.FormatHighlight()
+	return defaultFormatHighlight()
 }
 
 // FormatInlineCode returns the label for FormatInlineCode, falling back to i18n.FormatInlineCode.
@@ -627,7 +626,7 @@ func (tx Text) FormatInlineCode() string {
 	if tx.FormatInlineCodeOverride != "" {
 		return tx.FormatInlineCodeOverride
 	}
-	return i18n.FormatInlineCode()
+	return defaultFormatInlineCode()
 }
 
 // FormatItalic returns the label for FormatItalic, falling back to i18n.FormatItalic.
@@ -635,7 +634,7 @@ func (tx Text) FormatItalic() string {
 	if tx.FormatItalicOverride != "" {
 		return tx.FormatItalicOverride
 	}
-	return i18n.FormatItalic()
+	return defaultFormatItalic()
 }
 
 // FormatLink returns the label for FormatLink, falling back to i18n.FormatLink.
@@ -643,7 +642,7 @@ func (tx Text) FormatLink() string {
 	if tx.FormatLinkOverride != "" {
 		return tx.FormatLinkOverride
 	}
-	return i18n.FormatLink()
+	return defaultFormatLink()
 }
 
 // FormatStrike returns the label for FormatStrike, falling back to i18n.FormatStrike.
@@ -651,7 +650,7 @@ func (tx Text) FormatStrike() string {
 	if tx.FormatStrikeOverride != "" {
 		return tx.FormatStrikeOverride
 	}
-	return i18n.FormatStrike()
+	return defaultFormatStrike()
 }
 
 // FormatUnderline returns the label for FormatUnderline, falling back to i18n.FormatUnderline.
@@ -659,7 +658,7 @@ func (tx Text) FormatUnderline() string {
 	if tx.FormatUnderlineOverride != "" {
 		return tx.FormatUnderlineOverride
 	}
-	return i18n.FormatUnderline()
+	return defaultFormatUnderline()
 }
 
 // ImagePreviewTitle returns the label for ImagePreviewTitle, falling back to i18n.ImagePreviewTitle.
@@ -667,7 +666,7 @@ func (tx Text) ImagePreviewTitle() string {
 	if tx.ImagePreviewTitleOverride != "" {
 		return tx.ImagePreviewTitleOverride
 	}
-	return i18n.ImagePreviewTitle()
+	return defaultImagePreviewTitle()
 }
 
 // ImageTooLarge returns the label for ImageTooLarge, falling back to i18n.ImageTooLarge.
@@ -675,7 +674,7 @@ func (tx Text) ImageTooLarge() string {
 	if tx.ImageTooLargeOverride != "" {
 		return tx.ImageTooLargeOverride
 	}
-	return i18n.ImageTooLarge()
+	return defaultImageTooLarge()
 }
 
 // ParagraphBody returns the label for ParagraphBody, falling back to i18n.ParagraphBody.
@@ -683,7 +682,7 @@ func (tx Text) ParagraphBody() string {
 	if tx.ParagraphBodyOverride != "" {
 		return tx.ParagraphBodyOverride
 	}
-	return i18n.ParagraphBody()
+	return defaultParagraphBody()
 }
 
 // ParagraphCodeBlock returns the label for ParagraphCodeBlock, falling back to i18n.ParagraphCodeBlock.
@@ -691,7 +690,7 @@ func (tx Text) ParagraphCodeBlock() string {
 	if tx.ParagraphCodeBlockOverride != "" {
 		return tx.ParagraphCodeBlockOverride
 	}
-	return i18n.ParagraphCodeBlock()
+	return defaultParagraphCodeBlock()
 }
 
 // ParagraphHeading1 returns the label for ParagraphHeading1, falling back to i18n.ParagraphHeading1.
@@ -699,7 +698,7 @@ func (tx Text) ParagraphHeading1() string {
 	if tx.ParagraphHeading1Override != "" {
 		return tx.ParagraphHeading1Override
 	}
-	return i18n.ParagraphHeading1()
+	return defaultParagraphHeading1()
 }
 
 // ParagraphHeading2 returns the label for ParagraphHeading2, falling back to i18n.ParagraphHeading2.
@@ -707,7 +706,7 @@ func (tx Text) ParagraphHeading2() string {
 	if tx.ParagraphHeading2Override != "" {
 		return tx.ParagraphHeading2Override
 	}
-	return i18n.ParagraphHeading2()
+	return defaultParagraphHeading2()
 }
 
 // ParagraphHeading3 returns the label for ParagraphHeading3, falling back to i18n.ParagraphHeading3.
@@ -715,7 +714,7 @@ func (tx Text) ParagraphHeading3() string {
 	if tx.ParagraphHeading3Override != "" {
 		return tx.ParagraphHeading3Override
 	}
-	return i18n.ParagraphHeading3()
+	return defaultParagraphHeading3()
 }
 
 // ParagraphHeading4 returns the label for ParagraphHeading4, falling back to i18n.ParagraphHeading4.
@@ -723,7 +722,7 @@ func (tx Text) ParagraphHeading4() string {
 	if tx.ParagraphHeading4Override != "" {
 		return tx.ParagraphHeading4Override
 	}
-	return i18n.ParagraphHeading4()
+	return defaultParagraphHeading4()
 }
 
 // ParagraphHeading5 returns the label for ParagraphHeading5, falling back to i18n.ParagraphHeading5.
@@ -731,7 +730,7 @@ func (tx Text) ParagraphHeading5() string {
 	if tx.ParagraphHeading5Override != "" {
 		return tx.ParagraphHeading5Override
 	}
-	return i18n.ParagraphHeading5()
+	return defaultParagraphHeading5()
 }
 
 // ParagraphHeading6 returns the label for ParagraphHeading6, falling back to i18n.ParagraphHeading6.
@@ -739,7 +738,7 @@ func (tx Text) ParagraphHeading6() string {
 	if tx.ParagraphHeading6Override != "" {
 		return tx.ParagraphHeading6Override
 	}
-	return i18n.ParagraphHeading6()
+	return defaultParagraphHeading6()
 }
 
 // ParagraphMathBlock returns the label for ParagraphMathBlock, falling back to i18n.ParagraphMathBlock.
@@ -747,7 +746,7 @@ func (tx Text) ParagraphMathBlock() string {
 	if tx.ParagraphMathBlockOverride != "" {
 		return tx.ParagraphMathBlockOverride
 	}
-	return i18n.ParagraphMathBlock()
+	return defaultParagraphMathBlock()
 }
 
 // ParagraphOrderedList returns the label for ParagraphOrderedList, falling back to i18n.ParagraphOrderedList.
@@ -755,7 +754,7 @@ func (tx Text) ParagraphOrderedList() string {
 	if tx.ParagraphOrderedListOverride != "" {
 		return tx.ParagraphOrderedListOverride
 	}
-	return i18n.ParagraphOrderedList()
+	return defaultParagraphOrderedList()
 }
 
 // ParagraphQuote returns the label for ParagraphQuote, falling back to i18n.ParagraphQuote.
@@ -763,7 +762,7 @@ func (tx Text) ParagraphQuote() string {
 	if tx.ParagraphQuoteOverride != "" {
 		return tx.ParagraphQuoteOverride
 	}
-	return i18n.ParagraphQuote()
+	return defaultParagraphQuote()
 }
 
 // ParagraphRule returns the label for ParagraphRule, falling back to i18n.ParagraphRule.
@@ -771,7 +770,7 @@ func (tx Text) ParagraphRule() string {
 	if tx.ParagraphRuleOverride != "" {
 		return tx.ParagraphRuleOverride
 	}
-	return i18n.ParagraphRule()
+	return defaultParagraphRule()
 }
 
 // ParagraphTable returns the label for ParagraphTable, falling back to i18n.ParagraphTable.
@@ -779,7 +778,7 @@ func (tx Text) ParagraphTable() string {
 	if tx.ParagraphTableOverride != "" {
 		return tx.ParagraphTableOverride
 	}
-	return i18n.ParagraphTable()
+	return defaultParagraphTable()
 }
 
 // ParagraphTaskList returns the label for ParagraphTaskList, falling back to i18n.ParagraphTaskList.
@@ -787,7 +786,7 @@ func (tx Text) ParagraphTaskList() string {
 	if tx.ParagraphTaskListOverride != "" {
 		return tx.ParagraphTaskListOverride
 	}
-	return i18n.ParagraphTaskList()
+	return defaultParagraphTaskList()
 }
 
 // ParagraphUnorderedList returns the label for ParagraphUnorderedList, falling back to i18n.ParagraphUnorderedList.
@@ -795,5 +794,5 @@ func (tx Text) ParagraphUnorderedList() string {
 	if tx.ParagraphUnorderedListOverride != "" {
 		return tx.ParagraphUnorderedListOverride
 	}
-	return i18n.ParagraphUnorderedList()
+	return defaultParagraphUnorderedList()
 }

@@ -16,8 +16,7 @@ import (
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	"github.com/wheregrassdreams/muse-editor/text/input"
 	"github.com/wheregrassdreams/muse-editor/text/layout"
-	doctypes "github.com/wheregrassdreams/tarn/document/types"
-	blockcopy "github.com/wheregrassdreams/tarn/internal/copy"
+	blockcopy "github.com/wheregrassdreams/tarn/internal/editor/blockcopy"
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
 	editormenu "github.com/wheregrassdreams/tarn/internal/editor/menu"
 	render "github.com/wheregrassdreams/tarn/internal/editor/render"
@@ -51,14 +50,14 @@ func (e *Editor) dropVaultItem(item transfer.VaultItem) {
 	if target == "" {
 		return
 	}
-	isImage := !item.Directory && isImagePath(target)
+	isImage := !item.Directory && e.isImagePath(target)
 	if isImage {
 		target = strings.ReplaceAll(target, "|", "\\|")
 		target = strings.ReplaceAll(target, "]", "\\]")
 		e.insertText("![[" + target + "]]")
 		return
 	}
-	if !item.Directory && isMarkdownVaultItem(path) {
+	if !item.Directory && e.isMarkdownVaultItem(path) {
 		target = strings.TrimSuffix(target, filepath.Ext(target))
 		target = strings.ReplaceAll(target, "|", "\\|")
 		target = strings.ReplaceAll(target, "]", "\\]")
@@ -81,14 +80,6 @@ func (e *Editor) dropVaultItem(item transfer.VaultItem) {
 	label = strings.ReplaceAll(label, "[", "\\[")
 	label = strings.ReplaceAll(label, "]", "\\]")
 	e.insertText("[" + label + "](" + linkDest(filepath.ToSlash(linkTarget)) + ")")
-}
-
-// isMarkdownVaultItem reports whether a dragged vault file opens as a note and
-// can resolve through the note index. The document registry owns the extension
-// list; TypeOfPath keeps an unknown or extensionless file a plain text file,
-// which cannot resolve as a wiki link.
-func isMarkdownVaultItem(path string) bool {
-	return doctypes.IsMarkdownDocumentPath(path)
 }
 
 // laid is what the last layout was made of: the layout is done again only

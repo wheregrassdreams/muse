@@ -3,12 +3,11 @@ package editor
 import (
 	"github.com/egoist/mygo/ui"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
-	"github.com/wheregrassdreams/tarn/cache"
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
 	"github.com/wheregrassdreams/tarn/internal/editor/render"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
-		"github.com/wheregrassdreams/tarn/markdown/images"
+	"github.com/wheregrassdreams/tarn/markdown/images"
 	texmath "github.com/wheregrassdreams/tarn/markdown/render/math"
 	"hash/fnv"
 	"sort"
@@ -24,7 +23,7 @@ import (
 // rewritten block is measured again and an unchanged one is never estimated
 // twice.
 type heightCache struct {
-	entries *cache.LRU[heightKey, float32]
+	entries *lruCache[heightKey, float32]
 }
 
 type heightKey struct {
@@ -63,7 +62,7 @@ func (e *Editor) rememberHeight(l *leaf, h float32) {
 		return
 	}
 	if e.heights.entries == nil {
-		e.heights.entries = cache.New[heightKey, float32](heightCacheLimit)
+		e.heights.entries = newLRU[heightKey, float32](heightCacheLimit)
 	}
 	e.heights.entries.Put(e.heightKey(l), h)
 }

@@ -46,7 +46,7 @@ func Run(deps Dependencies) error {
 		},
 
 		OnThemeUpdated:  a.invalidate,
-		OnLocaleChanged: func(string) { a.invalidate() },
+		OnLocaleChanged: func(string) { a.configureActiveNote(0); a.invalidate() },
 		IsDirty: func() bool {
 			commands := a.noteEditor()
 			return commands != nil && commands.Snapshot().Dirty

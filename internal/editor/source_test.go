@@ -5,7 +5,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
-	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"github.com/wheregrassdreams/tarn/internal/ui/widgets/actionbutton"
@@ -37,7 +36,7 @@ func TestTableSourceActionIsTheSharedButton(t *testing.T) {
 	}
 	h.tt.MoveTo(ui.Point{X: h.e.colX + 40, Y: tbl.y + 20 - h.e.scroll.Y()})
 	h.frame()
-	action, ok := h.tt.Find(i18n.EditorSourceAction())
+	action, ok := h.tt.Find(testText.EditorSourceAction())
 	if !ok {
 		t.Fatalf("the table's source action is missing; texts=%v", h.tt.Texts())
 	}
@@ -110,7 +109,7 @@ func TestTableSourceActionIsTheSharedButton(t *testing.T) {
 	if h.e.Source() != src {
 		t.Fatalf("showing the source changed it: %q", h.e.Source())
 	}
-	action, ok = h.tt.Find(i18n.EditorSourceAction())
+	action, ok = h.tt.Find(testText.EditorSourceAction())
 	if !ok {
 		t.Fatalf("the source view has no source action; texts=%v", h.tt.Texts())
 	}
@@ -143,7 +142,7 @@ func TestTableSourceActionIsTheSharedButton(t *testing.T) {
 func TestAPictureDropsTheOldChip(t *testing.T) {
 	h, hit := pictureHarness(t, "![flat](flat.png)", flatPicture(t, color.RGBA{R: 90, G: 120, B: 150, A: 255}))
 	hoverPicture(h, hit)
-	source, ok := h.tt.Find(i18n.EditorSourceAction())
+	source, ok := h.tt.Find(testText.EditorSourceAction())
 	if !ok {
 		t.Fatalf("the picture's source action is missing; texts=%v", h.tt.Texts())
 	}
@@ -152,7 +151,7 @@ func TestAPictureDropsTheOldChip(t *testing.T) {
 	}
 	controls := 0
 	for _, text := range h.tt.Texts() {
-		if text == i18n.EditorSourceAction() {
+		if text == testText.EditorSourceAction() {
 			controls++
 		}
 	}
@@ -208,7 +207,7 @@ func TestTableSourceActionIsOnThePaperPlate(t *testing.T) {
 	}
 	h.tt.MoveTo(ui.Point{X: h.e.colX + 40, Y: tbl.y + 20 - h.e.scroll.Y()})
 	h.frame()
-	action, ok := h.tt.Find(i18n.EditorSourceAction())
+	action, ok := h.tt.Find(testText.EditorSourceAction())
 	if !ok {
 		t.Fatalf("the table's source action is missing; texts=%v", h.tt.Texts())
 	}
@@ -256,13 +255,13 @@ func TestASourceControlShowsABlockAsMarkdown(t *testing.T) {
 	if tbl == nil {
 		t.Fatal("the source made no table")
 	}
-	if _, ok := h.tt.Find(i18n.EditorSourceAction()); ok {
+	if _, ok := h.tt.Find(testText.EditorSourceAction()); ok {
 		t.Fatal("the control is drawn before the pointer is on the block")
 	}
 	// The pointer on the block shows its tools.
 	h.tt.MoveTo(ui.Point{X: h.e.colX + 40, Y: tbl.y + 20 - h.e.scroll.Y()})
 	h.frame()
-	action, ok := h.tt.Find(i18n.EditorSourceAction())
+	action, ok := h.tt.Find(testText.EditorSourceAction())
 	if !ok {
 		t.Fatalf("the control is not drawn while the pointer is on the block; texts=%v", h.tt.Texts())
 	}
@@ -282,7 +281,7 @@ func TestASourceControlShowsABlockAsMarkdown(t *testing.T) {
 		}
 	}
 	// And back again, from the row that stays on the source view.
-	action, ok = h.tt.Find(i18n.EditorSourceAction())
+	action, ok = h.tt.Find(testText.EditorSourceAction())
 	if !ok {
 		t.Fatal("the source view has no source control")
 	}
@@ -314,7 +313,7 @@ func TestTheControlGoesWithThePointer(t *testing.T) {
 	if h.e.hoverBlock != tbl.lineStart {
 		t.Fatalf("hoverBlock = %d, want the table at %d", h.e.hoverBlock, tbl.lineStart)
 	}
-	action, ok := h.tt.Find(i18n.EditorSourceAction())
+	action, ok := h.tt.Find(testText.EditorSourceAction())
 	if !ok {
 		t.Fatal("the control is not drawn while the pointer is on the block")
 	}
@@ -323,7 +322,7 @@ func TestTheControlGoesWithThePointer(t *testing.T) {
 	if h.e.hoverBlock != -1 {
 		t.Fatalf("hoverBlock = %d, want none", h.e.hoverBlock)
 	}
-	if _, ok := h.tt.Find(i18n.EditorSourceAction()); ok {
+	if _, ok := h.tt.Find(testText.EditorSourceAction()); ok {
 		t.Fatal("the control stayed after the pointer left the block")
 	}
 	if ink(h, action) {

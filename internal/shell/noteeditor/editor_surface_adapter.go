@@ -152,11 +152,15 @@ func (e *editorSurfaceAdapter) Configure(settings PresentationSettings) {
 	options.Code = settings.Code
 	options.LinkRevision = settings.LinkRevision
 	options.LinkContext = settings.LinkContext
+	if settings.Text != nil {
+		options.Text = *settings.Text
+	}
 	e.Editor.SetOptions(options)
 }
 
 func (e *editorSurfaceAdapter) Settings() PresentationSettings {
 	options := e.Editor.Options()
+	text := options.Text
 	return PresentationSettings{
 		Header:   options.Header,
 		FontSize: options.FontSize, LineHeight: options.LineHeight,
@@ -173,6 +177,7 @@ func (e *editorSurfaceAdapter) Settings() PresentationSettings {
 		BaseDir:         options.BaseDir, AssetRoot: options.AssetRoot,
 		CurrentPath: options.CurrentPath, Code: options.Code,
 		LinkRevision: options.LinkRevision, LinkContext: options.LinkContext,
+		Text: &text,
 	}
 }
 

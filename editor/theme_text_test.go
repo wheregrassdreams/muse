@@ -8,7 +8,6 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/editor"
-	"github.com/wheregrassdreams/tarn/i18n"
 )
 
 func mountEditor(t *testing.T, src string, opts editor.Options) *ui.Tester {
@@ -91,7 +90,7 @@ func TestCustomTextChangesDocumentLabel(t *testing.T) {
 		tt := mountEditor(t, "body", opts)
 		want := opts.Text.DocumentLabel
 		if want == "" {
-			want = i18n.DocumentLabel()
+			want = "文档"
 		}
 		for _, a := range tt.AccessAll() {
 			if a.Role == ui.RoleTextField && a.Name == want {
@@ -124,7 +123,7 @@ func TestCustomTextChangesMenus(t *testing.T) {
 		return false
 	}
 	defaultMenu := menuFor(editor.Options{})
-	if !contains(defaultMenu, i18n.CommonCopyAction()) || !contains(defaultMenu, i18n.EditorParagraphMenu()) {
+	if !contains(defaultMenu, "复制") || !contains(defaultMenu, "段落") {
 		t.Fatalf("zero Text menu = %v, want default i18n labels", defaultMenu)
 	}
 	custom := editor.Text{
@@ -144,7 +143,7 @@ func TestCustomTextChangesMenus(t *testing.T) {
 			t.Fatalf("custom Text menu = %v, missing %q", customMenu, want)
 		}
 	}
-	if contains(customMenu, i18n.CommonCopyAction()) {
+	if contains(customMenu, "复制") {
 		t.Fatalf("custom Text menu still contains default Copy label: %v", customMenu)
 	}
 }

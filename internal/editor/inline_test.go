@@ -5,9 +5,8 @@ import (
 	"github.com/egoist/mygo/ui"
 	inlineblock "github.com/wheregrassdreams/muse-editor/markdown/inline"
 	"github.com/wheregrassdreams/muse-editor/markdown/source"
-	"github.com/wheregrassdreams/tarn/i18n"
+	"github.com/wheregrassdreams/tarn/editor/ports"
 	inlineui "github.com/wheregrassdreams/tarn/internal/editor/blocks/inline"
-	vaultlinks "github.com/wheregrassdreams/tarn/vault/links"
 	"image"
 	"image/color"
 	"image/draw"
@@ -719,12 +718,12 @@ func TestWikiSuggestionsFilterAndAcceptWithKeyboard(t *testing.T) {
 
 func TestWikiSuggestionsMatchAliasesAndKeepCanonicalTarget(t *testing.T) {
 	h := newHarness(t, "")
-	h.e.opts.WikiLinkSuggestionDetails = func(string) []vaultlinks.Suggestion {
-		return []vaultlinks.Suggestion{
+	h.e.opts.WikiLinkProvider = wikiProviderFunc{suggestions: func(string) []ports.WikiSuggestion {
+		return []ports.WikiSuggestion{
 			{Target: "Projects/Atlas/Overview", Title: "Project Overview", Aliases: []string{"Atlas launch plan"}},
 			{Target: "Notes/Other", Title: "Other note"},
 		}
-	}
+	}}
 	h.typ("[")
 	h.typ("[")
 	h.typ("launch")
@@ -737,9 +736,9 @@ func TestWikiSuggestionsMatchAliasesAndKeepCanonicalTarget(t *testing.T) {
 
 func TestWikiSuggestionPopupShowsTitleAndVaultPath(t *testing.T) {
 	h := newHarness(t, "")
-	h.e.opts.WikiLinkSuggestionDetails = func(string) []vaultlinks.Suggestion {
-		return []vaultlinks.Suggestion{{Target: "Projects/Atlas/Overview", Title: "Project Overview"}}
-	}
+	h.e.opts.WikiLinkProvider = wikiProviderFunc{suggestions: func(string) []ports.WikiSuggestion {
+		return []ports.WikiSuggestion{{Target: "Projects/Atlas/Overview", Title: "Project Overview"}}
+	}}
 	h.typ("[")
 	h.typ("[")
 	h.frame()
@@ -800,7 +799,7 @@ func TestWikiSuggestionCreateStateMakesTheNoteAndInsertsItsLink(t *testing.T) {
 		t.Fatalf("no-match frame = open %v target %q rows %d", frame.Open(), frame.CreateTarget(), frame.RowCount())
 	}
 	h.frame()
-	if !h.tt.HasText(i18n.EditorLinkSuggestionCreate("render")) {
+	if !h.tt.HasText(testText.EditorLinkSuggestionCreate("render")) {
 		t.Fatalf("create row is missing: %q", h.tt.Texts())
 	}
 	h.key(0, ui.KeyEnter)

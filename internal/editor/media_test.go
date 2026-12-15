@@ -11,7 +11,6 @@ import (
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
 	inlineblock "github.com/wheregrassdreams/muse-editor/markdown/inline"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
-	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/editor/blockcaps"
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
@@ -137,12 +136,12 @@ func TestDiagramPreviewExportsNeutralSnapshotWithoutEditingDocument(t *testing.T
 	menu := h.tt.Menu()
 	found := false
 	for _, item := range menu {
-		found = found || item == i18n.EditorDiagramPreviewAction()
+		found = found || item == testText.EditorDiagramPreviewAction()
 	}
 	if !found {
 		t.Fatalf("diagram context menu = %#v, missing preview action", menu)
 	}
-	if err := h.tt.ChooseMenuItem(i18n.EditorDiagramPreviewAction()); err != nil {
+	if err := h.tt.ChooseMenuItem(testText.EditorDiagramPreviewAction()); err != nil {
 		t.Fatalf("choose diagram preview: %v", err)
 	}
 	if gotSource != strings.TrimSuffix(strings.TrimPrefix(wideDiagram, "```mermaid\n"), "\n```") {
@@ -168,14 +167,14 @@ func TestDiagramPreviewIsAVisibleBlockAction(t *testing.T) {
 	h.e.SetOptions(opts)
 	h.frame()
 	h.frame()
-	action, ok := h.tt.Find(i18n.EditorDiagramPreviewAction())
+	action, ok := h.tt.Find(testText.EditorDiagramPreviewAction())
 	if !ok {
 		t.Fatalf("the preview action is missing; labels=%v", h.tt.Texts())
 	}
 	// The mark is the row's second action: the mode chip owns the corner, the
 	// fullscreen mark sits one step to its left, and the row itself ends on the
 	// family anchor — the block's own top-right, inset 8.
-	mode, ok := h.tt.Find("mermaid · " + i18n.EditorSourceAction())
+	mode, ok := h.tt.Find("mermaid · " + testText.EditorSourceAction())
 	if !ok {
 		t.Fatalf("the mode chip is missing; labels=%v", h.tt.Texts())
 	}
@@ -189,14 +188,14 @@ func TestDiagramPreviewIsAVisibleBlockAction(t *testing.T) {
 	if action.Y != h.e.elemRect.Y-h.e.scroll.Y()+l.y+blockactions.DefaultPadding {
 		t.Fatalf("the row's top = %v, want the block's inset 8", action.Y)
 	}
-	info, ok := accessNamed(h.tt, i18n.EditorDiagramPreviewAction())
+	info, ok := accessNamed(h.tt, testText.EditorDiagramPreviewAction())
 	if !ok {
 		t.Fatal("the preview mark has no accessible name")
 	}
 	if !info.Focusable {
 		t.Fatal("the preview mark is not a Tab stop")
 	}
-	if info.Description != i18n.EditorDiagramPreviewAction() {
+	if info.Description != testText.EditorDiagramPreviewAction() {
 		t.Fatalf("preview tooltip = %q, want its name", info.Description)
 	}
 	h.tt.ClickAt(ui.Point{X: action.X + action.W/2, Y: action.Y + action.H/2})
@@ -358,7 +357,7 @@ func TestDiagramPans(t *testing.T) {
 func TestDiagramToggleSource(t *testing.T) {
 	h, _ := diagramHarness(t)
 	caret := h.e.Caret()
-	sourceName := "mermaid · " + i18n.EditorSourceAction()
+	sourceName := "mermaid · " + testText.EditorSourceAction()
 	source, ok := h.tt.Find(sourceName)
 	if !ok {
 		t.Fatalf("the mode chip is missing; labels=%v", h.tt.Texts())
@@ -382,7 +381,7 @@ func TestDiagramToggleSource(t *testing.T) {
 	if !strings.Contains(l.view.disp.text, "```") {
 		t.Fatalf("the source shows %q, without its fence", l.view.disp.text)
 	}
-	chartName := "mermaid · " + i18n.EditorChartAction()
+	chartName := "mermaid · " + testText.EditorChartAction()
 	chart, ok := h.tt.Find(chartName)
 	if !ok {
 		t.Fatalf("the chart chip is missing; labels=%v", h.tt.Texts())
@@ -656,13 +655,13 @@ func TestInlineImageRightClickMenuOffersCopyAndPreview(t *testing.T) {
 	menu := h.tt.Menu()
 	wantCopy, wantPreview := false, false
 	for _, item := range menu {
-		wantCopy = wantCopy || item == i18n.CommonCopyAction()
-		wantPreview = wantPreview || item == i18n.ImagePreviewTitle()
+		wantCopy = wantCopy || item == testText.CommonCopyAction()
+		wantPreview = wantPreview || item == testText.ImagePreviewTitle()
 	}
 	if !wantCopy || !wantPreview {
 		t.Fatalf("inline image context menu = %#v, want Copy and Preview", menu)
 	}
-	if err := h.tt.ChooseMenuItem(i18n.CommonCopyAction()); err != nil {
+	if err := h.tt.ChooseMenuItem(testText.CommonCopyAction()); err != nil {
 		t.Fatalf("choose Copy from image context menu: %v", err)
 	}
 	data, err := h.clip.Read(transfer.Markdown)
@@ -1849,10 +1848,10 @@ func TestMissingImageMessageUsesLocalizedSourceLabel(t *testing.T) {
 		source string
 		want   string
 	}{
-		{"", i18n.DocumentMissingImage()},
-		{"  data:image/png;base64,abc  ", i18n.DocumentMissingImage()},
-		{"folder\\image.png", i18n.DocumentMissingImageNamed("folder/image.png")},
-		{" folder/image.png ", i18n.DocumentMissingImageNamed("folder/image.png")},
+		{"", testText.DocumentMissingImage()},
+		{"  data:image/png;base64,abc  ", testText.DocumentMissingImage()},
+		{"folder\\image.png", testText.DocumentMissingImageNamed("folder/image.png")},
+		{" folder/image.png ", testText.DocumentMissingImageNamed("folder/image.png")},
 	} {
 		if got := missingImageMessage(tc.source); got != tc.want {
 			t.Errorf("missingImageMessage(%q) = %q, want %q", tc.source, got, tc.want)

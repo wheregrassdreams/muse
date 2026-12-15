@@ -1,17 +1,19 @@
 #!/bin/sh
-# Editor independence guard (E0, docs/editor-independent-design.md §7.6).
+# Editor independence guard (E0/E4, docs/editor-independent-design.md §7.6).
 #
-# The editor implementation (`internal/editor`) and the public facade
-# (`editor/`) must never import the shell or the application wiring. Those
-# packages belong to the host adapter (`internal/shell/noteeditor`), not to
-# the editor core. The script also prints the allowed Tarn UI/domain edges the
-# editor still depends on so that the independence debt stays visible until
-# E4/E7 remove it.
+# The editor implementation (`internal/editor`) and the public facade (`editor/`)
+# must never import the shell or the application wiring, and after E4 must not
+# import Tarn's migrated domain packages: document, vault, search, i18n, cache,
+# platform or internal/copy. Concrete domain adapters live in the shell
+# (`internal/shell/editor/surface`). The script also prints the remaining
+# allowed edges — Tarn's internal UI packages and the public markdown/images,
+# markdown/render and typography libraries — so the independence debt stays
+# visible until E7.
 set -eu
 cd "$(dirname "$0")/.."
 
 tmp=${TMPDIR:-/tmp}/editor-architecture.$$
-trap 'rm -f "$tmp.imports" "$tmp.allowed"' EXIT
+trap 'rm -f "$tmp.imports" "$tmp.allowed" "$tmp.forbidden" "$tmp.unexpected"' EXIT
 mkdir -p "${tmp%/*}"
 
 patterns="./internal/editor/..."
@@ -21,18 +23,39 @@ fi
 
 go list -f '{{$p := .ImportPath}}{{range .Imports}}{{$p}} {{.}}{{"\n"}}{{end}}{{range .TestImports}}{{$p}} {{.}}{{"\n"}}{{end}}{{range .XTestImports}}{{$p}} {{.}}{{"\n"}}{{end}}' $patterns >"$tmp.imports"
 
-forbidden=$(awk '
-    $2 ~ /^github\.com\/wheregrassdreams\/tarn\/internal\/(shell|application)(\/|$)/ { print }
-' "$tmp.imports" | sort -u)
-if [ -n "$forbidden" ]; then
-    echo "editor-architecture: forbidden imports (internal/shell, internal/application):" >&2
-    printf '%s\n' "$forbidden" >&2
+# Migrated domain packages and the shell/application boundary.
+awk '
+    $2 ~ /^github\.com\/wheregrassdreams\/tarn\/internal\/(shell|application)(\/|$)/ ||
+    $2 ~ /^github\.com\/wheregrassdreams\/tarn\/internal\/copy(\/|$)/ ||
+    $2 ~ /^github\.com\/wheregrassdreams\/tarn\/(cache|document|i18n|platform|search|vault)(\/|$)/ { print }
+' "$tmp.imports" | sort -u >"$tmp.forbidden"
+if [ -s "$tmp.forbidden" ]; then
+    echo "editor-architecture: forbidden imports (domain packages or internal/shell/application):" >&2
+    cat "$tmp.forbidden" >&2
     exit 1
 fi
-echo "editor-architecture: ok (internal/editor and editor/ have no internal/shell or internal/application imports)"
+echo "editor-architecture: ok (internal/editor and editor/ have no domain, internal/shell or internal/application imports)"
+
+# Allowlist every remaining Tarn edge. Own editor packages, the public facade
+# and its port package, internal UI, and the public markdown/images,
+# markdown/render (including math) and typography libraries are allowed.
+awk '
+    $2 ~ /^github\.com\/wheregrassdreams\/tarn\// &&
+    $2 !~ /^github\.com\/wheregrassdreams\/tarn\/internal\/editor(\/|$)/ &&
+    $2 !~ /^github\.com\/wheregrassdreams\/tarn\/editor(\/|$)/ &&
+    $2 !~ /^github\.com\/wheregrassdreams\/tarn\/internal\/ui(\/|$)/ &&
+    $2 !~ /^github\.com\/wheregrassdreams\/tarn\/markdown\/images(\/|$)/ &&
+    $2 !~ /^github\.com\/wheregrassdreams\/tarn\/markdown\/render(\/|$)/ &&
+    $2 !~ /^github\.com\/wheregrassdreams\/tarn\/typography(\/|$)/ { print }
+' "$tmp.imports" | sort -u >"$tmp.unexpected"
+if [ -s "$tmp.unexpected" ]; then
+    echo "editor-architecture: unexpected Tarn imports outside the allowed UI/public-library set:" >&2
+    cat "$tmp.unexpected" >&2
+    exit 1
+fi
 
 # Tarn edges other than the editor's own packages. MyGo and muse-editor are
-# allowed library dependencies and are not part of this debt report.
+# allowed library dependencies and are not part of this report.
 awk '
     $1 ~ /^github\.com\/wheregrassdreams\/tarn\/internal\/editor(\/|$)/ &&
     $2 ~ /^github\.com\/wheregrassdreams\/tarn\// &&
@@ -42,15 +65,15 @@ awk '
     }
 ' "$tmp.imports" | sort -u >"$tmp.allowed"
 
-echo "editor-architecture: allowed Tarn UI/domain edges used by internal/editor:"
+echo "editor-architecture: allowed Tarn UI/public-library edges used by internal/editor:"
 if [ -s "$tmp.allowed" ]; then
     while read -r from to; do
         short_from=${from#github.com/wheregrassdreams/tarn/}
         short_to=${to#github.com/wheregrassdreams/tarn/}
         case "$short_to" in
             internal/ui/*) kind=ui ;;
-            internal/*)    kind=internal ;;
-            *)             kind=domain ;;
+            markdown/images|markdown/images/*|markdown/render|markdown/render/*|typography|typography/*) kind=public-lib ;;
+            *) kind=other ;;
         esac
         printf '  %-42s -> %-38s [%s]\n' "$short_from" "$short_to" "$kind"
     done <"$tmp.allowed"
@@ -59,14 +82,29 @@ if [ -s "$tmp.allowed" ]; then
             to = $2
             sub(/^github\.com\/wheregrassdreams\/tarn\//, "", to)
             if (to ~ /^internal\/ui\//) { ui[to] = 1; uiedges++ }
-            else if (to ~ /^internal\//) { internal[to] = 1; internaledges++ }
-            else { domain[to] = 1; domainedges++ }
+            else if (to ~ /^(markdown\/images|markdown\/render|typography)(\/|$)/) { lib[to] = 1; libedges++ }
+            else { other[to] = 1; otheredges++ }
         }
         END {
-            printf "  summary: %d UI package(s) (%d edge(s)), %d domain package(s) (%d edge(s)), %d other internal package(s) (%d edge(s))\n",
-                length(ui), uiedges, length(domain), domainedges, length(internal), internaledges
+            printf "  summary: %d UI package(s) (%d edge(s)), %d public library package(s) (%d edge(s)), %d other allowed package(s) (%d edge(s))\n",
+                length(ui), uiedges, length(lib), libedges, length(other), otheredges
         }
     ' "$tmp.allowed"
 else
     echo "  (none)"
 fi
+
+# The public facade may also import internal/editor and internal/editor/provider;
+# print those expected edges separately without counting them as debt.
+echo "editor-architecture: public facade edges:"
+awk '
+    $1 ~ /^github\.com\/wheregrassdreams\/tarn\/editor(\/|$)/ &&
+    $2 ~ /^github\.com\/wheregrassdreams\/tarn\// &&
+    $2 !~ /^github\.com\/wheregrassdreams\/tarn\/editor(\/|$)/ {
+        print $1, $2
+    }
+' "$tmp.imports" | sort -u | while read -r from to; do
+    short_from=${from#github.com/wheregrassdreams/tarn/}
+    short_to=${to#github.com/wheregrassdreams/tarn/}
+    printf '  %-42s -> %-38s [facade]\n' "$short_from" "$short_to"
+done

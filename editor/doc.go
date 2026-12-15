@@ -18,17 +18,19 @@
 //
 // Theme and Text are injected through the core's provider contract: every
 // color, heading scale entry, radius, code token and UI string can be replaced
-// without touching global state, while a zero field falls back to the current
-// window theme or i18n catalog so existing hosts render unchanged. The rest of
-// the core surface is mapped as follows:
+// without touching global state, while a zero field falls back to the window
+// theme or the core's self-contained labels so existing hosts render unchanged.
+// The rest of the core surface is mapped as follows:
 //
 //   - E3 (ports): ImageCache/LocalFiles/Clipboard and Host callbacks are
 //     mapped where their signatures are already public. Preview payloads are
 //     converted to public DiagramPreview/TablePreview values. Outline/sidebar
 //     callbacks, the shell-owned Header/Edge hooks and block Capabilities are
 //     not exposed yet; they belong to the host adapter/E6 split.
-//   - E4 (domain extensions): wiki-link suggestion details (vault/links),
-//     link-target resolution state (internal/editor/blocks/inline), quick-open
-//     ranking and file-kind resolution (Code is a direct core option for now)
-//     need public contracts before they can move into the facade.
+//   - E4 (domain extensions): SourceFilter, WikiLinkProvider, LinkResolver,
+//     SuggestionRanker and FileKindResolver are public contracts in
+//     editor/ports (re-exported here). The core imports none of Tarn's
+//     vault/search/document/i18n packages; the shell supplies the concrete
+//     vault, quick-open, file-kind, frontmatter and i18n-backed Text adapters.
+//     Zero ports keep the facade usable with degraded domain features.
 package editor

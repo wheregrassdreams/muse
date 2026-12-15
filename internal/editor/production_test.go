@@ -6,8 +6,10 @@ import (
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
+	"github.com/wheregrassdreams/tarn/editor/ports"
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
 	"github.com/wheregrassdreams/tarn/internal/editor/navigationrail"
+	"github.com/wheregrassdreams/tarn/internal/editor/provider"
 	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	texmath "github.com/wheregrassdreams/tarn/markdown/render/math"
 	"image/png"
@@ -740,4 +742,36 @@ func TestSelectAllDelete(t *testing.T) {
 	h.want("")
 	h.typ("new")
 	h.want("new")
+}
+
+// testText is the editor's self-contained default Text; tests that check
+// labels use it instead of importing Tarn's i18n catalog.
+var testText = provider.Text{}
+
+// wikiProviderFunc adapts test callbacks to ports.WikiLinkProvider.
+type wikiProviderFunc struct {
+	suggestions func(query string) []ports.WikiSuggestion
+	linkText    func(target string, catalogue []string) string
+	linkTexts   func(catalogue []string) map[string]string
+}
+
+func (p wikiProviderFunc) Suggestions(query string) []ports.WikiSuggestion {
+	if p.suggestions == nil {
+		return nil
+	}
+	return p.suggestions(query)
+}
+
+func (p wikiProviderFunc) LinkText(target string, catalogue []string) string {
+	if p.linkText != nil {
+		return p.linkText(target, catalogue)
+	}
+	return defaultWikiLinkText(target, catalogue)
+}
+
+func (p wikiProviderFunc) LinkTexts(catalogue []string) map[string]string {
+	if p.linkTexts != nil {
+		return p.linkTexts(catalogue)
+	}
+	return defaultWikiLinkTexts(catalogue)
 }

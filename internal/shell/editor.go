@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"github.com/wheregrassdreams/tarn/document"
-	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/i18n"
 	editorui "github.com/wheregrassdreams/tarn/internal/editor"
+	"github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	explorer "github.com/wheregrassdreams/tarn/internal/shell/features/explorer"
 	outlineui "github.com/wheregrassdreams/tarn/internal/shell/features/outline"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/noteeditor"
@@ -41,16 +41,18 @@ func (a *App) editorOptionsFor(path, source string) editorui.Options {
 		PreserveTypedLineBreaks: true,
 		Placeholder:             i18n.DocumentStartWriting(),
 		Label:                   i18n.DocumentDefaultLabel(),
+		Text:                    editorTextProvider(),
+		SourceFilter:            surface.SourceFilter{},
+		FileKindResolver:        surface.FileKinds{},
+		SuggestionRanker:        surface.SuggestionRanker{},
 		ImageCacheStore:         a.storage.imageCache, ImageLocalFiles: a.storage.imageFiles,
 		Invalidate: a.invalidate, OnLink: a.openLink, LinkNavigates: a.linkNavigates,
 		ResolveImage:                a.resolveVaultImage,
-		WikiLinkSuggestions:         a.wikiLinkSuggestions,
-		WikiLinkSuggestionDetails:   a.wikiLinkSuggestionDetails,
+		WikiLinkProvider:            surface.NewWikiLinkProvider(a.wikiLinkSuggestionDetails),
+		LinkResolver:                surface.LinkResolver{TargetStateFunc: a.resolveWikiLinkStyle, ResolveEmbedFunc: a.resolveWikiEmbed},
 		WikiLinkSuggestionThumbnail: a.wikiSuggestionThumbnail,
 		WikiLinkCreateNote:          a.createWikiLinkNote,
 		OnWikiLinkHover:             a.hoverWikiLinkAt,
-		ResolveWikiEmbed:            a.resolveWikiEmbed,
-		ResolveWikiLink:             a.resolveWikiLinkStyle,
 		OnImagePreview:              a.openImagePreview,
 		OutlineInSidebar:            func() bool { return a.panelOpen() && a.shellSurface() == window.SurfaceOutline },
 		OpenOutlineInSidebar:        func() { a.selectPanel(window.SurfaceOutline) },
@@ -100,7 +102,7 @@ func (a *App) editorOptionsFor(path, source string) editorui.Options {
 	options.VimYankFlash = runtime.Editor.VimYankFlash
 	options.SearchMatchPulse = runtime.Editor.SearchMatchPulse
 	options.BaseDir, options.AssetRoot = a.docDirFor(path), a.root
-	markdown := path != "" && doctypes.IsMarkdownPath(path)
+	markdown := path != "" && (surface.FileKinds{}).IsMarkdownPath(path)
 	if path != "" {
 		options.CurrentPath = path
 		if !markdown {
@@ -244,6 +246,8 @@ func (a *App) configureActiveNote(_ int) {
 	current.BaseDir, current.AssetRoot, current.CurrentPath, current.Code = settings.BaseDir, settings.AssetRoot, settings.CurrentPath, settings.Code
 	current.HideFrontmatter = settings.HideFrontmatter
 	current.LinkRevision, current.LinkContext = settings.LinkRevision, settings.LinkContext
+	text := settings.Text
+	current.Text = &text
 	commands.PresentationCommands().Configure(current)
 }
 

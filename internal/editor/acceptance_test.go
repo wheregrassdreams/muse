@@ -10,7 +10,6 @@ import (
 	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
 	"github.com/wheregrassdreams/tarn/internal/editor/feedback"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/transfer"
-	"github.com/wheregrassdreams/tarn/platform"
 	"image/color"
 	"math"
 	"os"
@@ -803,7 +802,7 @@ func TestRealHomeMouseWheelRoundTripKeepsImagesAndTextShaped(t *testing.T) {
 		AssetRoot:        root,
 		CurrentPath:      homePath,
 		ResolveWikiEmbed: resolveEmbed,
-		ImageLocalFiles:  platform.NewLocalImageFiles(),
+		ImageLocalFiles:  editorTestLocalFiles{},
 	})
 	tt := stressTester(e)
 	tt.Frame()
