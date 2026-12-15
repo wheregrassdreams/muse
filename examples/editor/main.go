@@ -49,3 +49,49 @@ func mount(ed *editor.Editor, opts editor.Options) *ui.Tester {
 	tester.Frame()
 	return tester
 }
+
+// buildDiff creates a retained diff through the public Diff entry point and
+// returns it with the options used to render it.
+func buildDiff() *editor.Diff {
+	old := "# Example\n\nWelcome to the public editor facade.\n"
+	nw := "# Example\n\nRendered with MyGo's DiffView through editor.Diff.\n"
+	return editor.NewDiff(old, nw, editor.DiffOptions{
+		Layout:          editor.DiffSplit,
+		Editable:        true,
+		Inline:          editor.DiffInlineWord,
+		Indicators:      editor.DiffIndicatorsBars,
+		ContextLines:    3,
+		ExpandUnchanged: true,
+		Wrap:            true,
+	})
+}
+
+// mountDiff renders a Diff in a headless MyGo tester.
+func mountDiff(d *editor.Diff) *ui.Tester {
+	tester := ui.NewTester(func() {
+		d.View().Style(style.Width(style.Fill), style.Height(style.Fill))
+	}, 960, 640)
+	tester.Frame()
+	tester.Frame()
+	return tester
+}
+
+// buildSource creates a code editor through the public Source entry point.
+func buildSource() *editor.Source {
+	return editor.NewSource("package main\n\nfunc main() {\n\tprintln(\"hello\")\n}\n", editor.SourceOptions{
+		Language:   "go",
+		Label:      "Example source editor",
+		LineHeight: 1.5,
+		TabSize:    4,
+	})
+}
+
+// mountSource renders a Source in a headless MyGo tester.
+func mountSource(src *editor.Source) *ui.Tester {
+	tester := ui.NewTester(func() {
+		src.View().Style(style.Width(style.Fill), style.Height(style.Fill))
+	}, 960, 640)
+	tester.Frame()
+	tester.Frame()
+	return tester
+}

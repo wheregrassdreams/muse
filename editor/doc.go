@@ -33,4 +33,10 @@
 //     vault/search/document/i18n packages; the shell supplies the concrete
 //     vault, quick-open, file-kind, frontmatter and i18n-backed Text adapters.
 //     Zero ports keep the facade usable with degraded domain features.
+//   - E5 (MyGo reuse): Diff wraps MyGo's DiffView for AI proposals and
+//     history diffs (split/unified, inline highlights, context folding and an
+//     editable new side), and Source wraps MyGo's code editor (Buffer, State,
+//     View) for source mode and code files with syntax highlighting, folds,
+//     keymap bindings and the built-in find bar. Markdown WYSIWYG stays with
+//     this editor's core, not MyGo's line editor.
 package editor
